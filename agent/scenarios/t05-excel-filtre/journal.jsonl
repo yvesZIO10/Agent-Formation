@@ -1,0 +1,4 @@
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":0}
+{"actions":[["key",{"text":"ctrl+shift+l"}],["wait",{"duration":1}],["key",{"text":"ctrl+s"}],["wait",{"duration":2}],["screenshot",{}]],"stop":"tool_use","tour":1}
+{"actions":[],"stop":"end_turn","tour":2}
+{"reponse_finale":"Le filtre est visible sur les deux colonnes. Aucune boîte de dialogue n'est apparue, donc l'enregistrement semble effectué.\n\nTERMINÉ"}

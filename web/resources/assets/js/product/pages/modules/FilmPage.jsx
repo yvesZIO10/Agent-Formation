@@ -10,8 +10,8 @@ import { BracketBadge, CtaButton } from '../welcome/ConversePrimitives';
 // words of their scenes (rising into place, « See this moment in the film », the agent's orb, the section styles).
 export const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 export const wrap = 'mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-24';
-export const h2 = 'text-balance font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl';
-export const card = 'rounded-2xl border border-hairline bg-surface dark:border-white/[0.1]';
+export const h2 = 'text-balance font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-5xl';
+export const card = 'rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] dark:border-white/[0.1]';
 export const mono = 'font-mono text-[10px] uppercase tracking-[0.1em]';
 
 /** true once the element has been seen (and, with `live`, while it is on screen) */
@@ -134,11 +134,11 @@ export function FilmStage({ page, cta, api, media, chapters }) {
     const fold = 'transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)]';
 
     return (
-        <section className="relative overflow-hidden bg-ground text-label-1" data-testid="agents-live-hero">
+        <section className="relative overflow-hidden bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]" data-testid="agents-live-hero">
             <div className="mx-auto flex max-w-[1400px] flex-col items-center gap-4 px-4 pb-12 pt-4 sm:px-8">
                 <div
                     ref={stage}
-                    className={cn('relative w-full overflow-hidden', fold, open ? 'landing-dots aspect-video rounded-xl border border-hairline bg-ground p-2 sm:p-3 dark:border-white/[0.08] dark:bg-black/20' : 'flex min-h-[420px] items-center justify-center rounded-[28px] sm:block sm:min-h-0 sm:aspect-video sm:rounded-[32px]')}
+                    className={cn('relative w-full overflow-hidden', fold, open ? 'landing-dots aspect-video rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] p-2 sm:p-3 dark:border-white/[0.08] dark:bg-black/20' : 'flex min-h-[420px] items-center justify-center rounded-[28px] sm:block sm:min-h-0 sm:aspect-video sm:rounded-[32px]')}
                     style={{ width: fit, minWidth: 'min(100%, 680px)' }}
                 >
                     {/* the cover: the film without words, playing silently, melting into the page */}
@@ -150,7 +150,7 @@ export function FilmStage({ page, cta, api, media, chapters }) {
                             className="absolute inset-0 size-full object-cover opacity-25 blur-[1.5px] dark:opacity-30"
                             style={{ WebkitMaskImage: 'radial-gradient(ellipse 75% 70% at 50% 50%, #000 35%, transparent 100%)', maskImage: 'radial-gradient(ellipse 75% 70% at 50% 50%, #000 35%, transparent 100%)' }}
                         />
-                        <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 55% at 50% 50%, color-mix(in oklab, var(--ground) 88%, transparent) 0%, color-mix(in oklab, var(--ground) 60%, transparent) 62%, var(--ground) 100%)' }} />
+                        <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 55% at 50% 50%, color-mix(in oklab, var(--ds-surface-0) 88%, transparent) 0%, color-mix(in oklab, var(--ds-surface-0) 60%, transparent) 62%, var(--ds-surface-0) 100%)' }} />
                     </div>
 
                     {/* the film */}
@@ -176,7 +176,7 @@ export function FilmStage({ page, cta, api, media, chapters }) {
                         <h1 className="max-w-4xl text-balance font-editorial text-[28px] font-normal leading-[1.08] tracking-[-0.02em] sm:text-5xl sm:leading-[1.04] lg:text-[64px]">
                             {page.title[0]}<br className="hidden sm:inline" />{' '}<span className="italic text-[var(--ds-brand)]">{page.title[1]}</span>
                         </h1>
-                        <p className="max-w-2xl text-sm leading-6 text-label-2 sm:text-base sm:leading-7">{page.sub}</p>
+                        <p className="max-w-2xl text-sm leading-6 text-[var(--ds-text-secondary)] sm:text-base sm:leading-7">{page.sub}</p>
                         <div className="mt-1 flex flex-wrap items-center justify-center gap-2.5 sm:mt-2 sm:gap-3">
                             <Button size="lg" onClick={() => play(0)}>
                                 <Play className="fill-current" aria-hidden />{__('Watch the film')}<span className="font-mono text-xs opacity-60">0:{Math.round(length)}</span>
@@ -201,14 +201,14 @@ export function FilmStage({ page, cta, api, media, chapters }) {
                                     {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
                                 </Button>
                             </div>
-                            <div className="absolute inset-x-0 bottom-0 h-1 bg-label-1/10">
+                            <div className="absolute inset-x-0 bottom-0 h-1 bg-[var(--ds-text-primary)]/10">
                                 <div className="h-full bg-[var(--ds-brand)]" style={{ width: `${(time / length) * 100}%` }} />
                             </div>
                         </>
                     )}
                     {/* the end: again, or the one call */}
                     {open && ended && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-end gap-4 bg-gradient-to-t from-ground via-ground/40 to-transparent pb-10">
+                        <div className="absolute inset-0 flex flex-col items-center justify-end gap-4 bg-gradient-to-t from-[var(--ds-surface-0)] via-[var(--ds-surface-0)]/40 to-transparent pb-10">
                             <div className="flex flex-wrap items-center justify-center gap-3">
                                 <Button variant="outline" size="lg" onClick={() => play(0)}>
                                     <RotateCcw aria-hidden />{__('Watch again')}
@@ -221,8 +221,8 @@ export function FilmStage({ page, cta, api, media, chapters }) {
 
                 {/* the chapters, on one line (scrolls sideways with soft edge fades on narrow screens) */}
                 <div className="relative w-full max-w-full" style={{ width: fit }}>
-                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-ground to-transparent sm:w-8 lg:hidden" />
-                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-ground to-transparent sm:w-10 lg:hidden" />
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-[var(--ds-surface-0)] to-transparent sm:w-8 lg:hidden" />
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[var(--ds-surface-0)] to-transparent sm:w-10 lg:hidden" />
                     <div className={scrollAreaClass({ axis: 'x', className: 'max-w-full snap-x snap-mandatory pb-1' })}>
                         <ol className="mx-auto flex w-max gap-1 px-4 lg:px-0">
                             {list.map((c, i) => (
@@ -263,21 +263,21 @@ export function ScrollStory({ badge, title, lead, steps, onSeek }) {
     }, []);
 
     return (
-        <section id="comment-ca-marche" className="scroll-mt-20 bg-surface text-label-1">
+        <section id="comment-ca-marche" className="scroll-mt-20 bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             <div className={cn(wrap, 'flex flex-col gap-6')}>
                 <Reveal className="flex max-w-2xl flex-col gap-4">
                     <BracketBadge>{badge}</BracketBadge>
                     <h2 className={h2}>{title}</h2>
-                    {lead && <p className="text-sm leading-7 text-label-2 sm:text-base">{lead}</p>}
+                    {lead && <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">{lead}</p>}
                 </Reveal>
                 <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
                     <ol className="flex flex-col">
                         {steps.map(({ at, title: name, text, Scene }, i) => (
                             <li key={name} ref={(el) => { refs.current[i] = el; }} data-step={i} className="flex flex-col gap-4 py-8 lg:min-h-[62vh] lg:justify-center lg:py-0">
-                                <div className={cn('flex flex-col gap-3 transition-opacity duration-500 lg:border-l-2 lg:pl-6', active === i ? 'lg:border-[var(--ds-brand)] lg:opacity-100' : 'lg:border-hairline lg:opacity-40')}>
+                                <div className={cn('flex flex-col gap-3 transition-opacity duration-500 lg:border-l-2 lg:pl-6', active === i ? 'lg:border-[var(--ds-brand)] lg:opacity-100' : 'lg:border-[var(--ds-border-divider)] lg:opacity-40')}>
                                     <span className="font-mono text-sm text-[var(--ds-brand)]">0{i + 1}</span>
                                     <h3 className="font-editorial text-2xl sm:text-3xl">{name}</h3>
-                                    <p className="max-w-md text-sm leading-7 text-label-2 sm:text-base">{text}</p>
+                                    <p className="max-w-md text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">{text}</p>
                                     {onSeek && <SeeInFilm at={at} onSeek={onSeek} />}
                                 </div>
                                 {!wide && <div className="min-h-[300px] lg:hidden"><Scene active={active === i} /></div>}

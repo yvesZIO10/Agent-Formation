@@ -8,7 +8,7 @@ import { announceCreditsUpdated, cn, dateOf, dateTimeOf, roleLabels, useResource
 import { ArtifactSubToolbar } from '../ui/artifact-card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { Badge, Card, Progress, Skeleton, badgeLink } from '../ui/misc';
+import { Badge, Card, Disclosure, Progress, Skeleton, badgeLink } from '../ui/misc';
 import { adminApi, billingCycleLabels, price, statusVariant, subscriptionStatusLabels } from './lib';
 
 const formatCredits = (value) => Number(value || 0).toLocaleString(document.documentElement.lang || 'fr-FR', {
@@ -61,8 +61,8 @@ const Panel = ({ title, description, action, children, className }) => (
         {(title || action) && (
             <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                    {title && <h2 className="text-sm font-semibold text-label-1">{title}</h2>}
-                    {description && <p className="mt-0.5 text-xs text-label-3">{description}</p>}
+                    {title && <h2 className="text-sm font-semibold text-[var(--ds-text-primary)]">{title}</h2>}
+                    {description && <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{description}</p>}
                 </div>
                 {action}
             </div>
@@ -74,7 +74,7 @@ const Panel = ({ title, description, action, children, className }) => (
 const KpiTile = ({ icon: Icon, label, value, sub, badge = null, tone = 'default' }) => (
     <Card className="grid content-between gap-2.5 p-4">
         <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-muted)]">
                 <Icon className="size-3.5 shrink-0" aria-hidden />
                 <span className="truncate">{label}</span>
             </span>
@@ -83,11 +83,11 @@ const KpiTile = ({ icon: Icon, label, value, sub, badge = null, tone = 'default'
         <div>
             <p className={cn(
                 'font-serif text-2xl font-semibold leading-tight tabular-nums',
-                tone === 'destructive' ? 'text-destructive' : tone === 'warning' ? 'text-warning' : 'text-label-1',
+                tone === 'destructive' ? 'text-[var(--ds-danger)]' : tone === 'warning' ? 'text-[var(--ds-yellow)]' : 'text-[var(--ds-text-primary)]',
             )}>
                 {value}
             </p>
-            {sub && <p className="mt-1 truncate text-xs text-label-3">{sub}</p>}
+            {sub && <p className="mt-1 truncate text-xs text-[var(--ds-text-muted)]">{sub}</p>}
         </div>
     </Card>
 );
@@ -105,10 +105,10 @@ function CopyableId({ id }) {
             type="button"
             onClick={copy}
             aria-label="Copier l’identifiant"
-            className="inline-flex items-center gap-1 rounded bg-fill-1 px-1.5 py-0.5 font-mono text-[11px] text-label-3 transition-colors hover:bg-fill-2 hover:text-label-1"
+            className="inline-flex items-center gap-1 rounded bg-[var(--ds-fill-ghost-hover)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-nav-active)] hover:text-[var(--ds-text-primary)]"
         >
             <span>{id}</span>
-            {copied ? <Check className="size-3 text-success" aria-hidden /> : <Copy className="size-3" aria-hidden />}
+            {copied ? <Check className="size-3 text-[var(--ds-green)]" aria-hidden /> : <Copy className="size-3" aria-hidden />}
         </button>
     );
 }
@@ -118,14 +118,14 @@ function CycleMeter({ balance, cycle }) {
     const pacePct = cycle?.pace_pct !== null && cycle?.pace_pct !== undefined
         ? Math.max(1, Math.min(99, Number(cycle.pace_pct)))
         : null;
-    const fillTone = pct >= 100 ? 'bg-destructive' : pct >= 80 ? 'bg-warning' : 'bg-primary';
+    const fillTone = pct >= 100 ? 'bg-[var(--ds-danger)]' : pct >= 80 ? 'bg-[var(--ds-yellow)]' : 'bg-[var(--ds-brand)]';
     const resetDate = shortDate(cycle?.renews_at);
 
     return (
         <div className="grid gap-2.5 sm:grid-cols-[minmax(175px,210px)_minmax(0,1fr)_minmax(96px,auto)] sm:items-center sm:gap-5">
             <div className="min-w-0">
-                <p className="text-sm font-medium text-label-1">Forfait mensuel (30 j)</p>
-                <p className="mt-0.5 text-xs text-label-3">
+                <p className="text-sm font-medium text-[var(--ds-text-primary)]">Forfait mensuel (30 j)</p>
+                <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">
                     {resetDate ? `Réinitialisation le ${resetDate}` : 'Aucun abonnement actif'}
                 </p>
             </div>
@@ -136,7 +136,7 @@ function CycleMeter({ balance, cycle }) {
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(pct)}
-                    className="relative h-2 w-full rounded-full bg-fill-2"
+                    className="relative h-2 w-full rounded-full bg-[var(--ds-fill-nav-active)]"
                 >
                     <div
                         className={cn('h-full rounded-full transition-all duration-300', fillTone)}
@@ -145,7 +145,7 @@ function CycleMeter({ balance, cycle }) {
                     {pacePct !== null && (
                         <span
                             aria-hidden
-                            className="pointer-events-none absolute top-1/2 h-3.5 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-label-1 ring-2 ring-surface"
+                            className="pointer-events-none absolute top-1/2 h-3.5 w-[2px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--ds-text-primary)] ring-2 ring-[var(--ds-surface-1)]"
                             style={{ left: `${pacePct}%` }}
                         />
                     )}
@@ -154,7 +154,7 @@ function CycleMeter({ balance, cycle }) {
                     <div className="relative mt-1.5 h-4">
                         <span
                             className={cn(
-                                'absolute top-0 text-[11px] leading-4 tabular-nums whitespace-nowrap text-label-3',
+                                'absolute top-0 text-[12px] leading-4 tabular-nums whitespace-nowrap text-[var(--ds-text-muted)]',
                                 pacePct >= 20 && pacePct <= 80 ? '-translate-x-1/2' : pacePct < 20 ? 'left-0' : 'right-0',
                             )}
                             style={pacePct >= 20 && pacePct <= 80 ? { left: `${pacePct}%` } : undefined}
@@ -165,8 +165,8 @@ function CycleMeter({ balance, cycle }) {
                 )}
             </div>
             <div className="flex items-baseline justify-between gap-2 sm:block sm:text-right">
-                <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-label-1">{formatPct(pct)} %</span>
-                <span className="block text-[11px] tabular-nums whitespace-nowrap text-label-3">
+                <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-[var(--ds-text-primary)]">{formatPct(pct)} %</span>
+                <span className="block text-[12px] tabular-nums whitespace-nowrap text-[var(--ds-text-muted)]">
                     {formatCredits(balance?.plan_used)} / {formatCredits(balance?.plan)}
                 </span>
             </div>
@@ -175,26 +175,39 @@ function CycleMeter({ balance, cycle }) {
 }
 
 function AdjustCreditsForm({ company, onDone, compact = false }) {
-    const [amount, setAmount] = useState('500');
-    const [reason, setReason] = useState('');
+    const key = `demobox:pending-credit:${company.id}`;
+    const [pending, setPending] = useState(() => {
+        try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
+    });
+    const [amount, setAmount] = useState(String(pending?.amount ?? 500));
+    const [operation, setOperation] = useState(() => pending?.operation_id ?? crypto.randomUUID());
+    const [reason, setReason] = useState(pending?.reason ?? '');
     const submission = useSubmit(async () => {
-        await adminApi('POST', `/workspaces/${company.id}/credits`, {
+        const payload = {
             amount: Number(amount),
             reason: reason.trim(),
-        });
+            operation_id: operation,
+        };
+        sessionStorage.setItem(key, JSON.stringify(payload));
+        setPending(payload);
+        await adminApi('POST', `/workspaces/${company.id}/credits`, payload);
+        sessionStorage.removeItem(key);
+        setPending(null);
         announceCreditsUpdated(company.id);
         toast.success('Crédits ajoutés au solde de l’entreprise.');
         setReason('');
+        setOperation(crypto.randomUUID());
         await onDone();
     });
 
     return (
         <div className="grid gap-3" data-testid="admin-adjust-credits">
+            {pending && !submission.busy && <p role="status">Vérifiez le journal avant de modifier la demande. Réessayez à l’identique pour éviter un double crédit. Référence {pending.operation_id}</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <p className="text-sm font-semibold text-label-1">Ajustement manuel de crédits</p>
+                    <p className="text-sm font-semibold text-[var(--ds-text-primary)]">Ajustement manuel de crédits</p>
                     {!compact && (
-                        <p className="text-xs text-label-3">
+                        <p className="text-xs text-[var(--ds-text-muted)]">
                             Accorder un geste commercial ou un avoir en crédits (ajouté aux recharges sans expiration, tracé dans le journal d’audit).
                         </p>
                     )}
@@ -206,10 +219,10 @@ function AdjustCreditsForm({ company, onDone, compact = false }) {
                             type="button"
                             onClick={() => setAmount(String(preset))}
                             className={cn(
-                                'inline-flex h-7 items-center gap-0.5 rounded-md border px-2 text-xs font-medium tabular-nums transition-colors',
+                                'inline-flex hit h-7 items-center gap-0.5 rounded-md border px-2 text-xs font-medium tabular-nums transition-colors',
                                 String(amount) === String(preset)
-                                    ? 'border-primary bg-primary/10 text-primary'
-                                    : 'border-hairline bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                    ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]'
+                                    : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             <Plus className="size-3" aria-hidden />
@@ -251,13 +264,13 @@ function AdjustCreditsForm({ company, onDone, compact = false }) {
 function CreditLedgerTable({ ledger }) {
     const labels = kindLabels();
     if (!ledger || ledger.length === 0) {
-        return <p className="text-sm text-label-3">Aucun mouvement de crédit enregistré pour cette entreprise.</p>;
+        return <p className="text-sm text-[var(--ds-text-muted)]">Aucun mouvement de crédit enregistré pour cette entreprise.</p>;
     }
     return (
         <div className="-mx-5 overflow-x-auto sm:-mx-6">
             <table className="w-full min-w-[600px] border-collapse text-left text-xs">
                 <thead>
-                    <tr className="border-b border-hairline text-label-3">
+                    <tr className="border-b border-[var(--ds-border-divider)] text-[var(--ds-text-muted)]">
                         <th className="px-5 py-2.5 font-medium sm:px-6">Date</th>
                         <th className="px-3 py-2.5 font-medium">Opération</th>
                         <th className="px-3 py-2.5 font-medium">Membre / Auteur</th>
@@ -265,12 +278,12 @@ function CreditLedgerTable({ ledger }) {
                         <th className="px-5 py-2.5 text-right font-medium sm:px-6">Crédits</th>
                     </tr>
                 </thead>
-                <tbody className="divide-y divide-hairline">
+                <tbody className="divide-y divide-[var(--ds-border-divider)]">
                     {ledger.map((entry) => {
                         const isCredit = entry.amount > 0;
                         return (
-                            <tr key={entry.id} className="hover:bg-fill-1/40">
-                                <td className="px-5 py-2.5 whitespace-nowrap tabular-nums text-label-3 sm:px-6">
+                            <tr key={entry.id} className="hover:bg-[var(--ds-fill-ghost-hover)]/40">
+                                <td className="px-5 py-2.5 whitespace-nowrap tabular-nums text-[var(--ds-text-muted)] sm:px-6">
                                     {dateTimeOf(entry.created_at)}
                                 </td>
                                 <td className="px-3 py-2.5 whitespace-nowrap">
@@ -278,15 +291,18 @@ function CreditLedgerTable({ ledger }) {
                                         {labels[entry.kind] || entry.kind}
                                     </Badge>
                                 </td>
-                                <td className="max-w-[180px] truncate px-3 py-2.5 text-label-2">
-                                    {entry.user_name || entry.user_email || <span className="text-label-3">Système / Visiteur</span>}
+                                <td className="max-w-[180px] truncate px-3 py-2.5 text-[var(--ds-text-secondary)]">
+                                    {entry.user_name || entry.user_email || <span className="text-[var(--ds-text-muted)]">Système / Visiteur</span>}
                                 </td>
-                                <td className="max-w-[260px] truncate px-3 py-2.5 text-label-3" title={entry.reference || ''}>
-                                    {entry.reference || '—'}
+                                <td className="max-w-[260px] break-words px-3 py-2.5 text-[var(--ds-text-muted)]">
+                                    {entry.receipt ? <Disclosure label={entry.receipt.reason}>
+                                        <p>Solde des recharges · {formatCredits(entry.receipt.before)} → {formatCredits(entry.receipt.after)}</p>
+                                        <p className="break-all">Référence {entry.receipt.operation}</p>
+                                    </Disclosure> : entry.reference || '—'}
                                 </td>
                                 <td className={cn(
                                     'px-5 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums sm:px-6',
-                                    isCredit ? 'text-success' : 'text-label-1',
+                                    isCredit ? 'text-[var(--ds-green)]' : 'text-[var(--ds-text-primary)]',
                                 )}>
                                     {Math.abs(entry.amount) > 0 && Math.abs(entry.amount) < 0.01
                                         ? '< 0,01'
@@ -364,7 +380,7 @@ function TeamDirectory({ company, me, credits }) {
         >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-label-3" aria-hidden />
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[var(--ds-text-muted)]" aria-hidden />
                     <Input
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
@@ -372,7 +388,7 @@ function TeamDirectory({ company, me, credits }) {
                         className="h-8 pl-8 text-xs"
                     />
                 </div>
-                <div className="flex items-center gap-1 rounded-lg bg-fill-1 p-0.5 text-xs">
+                <div className="flex items-center gap-1 rounded-lg bg-[var(--ds-fill-ghost-hover)] p-0.5 text-xs">
                     {[
                         ['all', `Tous (${activeMembers.length + invitedMembers.length})`],
                         ['active', `Actifs (${activeMembers.length})`],
@@ -384,7 +400,7 @@ function TeamDirectory({ company, me, credits }) {
                             onClick={() => setFilter(k)}
                             className={cn(
                                 'rounded-md px-2.5 py-1 font-medium whitespace-nowrap transition-colors',
-                                filter === k ? 'bg-surface text-label-1 shadow-xs' : 'text-label-3 hover:text-label-1',
+                                filter === k ? 'bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             {lbl}
@@ -394,12 +410,12 @@ function TeamDirectory({ company, me, credits }) {
             </div>
 
             {rows.length === 0 ? (
-                <p className="py-4 text-center text-sm text-label-3">Aucun membre ne correspond à ce filtre.</p>
+                <p className="py-4 text-center text-sm text-[var(--ds-text-muted)]">Aucun membre ne correspond à ce filtre.</p>
             ) : (
                 <div className="-mx-5 overflow-x-auto sm:-mx-6">
                     <table className="w-full min-w-[620px] border-collapse text-left text-sm">
                         <thead>
-                            <tr className="border-b border-hairline text-xs text-label-3">
+                            <tr className="border-b border-[var(--ds-border-divider)] text-xs text-[var(--ds-text-muted)]">
                                 <th className="px-5 py-2.5 font-medium sm:px-6">Personne</th>
                                 <th className="px-3 py-2.5 font-medium">Rôle</th>
                                 <th className="px-3 py-2.5 text-right font-medium">Conso (30 j)</th>
@@ -407,22 +423,22 @@ function TeamDirectory({ company, me, credits }) {
                                 <th className="px-5 py-2.5 text-right font-medium sm:px-6">Statut</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-hairline">
+                        <tbody className="divide-y divide-[var(--ds-border-divider)]">
                             {rows.map((row) => (
-                                <tr key={`${row.kind}:${row.id}`} className="hover:bg-fill-1/40">
+                                <tr key={`${row.kind}:${row.id}`} className="hover:bg-[var(--ds-fill-ghost-hover)]/40">
                                     <td className="px-5 py-2.5 sm:px-6">
                                         {row.kind === 'member' ? (
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-1.5">
-                                                    <Link to={`/admin/users/${row.id}`} className="truncate font-medium text-label-1 hover:underline">
+                                                    <Link to={`/admin/users/${row.id}`} className="truncate font-medium text-[var(--ds-text-primary)] hover:underline">
                                                         {row.name}
                                                     </Link>
                                                     {row.isMe && <Badge variant="outline">{__('You')}</Badge>}
                                                 </div>
-                                                <p className="truncate text-xs text-label-3">{row.email}</p>
+                                                <p className="truncate text-xs text-[var(--ds-text-muted)]">{row.email}</p>
                                             </div>
                                         ) : (
-                                            <span className="truncate text-label-2">{row.email}</span>
+                                            <span className="truncate text-[var(--ds-text-secondary)]">{row.email}</span>
                                         )}
                                     </td>
                                     <td className="px-3 py-2.5 whitespace-nowrap">
@@ -430,10 +446,10 @@ function TeamDirectory({ company, me, credits }) {
                                             {roleNames[row.role] || row.role}
                                         </Badge>
                                     </td>
-                                    <td className="px-3 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-label-1">
+                                    <td className="px-3 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-[var(--ds-text-primary)]">
                                         {row.kind === 'member' ? `${formatCredits(row.spent)} cr.` : '—'}
                                     </td>
-                                    <td className="px-3 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-label-3">
+                                    <td className="px-3 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-[var(--ds-text-muted)]">
                                         {row.cap !== null
                                             ? `${formatCredits(row.cap)} cr. / 30 j`
                                             : (row.kind === 'member' && row.role === 'learner' && defaultLearnerCap !== null
@@ -538,13 +554,13 @@ export function WorkspaceDetailView({
                     </span>
                 )}
                 description={(
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-label-3">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ds-text-muted)]">
                         <CopyableId id={company.id} />
                         <span>Créée le {dateOf(company.created_at)}</span>
                         {company.owner && (
                             <span>
                                 Propriétaire :{' '}
-                                <Link to={`/admin/users/${company.owner.id}`} className="font-medium text-label-2 underline-offset-4 hover:text-label-1 hover:underline">
+                                <Link to={`/admin/users/${company.owner.id}`} className="font-medium text-[var(--ds-text-secondary)] underline-offset-4 hover:text-[var(--ds-text-primary)] hover:underline">
                                     {company.owner.first_name} {company.owner.last_name}
                                 </Link>
                             </span>
@@ -604,12 +620,12 @@ export function WorkspaceDetailView({
             {tab === 'overview' && (
                 <div className="grid min-w-0 gap-5">
                     {/* Credits & Consumption Cockpit */}
-                    <Card className="min-w-0 divide-y divide-hairline" data-testid="admin-ws-credits-panel">
+                    <Card className="min-w-0 divide-y divide-[var(--ds-border-divider)]" data-testid="admin-ws-credits-panel">
                         <div className="grid gap-5 p-5 sm:p-6">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
-                                    <h2 className="text-sm font-semibold text-label-1">Crédits & consommation</h2>
-                                    <p className="text-xs text-label-3">
+                                    <h2 className="text-sm font-semibold text-[var(--ds-text-primary)]">Crédits & consommation</h2>
+                                    <p className="text-xs text-[var(--ds-text-muted)]">
                                         {sub?.plan?.title || 'Aucun forfait'} · Consommation du cycle en cours et solde disponible
                                     </p>
                                 </div>
@@ -621,49 +637,49 @@ export function WorkspaceDetailView({
                             <CycleMeter balance={bal} cycle={cycle} />
 
                             <div className="grid gap-3 sm:grid-cols-3">
-                                <div className="rounded-lg border border-hairline px-3.5 py-2.5">
-                                    <p className="text-[11px] text-label-3">Forfait restant (30 j)</p>
-                                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-label-1">
+                                <div className="rounded-lg border border-[var(--ds-border-divider)] px-3.5 py-2.5">
+                                    <p className="text-[12px] text-[var(--ds-text-muted)]">Forfait restant (30 j)</p>
+                                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--ds-text-primary)]">
                                         {formatCredits(bal.plan_left)} / {formatCredits(bal.plan)}
                                     </p>
                                 </div>
-                                <div className="rounded-lg border border-hairline px-3.5 py-2.5">
-                                    <p className="text-[11px] text-label-3">Crédits supplémentaires (recharges)</p>
-                                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-label-1">
+                                <div className="rounded-lg border border-[var(--ds-border-divider)] px-3.5 py-2.5">
+                                    <p className="text-[12px] text-[var(--ds-text-muted)]">Crédits supplémentaires (recharges)</p>
+                                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--ds-text-primary)]">
                                         {formatCredits(bal.added)} crédits
                                         {credits?.added_cycle > 0 && (
-                                            <span className="ml-1.5 text-xs font-normal text-success">
+                                            <span className="ml-1.5 text-xs font-normal text-[var(--ds-green)]">
                                                 (+{formatCredits(credits.added_cycle)} ajoutés sur 30 j)
                                             </span>
                                         )}
                                     </p>
                                 </div>
-                                <div className="rounded-lg border border-hairline px-3.5 py-2.5">
-                                    <p className="text-[11px] text-label-3">Réservés en cours</p>
-                                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-label-1">
+                                <div className="rounded-lg border border-[var(--ds-border-divider)] px-3.5 py-2.5">
+                                    <p className="text-[12px] text-[var(--ds-text-muted)]">Réservés en cours</p>
+                                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--ds-text-primary)]">
                                         {formatCredits(bal.allocated)} crédits
                                     </p>
                                 </div>
                             </div>
 
                             {/* Breakdown by usage & by member */}
-                            <div className="grid gap-6 border-t border-hairline pt-5 lg:grid-cols-2">
+                            <div className="grid gap-6 border-t border-[var(--ds-border-divider)] pt-5 lg:grid-cols-2">
                                 <div className="grid content-start gap-2.5">
-                                    <p className="text-xs font-semibold text-label-2">Par type d’usage (30 j)</p>
+                                    <p className="text-xs font-semibold text-[var(--ds-text-secondary)]">Par type d’usage (30 j)</p>
                                     {(credits?.kinds || []).length === 0 ? (
-                                        <p className="text-xs text-label-3">Aucune consommation sur ce cycle.</p>
+                                        <p className="text-xs text-[var(--ds-text-muted)]">Aucune consommation sur ce cycle.</p>
                                     ) : (
                                         <ul className="grid gap-2">
                                             {credits.kinds.map((item) => (
                                                 <li key={item.kind} className="grid grid-cols-[minmax(115px,160px)_1fr_auto] items-center gap-3 text-xs">
-                                                    <span className="truncate text-label-2">{labels[item.kind] || item.kind}</span>
-                                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill-2">
+                                                    <span className="truncate text-[var(--ds-text-secondary)]">{labels[item.kind] || item.kind}</span>
+                                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]">
                                                         <div
-                                                            className="h-full rounded-full bg-primary/80"
+                                                            className="h-full rounded-full bg-[var(--ds-brand)]/80"
                                                             style={{ width: `${Math.max(4, (item.amount / maxKind) * 100)}%` }}
                                                         />
                                                     </div>
-                                                    <span className="font-medium tabular-nums text-label-1">{formatCredits(item.amount)}</span>
+                                                    <span className="font-medium tabular-nums text-[var(--ds-text-primary)]">{formatCredits(item.amount)}</span>
                                                 </li>
                                             ))}
                                         </ul>
@@ -672,13 +688,13 @@ export function WorkspaceDetailView({
 
                                 <div className="grid content-start gap-2.5">
                                     <div className="flex items-center justify-between gap-2">
-                                        <p className="text-xs font-semibold text-label-2">Par membre (30 j)</p>
-                                        <button type="button" onClick={() => setTab('team')} className="text-xs text-label-3 hover:text-label-1 hover:underline">
+                                        <p className="text-xs font-semibold text-[var(--ds-text-secondary)]">Par membre (30 j)</p>
+                                        <button type="button" onClick={() => setTab('team')} className="hit text-xs text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)] hover:underline">
                                             Toute l’équipe
                                         </button>
                                     </div>
                                     {(credits?.by_member || []).length === 0 ? (
-                                        <p className="text-xs text-label-3">Aucune dépense membre sur ce cycle.</p>
+                                        <p className="text-xs text-[var(--ds-text-muted)]">Aucune dépense membre sur ce cycle.</p>
                                     ) : (
                                         <ul className="grid gap-2.5">
                                             {credits.by_member.slice(0, 6).map((person) => {
@@ -688,19 +704,19 @@ export function WorkspaceDetailView({
                                                 return (
                                                     <li key={person.id ?? 'platform'} className="grid gap-1 text-xs">
                                                         <div className="flex items-center justify-between gap-2">
-                                                            <span className="truncate font-medium text-label-1">
+                                                            <span className="truncate font-medium text-[var(--ds-text-primary)]">
                                                                 {person.id === null
                                                                     ? 'Agents Live, stockage et plateforme'
                                                                     : (person.name || person.email)}
                                                             </span>
-                                                            <span className="shrink-0 tabular-nums text-label-2">
+                                                            <span className="shrink-0 tabular-nums text-[var(--ds-text-secondary)]">
                                                                 {formatCredits(person.total)} cr.
-                                                                {pCap !== null && <span className="text-label-3"> / {formatCredits(pCap)}</span>}
+                                                                {pCap !== null && <span className="text-[var(--ds-text-muted)]"> / {formatCredits(pCap)}</span>}
                                                             </span>
                                                         </div>
-                                                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill-2">
+                                                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]">
                                                             <div
-                                                                className="h-full rounded-full bg-primary/75"
+                                                                className="h-full rounded-full bg-[var(--ds-brand)]/75"
                                                                 style={{ width: `${Math.max(4, (person.total / maxMember) * 100)}%` }}
                                                             />
                                                         </div>
@@ -721,30 +737,30 @@ export function WorkspaceDetailView({
                                     .sort((a, b) => b.created_at - a.created_at)
                                     .slice(0, 6);
                                 return (
-                                    <div className="grid gap-2.5 border-t border-hairline pt-5" data-testid="admin-ws-recent-movements">
+                                    <div className="grid gap-2.5 border-t border-[var(--ds-border-divider)] pt-5" data-testid="admin-ws-recent-movements">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <p className="text-xs font-semibold text-label-2">Derniers mouvements (ajouts & consommations)</p>
-                                            <button type="button" onClick={() => setTab('credits')} className="text-xs font-medium text-label-2 hover:text-label-1 hover:underline">
+                                            <p className="text-xs font-semibold text-[var(--ds-text-secondary)]">Derniers mouvements (ajouts & consommations)</p>
+                                            <button type="button" onClick={() => setTab('credits')} className="text-xs font-medium text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)] hover:underline">
                                                 Tout le journal ({allEntries.length})
                                             </button>
                                         </div>
-                                        <ul className="divide-y divide-hairline rounded-lg border border-hairline text-xs">
+                                        <ul className="divide-y divide-[var(--ds-border-divider)] rounded-lg border border-[var(--ds-border-divider)] text-xs">
                                             {highlighted.map((entry) => {
                                                 const isCredit = entry.amount > 0;
                                                 return (
                                                     <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2">
-                                                        <span className="shrink-0 tabular-nums text-label-3">{dateTimeOf(entry.created_at)}</span>
+                                                        <span className="shrink-0 tabular-nums text-[var(--ds-text-muted)]">{dateTimeOf(entry.created_at)}</span>
                                                         <Badge variant={isCredit ? 'success' : 'outline'}>
                                                             {labels[entry.kind] || entry.kind}
                                                         </Badge>
-                                                        <span className="min-w-0 flex-1 truncate text-label-2">
+                                                        <span className="min-w-0 flex-1 truncate text-[var(--ds-text-secondary)]">
                                                             {isCredit
                                                                 ? (entry.reference || entry.user_name || 'Crédit ajouté')
                                                                 : (entry.user_name || entry.user_email || 'Agent Live / système')}
                                                         </span>
                                                         <span className={cn(
                                                             'shrink-0 font-semibold tabular-nums whitespace-nowrap',
-                                                            isCredit ? 'text-success' : 'text-label-1',
+                                                            isCredit ? 'text-[var(--ds-green)]' : 'text-[var(--ds-text-primary)]',
                                                         )}>
                                                             {Math.abs(entry.amount) > 0 && Math.abs(entry.amount) < 0.01
                                                                 ? '< 0,01 cr.'
@@ -760,7 +776,7 @@ export function WorkspaceDetailView({
                         </div>
 
                         {/* Quick manual credit adjustment right inside the Credits card */}
-                        <div className="bg-fill-1/35 p-5 sm:p-6">
+                        <div className="bg-[var(--ds-fill-ghost-hover)]/35 p-5 sm:p-6">
                             <AdjustCreditsForm company={company} onDone={reload} compact />
                         </div>
                     </Card>
@@ -776,11 +792,11 @@ export function WorkspaceDetailView({
                             )}
                         >
                             {!sub ? (
-                                <p className="text-sm text-label-3">{__('This company has no subscription.')}</p>
+                                <p className="text-sm text-[var(--ds-text-muted)]">{__('This company has no subscription.')}</p>
                             ) : (
                                 <dl className="grid gap-3 text-sm sm:grid-cols-2">
                                     <div>
-                                        <dt className="text-xs text-label-3">Forfait</dt>
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">Forfait</dt>
                                         <dd className="mt-1">
                                             <Link to={`/admin/plan-snapshots/${sub.plan.id}`} className={badgeLink}>
                                                 {sub.plan.title}
@@ -788,32 +804,32 @@ export function WorkspaceDetailView({
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs text-label-3">Cycle & facturation</dt>
-                                        <dd className="mt-1 font-medium text-label-1">
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">Cycle & facturation</dt>
+                                        <dd className="mt-1 font-medium text-[var(--ds-text-primary)]">
                                             {billingCycleLabels()[sub.plan.billing_cycle] || sub.plan.billing_cycle}
                                             {' · '}
                                             {quotas?.seats?.by_seat ? 'Par siège' : 'Forfait fixe'}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs text-label-3">Prix facturé</dt>
-                                        <dd className="mt-1 font-medium tabular-nums text-label-1">
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">Prix facturé</dt>
+                                        <dd className="mt-1 font-medium tabular-nums text-[var(--ds-text-primary)]">
                                             {sub.order ? price(sub.order.total, sub.order.currency.code) : __('Given without any charge')}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs text-label-3">{sub.cancel_at ? __('Ends on') : __('Renews on')}</dt>
-                                        <dd className="mt-1 font-medium text-label-1">
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">{sub.cancel_at ? __('Ends on') : __('Renews on')}</dt>
+                                        <dd className="mt-1 font-medium text-[var(--ds-text-primary)]">
                                             {dateOf(sub.cancel_at || sub.renew_at || sub.paid_until)}
                                         </dd>
                                     </div>
                                 </dl>
                             )}
 
-                            <div className="mt-5 grid gap-1.5 border-t border-hairline pt-4">
+                            <div className="mt-5 grid gap-1.5 border-t border-[var(--ds-border-divider)] pt-4">
                                 <div className="flex items-baseline justify-between text-xs">
-                                    <span className="text-label-2">Stockage utilisé</span>
-                                    <span className="tabular-nums text-label-3">
+                                    <span className="text-[var(--ds-text-secondary)]">Stockage utilisé</span>
+                                    <span className="tabular-nums text-[var(--ds-text-muted)]">
                                         {formatBytes(storageUsed)} / {storageCap ? formatBytes(storageCap) : 'Illimité'}
                                     </span>
                                 </div>
@@ -832,35 +848,35 @@ export function WorkspaceDetailView({
                             {figures ? (
                                 <dl className="grid gap-3.5 text-sm sm:grid-cols-2">
                                     <div>
-                                        <dt className="text-xs text-label-3">Formations publiées</dt>
-                                        <dd className="mt-0.5 font-medium tabular-nums text-label-1">
-                                            {figures.courses} <span className="text-xs font-normal text-label-3">/ {counts.courses_total ?? figures.courses} total</span>
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">Formations publiées</dt>
+                                        <dd className="mt-0.5 font-medium tabular-nums text-[var(--ds-text-primary)]">
+                                            {figures.courses} <span className="text-xs font-normal text-[var(--ds-text-muted)]">/ {counts.courses_total ?? figures.courses} total</span>
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs text-label-3">Apprenants actifs (30 j)</dt>
-                                        <dd className="mt-0.5 font-medium tabular-nums text-label-1">{figures.active}</dd>
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">Apprenants actifs (30 j)</dt>
+                                        <dd className="mt-0.5 font-medium tabular-nums text-[var(--ds-text-primary)]">{figures.active}</dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs text-label-3">Agents Live</dt>
-                                        <dd className="mt-0.5 font-medium tabular-nums text-label-1">
-                                            {counts.webinars_live ?? 0} actifs <span className="text-xs font-normal text-label-3">/ {counts.webinars_total ?? 0} total</span>
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">Agents Live</dt>
+                                        <dd className="mt-0.5 font-medium tabular-nums text-[var(--ds-text-primary)]">
+                                            {counts.webinars_live ?? 0} actifs <span className="text-xs font-normal text-[var(--ds-text-muted)]">/ {counts.webinars_total ?? 0} total</span>
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs text-label-3">Base de connaissances</dt>
-                                        <dd className="mt-0.5 font-medium tabular-nums text-label-1">
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">Base de connaissances</dt>
+                                        <dd className="mt-0.5 font-medium tabular-nums text-[var(--ds-text-primary)]">
                                             {counts.knowledge_files ?? 0} élément{(counts.knowledge_files ?? 0) > 1 ? 's' : ''}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs text-label-3">Formations terminées</dt>
-                                        <dd className="mt-0.5 font-medium tabular-nums text-label-1">{figures.completed}</dd>
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">Formations terminées</dt>
+                                        <dd className="mt-0.5 font-medium tabular-nums text-[var(--ds-text-primary)]">{figures.completed}</dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs text-label-3">Ventes & commission</dt>
-                                        <dd className="mt-0.5 font-medium tabular-nums text-label-1">
-                                            {price(figures.sold, 'XOF')} <span className="text-xs font-normal text-label-3">(comm. {price(figures.commission, 'XOF')})</span>
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">Ventes & commission</dt>
+                                        <dd className="mt-0.5 font-medium tabular-nums text-[var(--ds-text-primary)]">
+                                            {price(figures.sold, 'XOF')} <span className="text-xs font-normal text-[var(--ds-text-muted)]">(comm. {price(figures.commission, 'XOF')})</span>
                                         </dd>
                                     </div>
                                 </dl>
@@ -900,12 +916,12 @@ export function WorkspaceDetailView({
                         <div className="grid gap-6">
                             <dl className="grid gap-4 text-sm sm:grid-cols-3">
                                 <div>
-                                    <dt className="text-xs text-label-3">{__('Created on')}</dt>
-                                    <dd className="mt-0.5 font-medium text-label-1">{dateOf(company.created_at)}</dd>
+                                    <dt className="text-xs text-[var(--ds-text-muted)]">{__('Created on')}</dt>
+                                    <dd className="mt-0.5 font-medium text-[var(--ds-text-primary)]">{dateOf(company.created_at)}</dd>
                                 </div>
                                 {company.owner && (
                                     <div>
-                                        <dt className="text-xs text-label-3">{__('Owner')}</dt>
+                                        <dt className="text-xs text-[var(--ds-text-muted)]">{__('Owner')}</dt>
                                         <dd className="mt-0.5">
                                             <Link to={`/admin/users/${company.owner.id}`} className={badgeLink}>
                                                 {company.owner.first_name} {company.owner.last_name}
@@ -914,15 +930,15 @@ export function WorkspaceDetailView({
                                     </div>
                                 )}
                                 <div>
-                                    <dt className="text-xs text-label-3">{__('Billing address')}</dt>
-                                    <dd className="mt-0.5 font-medium text-label-1">
+                                    <dt className="text-xs text-[var(--ds-text-muted)]">{__('Billing address')}</dt>
+                                    <dd className="mt-0.5 font-medium text-[var(--ds-text-primary)]">
                                         {address
                                             ? ([address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ') || '—')
                                             : '—'}
                                     </dd>
                                 </div>
                             </dl>
-                            <div className="border-t border-hairline pt-5">
+                            <div className="border-t border-[var(--ds-border-divider)] pt-5">
                                 {kindSlot}
                             </div>
                         </div>

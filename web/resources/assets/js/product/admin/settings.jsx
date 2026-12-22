@@ -56,7 +56,7 @@ function Hints({ hint }) {
         return null;
     }
     return (
-        <ul className="grid gap-0.5 text-xs text-muted-foreground">
+        <ul className="grid gap-0.5 text-xs text-[var(--ds-text-secondary)]">
             {lines.map((line) => <li key={line}>{line}</li>)}
         </ul>
     );
@@ -83,7 +83,7 @@ function SecretInput({ id, value, onChange, placeholder }) {
                     type="button"
                     onClick={() => setShown(!shown)}
                     aria-label={shown ? __('Hide') : __('Show')}
-                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-label-3 hover:text-label-1"
+                    className="hit absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]"
                 >
                     {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
@@ -101,7 +101,7 @@ function SecretInput({ id, value, onChange, placeholder }) {
 function CopyBox({ value }) {
     return (
         <div className="flex gap-2">
-            <input readOnly value={value} className="h-9 min-w-0 flex-1 rounded-md border border-separator bg-fill-1 px-3 font-mono text-xs" />
+            <input readOnly value={value} className="h-9 min-w-0 flex-1 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-fill-ghost-hover)] px-3 font-mono text-xs" />
             <Button type="button" variant="outline" size="icon" aria-label={__('Copy')} onClick={() => navigator.clipboard.writeText(value).then(() => toast.success(__('Copied.')))}><Copy /></Button>
         </div>
     );
@@ -114,7 +114,7 @@ function ImagePicker({ id, value, onChange }) {
         <span className="flex min-w-0 items-center gap-3">
             <input ref={input} id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon" className="sr-only" tabIndex={-1} onChange={(e) => onChange(e.target.files[0] || null)} />
             <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>{__('Choose an image')}</Button>
-            <span className="min-w-0 truncate text-sm text-label-2">{value?.name ?? __('No image chosen')}</span>
+            <span className="min-w-0 truncate text-sm text-[var(--ds-text-secondary)]">{value?.name ?? __('No image chosen')}</span>
         </span>
     );
 }
@@ -127,7 +127,7 @@ function FieldInput({ field, value, onChange, ctx }) {
 
     if (field.type === 'switch') {
         return (
-            <div className="flex items-center justify-between gap-4 rounded-lg bg-fill-1 p-3">
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-[var(--ds-fill-ghost-hover)] p-3">
                 <div className="grid gap-1">
                     <p className="text-sm font-medium">{field.label}</p>
                     <Hints hint={typeof field.hint === 'function' ? field.hint(ctx.values) : field.hint} />
@@ -163,7 +163,7 @@ function FieldInput({ field, value, onChange, ctx }) {
             const current = read(ctx.options, field.key);
             input = (
                 <div className="flex flex-wrap items-center gap-3">
-                    {current && <img src={current} alt="" className="h-10 max-w-32 rounded border border-stroke bg-fill-1 object-contain p-1" />}
+                    {current && <img src={current} alt="" className="h-10 max-w-32 rounded border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)] object-contain p-1" />}
                     <ImagePicker id={id} value={value} onChange={onChange} />
                 </div>
             );
@@ -173,7 +173,7 @@ function FieldInput({ field, value, onChange, ctx }) {
             return (
                 <div className="grid gap-2">
                     {[['light', __('Light mode')], ['dark', __('Dark mode')]].map(([mode, label]) => (
-                        <div key={mode} className="flex items-center justify-between rounded-lg bg-fill-1 p-3">
+                        <div key={mode} className="flex items-center justify-between rounded-lg bg-[var(--ds-fill-ghost-hover)] p-3">
                             <p className="text-sm font-medium">{label}</p>
                             <Switch
                                 checked={value.includes(mode)}
@@ -343,23 +343,23 @@ function VoiceListen({ values, set }) {
     }
     const ready = data.data.filter((p) => p.configured);
     if (!ready.length) {
-        return <p className="text-sm text-muted-foreground">{__('Save a key (or the address of Piper) to listen to the voices.')}</p>;
+        return <p className="text-sm text-[var(--ds-text-secondary)]">{__('Save a key (or the address of Piper) to listen to the voices.')}</p>;
     }
     return (
         <div className="grid gap-4">
-            <p className="text-sm text-muted-foreground">« {data.sample} »</p>
+            <p className="text-sm text-[var(--ds-text-secondary)]">« {data.sample} »</p>
             {ready.map((p) => {
                 const field = VOICE_FIELD[p.key];
                 const chosen = field ? values[field] || p.default_voice : p.default_voice;
                 return (
                     <div key={p.key} className="grid gap-2">
-                        <p className="text-sm font-medium">{p.name}{values['voice.provider'] === p.key && <span className="ml-2 text-xs text-muted-foreground">{__('in use')}</span>}</p>
+                        <p className="text-sm font-medium">{p.name}{values['voice.provider'] === p.key && <span className="ml-2 text-xs text-[var(--ds-text-secondary)]">{__('in use')}</span>}</p>
                         <div className="flex flex-wrap gap-2">
                             {p.voices.map((v) => {
                                 const id = `${p.key}:${v.id}`;
                                 const kept = chosen === v.id;
                                 return (
-                                    <div key={v.id} className={cn('inline-flex h-9 items-center gap-1 rounded-full border pr-1 pl-3 text-sm', kept ? 'border-primary bg-primary/10' : 'border-stroke')}>
+                                    <div key={v.id} className={cn('inline-flex h-9 items-center gap-1 rounded-full border pr-1 pl-3 text-sm', kept ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10' : 'border-[var(--ds-border)]')}>
                                         <span>{v.label}</span>
                                         <IconButton size="sm" label={__('Listen')} onClick={() => listen(p.key, v.id)}>
                                             {playing === id ? <Loader2 className="animate-spin" /> : <Play />}
@@ -376,7 +376,7 @@ function VoiceListen({ values, set }) {
                     </div>
                 );
             })}
-            <p className="text-xs text-muted-foreground">{__('Your choice is kept when you save the page.')}</p>
+            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Your choice is kept when you save the page.')}</p>
         </div>
     );
 }
@@ -389,28 +389,28 @@ function ComposioUsage() {
     if (error) return <LoadError error={error} retry={reload} />;
     const usage = data?.data ?? data;
     const rows = usage?.companies ?? [];
-    if (rows.length === 0) return <p className="text-sm text-label-3">Aucun appel ce mois-ci.</p>;
+    if (rows.length === 0) return <p className="text-sm text-[var(--ds-text-muted)]">Aucun appel ce mois-ci.</p>;
     const money = (n) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} $`;
     return (
         <div className="grid gap-2" data-testid="composio-usage">
-            {!usage.composio_available && <p className="text-xs text-label-3">Le décompte de Composio est indisponible : seuls nos chiffres sont montrés.</p>}
-            <div className="overflow-x-auto rounded-lg border border-hairline">
+            {!usage.composio_available && <p className="text-xs text-[var(--ds-text-muted)]">Le décompte de Composio est indisponible : seuls nos chiffres sont montrés.</p>}
+            <div className="overflow-x-auto rounded-lg border border-[var(--ds-border-divider)]">
                 <table className="w-full text-sm">
-                    <thead className="text-left text-xs text-label-3">
-                        <tr className="border-b border-hairline">
+                    <thead className="text-left text-xs text-[var(--ds-text-muted)]">
+                        <tr className="border-b border-[var(--ds-border-divider)]">
                             <th className="px-3 py-2 font-medium">Entreprise</th>
                             <th className="px-3 py-2 text-right font-medium">Appels</th>
                             <th className="px-3 py-2 text-right font-medium">Coût</th>
                             <th className="px-3 py-2 text-right font-medium">Selon Composio</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-hairline">
+                    <tbody className="divide-y divide-[var(--ds-border-divider)]">
                         {rows.map((r) => (
                             <tr key={r.workspace_id}>
                                 <td className="px-3 py-2">{r.name}</td>
                                 <td className="px-3 py-2 text-right tabular-nums">{r.calls}</td>
                                 <td className="px-3 py-2 text-right tabular-nums">{money(r.cost_usd)}</td>
-                                <td className={cn('px-3 py-2 text-right tabular-nums', r.composio_calls !== null && r.composio_calls !== r.calls && 'text-warning')}>
+                                <td className={cn('px-3 py-2 text-right tabular-nums', r.composio_calls !== null && r.composio_calls !== r.calls && 'text-[var(--ds-yellow)]')}>
                                     {r.composio_calls === null ? '—' : r.composio_calls}
                                 </td>
                             </tr>
@@ -458,14 +458,14 @@ function ComposioTest({ catalog }) {
                     {__('Test Composio connection')}
                 </Button>
                 {result && (
-                    <span className={cn('text-xs font-medium', result.ok ? 'text-success' : 'text-destructive')}>
+                    <span className={cn('text-xs font-medium', result.ok ? 'text-[var(--ds-green)]' : 'text-[var(--ds-danger)]')}>
                         {result.ok
                             ? __('Connected to Composio API v3.1 (HTTP :code).', { code: result.http_status || 200 })
                             : (result.error || __('Connection failed.'))}
                     </span>
                 )}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-[var(--ds-text-secondary)]">
                 {__('Each company connects its own CRM, calendar or messaging accounts from Company → Settings → Integrations, strictly isolated under ws_{company_id}.')}
             </p>
         </div>
@@ -1162,7 +1162,7 @@ const GROUPS = () => [
             ['storage', Database, __('Storage'), __('Where the files are stored')],
             ['claude', Sparkles, 'Claude', __('Key used by the desktop agents & assistant')],
             ['openrouter', Route, 'OpenRouter', __('Models catalog, images, videos & Lyria 3 music')],
-            ['video-vision', Film, 'Visionnage vidéo IA', 'GPT-6.3 Astra (OpenAI), OpenRouter ou Claude — audio natif, zoom temporel et mode persistant'],
+            ['video-vision', Film, 'Analyse des vidéos', 'GPT-6.3 Astra (OpenAI), OpenRouter ou Claude — audio natif, zoom temporel et mode persistant'],
             ['voice', AudioLines, __('Voice, GPT-Live & AI Webinars'), __('OpenAI, GPT-Live, ElevenLabs or Piper')],
             ['composio', Plug, 'Composio (MCP)', __('External tools (CRM, calendar, Slack) for webinars & funnels')],
         ],
@@ -1212,21 +1212,21 @@ export function SettingsIndex() {
             <div className="grid min-w-0 gap-6">
                 {GROUPS().map((group) => (
                     <section key={group.title} className="min-w-0">
-                        <h2 className="mb-2 text-sm font-medium text-muted-foreground">{group.title}</h2>
+                        <h2 className="mb-2 text-sm font-medium text-[var(--ds-text-secondary)]">{group.title}</h2>
                         <Card className="min-w-0 overflow-hidden">
-                            <ul className="divide-y divide-border">
+                            <ul className="divide-y divide-[var(--ds-border)]">
                                 {group.items.map(([slug, Icon, title, text]) => {
                                     const on = data ? enabled(slug, data.options, data) : null;
                                     return (
                                         <li key={slug} className="min-w-0">
-                                            <Link to={`/admin/settings/${slug}`} className="flex min-w-0 items-center gap-3 px-4 py-3 hover:bg-fill-1">
-                                                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-fill-2 [&_svg]:size-4"><Icon aria-hidden /></span>
+                                            <Link to={`/admin/settings/${slug}`} className="flex min-w-0 items-center gap-3 px-4 py-3 hover:bg-[var(--ds-fill-ghost-hover)]">
+                                                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--ds-fill-nav-active)] [&_svg]:size-4"><Icon aria-hidden /></span>
                                                 <span className="min-w-0 flex-1">
                                                     <span className="block truncate text-sm font-medium">{title}</span>
-                                                    <span className="block truncate text-sm text-muted-foreground">{text}</span>
+                                                    <span className="block truncate text-sm text-[var(--ds-text-secondary)]">{text}</span>
                                                 </span>
                                                 {on !== null && <Badge variant={on ? 'success' : 'outline'} className="shrink-0">{on ? __('On') : __('Off')}</Badge>}
-                                                <ChevronRight className="size-4 shrink-0 text-label-3" aria-hidden />
+                                                <ChevronRight className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                             </Link>
                                         </li>
                                     );
@@ -1256,13 +1256,13 @@ function LanguagesForm({ data, reload }) {
         <form className="grid gap-4" onSubmit={submission.submit}>
             <Card className="p-5 sm:p-6">
                 <h2 className="mb-1 font-semibold">{__('Available languages')}</h2>
-                <p className="mb-4 text-sm text-muted-foreground">{__('Enabled languages appear in the language switcher and can be chosen by your users.')}</p>
+                <p className="mb-4 text-sm text-[var(--ds-text-secondary)]">{__('Enabled languages appear in the language switcher and can be chosen by your users.')}</p>
                 <ul className="grid gap-2">
                     {data.languages.map((l) => (
-                        <li key={l.code} className="flex items-center gap-3 rounded-lg bg-fill-1 p-3">
+                        <li key={l.code} className="flex items-center gap-3 rounded-lg bg-[var(--ds-fill-ghost-hover)] p-3">
                             <div className="min-w-0 flex-1">
-                                <p className="flex items-center gap-2 text-sm font-medium">{l.label} <span className="font-mono text-xs text-label-3">{l.code}</span>{l.code === fallback && <Badge variant="outline">{__('Default')}</Badge>}</p>
-                                <p className="text-xs text-muted-foreground">{summary(l)}</p>
+                                <p className="flex items-center gap-2 text-sm font-medium">{l.label} <span className="font-mono text-xs text-[var(--ds-text-muted)]">{l.code}</span>{l.code === fallback && <Badge variant="outline">{__('Default')}</Badge>}</p>
+                                <p className="text-xs text-[var(--ds-text-secondary)]">{summary(l)}</p>
                             </div>
                             <Switch
                                 checked={enabledCodes.includes(l.code)}
@@ -1273,11 +1273,11 @@ function LanguagesForm({ data, reload }) {
                         </li>
                     ))}
                 </ul>
-                <p className="mt-3 text-xs text-muted-foreground">{__('Percentages cover the app and admin interface. To fill in what is missing, run the locale translator from the command line.')}</p>
+                <p className="mt-3 text-xs text-[var(--ds-text-secondary)]">{__('Percentages cover the app and admin interface. To fill in what is missing, run the locale translator from the command line.')}</p>
             </Card>
             <Card className="p-5 sm:p-6">
                 <h2 className="mb-1 font-semibold">{__('Default language')}</h2>
-                <p className="mb-4 text-sm text-muted-foreground">{__('What a visitor sees before they pick one themselves. Only enabled languages can be the default.')}</p>
+                <p className="mb-4 text-sm text-[var(--ds-text-secondary)]">{__('What a visitor sees before they pick one themselves. Only enabled languages can be the default.')}</p>
                 <Select
                     aria-label={__('Default language')}
                     value={fallback}
@@ -1304,20 +1304,20 @@ function Pwa({ data, reload }) {
     return (
         <form className="grid gap-4" onSubmit={submission.submit}>
             <Card className="grid gap-4 p-5 sm:p-6">
-                <div className="flex items-center justify-between gap-4 rounded-lg bg-fill-1 p-3">
+                <div className="flex items-center justify-between gap-4 rounded-lg bg-[var(--ds-fill-ghost-hover)] p-3">
                     <div>
                         <p className="text-sm font-medium">{__('Installable application')}</p>
-                        <p className="text-xs text-muted-foreground">{__('People can add the application to their home screen.')}</p>
+                        <p className="text-xs text-[var(--ds-text-secondary)]">{__('People can add the application to their home screen.')}</p>
                     </div>
                     <Switch checked={on} onCheckedChange={setOn} aria-label={__('Installable application')} />
                 </div>
-                <p className="text-sm text-muted-foreground">{__('DemoBox identity, manifest fields and PWA icons are managed by the release process.')}</p>
+                <p className="text-sm text-[var(--ds-text-secondary)]">{__('DemoBox identity, manifest fields and PWA icons are managed by the release process.')}</p>
                 <dl className="grid gap-4 sm:grid-cols-2">
                     {[[__('Name'), m.name], [__('Short name'), m.short_name], [__('Display'), m.display], [__('Theme colour'), m.theme_color], [__('Background colour'), m.background_color], [__('Description'), m.description]].map(([label, value]) => (
-                        <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="text-sm font-medium">{value || '—'}</dd></div>
+                        <div key={label}><dt className="text-sm text-[var(--ds-text-secondary)]">{label}</dt><dd className="text-sm font-medium">{value || '—'}</dd></div>
                     ))}
                 </dl>
-                {m.icons?.[0]?.src && <img src={m.icons[0].src} alt="" className="size-16 rounded-lg border border-stroke" />}
+                {m.icons?.[0]?.src && <img src={m.icons[0].src} alt="" className="size-16 rounded-lg border border-[var(--ds-border)]" />}
             </Card>
             <FormError submission={submission} />
             <div className="flex justify-end"><Button type="submit" busy={submission.busy}>{__('Save changes')}</Button></div>
@@ -1343,7 +1343,7 @@ function VoiceSettingsForm({ data, reload }) {
         { key: 'live.chat', type: 'select', label: 'Chat créateur', default: 'openai', options: liveProviderOpts, hint: 'Appel vocal depuis le studio créateur.' },
         { key: 'live.assistant', type: 'select', label: 'Assistant des apprenants', default: 'openai', options: liveProviderOpts, hint: 'Questions orales sur les formations.' },
         { key: 'live.webinar', type: 'select', label: 'Agents Live & Webinaires', default: 'openai', options: liveProviderOpts, hint: 'Participants et répétition. La salle partagée reste sur OpenAI.' },
-        { key: 'live.sop', type: 'select', label: 'Entretien SOP', default: 'openai', options: liveProviderOpts, hint: 'Collecte orale de procédures métier.' },
+        { key: 'live.sop', type: 'select', label: 'Entretien de procédure', default: 'openai', options: liveProviderOpts, hint: 'Collecte orale de procédures métier.' },
         { key: 'live.roleplay', type: 'select', label: 'Mises en situation orales', default: 'openai', options: liveProviderOpts, hint: 'Jeux de rôle et entraînements commerciaux.' },
     ];
 
@@ -1478,15 +1478,15 @@ function VoiceSettingsForm({ data, reload }) {
             <Card className="grid gap-5 p-5 sm:p-6">
                 <div>
                     <h2 className="font-semibold">Routage par usage</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">Choisissez quel fournisseur alimente chaque surface. Les clés et modèles détaillés se règlent par fournisseur juste en dessous.</p>
+                    <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Choisissez quel fournisseur alimente chaque surface. Les clés et modèles détaillés se règlent par fournisseur juste en dessous.</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                         <FieldInput field={routingFields[0]} value={values['voice.provider']} ctx={ctx} onChange={(val) => set('voice.provider', val)} />
                     </div>
                 </div>
-                <div className="border-t border-border pt-4">
-                    <p className="mb-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">Vocal en direct (WebRTC / Live)</p>
+                <div className="border-t border-[var(--ds-border)] pt-4">
+                    <p className="mb-3 text-xs font-medium tracking-wide text-[var(--ds-text-secondary)] uppercase">Vocal en direct (WebRTC / Live)</p>
                     <div className="grid gap-4 sm:grid-cols-2">
                         {routingFields.slice(1).map((field) => (
                             <FieldInput key={field.key} field={field} value={values[field.key]} ctx={ctx} onChange={(val) => set(field.key, val)} />
@@ -1498,9 +1498,9 @@ function VoiceSettingsForm({ data, reload }) {
             <Card className="grid gap-5 p-5 sm:p-6">
                 <div>
                     <h2 className="font-semibold">Fournisseurs, clés & modèles</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">Sélectionnez un fournisseur pour configurer sa clé API, ses modèles et ses voix par défaut.</p>
+                    <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Sélectionnez un fournisseur pour configurer sa clé API, ses modèles et ses voix par défaut.</p>
                 </div>
-                <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Fournisseurs voix et vocal en direct">
+                <div className="flex flex-wrap gap-2 border-b border-[var(--ds-border)] pb-3" role="tablist" aria-label="Fournisseurs voix et vocal en direct">
                     {providerTabs.map((tab) => {
                         const ready = tab.isReady(values);
                         const selected = tab.id === currentTab.id;
@@ -1512,13 +1512,13 @@ function VoiceSettingsForm({ data, reload }) {
                                 aria-selected={selected}
                                 onClick={() => setActiveTab(tab.id)}
                                 className={cn(
-                                    'inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors',
+                                    'hit inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors',
                                     selected
-                                        ? 'border-primary bg-primary/10 text-foreground'
-                                        : 'border-border bg-fill-1 text-muted-foreground hover:text-foreground',
+                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 text-[var(--ds-text-primary)]'
+                                        : 'border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                 )}
                             >
-                                <span className={cn('size-2 rounded-full', ready ? 'bg-success' : 'bg-fill-4')} aria-hidden />
+                                <span className={cn('size-2 rounded-full', ready ? 'bg-[var(--ds-green)]' : 'bg-[var(--ds-text-primary)]/26')} aria-hidden />
                                 {tab.label}
                             </button>
                         );
@@ -1526,8 +1526,8 @@ function VoiceSettingsForm({ data, reload }) {
                 </div>
                 <div className="grid gap-5" role="tabpanel">
                     {currentTab.groups.map((group, idx) => (
-                        <div key={group.title || idx} className={cn('grid gap-4 sm:grid-cols-2', idx > 0 && 'border-t border-border pt-4')}>
-                            {group.title && <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase sm:col-span-2">{group.title}</p>}
+                        <div key={group.title || idx} className={cn('grid gap-4 sm:grid-cols-2', idx > 0 && 'border-t border-[var(--ds-border)] pt-4')}>
+                            {group.title && <p className="text-xs font-medium tracking-wide text-[var(--ds-text-secondary)] uppercase sm:col-span-2">{group.title}</p>}
                             {group.fields.map((field) => (
                                 <div key={field.key} className={cn(field.wide && 'sm:col-span-2')}>
                                     <FieldInput field={field} value={values[field.key]} ctx={ctx} onChange={(val) => set(field.key, val)} />
@@ -1630,7 +1630,7 @@ function VideoVisionSettingsForm({ data, reload }) {
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                         <h2 className="font-semibold">Moteur de visionnage vidéo</h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
+                        <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">
                             Regarde et écoute les vidéos déposées dans le chat créateur (gestes techniques fins, signaux sonores, erreurs, captures clés, script voix off et quiz). Aucun modèle n’est verrouillé : changez de fournisseur ou de modèle à tout moment.
                         </p>
                     </div>
@@ -1654,7 +1654,7 @@ function VideoVisionSettingsForm({ data, reload }) {
                             ]}
                         />
                         {provider !== 'none' && !keysReady[provider] && (
-                            <p className="text-xs text-warning">
+                            <p className="text-xs text-[var(--ds-yellow)]">
                                 La clé API {provider === 'openai' ? 'OpenAI' : provider === 'openrouter' ? 'OpenRouter' : 'Anthropic'} n’est pas encore renseignée.{' '}
                                 <Link to={keyLink} className="underline">La configurer</Link>
                             </p>
@@ -1671,7 +1671,7 @@ function VideoVisionSettingsForm({ data, reload }) {
                                     onValueChange={(v) => setModel(v === NONE ? '' : v)}
                                     options={modelOptions.length > 0 ? modelOptions : [{ value: NONE, label: 'Aucun modèle vidéo dans le catalogue' }]}
                                 />
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-xs text-[var(--ds-text-secondary)]">
                                     {provider === 'openrouter'
                                         ? 'Ajoutez un modèle vidéo dans Modèles IA pour le voir apparaître ici.'
                                         : 'Modèle utilisé par défaut pour le visionnage dans le chat créateur.'}
@@ -1686,7 +1686,7 @@ function VideoVisionSettingsForm({ data, reload }) {
                                     onChange={(e) => setCustomModel(e.target.value)}
                                     placeholder={provider === 'openai' ? 'Ex. gpt-6.3-astra' : provider === 'openrouter' ? 'Ex. openai/gpt-6.3-astra' : 'Ex. claude-sonnet-5-5'}
                                 />
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-xs text-[var(--ds-text-secondary)]">
                                     Laissez vide pour utiliser le modèle sélectionné à gauche. Permet de brancher un nouveau modèle sans mise à jour de code.
                                 </p>
                             </div>
@@ -1699,7 +1699,7 @@ function VideoVisionSettingsForm({ data, reload }) {
                 <Card className="grid gap-5 p-5 sm:p-6">
                     <div>
                         <h2 className="font-semibold">Options avancées OpenAI (Responses API · video_read)</h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
+                        <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">
                             Contrôle la localisation du fichier vidéo et l’activation du mode persistant pour les vidéos longues (jusqu’à 24 h sans bridage).
                         </p>
                     </div>
@@ -1716,7 +1716,7 @@ function VideoVisionSettingsForm({ data, reload }) {
                                     { value: 'client', label: 'Client DemoBox (la vidéo reste 100 % sur notre stockage MinIO, envoi à la demande)' },
                                 ]}
                             />
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 En mode Serveur, la vidéo est envoyée temporairement sur l’API Files puis supprimée automatiquement dès la fin du visionnage. En mode Client, la vidéo brute ne quitte jamais vos serveurs.
                             </p>
                         </div>
@@ -1733,7 +1733,7 @@ function VideoVisionSettingsForm({ data, reload }) {
                                     { value: 'never', label: 'Désactivé (requêtes standard)' },
                                 ]}
                             />
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 Permet au modèle de travailler en arrière-plan sans timeout sur des vidéos longues (30 min, 1 h ou plus).
                             </p>
                         </div>
@@ -1751,7 +1751,7 @@ function VideoVisionSettingsForm({ data, reload }) {
                                     { value: '1h', label: '1 heure' },
                                 ]}
                             />
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 Laissé à 24 h par défaut pour ne brider aucune capacité d’analyse approfondie.
                             </p>
                         </div>
@@ -1771,7 +1771,7 @@ export function SettingsScreen() {
     const slug = useParams()['*'];
     const { data, error, loading, reload } = useSettings();
     const page = PAGES()[slug];
-    const custom = { languages: __('Languages'), pwa: 'PWA', voice: __('Voice, GPT-Live & AI Webinars'), 'video-vision': 'Visionnage vidéo IA' }[slug];
+    const custom = { languages: __('Languages'), pwa: 'PWA', voice: __('Voice, GPT-Live & AI Webinars'), 'video-vision': 'Analyse des vidéos' }[slug];
     const title = page?.title || custom;
 
     if (!title) {
@@ -1802,12 +1802,12 @@ export function SettingsScreen() {
 function Check({ label, ok, text, hint }) {
     return (
         <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm sm:flex-nowrap">
-            <span className={cn('size-2 shrink-0 rounded-full', ok === null ? 'bg-fill-4' : ok ? 'bg-success' : 'bg-warning')} aria-hidden />
+            <span className={cn('size-2 shrink-0 rounded-full', ok === null ? 'bg-[var(--ds-text-primary)]/26' : ok ? 'bg-[var(--ds-green)]' : 'bg-[var(--ds-yellow)]')} aria-hidden />
             <span className="min-w-0 flex-1">
                 <span className="block font-medium">{label}</span>
-                {hint && <span className="block text-xs text-muted-foreground wrap-anywhere">{hint}</span>}
+                {hint && <span className="block text-xs text-[var(--ds-text-secondary)] wrap-anywhere">{hint}</span>}
             </span>
-            <span className="ml-5 break-all text-left text-muted-foreground tabular-nums sm:ml-0 sm:max-w-[50%] sm:text-right">{text}</span>
+            <span className="ml-5 break-all text-left text-[var(--ds-text-secondary)] tabular-nums sm:ml-0 sm:max-w-[50%] sm:text-right">{text}</span>
         </li>
     );
 }
@@ -1821,7 +1821,7 @@ function FilmsCard({ films }) {
                 <h2 className="font-semibold">{__('Film studio')}</h2>
                 <Link to="/admin/settings/claude" className={badgeLink}>{__('Configure')}</Link>
             </div>
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-[var(--ds-border)]">
                 <Check
                     label={__('Studio of the films')}
                     ok={films.studio === 'healthy'}
@@ -1856,7 +1856,7 @@ function VideosCard({ videos }) {
     return (
         <Card data-testid="videos-status">
             <h2 className="px-4 pt-4 pb-1 font-semibold">{__('Videos')}</h2>
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-[var(--ds-border)]">
                 <Check
                     label={__('Video storage')}
                     ok={videos.storage}
@@ -1912,7 +1912,7 @@ function KnowledgeCard() {
             </div>
             {error && !k && <div className="p-4"><LoadError error={error} retry={reload} /></div>}
             {k && (
-                <ul className="divide-y divide-border">
+                <ul className="divide-y divide-[var(--ds-border)]">
                     <Check label={__('Search index')} ok={k.reachable} text={k.reachable ? n(k.points, __('1 point'), __(':n points')) : __('Unreachable')} />
                     <Check
                         label={__('Fragments')}
@@ -1958,7 +1958,7 @@ export function StatusScreen() {
                 <div className="grid gap-4 lg:grid-cols-2">
                     <Card>
                         <h2 className="px-4 pt-4 pb-1 font-semibold">{__('Application')}</h2>
-                        <ul className="divide-y divide-border">
+                        <ul className="divide-y divide-[var(--ds-border)]">
                             <Check label={__('Environment')} ok={data.environment === 'prod'} text={data.environment} />
                             <Check label={__('Debug mode')} ok={!data.debug} text={yes(data.debug)} hint={__('Off in production.')} />
                             <Check label={__('Cache')} ok={data.cache} text={yes(data.cache)} hint={__('On in production.')} />
@@ -1980,7 +1980,7 @@ export function StatusScreen() {
                     </Card>
                     <Card>
                         <h2 className="px-4 pt-4 pb-1 font-semibold">{__('Server')}</h2>
-                        <ul className="divide-y divide-border">
+                        <ul className="divide-y divide-[var(--ds-border)]">
                             <Check label="OPcache" ok={data.opcache} text={yes(data.opcache)} />
                             <Check label={__('Route cache')} ok={data.route_cache} text={yes(data.route_cache)} />
                             <Check label={__('Subscriber cache')} ok={data.subscriber_cache} text={yes(data.subscriber_cache)} />
@@ -1999,7 +1999,7 @@ export function StatusScreen() {
                                 <h2 className="font-semibold">{__('AI & external integrations')}</h2>
                                 <Link to="/admin/settings" className={badgeLink}>{__('Configure')}</Link>
                             </div>
-                            <ul className="divide-y divide-border">
+                            <ul className="divide-y divide-[var(--ds-border)]">
                                 <Check label="Claude (Anthropic)" ok={data.integrations.claude} text={data.integrations.claude ? __('Configured') : __('Missing')} hint={data.integrations.claude ? null : __('Configure in Settings → Claude.')} />
                                 <Check label={__('OpenAI (Voice, GPT-Live, Webinars & Qdrant)')} ok={data.integrations.openai} text={data.integrations.openai ? __('Configured') : __('Missing')} hint={data.integrations.openai ? null : __('Configure in Settings → Voice, GPT-Live & AI Webinars.')} />
                                 <Check label="OpenRouter (Models, Video & Lyria 3)" ok={data.integrations.openrouter} text={data.integrations.openrouter ? __('Configured') : __('Missing')} hint={data.integrations.openrouter ? null : __('Configure in Settings → OpenRouter.')} />
@@ -2021,7 +2021,7 @@ export function StatusScreen() {
                                 <h2 className="font-semibold">{__('Desktop workstations fleet')}</h2>
                                 <Link to="/admin/workstations" className={badgeLink}>{__('Supervision')}</Link>
                             </div>
-                            <ul className="divide-y divide-border">
+                            <ul className="divide-y divide-[var(--ds-border)]">
                                 <Check label={__('Active workstations')} ok={data.workstations.active > 0 ? true : null} text={String(data.workstations.active ?? 0)} />
                                 <Check label={__('Online / Working')} ok={(data.workstations.online ?? 0) + (data.workstations.busy ?? 0) > 0 ? true : null} text={`${data.workstations.online ?? 0} · ${data.workstations.busy ?? 0}`} />
                                 <Check label={__('Outdated or in error')} ok={(data.workstations.outdated ?? 0) + (data.workstations.error ?? 0) === 0} text={String((data.workstations.outdated ?? 0) + (data.workstations.error ?? 0))} />

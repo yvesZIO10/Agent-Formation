@@ -108,7 +108,7 @@ export function LearnerLiveAgentsPage() {
             <div className="grid gap-3">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
-                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
                 >
                     {__('Live agents')}
                 </h1>
@@ -142,7 +142,7 @@ export function LearnerLiveAgentsPage() {
                                             type="button"
                                             aria-label={__('Clear')}
                                             onClick={() => setQuery('')}
-                                            className="absolute right-1.5 grid size-5 place-items-center rounded text-label-3 hover:text-label-1"
+                                            className="absolute right-1.5 grid hit size-5 place-items-center rounded text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]"
                                         >
                                             <X className="size-3.5" />
                                         </button>
@@ -155,7 +155,7 @@ export function LearnerLiveAgentsPage() {
                                 label={__('Search')}
                                 tooltip="bottom"
                                 data-testid="learner-agents-search-toggle"
-                                className={cn(searchOpen && 'bg-fill-2 text-label-1')}
+                                className={cn(searchOpen && 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]')}
                                 onClick={() => {
                                     if (searchOpen) {
                                         setQuery('');
@@ -186,14 +186,14 @@ export function LearnerLiveAgentsPage() {
             {error && <LoadError error={error} retry={reload} />}
 
             {data && filtered.length === 0 && (
-                <div className="rounded-xl border border-dashed border-stroke bg-surface p-12 text-center">
-                    <Radio className="mx-auto mb-3 size-7 text-label-3" />
-                    <p className="text-sm font-medium text-label-1">
+                <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-12 text-center">
+                    <Radio className="mx-auto mb-3 size-7 text-[var(--ds-text-muted)]" />
+                    <p className="text-sm font-medium text-[var(--ds-text-primary)]">
                         {query || modeFilter !== 'all'
                             ? __('No live agent matches your filters')
                             : __('No shared live agents yet')}
                     </p>
-                    <p className="mt-1 text-xs text-label-3">
+                    <p className="mt-1 text-xs text-[var(--ds-text-muted)]">
                         {query || modeFilter !== 'all'
                             ? __('Try clearing your search or switching tabs.')
                             : __('Onboarding, live demo, and webinar agents shared with your team will appear here for 1-click launch.')}
@@ -224,7 +224,7 @@ export function LearnerLiveAgentsPage() {
                         return (
                             <li
                                 key={ag.id}
-                                className={cn('min-w-0', isHighlighted && 'rounded-2xl ring-2 ring-primary ring-offset-2 ring-offset-surface')}
+                                className={cn('min-w-0', isHighlighted && 'rounded-2xl ring-2 ring-[var(--ds-brand)] ring-offset-2 ring-offset-[var(--ds-surface-1)]')}
                             >
                                 <ArtifactCard
                                     variant="live"
@@ -263,7 +263,7 @@ export function LearnerLiveAgentsPage() {
                                                 style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
                                             >
                                                 <ModeIcon className="size-4 shrink-0" aria-hidden />
-                                                <span className="text-xs font-medium text-label-1">{ag.agent_name}</span>
+                                                <span className="text-xs font-medium text-[var(--ds-text-primary)]">{ag.agent_name}</span>
                                                 <span className="flex items-end gap-[2px] pl-1" aria-hidden>
                                                     {[8, 14, 10, 16, 7].map((h, idx) => (
                                                         <span
@@ -275,7 +275,7 @@ export function LearnerLiveAgentsPage() {
                                                 </span>
                                             </div>
                                             {ag.subtitle && (
-                                                <p className="relative line-clamp-1 max-w-[85%] text-[11.5px] text-label-2">
+                                                <p className="relative line-clamp-1 max-w-[85%] text-[12px] text-[var(--ds-text-secondary)]">
                                                     {ag.subtitle}
                                                 </p>
                                             )}
@@ -289,8 +289,8 @@ export function LearnerLiveAgentsPage() {
             )}
 
             {data && filtered.length > 0 && viewMode === 'list' && (
-                <div className="overflow-hidden rounded-xl border border-stroke bg-surface" data-testid="learner-agents-list">
-                    <ul className="divide-y divide-hairline">
+                <div className="overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)]" data-testid="learner-agents-list">
+                    <ul className="divide-y divide-[var(--ds-border-divider)]">
                         {filtered.map((ag) => {
                             const mode = modes[ag.agent_mode || 'onboarding'] || modes.onboarding;
                             const ModeIcon = mode.icon;
@@ -300,8 +300,8 @@ export function LearnerLiveAgentsPage() {
                                     key={ag.id}
                                     data-testid={`launch-onboarding-${ag.id}`}
                                     className={cn(
-                                        'flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-fill-1/60',
-                                        isHighlighted && 'bg-primary/[0.05]',
+                                        'flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--ds-fill-ghost-hover)]/60',
+                                        isHighlighted && 'bg-[var(--ds-brand)]/[0.05]',
                                     )}
                                 >
                                     <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -309,12 +309,12 @@ export function LearnerLiveAgentsPage() {
                                             <ModeIcon className="size-4" aria-hidden />
                                         </span>
                                         <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-medium text-label-1">{ag.title}</p>
-                                            <div className="flex items-center gap-1.5 text-xs text-label-3">
+                                            <p className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{ag.title}</p>
+                                            <div className="flex items-center gap-1.5 text-xs text-[var(--ds-text-muted)]">
                                                 <span>{mode.label}</span>
-                                                <span className="size-[3px] rounded-full bg-label-3/60" />
+                                                <span className="size-[3px] rounded-full bg-[var(--ds-text-muted)]/60" />
                                                 <span>{ag.agent_name}</span>
-                                                <span className="size-[3px] rounded-full bg-label-3/60" />
+                                                <span className="size-[3px] rounded-full bg-[var(--ds-text-muted)]/60" />
                                                 <span>{__(':min min', { min: ag.duration_min })}</span>
                                             </div>
                                         </div>

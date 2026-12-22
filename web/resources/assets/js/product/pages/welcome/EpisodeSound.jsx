@@ -32,8 +32,8 @@ export function EpisodeSoundToggle() {
             className={cn(
                 'flex shrink-0 items-center justify-center rounded-full transition-colors',
                 speaking
-                    ? 'size-7 text-[var(--ds-brand)] hover:bg-surface'
-                    : 'sound-call h-7 gap-1.5 border border-[var(--ds-brand)]/60 bg-surface px-2.5 text-[11px] font-medium text-label-1',
+                    ? 'size-7 text-[var(--ds-brand)] hover:bg-[var(--ds-surface-1)]'
+                    : 'sound-call h-7 gap-1.5 border border-[var(--ds-brand)]/60 bg-[var(--ds-surface-1)] px-2.5 text-[11px] font-medium text-[var(--ds-text-primary)]',
             )}
         >
             {speaking

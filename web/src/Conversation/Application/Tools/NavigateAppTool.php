@@ -20,6 +20,7 @@ final class NavigateAppTool implements ConversationTool
     private const PAGES = [
         'home' => ['path' => '/app', 'label' => 'Accueil'],
         'chat' => ['path' => '/app/chat', 'label' => 'Conversation'],
+        'work' => ['path' => '/app/work', 'label' => 'En cours'],
         'inspiration' => ['path' => '/app/inspiration', 'label' => 'Inspiration'],
         'paths' => ['path' => '/app/paths', 'label' => 'Parcours', 'item_prefix' => '/app/paths/'],
         'courses' => ['path' => '/app/courses', 'label' => 'Formations', 'item_prefix' => '/app/courses/'],
@@ -53,7 +54,7 @@ final class NavigateAppTool implements ConversationTool
     {
         return [
             'name' => $this->name(),
-            'description' => 'Ouvre directement un écran de l\'application pour le créateur (Parcours, Formations, Webinaires, Base de connaissances, Bibliothèque, Inspiration, Suivi, Postes, Conversation, etc.) sans jamais couper l\'appel vocal en cours. '
+            'description' => 'Propose ou ouvre un écran de l\'application pour le créateur (Parcours, Formations, Webinaires, Base de connaissances, Bibliothèque, Inspiration, Suivi, Postes, Conversation, etc.) sans jamais couper l\'appel vocal en cours. '
                 . 'Utilise cet outil dès que le créateur te demande d\'ouvrir, d\'afficher ou d\'aller sur un onglet ou une page de l\'application.',
             'input_schema' => [
                 'type' => 'object',
@@ -108,7 +109,7 @@ final class NavigateAppTool implements ConversationTool
             'page' => $page,
             'route' => $route,
             'label' => $meta['label'],
-            'note' => "L'écran « {$meta['label']} » s'ouvre maintenant pour le créateur sans interrompre l'appel vocal.",
+            'note' => "À l'oral, l'écran « {$meta['label']} » s'ouvre sans interrompre l'appel. À l'écrit, une carte « {$meta['label']} · Ouvrir » s'affiche sous ta réponse : c'est le créateur qui clique, ne dis pas que la page est ouverte.",
         ];
     }
 }

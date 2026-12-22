@@ -118,6 +118,7 @@ final class ConversationTest extends HttpTestCase
         $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
         self::assertSame(['Je veux un tuto sur Word', 'Bonjour, je peux vous aider à créer un tuto.'], array_column($thread['messages'], 'text'));
         self::assertSame('Bonjour', $thread['title'], 'Named by the fast model after the first answer.');
+        self::assertSame([null, true], [$thread['messages'][0]['duration_s'], is_int($thread['messages'][1]['duration_s'])], 'the time it took is kept with the answer');
         self::assertFalse($thread['running']);
         self::assertSame(end($events)['seq'], $thread['last_event']);
 
@@ -556,7 +557,7 @@ final class ConversationTest extends HttpTestCase
         self::assertSame('stopped', end($events)['data']['status']);
         $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
         self::assertFalse($thread['running']);
-        self::assertSame('complete', $thread['messages'][1]['status']);
+        self::assertSame('stopped', $thread['messages'][1]['status']);
         self::assertStringStartsWith('Une t', $thread['messages'][1]['text']);
         self::assertLessThan(strlen(str_repeat('Une très longue réponse. ', 30)), strlen($thread['messages'][1]['text']));
     }

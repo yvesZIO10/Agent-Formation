@@ -1,0 +1,83 @@
+[
+ {
+  "id": "l01",
+  "text": "Neuf heures. Quatorze heures. Vingt-deux heures.",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+12%",
+  "sub": "9 h. 14 h. 22 h.",
+  "asr": "9 heures 14 heures 22 heures"
+ },
+ {
+  "id": "l02",
+  "text": "Chaque jour, la même formation. Et toujours quelqu'un qui attend.",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+12%",
+  "sub": "Chaque jour, la même formation. Et toujours quelqu'un qui attend."
+ },
+ {
+  "id": "l03",
+  "text": "Mais votre formateur, lui, ne peut pas être partout.",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+12%",
+  "sub": "Mais votre formateur, lui, ne peut pas être partout."
+ },
+ {
+  "id": "l04",
+  "text": "Votre agent, si. Voici Agents Live !",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+8%",
+  "sub": "Votre agent, si. Voici Agents Live !",
+  "asr": "Votre agent si. Voici agent live."
+ },
+ {
+  "id": "l05",
+  "text": "On s'inscrit, on reçoit l'invitation, le rappel… et c'est parti !",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+14%",
+  "sub": "On s'inscrit, on reçoit l'invitation, le rappel… et c'est parti !"
+ },
+ {
+  "id": "l06",
+  "text": "En direct, l'agent anime la session, à la voix, comme un vrai formateur.",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+12%",
+  "sub": "En direct, l'agent anime la session, à la voix, comme un vrai formateur."
+ },
+ {
+  "id": "l07",
+  "text": "Une question ? On lève la main.",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+10%",
+  "sub": "Une question ? On lève la main."
+ },
+ {
+  "id": "l08",
+  "text": "Il donne la parole, il écoute, et il répond. Tout de suite.",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+12%",
+  "sub": "Il donne la parole, il écoute, et il répond. Tout de suite."
+ },
+ {
+  "id": "l09",
+  "text": "Vous l'avez manquée ? Le replay vous attend, chapitre par chapitre.",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+12%",
+  "sub": "Vous l'avez manquée ? Le replay vous attend, chapitre par chapitre."
+ },
+ {
+  "id": "l10",
+  "text": "Et devant vos prospè, il fait la démo de votre produit, à l'écran.",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+12%",
+  "sub": "Et devant vos prospects, il fait la démo de votre produit, à l'écran.",
+  "asr": "Et devant vos prospects, il fait la démo de votre produit, à l'écran."
+ },
+ {
+  "id": "l11",
+  "text": "Matin, midi ou minuit : chaque session a enfin son animateur.",
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+10%",
+  "sub": "Matin, midi ou minuit : chaque session a enfin son animateur.",
+  "asr": "Matin, midi ou minuit, chaque session a enfin son animateur."
+ }
+]

@@ -78,11 +78,11 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
         <Card className="grid gap-5 p-5 sm:p-6" data-testid="live-demo-config-card">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                        <MonitorPlay className="size-4 text-primary" />
+                    <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                        <MonitorPlay className="size-4 text-[var(--ds-brand)]" />
                         {isOnboarding ? __('Guided application walkthrough') : __('Live software piloting')}
                     </h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                         {isOnboarding
                             ? __('The instructor opens your software live, walks the user step by step through key actions and hands back control on user steps.')
                             : __('The agent opens your web app in an isolated cloud browser, shares its screen in real time, clicks, types and improvises based on prospect questions.')}
@@ -118,7 +118,7 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                         placeholder="https://app.monproduit.com"
                         maxLength={500}
                     />
-                    <p className="text-xs text-label-3">{__('The isolated browser starts on this address as soon as the prospect joins.')}</p>
+                    <p className="text-xs text-[var(--ds-text-muted)]">{__('The isolated browser starts on this address as soon as the prospect joins.')}</p>
                 </div>
 
                 <div className="grid content-start gap-2">
@@ -143,13 +143,13 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                     {(cfg.allowed_domains || []).length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
                             {(cfg.allowed_domains || []).map((dom) => (
-                                <Badge key={dom} variant="outline" className="gap-1.5 font-mono text-[11px]">
-                                    <Globe className="size-3 text-label-3" />
+                                <Badge key={dom} variant="outline" className="gap-1.5 font-mono text-[12px]">
+                                    <Globe className="size-3 text-[var(--ds-text-muted)]" />
                                     {dom}
                                     <button
                                         type="button"
                                         onClick={() => patchCfg({ allowed_domains: (cfg.allowed_domains || []).filter((d) => d !== dom) })}
-                                        className="text-label-3 hover:text-destructive"
+                                        className="text-[var(--ds-text-muted)] hover:text-[var(--ds-danger)]"
                                         aria-label={__('Delete')}
                                     >
                                         ×
@@ -162,11 +162,11 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
             </div>
 
             {/* Improvisation Toggle & Guide Milestones */}
-            <div className="grid gap-3 border-t border-hairline pt-4">
-                <div className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-fill-1/40 p-3.5">
+            <div className="grid gap-3 border-t border-[var(--ds-border-divider)] pt-4">
+                <div className="flex items-start justify-between gap-4 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5">
                     <div className="grid gap-0.5">
-                        <p className="text-sm font-medium text-label-1">{__('Allow real-time improvisation')}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Allow real-time improvisation')}</p>
+                        <p className="text-xs text-[var(--ds-text-secondary)]">
                             {__('When enabled, the agent can explore other menus and screens freely to answer unexpected prospect questions directly inside the product.')}
                         </p>
                     </div>
@@ -179,10 +179,10 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
 
                 <div className="flex items-center justify-between gap-2 pt-1">
                     <div>
-                        <p className="text-sm font-medium text-label-1">
+                        <p className="text-sm font-medium text-[var(--ds-text-primary)]">
                             {isOnboarding ? __('Onboarding steps (guided checklist)') : __('Demo milestones (guide path)')}
                         </p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-[var(--ds-text-secondary)]">
                             {isOnboarding
                                 ? __('Define the key tasks to complete. Mark a step as "User" when the agent should highlight and wait for the learner.')
                                 : __('Key screens and workflows the agent aims to showcase during the live tour.')}
@@ -198,8 +198,8 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                         {(cfg.guide_steps || []).map((st, idx) => {
                             const actor = st.actor === 'user' ? 'user' : 'agent';
                             return (
-                                <div key={st.id || idx} className="grid gap-2 rounded-xl border border-hairline bg-surface p-3 sm:grid-cols-[24px_minmax(0,1fr)_180px_32px] sm:items-start">
-                                    <span className="pt-2 text-xs font-semibold tabular-nums text-label-3">{idx + 1}.</span>
+                                <div key={st.id || idx} className="grid gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-3 sm:grid-cols-[24px_minmax(0,1fr)_180px_32px] sm:items-start">
+                                    <span className="pt-2 text-xs font-semibold tabular-nums text-[var(--ds-text-muted)]">{idx + 1}.</span>
                                     <div className="grid gap-2">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Input
@@ -213,7 +213,7 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                                                 className="min-w-0 flex-1"
                                             />
                                             {isOnboarding && (
-                                                <div className="inline-flex shrink-0 rounded-lg border border-hairline bg-fill-1/60 p-0.5 text-[11px]" role="radiogroup" aria-label={__('Step owner')}>
+                                                <div className="inline-flex shrink-0 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 p-0.5 text-[12px]" role="radiogroup" aria-label={__('Step owner')}>
                                                     <button
                                                         type="button"
                                                         role="radio"
@@ -225,7 +225,7 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                                                         }}
                                                         className={cn(
                                                             'rounded-md px-2 py-1 font-medium transition-colors',
-                                                            actor === 'agent' ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]' : 'text-label-3 hover:text-label-1',
+                                                            actor === 'agent' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
                                                         )}
                                                     >
                                                         {__('Agent shows')}
@@ -241,7 +241,7 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                                                         }}
                                                         className={cn(
                                                             'rounded-md px-2 py-1 font-medium transition-colors',
-                                                            actor === 'user' ? 'bg-primary text-primary-foreground shadow-[var(--ds-shadow-tile)]' : 'text-label-3 hover:text-label-1',
+                                                            actor === 'user' ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
                                                         )}
                                                     >
                                                         {__('User does it')}
@@ -272,7 +272,7 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        className="text-destructive"
+                                        className="text-[var(--ds-danger)]"
                                         onClick={() => patchCfg({ guide_steps: (cfg.guide_steps || []).filter((_, j) => j !== idx) })}
                                         aria-label={__('Delete')}
                                     >
@@ -286,25 +286,25 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
             </div>
 
             {/* Sandbox Credentials (Collapsible, Encrypted Server-Side) */}
-            <div className="border-t border-hairline pt-3">
+            <div className="border-t border-[var(--ds-border-divider)] pt-3">
                 <button
                     type="button"
                     onClick={() => setShowCredentials((v) => !v)}
                     aria-expanded={showCredentials}
-                    className="flex w-full items-center justify-between gap-2 py-1 text-left text-sm font-medium text-label-1 hover:text-primary"
+                    className="flex w-full items-center justify-between gap-2 py-1 text-left text-sm font-medium text-[var(--ds-text-primary)] hover:text-[var(--ds-brand)]"
                 >
                     <span className="flex items-center gap-2">
-                        {showCredentials ? <ChevronDown className="size-4 text-label-3" /> : <ChevronRight className="size-4 text-label-3" />}
-                        <KeyRound className="size-4 text-label-3" />
+                        {showCredentials ? <ChevronDown className="size-4 text-[var(--ds-text-muted)]" /> : <ChevronRight className="size-4 text-[var(--ds-text-muted)]" />}
+                        <KeyRound className="size-4 text-[var(--ds-text-muted)]" />
                         {__('Sandbox demo account (auto-login)')}
-                        <span className="text-xs font-normal text-label-3">({__('optional')})</span>
+                        <span className="text-xs font-normal text-[var(--ds-text-muted)]">({__('optional')})</span>
                     </span>
                     {cfg.has_demo_password && !showCredentials && <Badge variant="success">{__('Configured')}</Badge>}
                 </button>
                 {showCredentials && (
-                    <div className="mt-3 grid gap-3 rounded-xl border border-hairline bg-fill-1/35 p-4">
+                    <div className="mt-3 grid gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 p-4">
                         <div className="flex items-center justify-between gap-3">
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('Encrypted server-side with AES-256-GCM. Never shown or spoken to prospects.')}
                             </p>
                             <Switch
@@ -345,12 +345,12 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                             </div>
                         </div>
                         {cfg.has_demo_password && (
-                            <div className="flex items-center justify-between text-xs text-label-2">
-                                <span className="inline-flex items-center gap-1.5"><Lock className="size-3.5 text-primary" />{__('Sandbox password stored encrypted.')}</span>
+                            <div className="flex items-center justify-between text-xs text-[var(--ds-text-secondary)]">
+                                <span className="inline-flex items-center gap-1.5"><Lock className="size-3.5 text-[var(--ds-brand)]" />{__('Sandbox password stored encrypted.')}</span>
                                 <button
                                     type="button"
                                     onClick={() => patchCfg({ demo_password: '', has_demo_password: false, clear_demo_password: true })}
-                                    className="text-destructive hover:underline"
+                                    className="text-[var(--ds-danger)] hover:underline"
                                 >
                                     {__('Remove stored password')}
                                 </button>
@@ -361,10 +361,10 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
             </div>
 
             {/* Safety Guardrails (Forbidden Actions) */}
-            <div className="grid gap-2.5 border-t border-hairline pt-4">
+            <div className="grid gap-2.5 border-t border-[var(--ds-border-divider)] pt-4">
                 <div className="flex items-center gap-2">
-                    <ShieldAlert className="size-4 text-primary" />
-                    <p className="text-sm font-medium text-label-1">{__('Safety guardrails (forbidden actions)')}</p>
+                    <ShieldAlert className="size-4 text-[var(--ds-brand)]" />
+                    <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Safety guardrails (forbidden actions)')}</p>
                 </div>
                 <div className="flex items-center gap-2">
                     <Input
@@ -385,12 +385,12 @@ export function LiveDemoConfigCard({ meta, setMeta, webinarId, agentMode = 'sale
                 {(cfg.forbidden_actions || []).length > 0 && (
                     <ul className="grid gap-1.5">
                         {(cfg.forbidden_actions || []).map((rule, idx) => (
-                            <li key={idx} className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-fill-1/40 px-3 py-2 text-xs text-label-2">
+                            <li key={idx} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3 py-2 text-xs text-[var(--ds-text-secondary)]">
                                 <span>{rule}</span>
                                 <button
                                     type="button"
                                     onClick={() => patchCfg({ forbidden_actions: (cfg.forbidden_actions || []).filter((_, j) => j !== idx) })}
-                                    className="text-label-3 hover:text-destructive"
+                                    className="text-[var(--ds-text-muted)] hover:text-[var(--ds-danger)]"
                                     aria-label={__('Delete')}
                                 >
                                     <Trash2 className="size-3.5" />
@@ -427,17 +427,17 @@ export function LiveInteractionsCard({ meta, setMeta }) {
     return (
         <Card className="grid gap-5 p-5 sm:p-6" data-testid="live-interactions-card">
             <div>
-                <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                    <Sparkles className="size-4 text-primary" />{__('Interactions, closing CTA & smart links')}
+                <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                    <Sparkles className="size-4 text-[var(--ds-brand)]" />{__('Interactions, closing CTA & smart links')}
                 </h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">
+                <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                     {__('Polls and CTAs work like real demo components: trigger a quick poll on top of the live app and display your closing CTA at the end.')}
                 </p>
             </div>
 
             {/* Closing CTA */}
-            <div className="grid gap-3 rounded-xl border border-hairline bg-fill-1/30 p-4">
-                <p className="text-xs font-semibold text-label-1">{__('End-of-demo call to action (CTA)')}</p>
+            <div className="grid gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/30 p-4">
+                <p className="text-xs font-semibold text-[var(--ds-text-primary)]">{__('End-of-demo call to action (CTA)')}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                         <Label htmlFor="da-cta-label">{__('Button label')}</Label>
@@ -461,11 +461,11 @@ export function LiveInteractionsCard({ meta, setMeta }) {
             </div>
 
             {/* Quick Live Polls (overlay component during live software demos) */}
-            <div className="grid gap-2.5 border-t border-hairline pt-4">
+            <div className="grid gap-2.5 border-t border-[var(--ds-border-divider)] pt-4">
                 <div className="flex items-center justify-between gap-2">
                     <div>
-                        <p className="text-sm font-medium text-label-1">{__('Live quick polls (overlay)')}</p>
-                        <p className="text-xs text-muted-foreground">{__('Optional quick polls the agent can pop over the screen during a live demo.')}</p>
+                        <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Live quick polls (overlay)')}</p>
+                        <p className="text-xs text-[var(--ds-text-secondary)]">{__('Optional quick polls the agent can pop over the screen during a live demo.')}</p>
                     </div>
                     <Button type="button" variant="outline" size="sm" onClick={addLivePoll} data-testid="add-live-poll-btn">
                         <MessageSquarePlus className="size-3.5" />{__('Add quick poll')}
@@ -474,7 +474,7 @@ export function LiveInteractionsCard({ meta, setMeta }) {
                 {livePolls.length > 0 && (
                     <div className="grid gap-2.5">
                         {livePolls.map((p, idx) => (
-                            <div key={p.id || idx} className="grid gap-2 rounded-xl border border-hairline bg-surface p-3.5">
+                            <div key={p.id || idx} className="grid gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-3.5">
                                 <div className="flex items-center gap-2">
                                     <Input
                                         value={p.question || ''}
@@ -488,7 +488,7 @@ export function LiveInteractionsCard({ meta, setMeta }) {
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        className="text-destructive"
+                                        className="text-[var(--ds-danger)]"
                                         onClick={() => setMeta((m) => ({
                                             ...m,
                                             live_polls: (m.live_polls || []).filter((_, j) => j !== idx),
@@ -514,10 +514,10 @@ export function LiveInteractionsCard({ meta, setMeta }) {
             </div>
 
             {/* Smart Links */}
-            <div className="grid gap-2.5 border-t border-hairline pt-4">
+            <div className="grid gap-2.5 border-t border-[var(--ds-border-divider)] pt-4">
                 <div className="flex items-center justify-between gap-2">
-                    <p className="flex items-center gap-1.5 text-sm font-medium text-label-1">
-                        <Link2 className="size-4 text-primary" />{__('Smart links shared during the call')}
+                    <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--ds-text-primary)]">
+                        <Link2 className="size-4 text-[var(--ds-brand)]" />{__('Smart links shared during the call')}
                     </p>
                     <Button
                         type="button"
@@ -534,7 +534,7 @@ export function LiveInteractionsCard({ meta, setMeta }) {
                 {(meta.smart_links || []).length > 0 && (
                     <div className="grid gap-2">
                         {(meta.smart_links || []).map((lk, idx) => (
-                            <div key={lk.id || idx} className="grid gap-2 rounded-lg border border-hairline p-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_36px]">
+                            <div key={lk.id || idx} className="grid gap-2 rounded-lg border border-[var(--ds-border-divider)] p-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_36px]">
                                 <Input
                                     value={lk.label || ''}
                                     onChange={(e) => setMeta((m) => ({
@@ -555,7 +555,7 @@ export function LiveInteractionsCard({ meta, setMeta }) {
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    className="text-destructive"
+                                    className="text-[var(--ds-danger)]"
                                     onClick={() => setMeta((m) => ({
                                         ...m,
                                         smart_links: m.smart_links.filter((_, j) => j !== idx),
@@ -584,16 +584,16 @@ export function LivePollOverlay({ poll, tally, onVote, onDismiss }) {
         >
             <div className="mb-2.5 flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2">
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/12 text-primary">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]">
                         <MessageSquarePlus className="size-3.5" />
                     </span>
-                    <p className="text-xs font-semibold text-label-1">{poll.question}</p>
+                    <p className="text-xs font-semibold text-[var(--ds-text-primary)]">{poll.question}</p>
                 </div>
                 {onDismiss && (
                     <button
                         type="button"
                         onClick={onDismiss}
-                        className="text-xs text-label-3 hover:text-label-1"
+                        className="text-xs text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]"
                         aria-label={__('Close')}
                     >
                         ×
@@ -612,22 +612,22 @@ export function LivePollOverlay({ poll, tally, onVote, onDismiss }) {
                             onClick={() => onVote?.(poll.poll_key, idx)}
                             className={cn(
                                 'relative overflow-hidden rounded-lg border px-3 py-2 text-left text-xs transition-colors',
-                                mine ? 'border-primary bg-primary/10 font-medium text-label-1' : 'border-stroke bg-surface text-label-1 hover:bg-fill-1',
+                                mine ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 font-medium text-[var(--ds-text-primary)]' : 'border-[var(--ds-border)] bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]',
                             )}
                         >
                             {total > 0 && (
                                 <span
                                     aria-hidden
-                                    className="pointer-events-none absolute inset-y-0 left-0 bg-primary/14 transition-[width] duration-300"
+                                    className="pointer-events-none absolute inset-y-0 left-0 bg-[var(--ds-brand)]/14 transition-[width] duration-300"
                                     style={{ width: `${pct}%` }}
                                 />
                             )}
                             <div className="relative z-10 flex items-center justify-between gap-2">
                                 <span className="flex items-center gap-1.5">
-                                    {mine && <CheckCircle2 className="size-3.5 text-primary" />}
+                                    {mine && <CheckCircle2 className="size-3.5 text-[var(--ds-brand)]" />}
                                     {opt}
                                 </span>
-                                {total > 0 && <span className="tabular-nums text-[11px] text-label-2">{pct}%</span>}
+                                {total > 0 && <span className="tabular-nums text-[12px] text-[var(--ds-text-secondary)]">{pct}%</span>}
                             </div>
                         </button>
                     );

@@ -343,7 +343,7 @@ function ShareAgentDialog({ open, onOpenChange, workspaceId, webinar, onSaved, o
                 description={__('Share with your employees (whole organization, @roles, teams or members) or via a public link.')}
                 className="max-w-xl"
             >
-                <div className="mb-1 inline-flex w-fit items-center rounded-full bg-fill-1 p-0.5 text-xs font-medium" role="tablist">
+                <div className="mb-1 inline-flex w-fit items-center rounded-full bg-[var(--ds-fill-ghost-hover)] p-0.5 text-xs font-medium" role="tablist">
                     {[
                         ['team', Users, __('Team (internal)')],
                         ['public', Globe, __('Public link')],
@@ -356,8 +356,8 @@ function ShareAgentDialog({ open, onOpenChange, workspaceId, webinar, onSaved, o
                             data-testid={`agent-share-tab-${key}`}
                             onClick={() => setTab(key)}
                             className={cn(
-                                'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 transition-colors [&_svg]:size-3.5',
-                                tab === key ? 'bg-surface text-label-1 shadow-2xs' : 'text-label-2 hover:text-label-1',
+                                'inline-flex hit h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 transition-colors [&_svg]:size-3.5',
+                                tab === key ? 'bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)] shadow-2xs' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             <Icon /><span>{label}</span>
@@ -369,7 +369,7 @@ function ShareAgentDialog({ open, onOpenChange, workspaceId, webinar, onSaved, o
                     {tab === 'team' ? (
                         <>
                             {!isActive && (
-                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_srgb,var(--ds-yellow)_28%,transparent)] bg-[var(--ds-yellow-bg)] px-3.5 py-2.5 text-xs text-label-1">
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_srgb,var(--ds-yellow)_28%,transparent)] bg-[var(--ds-yellow-bg)] px-3.5 py-2.5 text-xs text-[var(--ds-text-primary)]">
                                     <span className="min-w-0 flex-1">{__('This agent is currently a draft. Activate it so employees can launch it in 1 click.')}</span>
                                     <Button
                                         type="button"
@@ -386,10 +386,10 @@ function ShareAgentDialog({ open, onOpenChange, workspaceId, webinar, onSaved, o
                                 </div>
                             )}
 
-                            <div className="flex items-center justify-between gap-4 rounded-xl border border-stroke bg-fill-1/50 px-3.5 py-2.5">
+                            <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/50 px-3.5 py-2.5">
                                 <div className="grid gap-0.5">
-                                    <span className="text-sm font-medium text-label-1">{__('Share in employee space')}</span>
-                                    <span className="text-xs text-label-3">{__('Appears in Live agents with 1-click launch (no sign-up form).')}</span>
+                                    <span className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Share in employee space')}</span>
+                                    <span className="text-xs text-[var(--ds-text-muted)]">{__('Appears in Live agents with 1-click launch (no sign-up form).')}</span>
                                 </div>
                                 <Switch
                                     checked={showInCatalogue}
@@ -441,23 +441,23 @@ function ShareAgentDialog({ open, onOpenChange, workspaceId, webinar, onSaved, o
                                     </div>
 
                                     {rules.length === 0 ? (
-                                        <p className="rounded-xl border border-dashed border-stroke px-4 py-5 text-center text-xs text-label-3">
+                                        <p className="rounded-xl border border-[var(--ds-border)] px-4 py-5 text-center text-xs text-[var(--ds-text-muted)]">
                                             {__('Add the whole organization, a @role, a team, or specific members above.')}
                                         </p>
                                     ) : (
-                                        <ul className="divide-y divide-hairline rounded-xl border border-stroke bg-surface" data-testid="agent-share-rules-list">
+                                        <ul className="divide-y divide-[var(--ds-border-divider)] rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)]" data-testid="agent-share-rules-list">
                                             {rules.map((raw) => {
                                                 const r = hydrateRule(raw);
                                                 const st = r.grantee_type === 'role' ? roleColorStyle(r.color) : null;
                                                 return (
                                                     <li key={`${r.grantee_type}:${r.grantee_id || 'all'}`} className="flex items-center gap-2.5 px-3.5 py-2.5">
-                                                        {r.grantee_type === 'workspace' && <Globe className="size-4 shrink-0 text-label-3" />}
-                                                        {r.grantee_type === 'team' && <UsersRound className="size-4 shrink-0 text-label-3" />}
-                                                        {r.grantee_type === 'user' && <Users className="size-4 shrink-0 text-label-3" />}
+                                                        {r.grantee_type === 'workspace' && <Globe className="size-4 shrink-0 text-[var(--ds-text-muted)]" />}
+                                                        {r.grantee_type === 'team' && <UsersRound className="size-4 shrink-0 text-[var(--ds-text-muted)]" />}
+                                                        {r.grantee_type === 'user' && <Users className="size-4 shrink-0 text-[var(--ds-text-muted)]" />}
                                                         {r.grantee_type === 'role' && <span className={cn('size-2.5 shrink-0 rounded-full', st.dot)} />}
                                                         <div className="min-w-0 flex-1">
-                                                            <div className="truncate text-sm font-medium text-label-1">{r.label}</div>
-                                                            {r.subtitle && <div className="truncate text-xs text-label-3">{r.subtitle}</div>}
+                                                            <div className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{r.label}</div>
+                                                            {r.subtitle && <div className="truncate text-xs text-[var(--ds-text-muted)]">{r.subtitle}</div>}
                                                         </div>
                                                         <IconButton
                                                             size="sm"
@@ -476,10 +476,10 @@ function ShareAgentDialog({ open, onOpenChange, workspaceId, webinar, onSaved, o
                         </>
                     ) : (
                         <div className="grid gap-4">
-                            <div className="flex items-center justify-between gap-4 rounded-xl border border-stroke bg-fill-1/50 px-3.5 py-2.5">
+                            <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/50 px-3.5 py-2.5">
                                 <div className="grid gap-0.5">
-                                    <span className="text-sm font-medium text-label-1">{__('Enable external public link')}</span>
-                                    <span className="text-xs text-label-3">{__('Allows prospects or external visitors to open this agent via its public URL.')}</span>
+                                    <span className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Enable external public link')}</span>
+                                    <span className="text-xs text-[var(--ds-text-muted)]">{__('Allows prospects or external visitors to open this agent via its public URL.')}</span>
                                 </div>
                                 <Switch
                                     checked={publicEnabled}
@@ -521,7 +521,7 @@ function ShareAgentDialog({ open, onOpenChange, workspaceId, webinar, onSaved, o
                             onClick={() => {
                                 navigator.clipboard?.writeText(internalUrl).then(() => toast.success(__('Internal link copied.'))).catch(() => {});
                             }}
-                            className="gap-1.5 whitespace-nowrap text-xs text-label-2 hover:text-label-1"
+                            className="gap-1.5 whitespace-nowrap text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
                         >
                             <Link2 className="size-3.5" />
                             <span>{__('Copy internal link')}</span>
@@ -643,16 +643,16 @@ function CreateDemoAgentDialog({ workspace, onCreated, open: controlledOpen, onO
                                         className={cn(
                                             'flex flex-col items-start gap-2 rounded-xl border p-3 text-left transition-all',
                                             active
-                                                ? 'border-primary bg-primary/8 ring-1 ring-primary/25'
-                                                : 'border-hairline bg-surface hover:border-stroke hover:bg-fill-1/40',
+                                                ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/8 ring-1 ring-[var(--ds-brand)]/25'
+                                                : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)]/40',
                                         )}
                                     >
-                                        <span className={cn('grid size-8 place-items-center rounded-lg', active ? 'bg-primary text-primary-foreground' : 'bg-fill-1 text-label-2')}>
+                                        <span className={cn('grid size-8 place-items-center rounded-lg', active ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]')}>
                                             <Icon className="size-4" />
                                         </span>
                                         <div className="grid gap-0.5">
-                                            <p className="text-xs font-semibold text-label-1">{m.label}</p>
-                                            <p className="text-[11px] leading-snug text-label-3">{m.description}</p>
+                                            <p className="text-xs font-semibold text-[var(--ds-text-primary)]">{m.label}</p>
+                                            <p className="text-[12px] leading-snug text-[var(--ds-text-muted)]">{m.description}</p>
                                         </div>
                                     </button>
                                 );
@@ -861,7 +861,7 @@ export function Webinars() {
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                        className="whitespace-nowrap text-destructive focus:text-destructive"
+                        className="whitespace-nowrap text-[var(--ds-danger)] focus:text-[var(--ds-danger)]"
                         onSelect={() => setDeleteTarget(w)}
                         data-testid={`webinar-list-delete-${w.id}`}
                     >
@@ -963,7 +963,7 @@ export function Webinars() {
         <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-6 pb-10">
             <h1
                 style={{ fontFamily: 'var(--font-editorial)' }}
-                className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
             >
                 {__('Live agents')}
             </h1>
@@ -987,15 +987,7 @@ export function Webinars() {
                         </IconButton>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <IconButton
-                                    size="xs"
-                                    label={__('New live agent')}
-                                    tooltip="bottom"
-                                    data-testid="webinars-new-menu"
-                                    className="ml-0.5 bg-label-1 text-surface hover:bg-label-1/90 hover:text-surface"
-                                >
-                                    <Plus />
-                                </IconButton>
+                                <Button data-testid="webinars-new-menu"><Plus />{__('New live agent')}</Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
                                 <DropdownMenuItem
@@ -1049,30 +1041,30 @@ export function Webinars() {
             {data && list.length > 0 && (
                 <div className="grid min-w-0 gap-5" data-testid="webinars-mode-filter">
                     {/* Compact unified 4-column KPI bar */}
-                    <div className="grid min-w-0 grid-cols-2 divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                    <div className="grid min-w-0 grid-cols-2 divide-y divide-[var(--ds-border-divider)] overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
                         <div className="min-w-0 px-4 py-3">
-                            <p className="truncate text-xs text-label-3">{__('Active agents')}</p>
-                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-label-1">{activeCount}</p>
+                            <p className="truncate text-xs text-[var(--ds-text-muted)]">{__('Active agents')}</p>
+                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--ds-text-primary)]">{activeCount}</p>
                         </div>
                         <div className="min-w-0 px-4 py-3">
-                            <p className="truncate text-xs text-label-3">{__('Sessions run')}</p>
-                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-label-1">{totalDemos}</p>
+                            <p className="truncate text-xs text-[var(--ds-text-muted)]">{__('Sessions run')}</p>
+                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--ds-text-primary)]">{totalDemos}</p>
                         </div>
                         <div className="min-w-0 px-4 py-3">
-                            <p className="truncate text-xs text-label-3">{__('Validated / hot')}</p>
-                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-label-1">{totalHot}</p>
+                            <p className="truncate text-xs text-[var(--ds-text-muted)]">{__('Validated / hot')}</p>
+                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--ds-text-primary)]">{totalHot}</p>
                         </div>
                         <div className="min-w-0 px-4 py-3">
-                            <p className="truncate text-xs text-label-3">{__('Average score')}</p>
-                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-label-1">{globalAvgScore !== null ? `${globalAvgScore}/100` : '—'}</p>
+                            <p className="truncate text-xs text-[var(--ds-text-muted)]">{__('Average score')}</p>
+                            <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--ds-text-primary)]">{globalAvgScore !== null ? `${globalAvgScore}/100` : '—'}</p>
                         </div>
                     </div>
 
                     {tools.tools(list.length)}
                     {filteredList.length === 0 && (
-                        <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center">
-                            <p className="text-sm font-medium text-label-1">{tools.searching ? 'Aucun résultat pour cette recherche.' : __('No agent in this mode yet')}</p>
-                            <p className="mt-1 text-xs text-label-3">
+                        <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center">
+                            <p className="text-sm font-medium text-[var(--ds-text-primary)]">{tools.searching ? 'Aucun résultat pour cette recherche.' : __('No agent in this mode yet')}</p>
+                            <p className="mt-1 text-xs text-[var(--ds-text-muted)]">
                                 {__('Create your first live AI agent: sales demo, employee/SaaS onboarding or automated webinar.')}
                             </p>
                         </div>
@@ -1125,9 +1117,9 @@ export function Webinars() {
                                                         }}
                                                     />
                                                     {/* Minimalist voice waveform / slide miniature */}
-                                                    <div className="relative flex items-center gap-2 rounded-xl border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-3.5 py-2 shadow-[var(--ds-shadow-tile)]">
+                                                    <div className="relative flex items-center gap-2 rounded-xl border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-3.5 py-2">
                                                         <ModeIcon className="size-4 shrink-0" aria-hidden />
-                                                        <span className="text-xs font-medium text-label-1">{w.agent_name || mMeta.defaultAgent}</span>
+                                                        <span className="text-xs font-medium text-[var(--ds-text-primary)]">{w.agent_name || mMeta.defaultAgent}</span>
                                                         <span className="flex items-end gap-[2px] pl-1" aria-hidden>
                                                             {[8, 14, 10, 16, 7].map((h, idx) => (
                                                                 <span
@@ -1139,7 +1131,7 @@ export function Webinars() {
                                                         </span>
                                                     </div>
                                                     {w.subtitle && (
-                                                        <p className="relative line-clamp-1 max-w-[85%] text-[11.5px] text-label-2">
+                                                        <p className="relative line-clamp-1 max-w-[85%] text-[12px] text-[var(--ds-text-secondary)]">
                                                             {w.subtitle}
                                                         </p>
                                                     )}
@@ -1154,8 +1146,8 @@ export function Webinars() {
                     )}
 
                     {filteredList.length > 0 && viewMode === 'list' && (
-                        <div className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface" data-testid="webinars-list">
-                            <ul className="divide-y divide-hairline">
+                        <div className="min-w-0 overflow-hidden rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]" data-testid="webinars-list">
+                            <ul className="divide-y divide-[var(--ds-border-divider)]">
                                 {filteredList.map((w) => {
                                     const st = statuses[w.status] ?? { label: w.status, variant: 'default' };
                                     const mMeta = modeMetaOf(w.agent_mode || 'sales');
@@ -1167,18 +1159,18 @@ export function Webinars() {
                                         <li
                                             key={w.id}
                                             onContextMenu={(e) => setCtxMenu({ agent: w, anchor: createContextAnchor(e) })}
-                                            className="group flex min-h-[54px] min-w-0 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-fill-1/60"
+                                            className="group flex min-h-[54px] min-w-0 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--ds-fill-ghost-hover)]/60"
                                         >
                                             <Link to={`/app/webinars/${w.id}`} className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
-                                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2" aria-hidden>
+                                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]" aria-hidden>
                                                     <ModeIcon className="size-4" />
                                                 </span>
                                                 <span className="grid min-w-0 flex-1 gap-0.5 overflow-hidden">
-                                                    <span className="truncate text-[13.5px] font-medium text-label-1 group-hover:text-primary">
+                                                    <span className="truncate text-[13.5px] font-medium text-[var(--ds-text-primary)] group-hover:text-[var(--ds-brand)]">
                                                         {w.title}
                                                     </span>
-                                                    <span className="flex items-center gap-1.5 truncate text-[12px] text-label-3">
-                                                        <span className={cn('size-1.5 shrink-0 rounded-full', isLive ? 'bg-success' : 'bg-label-3/50')} aria-hidden />
+                                                    <span className="flex items-center gap-1.5 truncate text-[12px] text-[var(--ds-text-muted)]">
+                                                        <span className={cn('size-1.5 shrink-0 rounded-full', isLive ? 'bg-[var(--ds-green)]' : 'bg-[var(--ds-text-muted)]/50')} aria-hidden />
                                                         <span className="truncate">
                                                             {[
                                                                 mMeta.shortLabel,
@@ -1255,7 +1247,7 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold, isOnboarding
             >
                 <div className="subtle-scroll grid max-h-[72vh] gap-5 overflow-y-auto overscroll-contain pr-1">
                     {/* Score & Metadata Banner */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/60 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 p-4">
                         <div className="flex flex-wrap items-center gap-2">
                             {tierBadge(lead.qualification_tier, lead.qualification_score, isOnboarding)}
                             {!isOnboarding && summary?.urgency && (
@@ -1265,7 +1257,7 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold, isOnboarding
                                 <Badge variant="outline">{__('Intent')}: {summary.buying_intent}</Badge>
                             )}
                         </div>
-                        <div className="text-xs text-label-2 tabular-nums">
+                        <div className="text-xs text-[var(--ds-text-secondary)] tabular-nums">
                             {lead.duration_sec > 0
                                 ? __(':min min session', { min: Math.max(1, Math.round(lead.duration_sec / 60)) })
                                 : (lead.attended_at ? __('Session started') : __('Registered only'))}
@@ -1276,7 +1268,7 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold, isOnboarding
                     {/* Completed Onboarding Steps */}
                     {isOnboarding && completedSteps.length > 0 && (
                         <div className="grid gap-2">
-                            <h3 className="text-sm font-semibold text-label-1">{__('Onboarding steps')}</h3>
+                            <h3 className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Onboarding steps')}</h3>
                             <div className="flex flex-wrap gap-1.5">
                                 {completedSteps.map((st, idx) => (
                                     <Badge
@@ -1292,46 +1284,46 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold, isOnboarding
 
                     {/* AI Executive Summary */}
                     <div className="grid gap-3">
-                        <h3 className="text-sm font-semibold text-label-1">
+                        <h3 className="text-sm font-semibold text-[var(--ds-text-primary)]">
                             {isOnboarding ? __('AI learner summary') : __('AI lead summary')}
                         </h3>
                         {summary ? (
-                            <div className="grid gap-3 rounded-xl border border-hairline p-4 text-sm">
+                            <div className="grid gap-3 rounded-xl border border-[var(--ds-border-divider)] p-4 text-sm">
                                 {summary.overview && (
-                                    <p className="leading-relaxed text-label-1">{summary.overview}</p>
+                                    <p className="leading-relaxed text-[var(--ds-text-primary)]">{summary.overview}</p>
                                 )}
                                 {summary.use_case && (
                                     <div className="grid gap-1">
-                                        <p className="text-xs font-medium text-label-3">{isOnboarding ? __('Goal') : __('Use case')}</p>
-                                        <p className="text-label-2">{summary.use_case}</p>
+                                        <p className="text-xs font-medium text-[var(--ds-text-muted)]">{isOnboarding ? __('Goal') : __('Use case')}</p>
+                                        <p className="text-[var(--ds-text-secondary)]">{summary.use_case}</p>
                                     </div>
                                 )}
                                 {summary.pain_points?.length > 0 && (
                                     <div className="grid gap-1">
-                                        <p className="text-xs font-medium text-label-3">{isOnboarding ? __('Friction points') : __('Pain points')}</p>
-                                        <ul className="list-disc space-y-1 pl-4 text-label-2">
+                                        <p className="text-xs font-medium text-[var(--ds-text-muted)]">{isOnboarding ? __('Friction points') : __('Pain points')}</p>
+                                        <ul className="list-disc space-y-1 pl-4 text-[var(--ds-text-secondary)]">
                                             {summary.pain_points.map((p, i) => <li key={i}>{p}</li>)}
                                         </ul>
                                     </div>
                                 )}
                                 {summary.objections?.length > 0 && (
                                     <div className="grid gap-1">
-                                        <p className="text-xs font-medium text-label-3">{isOnboarding ? __('Open questions') : __('Objections expressed')}</p>
-                                        <ul className="list-disc space-y-1 pl-4 text-label-2">
+                                        <p className="text-xs font-medium text-[var(--ds-text-muted)]">{isOnboarding ? __('Open questions') : __('Objections expressed')}</p>
+                                        <ul className="list-disc space-y-1 pl-4 text-[var(--ds-text-secondary)]">
                                             {summary.objections.map((o, i) => <li key={i}>{o}</li>)}
                                         </ul>
                                     </div>
                                 )}
                                 {summary.next_steps?.length > 0 && (
                                     <div className="grid gap-1">
-                                        <p className="text-xs font-medium text-label-3">{__('Recommended next steps')}</p>
-                                        <ul className="list-disc space-y-1 pl-4 text-label-1">
+                                        <p className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Recommended next steps')}</p>
+                                        <ul className="list-disc space-y-1 pl-4 text-[var(--ds-text-primary)]">
                                             {summary.next_steps.map((s, i) => <li key={i}>{s}</li>)}
                                         </ul>
                                     </div>
                                 )}
                                 {breakdown && (
-                                    <div className="grid gap-2 border-t border-hairline pt-3 sm:grid-cols-2">
+                                    <div className="grid gap-2 border-t border-[var(--ds-border-divider)] pt-3 sm:grid-cols-2">
                                         {(isOnboarding ? [
                                             ['product_fit', __('Comprehension')],
                                             ['budget', __('Steps completed')],
@@ -1346,12 +1338,12 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold, isOnboarding
                                             const val = Math.min(25, Math.max(0, Number(breakdown[k]) || 0));
                                             return (
                                                 <div key={k} className="grid gap-1 text-xs">
-                                                    <div className="flex justify-between text-label-2">
+                                                    <div className="flex justify-between text-[var(--ds-text-secondary)]">
                                                         <span>{lbl}</span>
                                                         <span className="tabular-nums font-medium">{val}/25</span>
                                                     </div>
-                                                    <div className="h-1.5 overflow-hidden rounded-full bg-fill-2">
-                                                        <div className="h-full rounded-full bg-primary" style={{ width: `${(val / 25) * 100}%` }} />
+                                                    <div className="h-1.5 overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]">
+                                                        <div className="h-full rounded-full bg-[var(--ds-brand)]" style={{ width: `${(val / 25) * 100}%` }} />
                                                     </div>
                                                 </div>
                                             );
@@ -1360,7 +1352,7 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold, isOnboarding
                                 )}
                             </div>
                         ) : (
-                            <p className="rounded-xl border border-hairline p-4 text-sm text-muted-foreground">
+                            <p className="rounded-xl border border-[var(--ds-border-divider)] p-4 text-sm text-[var(--ds-text-secondary)]">
                                 {__('The AI score and summary are generated automatically as soon as the prospect concludes their live demo (threshold for hot leads: :n/100).', { n: hotThreshold })}
                             </p>
                         )}
@@ -1369,12 +1361,12 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold, isOnboarding
                     {/* Qualification Answers */}
                     {answers.length > 0 && (
                         <div className="grid gap-2">
-                            <h3 className="text-sm font-semibold text-label-1">{__('Qualification answers')}</h3>
+                            <h3 className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Qualification answers')}</h3>
                             <div className="grid gap-2 sm:grid-cols-2">
                                 {answers.map(([k, v]) => (
-                                    <div key={k} className="rounded-lg border border-hairline bg-fill-1/40 p-3">
-                                        <p className="font-mono text-[11px] text-label-3">{k}</p>
-                                        <p className="mt-1 text-sm text-label-1">{String(v)}</p>
+                                    <div key={k} className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3">
+                                        <p className="font-mono text-[12px] text-[var(--ds-text-muted)]">{k}</p>
+                                        <p className="mt-1 text-sm text-[var(--ds-text-primary)]">{String(v)}</p>
                                     </div>
                                 ))}
                             </div>
@@ -1384,13 +1376,13 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold, isOnboarding
                     {/* Shared & Opened Smart Links */}
                     {links.length > 0 && (
                         <div className="grid gap-2">
-                            <h3 className="text-sm font-semibold text-label-1">{__('Smart links')}</h3>
+                            <h3 className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Smart links')}</h3>
                             <div className="grid gap-2">
                                 {links.map((lk, idx) => (
-                                    <div key={idx} className="flex items-center justify-between gap-2 rounded-lg border border-hairline p-3 text-sm">
+                                    <div key={idx} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ds-border-divider)] p-3 text-sm">
                                         <div className="min-w-0">
-                                            <p className="font-medium text-label-1">{lk.label}</p>
-                                            <p className="truncate text-xs text-label-3">{lk.url}</p>
+                                            <p className="font-medium text-[var(--ds-text-primary)]">{lk.label}</p>
+                                            <p className="truncate text-xs text-[var(--ds-text-muted)]">{lk.url}</p>
                                         </div>
                                         <Badge variant={lk.opened_at ? 'success' : 'outline'}>
                                             {lk.opened_at ? __('Opened') : __('Link shared')}
@@ -1403,20 +1395,20 @@ function LeadDetailDialog({ lead, open, onOpenChange, hotThreshold, isOnboarding
 
                     {/* Full Conversation Transcript */}
                     <div className="grid gap-2">
-                        <h3 className="text-sm font-semibold text-label-1">{__('Conversation transcript')} ({turns.length})</h3>
+                        <h3 className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Conversation transcript')} ({turns.length})</h3>
                         {turns.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">{__('No spoken or written exchange recorded for this lead yet.')}</p>
+                            <p className="text-sm text-[var(--ds-text-secondary)]">{__('No spoken or written exchange recorded for this lead yet.')}</p>
                         ) : (
-                            <div className="grid gap-2 rounded-xl border border-hairline bg-fill-1/30 p-3.5">
+                            <div className="grid gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/30 p-3.5">
                                 {turns.map((t, idx) => {
                                     const isUser = t.kind === 'participant_q';
                                     return (
                                         <div key={idx} className={cn('flex', isUser ? 'justify-end' : 'justify-start')}>
                                             <div className={cn(
                                                 'max-w-[85%] rounded-xl px-3 py-2 text-xs leading-relaxed',
-                                                isUser ? 'bg-primary text-primary-foreground' : 'bg-surface border border-hairline text-label-1',
+                                                isUser ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'bg-[var(--ds-surface-1)] border border-[var(--ds-border-divider)] text-[var(--ds-text-primary)]',
                                             )}>
-                                                <p className="mb-0.5 text-[10px] font-semibold opacity-70">{t.author_name || (isUser ? fullName : 'Agent')}</p>
+                                                <p className="mb-0.5 text-[12px] font-semibold opacity-70">{t.author_name || (isUser ? fullName : 'Agent')}</p>
                                                 <p className="whitespace-pre-line">{t.content}</p>
                                             </div>
                                         </div>
@@ -1567,70 +1559,70 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                 {isOnboarding ? (
                     <>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Activation rate')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Activation rate')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.activation_rate ?? 0}%</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__(':n activated out of :total', { n: metrics.activated_count ?? 0, total: metrics.attendees ?? 0 })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__(':n activated out of :total', { n: metrics.activated_count ?? 0, total: metrics.attendees ?? 0 })}</p>
                         </Card>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Learners guided')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Learners guided')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.attendees ?? 0}</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__('Average score: :score', { score: metrics.avg_score !== null ? `${metrics.avg_score}/100` : '—' })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__('Average score: :score', { score: metrics.avg_score !== null ? `${metrics.avg_score}/100` : '—' })}</p>
                         </Card>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Engaged sessions')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Engaged sessions')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.engaged_demos ?? 0}</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__('Avg. duration: :min min', { min: metrics.avg_duration_min })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__('Avg. duration: :min min', { min: metrics.avg_duration_min })}</p>
                         </Card>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Questions asked')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Questions asked')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.questions_count ?? 0}</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__('Answered live from KB')}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__('Answered live from KB')}</p>
                         </Card>
                     </>
                 ) : isWebinar ? (
                     <>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Registrants')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Registrants')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.registrations ?? 0}</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__(':n attended (:rate%)', { n: metrics.attendees ?? 0, rate: metrics.show_up_rate ?? 0 })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__(':n attended (:rate%)', { n: metrics.attendees ?? 0, rate: metrics.show_up_rate ?? 0 })}</p>
                         </Card>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Stayed for Q&A')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Stayed for Q&A')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.stayed_for_qa ?? 0}</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__(':rate% of live attendees', { rate: metrics.qa_retention_rate ?? 0 })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__(':rate% of live attendees', { rate: metrics.qa_retention_rate ?? 0 })}</p>
                         </Card>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Live Q&A questions')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Live Q&A questions')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.questions_count ?? 0}</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__('Avg. watch time: :min min', { min: metrics.avg_duration_min })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__('Avg. watch time: :min min', { min: metrics.avg_duration_min })}</p>
                         </Card>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('CTA clicks')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('CTA clicks')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.cta_clicks ?? 0}</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__(':rate% conversion rate', { rate: metrics.cta_rate ?? 0 })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__(':rate% conversion rate', { rate: metrics.cta_rate ?? 0 })}</p>
                         </Card>
                     </>
                 ) : (
                     <>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Visit → Demo')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Visit → Demo')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.visit_to_demo_rate ?? 0}%</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__(':demos demo(s) from :visits visit(s)', { demos: funnel.demos, visits: funnel.page_visits })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__(':demos demo(s) from :visits visit(s)', { demos: funnel.demos, visits: funnel.page_visits })}</p>
                         </Card>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Hot leads')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Hot leads')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.hot_leads ?? 0}</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__('Score :n/100 or higher', { n: scoreMix.hot_threshold })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__('Score :n/100 or higher', { n: scoreMix.hot_threshold })}</p>
                         </Card>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Engaged demos')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Engaged demos')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.engaged_demos ?? 0}</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__('Avg. duration: :min min', { min: metrics.avg_duration_min })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__('Avg. duration: :min min', { min: metrics.avg_duration_min })}</p>
                         </Card>
                         <Card className="p-4">
-                            <p className="text-xs text-label-2">{__('Smart links opened')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Smart links opened')}</p>
                             <p className="mt-1 text-2xl font-semibold tabular-nums">{metrics.links_opened ?? 0}</p>
-                            <p className="mt-0.5 text-xs text-label-3">{__(':n shared during demos', { n: funnel.links_shared })}</p>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__(':n shared during demos', { n: funnel.links_shared })}</p>
                         </Card>
                     </>
                 )}
@@ -1641,10 +1633,10 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                 <Card className="grid gap-4 p-5 sm:p-6" data-testid="onboarding-dropoff-card">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                                <GraduationCap className="size-4 text-primary" />{__('Step completion & drop-off')}
+                            <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                                <GraduationCap className="size-4 text-[var(--ds-brand)]" />{__('Step completion & drop-off')}
                             </h2>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('Spot exactly where learners complete steps or hesitate during the guided walkthrough.')}
                             </p>
                         </div>
@@ -1657,23 +1649,23 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                         {stepDropoff.map((st) => (
                             <div key={st.id} className="grid items-center gap-2 sm:grid-cols-[220px_1fr_110px]">
                                 <div className="min-w-0">
-                                    <p className="truncate text-sm font-medium text-label-1">{st.position}. {st.title}</p>
-                                    <p className="text-[11px] text-label-3">
+                                    <p className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{st.position}. {st.title}</p>
+                                    <p className="text-[12px] text-[var(--ds-text-muted)]">
                                         {st.actor === 'user' ? __('User step (hand-over)') : __('Agent step')}
                                     </p>
                                 </div>
-                                <div className="h-5 overflow-hidden rounded-md bg-fill-1">
+                                <div className="h-5 overflow-hidden rounded-md bg-[var(--ds-fill-ghost-hover)]">
                                     {st.completion_rate > 0 && (
                                         <div
-                                            className="h-full rounded-md bg-primary/80 transition-[width] duration-300"
+                                            className="h-full rounded-md bg-[var(--ds-brand)]/80 transition-[width] duration-300"
                                             style={{ width: `${Math.max(4, st.completion_rate)}%` }}
                                         />
                                     )}
                                 </div>
                                 <div className="flex items-baseline justify-end gap-2 text-xs tabular-nums">
-                                    <span className="font-semibold text-label-1">{st.completion_rate}%</span>
+                                    <span className="font-semibold text-[var(--ds-text-primary)]">{st.completion_rate}%</span>
                                     {st.dropoff_rate > 0 && (
-                                        <span className="text-destructive">−{st.dropoff_rate}%</span>
+                                        <span className="text-[var(--ds-danger)]">−{st.dropoff_rate}%</span>
                                     )}
                                 </div>
                             </div>
@@ -1687,14 +1679,14 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                 <div className="grid gap-4 md:grid-cols-2" data-testid="aggregated-insights-row">
                     {!isOnboarding && topObjections.length > 0 && (
                         <Card className="grid gap-3 p-5">
-                            <h3 className="flex items-center gap-2 text-sm font-semibold text-label-1">
-                                <AlertCircle className="size-4 text-primary" />{__('Top objections')}
+                            <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--ds-text-primary)]">
+                                <AlertCircle className="size-4 text-[var(--ds-brand)]" />{__('Top objections')}
                             </h3>
                             <ul className="grid gap-2">
                                 {topObjections.map((obj, idx) => (
                                     <li key={idx} className="flex items-center justify-between gap-2 text-xs">
-                                        <span className="truncate text-label-1">{obj.label}</span>
-                                        <span className="shrink-0 tabular-nums font-medium text-label-2">{obj.pct}% ({obj.count})</span>
+                                        <span className="truncate text-[var(--ds-text-primary)]">{obj.label}</span>
+                                        <span className="shrink-0 tabular-nums font-medium text-[var(--ds-text-secondary)]">{obj.pct}% ({obj.count})</span>
                                     </li>
                                 ))}
                             </ul>
@@ -1702,12 +1694,12 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                     )}
                     {topQuestions.length > 0 && (
                         <Card className={cn('grid gap-3 p-5', (isOnboarding || topObjections.length === 0) && 'md:col-span-2')}>
-                            <h3 className="flex items-center gap-2 text-sm font-semibold text-label-1">
-                                <HelpCircle className="size-4 text-primary" />{__('Top questions asked')}
+                            <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--ds-text-primary)]">
+                                <HelpCircle className="size-4 text-[var(--ds-brand)]" />{__('Top questions asked')}
                             </h3>
                             <ul className="grid gap-1.5">
                                 {topQuestions.slice(0, 6).map((q, idx) => (
-                                    <li key={idx} className="rounded-lg border border-hairline bg-fill-1/40 px-3 py-2 text-xs text-label-2">
+                                    <li key={idx} className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3 py-2 text-xs text-[var(--ds-text-secondary)]">
                                         {typeof q === 'string' ? q : (q?.question || q?.label || '')}
                                     </li>
                                 ))}
@@ -1722,10 +1714,10 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                 <Card className="grid gap-4 p-5 sm:p-6" data-testid="webinar-retention-card">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                                <Presentation className="size-4 text-primary" />{__('Retention by slide')}
+                            <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                                <Presentation className="size-4 text-[var(--ds-brand)]" />{__('Retention by slide')}
                             </h2>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('Track audience retention slide by slide and spot exactly where attendees drop off.')}
                             </p>
                         </div>
@@ -1734,21 +1726,21 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                         {slideRetention.map((sr) => (
                             <div key={sr.page} className="grid items-center gap-2 sm:grid-cols-[220px_1fr_110px]">
                                 <div className="min-w-0">
-                                    <p className="truncate text-sm font-medium text-label-1">#{sr.page} · {sr.title}</p>
-                                    <p className="text-[11px] text-label-3">{__(':n attendee(s)', { n: sr.viewers })}</p>
+                                    <p className="truncate text-sm font-medium text-[var(--ds-text-primary)]">#{sr.page} · {sr.title}</p>
+                                    <p className="text-[12px] text-[var(--ds-text-muted)]">{__(':n attendee(s)', { n: sr.viewers })}</p>
                                 </div>
-                                <div className="h-5 overflow-hidden rounded-md bg-fill-1">
+                                <div className="h-5 overflow-hidden rounded-md bg-[var(--ds-fill-ghost-hover)]">
                                     {sr.pct > 0 && (
                                         <div
-                                            className="h-full rounded-md bg-primary/80 transition-[width] duration-300"
+                                            className="h-full rounded-md bg-[var(--ds-brand)]/80 transition-[width] duration-300"
                                             style={{ width: `${Math.max(4, sr.pct)}%` }}
                                         />
                                     )}
                                 </div>
                                 <div className="flex items-baseline justify-end gap-2 text-xs tabular-nums">
-                                    <span className="font-semibold text-label-1">{sr.pct}%</span>
+                                    <span className="font-semibold text-[var(--ds-text-primary)]">{sr.pct}%</span>
                                     {sr.dropoff_pct > 0 && (
-                                        <span className="text-destructive">−{sr.dropoff_pct}%</span>
+                                        <span className="text-[var(--ds-danger)]">−{sr.dropoff_pct}%</span>
                                     )}
                                 </div>
                             </div>
@@ -1760,24 +1752,24 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
             {/* Webinar Live Q&A Ledger (Lot 3) */}
             {isWebinar && webinarQuestions.length > 0 && (
                 <Card className="grid gap-3 p-5 sm:p-6" data-testid="webinar-qa-insights-card">
-                    <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                        <HelpCircle className="size-4 text-primary" />{__('Live Q&A questions')} ({webinarQuestions.length})
+                    <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                        <HelpCircle className="size-4 text-[var(--ds-brand)]" />{__('Live Q&A questions')} ({webinarQuestions.length})
                     </h2>
                     <div className="grid gap-2.5">
                         {webinarQuestions.map((wq) => (
-                            <div key={wq.id} className="grid gap-1.5 rounded-xl border border-hairline bg-fill-1/35 p-3.5 text-xs">
+                            <div key={wq.id} className="grid gap-1.5 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 p-3.5 text-xs">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
                                         <Badge variant="outline">+{wq.upvotes}</Badge>
-                                        <span className="font-semibold text-label-1">{wq.author_name}</span>
+                                        <span className="font-semibold text-[var(--ds-text-primary)]">{wq.author_name}</span>
                                     </div>
                                     <Badge variant={wq.status === 'answered' ? 'success' : 'default'}>
                                         {wq.status === 'answered' ? __('Answered') : __('Pending')}
                                     </Badge>
                                 </div>
-                                <p className="text-sm font-medium text-label-1">{wq.question}</p>
+                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{wq.question}</p>
                                 {wq.answer_text && (
-                                    <p className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs leading-relaxed text-label-2">
+                                    <p className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-2 text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                                         {wq.answer_text}
                                     </p>
                                 )}
@@ -1792,10 +1784,10 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 className="flex items-center gap-2 text-base font-semibold">
-                            <TrendingUp className="size-4 text-primary" />
+                            <TrendingUp className="size-4 text-[var(--ds-brand)]" />
                             {isOnboarding ? __('Onboarding funnel') : isWebinar ? __('Webinar funnel') : __('Demo funnel')}
                         </h2>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-[var(--ds-text-secondary)]">
                             {isOnboarding
                                 ? __('From session launch to resources opened and mastery validation.')
                                 : isWebinar
@@ -1823,20 +1815,20 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                         return (
                             <div key={step.key} className="grid items-center gap-2 sm:grid-cols-[200px_1fr_92px]">
                                 <div className="min-w-0">
-                                    <p className="truncate text-sm font-medium text-label-1">{step.label}</p>
-                                    <p className="truncate text-xs text-label-3">{step.hint}</p>
+                                    <p className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{step.label}</p>
+                                    <p className="truncate text-xs text-[var(--ds-text-muted)]">{step.hint}</p>
                                 </div>
-                                <div className="h-6 overflow-hidden rounded-md bg-fill-1">
+                                <div className="h-6 overflow-hidden rounded-md bg-[var(--ds-fill-ghost-hover)]">
                                     {widthPct > 0 && (
                                         <div
-                                            className="h-full rounded-md bg-primary/80 transition-[width] duration-300"
+                                            className="h-full rounded-md bg-[var(--ds-brand)]/80 transition-[width] duration-300"
                                             style={{ width: `${widthPct}%`, opacity: Math.max(0.45, 1 - idx * 0.07) }}
                                         />
                                     )}
                                 </div>
                                 <div className="flex items-baseline justify-end gap-2 tabular-nums">
-                                    <span className="text-sm font-semibold text-label-1">{step.count}</span>
-                                    <span className="w-11 text-right text-xs text-label-3">{conv !== null ? `${conv}%` : '—'}</span>
+                                    <span className="text-sm font-semibold text-[var(--ds-text-primary)]">{step.count}</span>
+                                    <span className="w-11 text-right text-xs text-[var(--ds-text-muted)]">{conv !== null ? `${conv}%` : '—'}</span>
                                 </div>
                             </div>
                         );
@@ -1845,30 +1837,30 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
 
                 {/* Score Mix Bar (hidden in pure Webinar mode when no scoring is used) */}
                 {!isWebinar && (
-                <div className="grid gap-2 border-t border-hairline pt-4">
+                <div className="grid gap-2 border-t border-[var(--ds-border-divider)] pt-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-label-2">{isOnboarding ? __('Mastery breakdown') : __('Score mix of demos')}</span>
-                        <div className="flex flex-wrap items-center gap-3 text-label-2">
+                        <span className="font-medium text-[var(--ds-text-secondary)]">{isOnboarding ? __('Mastery breakdown') : __('Score mix of demos')}</span>
+                        <div className="flex flex-wrap items-center gap-3 text-[var(--ds-text-secondary)]">
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="size-2 rounded-full bg-success" />
+                                <span className="size-2 rounded-full bg-[var(--ds-green)]" />
                                 {isOnboarding ? __('Activated') : __('Hot')} ({scoreMix.hot})
                             </span>
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="size-2 rounded-full bg-warning" />
+                                <span className="size-2 rounded-full bg-[var(--ds-yellow)]" />
                                 {isOnboarding ? __('In progress') : __('Warm lead')} ({scoreMix.warm})
                             </span>
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="size-2 rounded-full bg-fill-4" />
+                                <span className="size-2 rounded-full bg-[var(--ds-text-primary)]/26" />
                                 {isOnboarding ? __('Needs follow-up') : __('Cold')} ({scoreMix.cold})
                             </span>
                         </div>
                     </div>
-                    <div className="flex h-2.5 overflow-hidden rounded-full bg-fill-2">
+                    <div className="flex h-2.5 overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]">
                         {scoreMix.scored > 0 && (
                             <>
-                                {scoreMix.hot > 0 && <div className="bg-success" style={{ width: `${(scoreMix.hot / scoreMix.scored) * 100}%` }} />}
-                                {scoreMix.warm > 0 && <div className="bg-warning" style={{ width: `${(scoreMix.warm / scoreMix.scored) * 100}%` }} />}
-                                {scoreMix.cold > 0 && <div className="bg-fill-4" style={{ width: `${(scoreMix.cold / scoreMix.scored) * 100}%` }} />}
+                                {scoreMix.hot > 0 && <div className="bg-[var(--ds-green)]" style={{ width: `${(scoreMix.hot / scoreMix.scored) * 100}%` }} />}
+                                {scoreMix.warm > 0 && <div className="bg-[var(--ds-yellow)]" style={{ width: `${(scoreMix.warm / scoreMix.scored) * 100}%` }} />}
+                                {scoreMix.cold > 0 && <div className="bg-[var(--ds-text-primary)]/26" style={{ width: `${(scoreMix.cold / scoreMix.scored) * 100}%` }} />}
                             </>
                         )}
                     </div>
@@ -1897,7 +1889,7 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                                     onClick={() => setTierFilter(k)}
                                     className={cn(
                                         'rounded-full px-3 py-1 text-xs font-medium transition-colors',
-                                        tierFilter === k ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:bg-fill-1',
+                                        tierFilter === k ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)]',
                                     )}
                                 >
                                     {lbl}
@@ -1908,7 +1900,7 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                     </div>
 
                     {filteredLeads.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-[var(--ds-text-secondary)]">
                             {registrants.length === 0
                                 ? (isOnboarding
                                     ? __('No learner yet. Activate this onboarding agent so employees can launch it from the Catalogue or a course.')
@@ -1920,7 +1912,7 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                     ) : (
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm">
-                                <thead className="border-b border-hairline text-xs text-label-3">
+                                <thead className="border-b border-[var(--ds-border-divider)] text-xs text-[var(--ds-text-muted)]">
                                     <tr>
                                         <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Learner') : isWebinar ? __('Attendee') : __('Prospect')}</th>
                                         <th className="py-2 pr-3 font-medium">{isOnboarding ? __('Mastery score') : isWebinar ? __('Watch progress') : __('Qualification score')}</th>
@@ -1929,24 +1921,24 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                                         <th className="py-2 text-right font-medium">{__('Details')}</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-hairline">
+                                <tbody className="divide-y divide-[var(--ds-border-divider)]">
                                     {filteredLeads.map((r) => (
                                         <tr
                                             key={r.id}
-                                            className="cursor-pointer transition-colors hover:bg-fill-1/60"
+                                            className="cursor-pointer transition-colors hover:bg-[var(--ds-fill-ghost-hover)]/60"
                                             onClick={() => setSelectedLead(r)}
                                         >
                                             <td className="py-3 pr-3">
-                                                <p className="font-medium text-label-1">{[r.first_name, r.last_name].filter(Boolean).join(' ') || r.email}</p>
-                                                <p className="text-xs text-label-3">{r.email}{r.company_name ? ` · ${r.company_name}` : ''}</p>
+                                                <p className="font-medium text-[var(--ds-text-primary)]">{[r.first_name, r.last_name].filter(Boolean).join(' ') || r.email}</p>
+                                                <p className="text-xs text-[var(--ds-text-muted)]">{r.email}{r.company_name ? ` · ${r.company_name}` : ''}</p>
                                             </td>
                                             <td className="py-3 pr-3">
                                                 {isWebinar ? (
                                                     <div className="text-xs">
                                                         {r.attended_at ? (
                                                             <>
-                                                                <span className="font-semibold text-label-1 tabular-nums">{r.watch_pct ?? 0}%</span>
-                                                                <span className="text-label-3">
+                                                                <span className="font-semibold text-[var(--ds-text-primary)] tabular-nums">{r.watch_pct ?? 0}%</span>
+                                                                <span className="text-[var(--ds-text-muted)]">
                                                                     {r.watch_seconds > 0 ? ` · ${Math.max(1, Math.round(r.watch_seconds / 60))} min` : ''}
                                                                     {r.max_slide_seen > 0 ? ` · #${r.max_slide_seen}` : ''}
                                                                 </span>
@@ -1957,18 +1949,18 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                                                     </div>
                                                 ) : tierBadge(r.qualification_tier, r.qualification_score, isOnboarding)}
                                             </td>
-                                            <td className="py-3 pr-3 text-xs text-label-2">
+                                            <td className="py-3 pr-3 text-xs text-[var(--ds-text-secondary)]">
                                                 {isWebinar ? (
                                                     <div className="flex flex-wrap gap-1">
                                                         {r.stayed_for_qa && <Badge variant="outline">{__('Q&A')}</Badge>}
                                                         {r.cta_clicked_at && <Badge variant="success">{__('CTA')}</Badge>}
-                                                        {!r.stayed_for_qa && !r.cta_clicked_at && <span className="text-label-3">—</span>}
+                                                        {!r.stayed_for_qa && !r.cta_clicked_at && <span className="text-[var(--ds-text-muted)]">—</span>}
                                                     </div>
                                                 ) : (r.attended_at
                                                     ? (r.duration_sec > 0 ? `${Math.max(1, Math.round(r.duration_sec / 60))} min` : __('Attended'))
-                                                    : <span className="text-label-3">—</span>)}
+                                                    : <span className="text-[var(--ds-text-muted)]">—</span>)}
                                             </td>
-                                            <td className="max-w-xs py-3 pr-3 text-xs text-label-2">
+                                            <td className="max-w-xs py-3 pr-3 text-xs text-[var(--ds-text-secondary)]">
                                                 <p className="line-clamp-2">{r.ai_summary?.overview || __('Waiting for call completion…')}</p>
                                             </td>
                                             <td className="py-3 text-right">
@@ -1982,7 +1974,7 @@ function DemoInsightsPanel({ workspace, webinar, onUpdated }) {
                                                                 size="sm"
                                                                 label={__('Delete')}
                                                                 data-testid={`webinar-reg-delete-${r.id}`}
-                                                                className="text-label-3 hover:text-destructive"
+                                                                className="text-[var(--ds-text-muted)] hover:text-[var(--ds-danger)]"
                                                             >
                                                                 <Trash2 />
                                                             </IconButton>
@@ -2298,12 +2290,12 @@ export function WebinarStudio() {
         <>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                    <Link to="/app/webinars" className="inline-flex items-center gap-1.5 text-sm text-label-2 transition-colors hover:text-label-1">
+                    <Link to="/app/webinars" className="inline-flex items-center gap-1.5 text-sm text-[var(--ds-text-secondary)] transition-colors hover:text-[var(--ds-text-primary)]">
                         <ArrowLeft className="size-4" />{__('All live agents')}
                     </Link>
                     {webinar && (
                         <>
-                            <span className="text-label-4" aria-hidden>·</span>
+                            <span className="text-[var(--ds-text-muted)]/72" aria-hidden>·</span>
                             <Badge variant="outline">{studioModeMeta.label}</Badge>
                             <Badge variant={(statuses[webinar.status] ?? { variant: 'default' }).variant}>
                                 {(statuses[webinar.status] ?? { label: webinar.status }).label}
@@ -2313,7 +2305,7 @@ export function WebinarStudio() {
                 </div>
                 {webinar && (
                     <ConfirmDialog
-                        trigger={<Button variant="ghost" size="sm" className="text-destructive"><Trash2 className="size-3.5" />{__('Delete')}</Button>}
+                        trigger={<Button variant="ghost" size="sm" className="text-[var(--ds-danger)]"><Trash2 className="size-3.5" />{__('Delete')}</Button>}
                         title={__('Delete this live agent?')}
                         description={__('Its configuration, sessions, transcripts and analytics will be permanently deleted.')}
                         confirm={__('Delete')}
@@ -2329,12 +2321,12 @@ export function WebinarStudio() {
                 <>
                     <header className="mb-6 grid gap-4">
                         <div className="flex items-start gap-3.5">
-                            <span className="mt-1 grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary" aria-hidden>
+                            <span className="mt-1 grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]" aria-hidden>
                                 <StudioModeIcon className="size-5" />
                             </span>
                             <div className="grid min-w-0 flex-1 gap-1">
-                                <h1 className="max-w-4xl text-2xl font-semibold tracking-tight text-label-1 sm:text-3xl">{webinar.title}</h1>
-                                <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                                <h1 className="max-w-4xl text-2xl font-semibold tracking-tight text-[var(--ds-text-primary)] sm:text-3xl">{webinar.title}</h1>
+                                <p className="max-w-3xl text-sm leading-relaxed text-[var(--ds-text-secondary)]">
                                     {webinar.agent_name || studioModeMeta.defaultAgent} · {LANGUAGE_LABELS[webinar.language] || 'Français'} ({__('25+ languages auto')})
                                     {webinar.product_url ? ` · ${webinar.product_url}` : ''}
                                 </p>
@@ -2374,7 +2366,7 @@ export function WebinarStudio() {
                                 <Users className="size-3.5" />
                                 <span>{__('Share')}</span>
                                 {(webinar.live_demo_config?.share_rules?.length || 0) > 0 && (
-                                    <span className="rounded-full bg-fill-2 px-1.5 text-[10px] font-semibold tabular-nums text-label-1">
+                                    <span className="rounded-full bg-[var(--ds-fill-nav-active)] px-1.5 text-[12px] font-semibold tabular-nums text-[var(--ds-text-primary)]">
                                         {webinar.live_demo_config.share_rules.length}
                                     </span>
                                 )}
@@ -2430,7 +2422,7 @@ export function WebinarStudio() {
                             <Card className="grid gap-5 p-5 sm:p-6">
                                 <div>
                                     <h2 className="text-base font-semibold">{__('Agent identity & voice')}</h2>
-                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                    <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                         {__('How your AI presenter introduces itself on the lobby and during the live call.')}
                                     </p>
                                 </div>
@@ -2444,7 +2436,7 @@ export function WebinarStudio() {
                                     </div>
                                     <div className="grid gap-2">
                                         <Label htmlFor="da-sub">
-                                            {__('Subtitle on the lobby')} <span className="font-normal text-label-3">({__('optional')})</span>
+                                            {__('Subtitle on the lobby')} <span className="font-normal text-[var(--ds-text-muted)]">({__('optional')})</span>
                                         </Label>
                                         <Input
                                             id="da-sub"
@@ -2480,18 +2472,18 @@ export function WebinarStudio() {
                                 </div>
 
                                 {/* Collapsible AI spoken directives */}
-                                <div className="border-t border-hairline pt-3">
+                                <div className="border-t border-[var(--ds-border-divider)] pt-3">
                                     <button
                                         type="button"
                                         onClick={() => setShowDirectives((v) => !v)}
                                         aria-expanded={showDirectives}
-                                        className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left text-sm font-medium text-label-1 hover:text-primary"
+                                        className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left text-sm font-medium text-[var(--ds-text-primary)] hover:text-[var(--ds-brand)]"
                                         data-testid="toggle-ai-directives"
                                     >
                                         <span className="flex items-center gap-2">
-                                            {showDirectives ? <ChevronDown className="size-4 text-label-3" /> : <ChevronRight className="size-4 text-label-3" />}
+                                            {showDirectives ? <ChevronDown className="size-4 text-[var(--ds-text-muted)]" /> : <ChevronRight className="size-4 text-[var(--ds-text-muted)]" />}
                                             {__('AI spoken guidelines')}
-                                            <span className="text-xs font-normal text-label-3">({__('optional')})</span>
+                                            <span className="text-xs font-normal text-[var(--ds-text-muted)]">({__('optional')})</span>
                                         </span>
                                         {(meta.demo_plan.trim() || meta.presenter_instructions.trim()) && !showDirectives && (
                                             <Badge variant="outline">{__('Configured')}</Badge>
@@ -2508,7 +2500,7 @@ export function WebinarStudio() {
                                                     onChange={(e) => setMeta((m) => ({ ...m, demo_plan: e.target.value }))}
                                                     placeholder={DEFAULT_DEMO_PLAN()}
                                                 />
-                                                <p className="text-xs text-label-3">{__('High-level order the agent follows orally during the call.')}</p>
+                                                <p className="text-xs text-[var(--ds-text-muted)]">{__('High-level order the agent follows orally during the call.')}</p>
                                             </div>
                                             <div className="grid gap-2">
                                                 <Label htmlFor="da-inst">{__('Tone, positioning & boundaries')}</Label>
@@ -2554,19 +2546,19 @@ export function WebinarStudio() {
                                     'flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-shadow',
                                     agentFieldsDirty
                                         ? 'sticky bottom-3 z-20 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] shadow-[var(--ds-shadow-composer)]'
-                                        : 'rounded-lg border border-hairline bg-fill-1/40',
+                                        : 'rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40',
                                 )}
                                 data-testid="demo-agent-savebar"
                             >
-                                <div className="flex items-center gap-2 text-xs text-label-2">
+                                <div className="flex items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                                     {agentFieldsDirty ? (
                                         <>
-                                            <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
-                                            <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
+                                            <span className="size-2 shrink-0 rounded-full bg-[var(--ds-yellow)]" aria-hidden />
+                                            <span className="font-medium text-[var(--ds-text-primary)]">{__('Unsaved changes')}</span>
                                         </>
                                     ) : (
                                         <>
-                                            <Check className="size-3.5 shrink-0 text-success" aria-hidden />
+                                            <Check className="size-3.5 shrink-0 text-[var(--ds-green)]" aria-hidden />
                                             <span>{__('All changes saved')}</span>
                                         </>
                                     )}

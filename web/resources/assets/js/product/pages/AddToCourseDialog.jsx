@@ -63,13 +63,9 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                     setCourseQuery('');
                 } else {
                     setMode('existing');
-                    // Prefer a draft course that already has « À produire » slots.
-                    const preferred = recent.find((c) => c.planned_count > 0 && c.status === 'draft')
-                        || recent.find((c) => c.status === 'draft')
-                        || recent[0];
-                    setCourseId(preferred.id);
-                    setChosen(preferred);
-                    setCourseQuery(preferred.title);
+                    setCourseId('');
+                    setChosen(null);
+                    setCourseQuery('');
                 }
             })
             .catch((err) => {
@@ -144,24 +140,27 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
         }
     }
 
+    const duplicate = mode === 'existing' && courseDetail?.sections?.some(section =>
+        section.lessons?.some(lesson => lesson.type === 'tutorial' && lesson.request_id === requestId),
+    );
+
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!requestId || busy) return;
+        if (!requestId || busy || duplicate || (mode === 'existing' && (!destination || !courseDetail))) return;
         setBusy(true);
         try {
             if (mode === 'new') {
                 const cleanCourseTitle = newCourseTitle.trim() || title || __('Untitled course');
                 const cleanSecTitle = newSectionTitle.trim() || __('Module 1');
                 const { data: created } = await api('POST', `${base}/courses`, { title: cleanCourseTitle });
-                const { data: withSec } = await api('POST', `${base}/courses/${created.id}/sections`, { title: cleanSecTitle });
-                const sectionId = withSec?.sections?.[0]?.id;
-                if (sectionId) {
-                    await api('POST', `${base}/courses/${created.id}/sections/${sectionId}/lessons`, {
-                        type: 'tutorial',
-                        request_id: requestId,
-                        ...(lessonTitle.trim() ? { title: lessonTitle.trim() } : {}),
-                    });
-                }
+                const sectionId = created.sections?.[0]?.id;
+                if (!sectionId) throw new Error(__('Something went wrong on our side. Try again in a moment.'));
+                await api('PATCH', `${base}/courses/${created.id}/sections/${sectionId}`, { title: cleanSecTitle });
+                await api('POST', `${base}/courses/${created.id}/sections/${sectionId}/lessons`, {
+                    type: 'tutorial',
+                    request_id: requestId,
+                    ...(lessonTitle.trim() ? { title: lessonTitle.trim() } : {}),
+                });
                 toast.success(__('Course created with this video!'));
                 onOpenChange(false);
                 onAdded?.(created.id);
@@ -238,7 +237,7 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                 className="max-w-lg"
             >
                 <form className="grid gap-4" onSubmit={handleSubmit} data-testid="add-to-course-dialog">
-                    <div className="flex items-center gap-1.5 rounded-xl bg-fill-1 p-1" role="tablist">
+                    <div className="flex items-center gap-1.5 rounded-xl bg-[var(--ds-fill-ghost-hover)] p-1" role="tablist">
                         <button
                             type="button"
                             role="tab"
@@ -248,7 +247,7 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                             data-testid="add-course-tab-existing"
                             className={cn(
                                 'flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-45',
-                                mode === 'existing' ? 'bg-surface text-label-1 shadow-xs' : 'text-label-2 hover:text-label-1',
+                                mode === 'existing' ? 'bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             {__('Existing course')} {total > 0 ? `(${total.toLocaleString('fr-FR')})` : ''}
@@ -261,7 +260,7 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                             data-testid="add-course-tab-new"
                             className={cn(
                                 'flex-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-                                mode === 'new' ? 'bg-surface text-label-1 shadow-xs' : 'text-label-2 hover:text-label-1',
+                                mode === 'new' ? 'bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             {__('New course')}
@@ -269,7 +268,7 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                     </div>
 
                     {loadingCourses ? (
-                        <div className="flex items-center justify-center gap-2 py-6 text-xs text-label-3">
+                        <div className="flex items-center justify-center gap-2 py-6 text-xs text-[var(--ds-text-muted)]">
                             <Loader2 className="size-4 animate-spin" />{__('Loading courses…')}
                         </div>
                     ) : mode === 'existing' ? (
@@ -278,7 +277,13 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                                 <Label htmlFor="atc-course">{__('Course')}</Label>
                                 <SearchWithSuggestions
                                     value={courseQuery}
-                                    onChange={setCourseQuery}
+                                    onChange={(query) => {
+                                        setCourseQuery(query);
+                                        if (query !== chosen?.title) {
+                                            setChosen(null);
+                                            setCourseId('');
+                                        }
+                                    }}
                                     onSelect={(item) => {
                                         setChosen(item.course);
                                         setCourseId(item.course.id);
@@ -298,16 +303,16 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                                     emptyText="Aucune formation ne porte ce titre."
                                     testId="atc-course-search"
                                 />
-                                <p className="text-xs text-label-3" data-testid="atc-course-chosen">
+                                <p className="text-xs text-[var(--ds-text-muted)]" data-testid="atc-course-chosen">
                                     {chosen
-                                        ? <>Formation choisie : <span className="font-medium text-label-1">{chosen.title}</span></>
+                                        ? <>Formation choisie : <span className="font-medium text-[var(--ds-text-primary)]">{chosen.title}</span></>
                                         : 'Choisissez une formation dans la liste.'}
                                     {total > 8 && ` · ${total.toLocaleString('fr-FR')} formations, tapez pour chercher.`}
                                 </p>
                             </div>
 
                             {loadingDetail ? (
-                                <div className="flex items-center gap-2 py-2 text-xs text-label-3">
+                                <div className="flex items-center gap-2 py-2 text-xs text-[var(--ds-text-muted)]">
                                     <Loader2 className="size-3.5 animate-spin" />{__('Loading programme…')}
                                 </div>
                             ) : (
@@ -316,12 +321,13 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                                         <div className="flex items-center justify-between gap-2">
                                             <Label htmlFor="atc-dest">{__('Placement in programme')}</Label>
                                             {plannedLessons.length > 0 && (
-                                                <Badge variant="warning" className="gap-1 text-[10px]">
+                                                <Badge variant="warning" className="gap-1 text-[12px]">
                                                     <Clock className="size-3" />
                                                     {__(':n planned slot(s)', { n: plannedLessons.length })}
                                                 </Badge>
                                             )}
                                         </div>
+                                        {duplicate && <p role="status" className="text-sm text-[var(--ds-text-secondary)]">{__('This video is already in this course.')}</p>}
                                         <Select
                                             id="atc-dest"
                                             value={destination}
@@ -386,14 +392,14 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                         </div>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] pt-3">
                         <Button
                             type="button"
                             variant="ghost"
                             size="sm"
                             onClick={openAiCourseBuilder}
                             data-testid="add-course-build-ai-btn"
-                            className="text-primary"
+                            className="text-[var(--ds-brand)]"
                         >
                             <Sparkles className="size-3.5" />
                             {__('Build full course with AI')}
@@ -402,7 +408,7 @@ export function AddToCourseDialog({ open, onOpenChange, workspaceId, requestId, 
                             type="submit"
                             size="sm"
                             busy={busy}
-                            disabled={loadingCourses || (mode === 'existing' && (!courseId || loadingDetail))}
+                            disabled={loadingCourses || (mode === 'existing' && (!courseId || loadingDetail || !courseDetail || !destination || duplicate))}
                             data-testid="add-course-submit-btn"
                         >
                             {mode === 'new' ? <Plus className="size-3.5" /> : <GraduationCap className="size-3.5" />}

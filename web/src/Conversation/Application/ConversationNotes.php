@@ -12,6 +12,7 @@ use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\ORM\EntityManagerInterface;
+use Shared\Domain\ProviderNames;
 use Throwable;
 
 /**
@@ -54,7 +55,7 @@ final class ConversationNotes
         $of = $version === null ? '' : " de la version {$version}";
         // The agent opens its reason with the same words as the note (main.rs, raison()): said once is enough.
         $reason = preg_replace("/^L'agent n'a pas pu faire la tâche : /u", '', trim((string) $reason));
-        $why = $reason === null || $reason === '' ? '' : ' : ' . rtrim($reason, '.');
+        $why = $reason === null || $reason === '' ? '' : ' : ' . rtrim(ProviderNames::hide($reason), '.');
 
         $kind = $run->getKind();
         $status = $run->getStatus();
@@ -123,7 +124,7 @@ final class ConversationNotes
 
     public function montageFailed(TrainingRequestEntity $request, string $reason): void
     {
-        $this->write($request, "La voix off n'a pas pu être ajoutée : " . rtrim($reason, '.') . '. La vidéo reste lisible sans voix.');
+        $this->write($request, "La voix off n'a pas pu être ajoutée : " . rtrim(ProviderNames::hide($reason), '.') . '. La vidéo reste lisible sans voix.');
     }
 
     /** The scenario of a film is written: its creator reads it in the canvas, and a click starts the film. */
@@ -136,12 +137,12 @@ final class ConversationNotes
     /** The film studio gave up after its last try. */
     public function filmFailed(TrainingRequestEntity $request, string $reason): void
     {
-        $this->write($request, "Le film n'a pas pu être fabriqué : " . rtrim($reason, '.') . '. Redemandez-le pour le refaire.');
+        $this->write($request, "Le film n'a pas pu être fabriqué : " . rtrim(ProviderNames::hide($reason), '.') . '. Redemandez-le pour le refaire.');
     }
 
     public function videoFailed(TrainingRequestEntity $request, string $reason): void
     {
-        $this->write($request, "La vidéo n'a pas pu être préparée : " . rtrim($reason, '.') . ". Relancez l'enregistrement pour la refaire.");
+        $this->write($request, "La vidéo n'a pas pu être préparée : " . rtrim(ProviderNames::hide($reason), '.') . ". Relancez l'enregistrement pour la refaire.");
     }
 
     /** @param list<int> $steps */

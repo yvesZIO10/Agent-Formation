@@ -18,7 +18,6 @@ use Learning\Domain\Entities\LearningPathEntity;
 use Presentation\Jwt\UserJwt;
 use Presentation\ServerRequestHandler;
 use Psr\Container\ContainerInterface;
-use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use User\Domain\Entities\UserEntity;
@@ -156,7 +155,15 @@ class CallAppApiTool implements ConversationTool, ConfirmedWhen
         if ($status >= 400) {
             $msg = $this->extractErrorMessage($status, $parsed, $rawBody);
 
-            throw new RuntimeException($msg);
+            // What the creator reads on the card, then what the agent needs to correct itself.
+            throw new ToolRefusal(match (true) {
+                $status === 401, $status === 403 => 'Vous n’avez pas le droit de faire cette action.',
+                $status === 404 => 'Cet élément n’existe plus.',
+                $status === 409 => 'Cet élément a changé entre-temps.',
+                $status === 429 => 'Trop de demandes d’un coup. Réessayez dans un moment.',
+                $status < 500 => 'L’application a refusé cette action : une information manque ou n’est pas acceptée.',
+                default => 'L’application n’a pas pu faire cette action. Réessayez dans un moment.',
+            }, $msg);
         }
 
         return [

@@ -1,0 +1,52 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "w:pStyle w:val=\"Titre1\"",
+      "genre": "xml",
+      "gras": false,
+      "partie": "word/document.xml",
+      "sql": ""
+    },
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "Rapport mensuel",
+      "genre": "texte",
+      "gras": false,
+      "partie": "",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "left_click",
+      "attendu": "Le curseur est placé dans le texte « Rapport mensuel », qui reste affiché en police à empattement et en noir en haut de la page",
+      "avant": "Word est ouvert sur le document avec la ligne « Rapport mensuel » visible en haut de la page, en texte noir normal",
+      "cible": "Texte « Rapport mensuel » en haut de la page, au début du document",
+      "facultative": false,
+      "source": 1,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Le texte « Rapport mensuel » est affiché en bleu et en gras, plus grand, et la vignette « Titre 1 » de la galerie Styles est mise en évidence",
+      "avant": "Le curseur est dans « Rapport mensuel » et la galerie Styles de l'onglet Accueil montre la vignette « Titre 1 »",
+      "cible": "Vignette « Titre 1 » dans la galerie Styles du ruban Accueil, à droite de « Sans interligne »",
+      "facultative": false,
+      "source": 2,
+      "valeur": ""
+    },
+    {
+      "action": "key",
+      "attendu": "Aucune boîte de dialogue n'est ouverte, « Rapport mensuel » reste en style Titre 1 en bleu et gras, et la barre de titre affiche « Enregistré »",
+      "avant": "« Rapport mensuel » est affiché en bleu et en gras avec la vignette « Titre 1 » mise en évidence",
+      "cible": "",
+      "facultative": false,
+      "source": 3,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

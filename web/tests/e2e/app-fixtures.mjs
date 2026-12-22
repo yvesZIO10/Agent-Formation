@@ -1059,7 +1059,14 @@ export function handleMockApi(req, res, url) {
     if (p === '/api/workspaces/ws-1/brand-kit') return json({ data: BRAND_KIT });
 
     // --- Library, Software, Categories & Replays ---
-    if (p === '/api/workspaces/ws-1/library') return json({ data: LIBRARY_ITEMS });
+    if (p === '/api/workspaces/ws-1/library') {
+        const active = LIBRARY_ITEMS.filter(v => !v.archived);
+        const archived = LIBRARY_ITEMS.filter(v => v.archived);
+        const updates = active.filter(v => v.freshness && v.freshness !== 'up_to_date');
+        const list = { active, archived, updates }[url.searchParams.get('state')] ?? LIBRARY_ITEMS;
+        return json({ data: list, catalogue: LIBRARY_ITEMS.length, offset: 0, total: list.length,
+            counts: { active: active.length, archived: archived.length, updates: updates.length } });
+    }
     if (p === '/api/workspaces/ws-1/software') {
         return json({
             data: [

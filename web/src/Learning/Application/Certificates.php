@@ -161,20 +161,21 @@ class Certificates
             $params,
             $types,
         );
+        // A shorter edition must never earn a certificate for someone following an older one.
         $paths = $this->db->fetchAllAssociative(
-            "SELECT p.workspace_id, e.user_id, p.id AS item_id, p.title, u.first_name, u.last_name, u.email, MAX(e.completed_at) AS done
-             FROM learning_path p
-             JOIN learning_path_item i ON i.path_id = p.id
-             JOIN course c ON c.id = i.course_id AND c.status = ?
-             JOIN enrollment e ON e.course_id = c.id AND e.completed_at IS NOT NULL
-             JOIN user u ON u.id = e.user_id
-             LEFT JOIN certificate x ON x.user_id = e.user_id AND x.item_kind = 'path' AND x.item_id = p.id
-             WHERE p.status = ? AND x.id IS NULL{$only}
-             GROUP BY p.id, e.user_id
-             HAVING COUNT(*) = (SELECT COUNT(*) FROM learning_path_item i2 JOIN course c2 ON c2.id = i2.course_id AND c2.status = ? WHERE i2.path_id = p.id)
+            "SELECT e.workspace_id, e.user_id, e.path_id AS item_id, e.title, e.version_number,
+                    u.first_name, u.last_name, u.email, MAX(i.completed_at) AS done
+             FROM learning_path_enrollment e
+             JOIN learning_path p ON p.id=e.path_id AND p.workspace_id=e.workspace_id AND p.status=?
+             JOIN learning_path_enrollment_item i ON i.path_id=e.path_id AND i.user_id=e.user_id AND i.workspace_id=e.workspace_id
+             JOIN user u ON u.id=e.user_id
+             LEFT JOIN certificate x ON x.workspace_id=e.workspace_id AND x.user_id=e.user_id AND x.item_kind='path' AND x.item_id=e.path_id
+             WHERE x.id IS NULL{$only}
+             GROUP BY e.path_id, e.user_id
+             HAVING COUNT(*)=COUNT(i.completed_at)
              LIMIT " . self::BATCH,
-            [CourseEntity::PUBLISHED, LearningPathEntity::PUBLISHED, ...$params, CourseEntity::PUBLISHED],
-            [ParameterType::STRING, ParameterType::STRING, ...$types, ParameterType::STRING],
+            [LearningPathEntity::PUBLISHED, ...$params],
+            [ParameterType::STRING, ...$types],
         );
         $made = 0;
         foreach ([['course', $courses], ['path', $paths]] as [$kind, $rows]) {

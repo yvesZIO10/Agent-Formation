@@ -16,11 +16,11 @@ const when = (s) => new Date(s * 1000).toLocaleDateString(document.documentEleme
 /** One announcement: its title, who wrote it and when, its text. */
 function Announcement({ item, actions = null }) {
     return (
-        <article className="grid gap-2 rounded-xl border border-stroke bg-surface p-4" data-testid="announcement">
+        <article className="grid gap-2 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-4" data-testid="announcement">
             <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                     <h3 className="break-words font-sans text-base font-semibold">{item.title}</h3>
-                    <p className="text-xs text-label-3">
+                    <p className="text-xs text-[var(--ds-text-muted)]">
                         {item.author} · {when(item.created_at)}
                         {item.updated_at > item.created_at + 60 && ` · ${__('edited')}`}
                     </p>
@@ -52,8 +52,8 @@ export function CourseAnnouncements({ path, compact = false }) {
     return (
         <section id="annonces" className="grid scroll-mt-6 gap-3" data-testid="course-announcements">
             <h2 className="flex items-center gap-2 font-sans text-base font-semibold">
-                <Megaphone className="size-4 text-primary" aria-hidden />{__('Announcements')}
-                <span className="font-normal text-label-3">{items.length}</span>
+                <Megaphone className="size-4 text-[var(--ds-brand)]" aria-hidden />{__('Announcements')}
+                <span className="font-normal text-[var(--ds-text-muted)]">{items.length}</span>
             </h2>
             {shown.map((item) => <Announcement key={item.id} item={item} />)}
             {compact && items.length > 1 && (
@@ -130,19 +130,19 @@ export function CourseAnnouncementsEditor({ coursePath, published }) {
     return (
         <div className="grid max-w-3xl gap-4" data-testid="announcements-editor">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <p className="max-w-xl text-sm text-label-2">
+                <p className="max-w-xl text-sm text-[var(--ds-text-secondary)]">
                     {__('An announcement goes to everyone enrolled in the course, by the bell and by e-mail.')}
                 </p>
                 {!writing && <Button onClick={() => { setWriting(true); setEditing(null); }}><Plus />{__('New announcement')}</Button>}
             </div>
-            {!published && <p className="text-sm text-label-3">{__('The course is not published yet: nobody follows it, so nobody would be told.')}</p>}
+            {!published && <p className="text-sm text-[var(--ds-text-muted)]">{__('The course is not published yet: nobody follows it, so nobody would be told.')}</p>}
             {writing && <AnnouncementForm busy={busy} submitLabel={__('Publish the announcement')} onSubmit={post} onCancel={() => setWriting(false)} />}
             {loading && !data && <Loading rows={2} />}
             {error && <LoadError error={error} retry={reload} />}
             {list.tools(all.length)}
-            {all.length > 0 && items.length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+            {all.length > 0 && items.length === 0 && <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">Aucun résultat pour cette recherche.</div>}
             {data && all.length === 0 && !writing && (
-                <EmptyState icon={Megaphone} title={__('No announcement yet')}>{__('A new lesson, a change, a reminder: tell the learners of this course.')}</EmptyState>
+                <EmptyState icon={Megaphone} title={__('No announcement yet')} action={<Button variant="outline" onClick={() => setWriting(true)}>{__('New announcement')}</Button>}>{__('A new lesson, a change, a reminder: tell the learners of this course.')}</EmptyState>
             )}
             {items.map((item) => (editing === item.id
                 ? <AnnouncementForm key={item.id} initial={item} busy={busy} submitLabel={__('Save')} onSubmit={rewrite} onCancel={() => setEditing(null)} />

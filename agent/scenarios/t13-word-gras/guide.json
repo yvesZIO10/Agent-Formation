@@ -1,0 +1,55 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "Rapport mensuel",
+      "genre": "texte",
+      "gras": false,
+      "partie": "",
+      "sql": ""
+    },
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "<w:b/>",
+      "genre": "xml",
+      "gras": false,
+      "partie": "word/document.xml",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "triple_click",
+      "ajoutee": false,
+      "attendu": "La ligne « Rapport mensuel » est surlignée en gris (sélectionnée) et une mini-barre d'outils de mise en forme apparaît au-dessus.",
+      "avant": "Word est ouvert sur l'onglet Accueil ; le document affiche la ligne « Rapport mensuel » en premier, en texte normal non gras.",
+      "cible": "Le texte « Rapport mensuel » en haut du document, première ligne de la page",
+      "facultative": false,
+      "source": 6,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "ajoutee": false,
+      "attendu": "« Rapport mensuel » s'affiche en gras et le bouton G du ruban est enfoncé.",
+      "avant": "« Rapport mensuel » est sélectionné et la mini-barre d'outils flottante est visible au-dessus avec son bouton G.",
+      "cible": "Le bouton G (gras) de la mini-barre d'outils flottante, à gauche sous la liste de police Cambria",
+      "facultative": false,
+      "source": 7,
+      "valeur": ""
+    },
+    {
+      "action": "key",
+      "ajoutee": true,
+      "attendu": "Aucune boîte de dialogue n'est ouverte et « Rapport mensuel » reste en gras dans le document.",
+      "avant": "« Rapport mensuel » est affiché en gras dans le document.",
+      "cible": "",
+      "facultative": false,
+      "source": 7,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

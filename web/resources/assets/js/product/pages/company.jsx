@@ -28,16 +28,16 @@ function SupportVisits({ company }) {
     return (
         <Card className="p-5 sm:p-6">
             <h2 className="text-lg font-semibold">{__('Openings by the platform')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{__('When the support of the platform opened your space to help you, and why. It reads only: nothing is changed.')}</p>
+            <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{__('When the support of the platform opened your space to help you, and why. It reads only: nothing is changed.')}</p>
             {error && <div className="mt-4"><LoadError error={error} retry={reload} /></div>}
             {visits && (visits.length === 0
-                ? <p className="mt-4 text-sm text-label-2">{__('The platform has never opened your space.')}</p>
+                ? <p className="mt-4 text-sm text-[var(--ds-text-secondary)]">{__('The platform has never opened your space.')}</p>
                 : (
-                    <ul className="mt-4 divide-y divide-border" data-testid="support-visits">
+                    <ul className="mt-4 divide-y divide-[var(--ds-border)]" data-testid="support-visits">
                         {visits.map((visit, i) => (
                             <li key={`${visit.at}${i}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2.5 text-sm">
-                                <span>{reasons[visit.reason] ?? visit.reason} <span className="text-label-3">· {__('The platform')}</span></span>
-                                <span className="tabular-nums text-label-2">{instantOf(visit.at)}</span>
+                                <span>{reasons[visit.reason] ?? visit.reason} <span className="text-[var(--ds-text-muted)]">· {__('The platform')}</span></span>
+                                <span className="tabular-nums text-[var(--ds-text-secondary)]">{instantOf(visit.at)}</span>
                             </li>
                         ))}
                     </ul>
@@ -64,11 +64,11 @@ function AssistantNames({ company, reload }) {
     return (
         <Card className="p-5 sm:p-6">
             <h2 className="text-lg font-semibold">{__('Assistant of the learners')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{__('The questions it could not answer reach the creators, in Inspiration, as ideas of tutorials.')}</p>
-            <label className="mt-4 flex items-start justify-between gap-4 rounded-lg bg-fill-1 p-3">
+            <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{__('The questions it could not answer reach the creators, in Inspiration, as ideas of tutorials.')}</p>
+            <label className="mt-4 flex items-start justify-between gap-4 rounded-lg bg-[var(--ds-fill-ghost-hover)] p-3">
                 <span className="grid gap-0.5">
                     <span className="text-sm font-medium">{__('Show who asked')}</span>
-                    <span className="text-xs text-muted-foreground">{__('Off: the creators see the questions, never the names.')}</span>
+                    <span className="text-xs text-[var(--ds-text-secondary)]">{__('Off: the creators see the questions, never the names.')}</span>
                 </span>
                 <Switch checked={Boolean(company?.assistant_show_names)} disabled={busy} onCheckedChange={change} aria-label={__('Show who asked')} />
             </label>
@@ -83,9 +83,9 @@ function Transfer({ company, reload }) {
     return (
         <Card className="p-5 sm:p-6">
             <h2 className="text-lg font-semibold">{__('Transfer ownership')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{__('The new owner manages the subscription. You stay in the company as an administrator.')}</p>
+            <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{__('The new owner manages the subscription. You stay in the company as an administrator.')}</p>
             {others.length === 0
-                ? <p className="mt-4 text-sm text-muted-foreground">{__('Invite someone first: ownership goes to a member of the company.')}</p>
+                ? <p className="mt-4 text-sm text-[var(--ds-text-secondary)]">{__('Invite someone first: ownership goes to a member of the company.')}</p>
                 : (
                     <div className="mt-4 grid gap-3 sm:max-w-md">
                         <div className="grid gap-1.5">
@@ -140,10 +140,10 @@ function Logo({ company, reload }) {
     return (
         <Card className="p-5 sm:p-6" data-testid="company-logo">
             <h2 className="text-lg font-semibold">{__('Logo')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{__('On the written guides, the title screen of your tutorials and at the top of the menu of your members. PNG or JPEG, 1 MB at most.')}</p>
+            <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{__('On the written guides, the title screen of your tutorials and at the top of the menu of your members. PNG or JPEG, 1 MB at most.')}</p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
                 {company.logo_url && (
-                    <img src={company.logo_url} alt={__('Logo of :company', { company: company.name })} className="h-12 w-auto max-w-48 rounded border border-hairline bg-[var(--ds-surface-2)] object-contain p-1" />
+                    <img src={company.logo_url} alt={__('Logo of :company', { company: company.name })} className="h-12 w-auto max-w-48 rounded border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)] object-contain p-1" />
                 )}
                 <input
                     ref={input}
@@ -186,7 +186,7 @@ function Appearance({ company, reload }) {
     return (
         <Card className="p-5 sm:p-6" data-testid="company-appearance">
             <h2 className="text-lg font-semibold">{__('Appearance of the space')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{__('What your members see: your logo at the top of the menu, your colour on the buttons and the menu, and your welcome on their home.')}</p>
+            <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{__('What your members see: your logo at the top of the menu, your colour on the buttons and the menu, and your welcome on their home.')}</p>
             <form className="mt-4 grid gap-4 sm:max-w-xl" onSubmit={submission.submit}>
                 <FormError submission={submission} fields={['accent', 'welcome']} />
                 <div className="grid justify-items-start gap-1.5">
@@ -194,13 +194,13 @@ function Appearance({ company, reload }) {
                     <ColorPicker id="appearance-accent" value={accent} onChange={setAccent} clearable placeholder={__('The colour of the platform')} aria-label={__('Colour')} />
                 </div>
                 <div className="grid gap-1.5">
-                    <Label htmlFor="appearance-welcome">{__('Welcome')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
+                    <Label htmlFor="appearance-welcome">{__('Welcome')} <span className="font-normal text-[var(--ds-text-muted)]">({__('optional')})</span></Label>
                     <Textarea id="appearance-welcome" rows={3} maxLength={500} value={welcome} onChange={(e) => setWelcome(e.target.value)} placeholder={__('Welcome to the training space of :company.', { company: company.name })} />
                 </div>
-                <div className="grid gap-3 border-t border-hairline pt-4" data-testid="appearance-captions">
+                <div className="grid gap-3 border-t border-[var(--ds-border-divider)] pt-4" data-testid="appearance-captions">
                     <div>
                         <p className="text-sm font-medium">{__('Subtitles of the videos')}</p>
-                        <p className="text-sm text-muted-foreground">{__('How new videos start. Each video can then be retouched from the agent.')}</p>
+                        <p className="text-sm text-[var(--ds-text-secondary)]">{__('How new videos start. Each video can then be retouched from the agent.')}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                         <Segmented label={__('Size')} value={captions.size} onChange={caption('size')} options={[['small', __('Small')], ['medium', __('Medium')], ['large', __('Large')]]} />
@@ -242,7 +242,7 @@ function Segmented({ value, options, onChange, label }) {
                     aria-pressed={value === key}
                     onClick={() => onChange(key)}
                     className={value === key
-                        ? 'h-8 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-2)] px-3.5 font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
+                        ? 'hit h-8 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-2)] px-3.5 font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
                         : 'h-8 rounded-[var(--ds-radius-xs)] px-3.5 text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]'}
                 >
                     {text}
@@ -294,7 +294,7 @@ function GuideStyle({ company }) {
     return (
         <Card className="p-5 sm:p-6" data-testid="guide-style">
             <h2 className="text-lg font-semibold">{__('Style of the guides')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{__('Behind every capture of your written guides, slides and animations.')}</p>
+            <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{__('Behind every capture of your written guides, slides and animations.')}</p>
             <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
                 <div className="grid content-start gap-5">
                     <div className="grid gap-2">
@@ -307,7 +307,7 @@ function GuideStyle({ company }) {
                                         aria-label={text}
                                         aria-pressed={theme.background === key}
                                         onClick={() => set({ background: key })}
-                                        className={`size-11 rounded-xl border-2 transition-transform duration-150 hover:scale-105 ${theme.background === key ? 'border-primary' : 'border-transparent'}`}
+                                        className={`hit size-11 rounded-xl border-2 transition-transform duration-150 hover:scale-105 ${theme.background === key ? 'border-[var(--ds-brand)]' : 'border-transparent'}`}
                                         style={style}
                                     />
                                 </Tooltip>
@@ -334,7 +334,7 @@ function GuideStyle({ company }) {
                     </div>
                     <Button busy={busy} onClick={save} className="justify-self-start">{__('Save the style')}</Button>
                 </div>
-                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-hairline bg-fill-1" data-testid="guide-style-preview">
+                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]" data-testid="guide-style-preview">
                     <iframe
                         title={__('Preview of the style')}
                         src={`${path}/preview?theme=${encodeURIComponent(JSON.stringify(theme))}`}
@@ -454,7 +454,7 @@ function XapiIntegration({ company }) {
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <h2 className="text-lg font-semibold">{__('xAPI connector (external LRS)')}</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">
                         {__('Send learner progress (lessons, quizzes and certificates) as xAPI 1.0.3 statements to your external LRS.')}
                     </p>
                 </div>
@@ -526,7 +526,7 @@ function XapiIntegration({ company }) {
                         </div>
 
                         {cfg.last_tested_at && (
-                            <p className={`text-xs ${cfg.last_test_ok ? 'text-success' : 'text-destructive'}`}>
+                            <p className={`text-xs ${cfg.last_test_ok ? 'text-[var(--ds-green)]' : 'text-[var(--ds-danger)]'}`}>
                                 {cfg.last_test_ok
                                     ? __('Last connection test succeeded on :date.', { date: instantOf(cfg.last_tested_at) })
                                     : __('Last connection test failed on :date: :error', { date: instantOf(cfg.last_tested_at), error: cfg.last_test_error || '—' })}
@@ -546,7 +546,7 @@ function XapiIntegration({ company }) {
                         </div>
                     </form>
 
-                    <div className="mt-5 border-t border-hairline pt-4">
+                    <div className="mt-5 border-t border-[var(--ds-border-divider)] pt-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <h3 className="text-sm font-medium">{__('Recent xAPI deliveries')}</h3>
                             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -557,23 +557,23 @@ function XapiIntegration({ company }) {
                         </div>
 
                         {deliveries.length === 0 ? (
-                            <p className="mt-3 text-sm text-label-2">{__('No xAPI statement queued yet.')}</p>
+                            <p className="mt-3 text-sm text-[var(--ds-text-secondary)]">{__('No xAPI statement queued yet.')}</p>
                         ) : (
-                            <ul className="mt-3 divide-y divide-border" data-testid="xapi-deliveries">
+                            <ul className="mt-3 divide-y divide-[var(--ds-border)]" data-testid="xapi-deliveries">
                                 {deliveries.map((d) => (
                                     <li key={d.statement_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-sm">
                                         <div className="min-w-0">
                                             <span className="font-medium">{verbs[d.verb] ?? d.verb}</span>
-                                            <span className="text-label-2"> · {d.activity_name}</span>
-                                            <span className="text-label-3"> ({d.actor_name})</span>
-                                            {d.last_error && <p className="mt-0.5 text-xs text-destructive">{d.last_error}</p>}
+                                            <span className="text-[var(--ds-text-secondary)]"> · {d.activity_name}</span>
+                                            <span className="text-[var(--ds-text-muted)]"> ({d.actor_name})</span>
+                                            {d.last_error && <p className="mt-0.5 text-xs text-[var(--ds-danger)]">{d.last_error}</p>}
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <Badge variant={d.status === 'sent' ? 'success' : d.status === 'failed' ? 'destructive' : 'warning'}>
                                                 {d.status === 'sent' ? __('Sent') : d.status === 'failed' ? __('Failed') : __('Pending')}
                                                 {d.http_status ? ` · ${d.http_status}` : ''}
                                             </Badge>
-                                            <span className="tabular-nums text-xs text-label-2">{instantOf(d.sent_at || d.created_at)}</span>
+                                            <span className="tabular-nums text-xs text-[var(--ds-text-secondary)]">{instantOf(d.sent_at || d.created_at)}</span>
                                         </div>
                                     </li>
                                 ))}
@@ -596,14 +596,14 @@ function ToolkitLogo({ name, logo }) {
                 alt=""
                 loading="lazy"
                 onError={() => setFailed(true)}
-                className="size-8 shrink-0 rounded-md border border-hairline bg-surface-1 object-contain p-1"
+                className="size-8 shrink-0 rounded-md border border-[var(--ds-border-divider)] bg-surface-1 object-contain p-1"
             />
         );
     }
     return (
         <span
             aria-hidden
-            className="flex size-8 shrink-0 items-center justify-center rounded-md border border-hairline bg-surface-2 text-xs font-semibold text-label-2"
+            className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)] text-xs font-semibold text-[var(--ds-text-secondary)]"
         >
             {initial}
         </span>
@@ -821,24 +821,24 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
     ).filter((item) => String(item.toolkit || '').toLowerCase() !== 'composio');
 
     const renderToolkitCard = (item, inCatalog = false) => (
-        <div key={item.toolkit} className="flex items-start justify-between gap-3 rounded-lg border border-hairline p-3.5">
+        <div key={item.toolkit} className="flex items-start justify-between gap-3 rounded-lg border border-[var(--ds-border-divider)] p-3.5">
             <div className="flex min-w-0 items-start gap-3">
                 <ToolkitLogo name={item.name} logo={item.logo} />
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-medium text-label-1">{item.name}</span>
+                        <span className="text-sm font-medium text-[var(--ds-text-primary)]">{item.name}</span>
                         {item.status === 'active' && <Badge variant="success">{__('Connected')}</Badge>}
                         {item.status === 'pending' && <Badge variant="warning">{__('Pending')}</Badge>}
                         {item.status === 'expired' && <Badge variant="destructive">{__('Expired')}</Badge>}
                         {item.category && <Badge variant="outline">{item.category}</Badge>}
                     </div>
                     {item.description && (
-                        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
+                        <p className="mt-1 line-clamp-2 text-xs text-[var(--ds-text-secondary)]">{item.description}</p>
                     )}
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-label-3">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-[var(--ds-text-muted)]">
                         <span className="font-mono">{item.toolkit}</span>
                         {item.tools_count > 0 && <span>· {__(':count actions', { count: item.tools_count })}</span>}
-                        {item.account_label && <span className="truncate text-label-2">· {item.account_label}</span>}
+                        {item.account_label && <span className="truncate text-[var(--ds-text-secondary)]">· {item.account_label}</span>}
                         {item.connected_by && <span className="truncate">· Branché par {item.connected_by}</span>}
                     </div>
                 </div>
@@ -868,7 +868,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <h2 className="text-lg font-semibold">{__('Connected apps & CRM')}</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">
                         Branchez vos outils (documents, messagerie, CRM, agenda, tickets…) : l’agent du chat s’en sert pour bâtir et diffuser vos formations, et vos Agents Live pour suivre vos prospects.
                     </p>
                 </div>
@@ -896,7 +896,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                     {activeOrPending.length > 0 && (
                         <div className="mt-5">
                             <div className="mb-2.5 flex items-center justify-between gap-2">
-                                <h3 className="text-sm font-medium text-label-1">
+                                <h3 className="text-sm font-medium text-[var(--ds-text-primary)]">
                                     {__('Connected tools (:count)', { count: activeOrPending.length })}
                                 </h3>
                             </div>
@@ -906,17 +906,17 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                         </div>
                     )}
 
-                    <div className={cn('grid gap-3', activeOrPending.length > 0 ? 'mt-6 border-t border-hairline pt-5' : 'mt-5')}>
+                    <div className={cn('grid gap-3', activeOrPending.length > 0 ? 'mt-6 border-t border-[var(--ds-border-divider)] pt-5' : 'mt-5')}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h3 className="text-sm font-medium text-label-1">{__('App catalog')}</h3>
+                            <h3 className="text-sm font-medium text-[var(--ds-text-primary)]">{__('App catalog')}</h3>
                             {payload.configured && (
-                                <div className="inline-flex rounded-lg border border-hairline bg-surface-1 p-0.5 text-xs">
+                                <div className="inline-flex rounded-lg border border-[var(--ds-border-divider)] bg-surface-1 p-0.5 text-xs">
                                     <button
                                         type="button"
                                         onClick={() => setCatalogView('all')}
                                         className={cn(
                                             'rounded-md px-2.5 py-1 font-medium transition-colors',
-                                            catalogView === 'all' ? 'bg-surface-2 text-label-1' : 'text-label-2 hover:text-label-1',
+                                            catalogView === 'all' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                         )}
                                     >
                                         {__('All apps')}
@@ -930,7 +930,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                         }}
                                         className={cn(
                                             'rounded-md px-2.5 py-1 font-medium transition-colors',
-                                            catalogView === 'featured' && debouncedQuery === '' ? 'bg-surface-2 text-label-1' : 'text-label-2 hover:text-label-1',
+                                            catalogView === 'featured' && debouncedQuery === '' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                         )}
                                     >
                                         {__('Demo essentials')}
@@ -960,7 +960,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                         setDebouncedQuery('');
                                     }}
                                     aria-label={__('Clear search')}
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-label-3 hover:text-label-1"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     <X className="size-3.5" />
                                 </button>
@@ -969,7 +969,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
 
                         {payload.configured && (
                             <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-xs text-label-3">{__('Examples:')}</span>
+                                <span className="text-xs text-[var(--ds-text-muted)]">{__('Examples:')}</span>
                                 {QUICK_COMPOSIO_QUERIES.map((example) => (
                                     <button
                                         key={example}
@@ -979,7 +979,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                             setQuery(example);
                                             setDebouncedQuery(example);
                                         }}
-                                        className="rounded-full border border-hairline bg-surface-1 px-2.5 py-0.5 text-xs text-label-2 transition-colors hover:border-border hover:bg-surface-2 hover:text-label-1"
+                                        className="rounded-full border border-[var(--ds-border-divider)] bg-surface-1 px-2.5 py-0.5 text-xs text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-border)] hover:bg-[var(--ds-surface-2)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         {example}
                                     </button>
@@ -996,7 +996,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                 <Loading label={__('Searching apps…')} />
                             </div>
                         ) : visibleCatalog.length === 0 ? (
-                            <p className="rounded-lg border border-dashed border-hairline p-4 text-center text-sm text-label-2">
+                            <p className="rounded-lg border border-[var(--ds-border-divider)] p-4 text-center text-sm text-[var(--ds-text-secondary)]">
                                 {debouncedQuery
                                     ? __('No app matched “:query”. Try another name.', { query: debouncedQuery })
                                     : __('No apps available right now.')}
@@ -1017,19 +1017,19 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                     </div>
 
                     {payload.logs?.length > 0 && (
-                        <div className="mt-6 border-t border-hairline pt-4">
+                        <div className="mt-6 border-t border-[var(--ds-border-divider)] pt-4">
                             <h3 className="text-sm font-medium">{__('Recent MCP tool executions')}</h3>
                             {payload.usage && (
-                                <p className="mt-1 text-xs text-label-3" data-testid="composio-usage-month">
+                                <p className="mt-1 text-xs text-[var(--ds-text-muted)]" data-testid="composio-usage-month">
                                     Ce mois-ci : {payload.usage.calls} appel{payload.usage.calls > 1 ? 's' : ''}, dont {payload.usage.chat_calls} depuis le chat · {payload.usage.cost_usd.toLocaleString('fr-FR', { maximumFractionDigits: 4 })} $
                                 </p>
                             )}
-                            <ul className="mt-2 divide-y divide-border">
+                            <ul className="mt-2 divide-y divide-[var(--ds-border)]">
                                 {payload.logs.slice(0, 10).map((log) => (
                                     <li key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                                         <span className="min-w-0">
-                                            <span className="font-mono text-label-1">{log.toolkit} · {log.tool_name}</span>
-                                            <span className="block text-label-3">
+                                            <span className="font-mono text-[var(--ds-text-primary)]">{log.toolkit} · {log.tool_name}</span>
+                                            <span className="block text-[var(--ds-text-muted)]">
                                                 {log.trigger_kind === 'chat' ? `Chat · ${log.user ?? '—'}` : 'Agent Live'}
                                                 {log.cost_usd > 0 && ` · ${log.cost_usd.toLocaleString('fr-FR', { maximumFractionDigits: 4 })} $`}
                                             </span>
@@ -1038,7 +1038,7 @@ function ComposioIntegrations({ company, isPlatformAdmin = false }) {
                                             <Badge variant={log.status === 'success' ? 'success' : log.status === 'blocked' ? 'warning' : 'destructive'}>
                                                 {log.status}
                                             </Badge>
-                                            <span className="tabular-nums text-label-2">{instantOf(log.created_at)}</span>
+                                            <span className="tabular-nums text-[var(--ds-text-secondary)]">{instantOf(log.created_at)}</span>
                                         </div>
                                     </li>
                                 ))}
@@ -1098,7 +1098,7 @@ function WebinarDefaults({ company, reload }) {
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <h2 className="text-lg font-semibold">{__('Live webinar defaults')}</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">
                         {__('Pre-filled automatically whenever a creator or the AI agent drafts a new webinar.')}
                     </p>
                 </div>
@@ -1242,18 +1242,18 @@ export function Company() {
                         <div className="grid gap-4">
                             <Card className="p-5 sm:p-6">
                                 <h2 className="text-lg font-semibold">{__('Identity')}</h2>
-                                <p className="mt-1 text-sm text-muted-foreground">{__('The name your members see in their invitations and certificates.')}</p>
+                                <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{__('The name your members see in their invitations and certificates.')}</p>
                                 <form className="mt-4 grid gap-4 sm:max-w-md" onSubmit={submission.submit}>
                                     <FormError submission={submission} fields={['name']} />
                                     <Field label={__('Company name')} name="name" key={company.name} defaultValue={company.name} required maxLength={50} error={submission.error} />
-                                    <p className="text-sm text-muted-foreground">{__('Owner: :name', { name: company?.owner?.name ?? '—' })}</p>
+                                    <p className="text-sm text-[var(--ds-text-secondary)]">{__('Owner: :name', { name: company?.owner?.name ?? '—' })}</p>
                                     <Button type="submit" busy={submission.busy} className="justify-self-start">{__('Save')}</Button>
                                 </form>
                             </Card>
 
                             <Card className="p-5 sm:p-6">
                                 <h2 className="text-lg font-semibold">{__('Related spaces')}</h2>
-                                <p className="mt-1 text-sm text-muted-foreground">{__('Jump directly to team management, paired PCs and billing.')}</p>
+                                <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{__('Jump directly to team management, paired PCs and billing.')}</p>
                                 <div className="mt-4 flex flex-wrap gap-2">
                                     <Link to="/app/members" className={badgeLink}><Users className="size-3.5" aria-hidden />{__('Members & roles')}</Link>
                                     <Link to="/app/teams" className={badgeLink}><Users className="size-3.5" aria-hidden />{__('Teams')}</Link>
@@ -1266,8 +1266,8 @@ export function Company() {
                             {role === 'owner' && <Transfer company={company} reload={async () => { await reloadSession(); await reload(); }} />}
 
                             <Card className="p-5 sm:p-6">
-                                <h2 className="text-lg font-semibold text-destructive">{role === 'owner' ? __('Delete the company') : __('Leave the company')}</h2>
-                                <p className="mt-1 text-sm text-muted-foreground">
+                                <h2 className="text-lg font-semibold text-[var(--ds-danger)]">{role === 'owner' ? __('Delete the company') : __('Leave the company')}</h2>
+                                <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">
                                     {role === 'owner'
                                         ? __('Every member loses access. This cannot be undone.')
                                         : __('You will lose access to this company until you are invited again.')}
@@ -1276,7 +1276,7 @@ export function Company() {
                                     {role === 'owner'
                                         ? (
                                             <ConfirmDialog
-                                                trigger={<Button variant="outline" className="text-destructive">{__('Delete the company')}</Button>}
+                                                trigger={<Button variant="outline" className="text-[var(--ds-danger)]">{__('Delete the company')}</Button>}
                                                 title={__('Delete :company?', { company: company.name })}
                                                 description={__('Every member loses access. This cannot be undone.')}
                                                 confirm={__('Delete')}
@@ -1288,7 +1288,7 @@ export function Company() {
                                             />
                                         ) : (
                                             <ConfirmDialog
-                                                trigger={<Button variant="outline" className="text-destructive">{__('Leave the company')}</Button>}
+                                                trigger={<Button variant="outline" className="text-[var(--ds-danger)]">{__('Leave the company')}</Button>}
                                                 title={__('Leave :company?', { company: company.name })}
                                                 confirm={__('Leave')}
                                                 onConfirm={async () => {
@@ -1311,7 +1311,7 @@ export function Company() {
                             <Card className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
                                 <div>
                                     <h2 className="text-base font-semibold">{__('Certificate template')}</h2>
-                                    <p className="mt-0.5 text-sm text-muted-foreground">{__('Customize the title, completion sentence and signatory printed on your company certificates.')}</p>
+                                    <p className="mt-0.5 text-sm text-[var(--ds-text-secondary)]">{__('Customize the title, completion sentence and signatory printed on your company certificates.')}</p>
                                 </div>
                                 <Button variant="outline" asChild>
                                     <Link to="/app/certificates/company"><Award className="size-4" aria-hidden />{__('Edit certificate template')}</Link>
@@ -1342,7 +1342,7 @@ export function Company() {
                             <Card className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
                                 <div>
                                     <h2 className="text-base font-semibold">{__('Desktop agent guardrails')}</h2>
-                                    <p className="mt-0.5 text-sm text-muted-foreground">{__('Review paired Windows workstations and define forbidden actions per software.')}</p>
+                                    <p className="mt-0.5 text-sm text-[var(--ds-text-secondary)]">{__('Review paired Windows workstations and define forbidden actions per software.')}</p>
                                 </div>
                                 <Button variant="outline" asChild>
                                     <Link to="/app/workstations"><MonitorSmartphone className="size-4" aria-hidden />{__('Manage workstations')}</Link>

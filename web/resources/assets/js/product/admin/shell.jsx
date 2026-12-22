@@ -3,13 +3,12 @@ import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-rout
 import { IconActivity as Activity, IconBook as BookOpen, IconBuilding as Building2, IconInbox as Inbox, IconLayoutDashboard as LayoutDashboard, IconDevices as MonitorSmartphone, IconPackage as Package, IconLayoutSidebar as PanelLeft, IconReceipt as Receipt, IconRepeat as Repeat, IconFileDescription as ScrollText, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconSparkles as Sparkles, IconBuildingStore as Store, IconTicket as TicketPercent, IconUsers as Users } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { LoadError, Loading } from '../common';
-import { fetchAccount, useResource } from '../lib';
+import { fetchAccount, keysOf, useResource } from '../lib';
 import { Frame, Logo, ThemeToggle, UserMenu, ViewSwitcher, entry, useView } from '../shell';
 import { FadeScrollView } from '../components/ui/Surfaces';
 import { IconButton } from '../ui/icon-button';
 import { adminApi } from './lib';
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** The signed-in super-admin, for the pages of the administration. */
 export const useAdmin = () => useOutletContext();
@@ -68,8 +67,8 @@ function AdminSidebar({ user, onNavigate, onCollapse }) {
     return (
         <div className="flex h-full flex-col gap-3 px-2 py-3">
             <div className="flex h-9 items-center justify-between pl-2">
-                <Link to="/admin" onClick={onNavigate}><Logo className="text-base" /></Link>
-                {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={[isMac ? '⌘' : 'Ctrl', 'B']} onClick={onCollapse}><PanelLeft /></IconButton>}
+                <Link to="/admin" onClick={onNavigate} className="hit"><Logo className="text-base" /></Link>
+                {onCollapse && <IconButton label={__('Fold the sidebar')} tooltip="right" shortcut={keysOf('Ctrl', 'B')} onClick={onCollapse}><PanelLeft /></IconButton>}
             </div>
             <ViewSwitcher user={user} role={user.workspace_role} leads={user.team_leads ?? []} view="platform" choose={choose} onNavigate={onNavigate} />
             <FadeScrollView surfaceColor="var(--ds-surface-sidebar)" fadeTop fadeBottom containerClassName="-mx-2 min-h-0 flex-1" className="px-2">
@@ -82,7 +81,7 @@ function AdminSidebar({ user, onNavigate, onCollapse }) {
                                     <Icon aria-hidden />
                                     <span className="min-w-0 flex-1 truncate">{label}</span>
                                     {badgeKey === 'contacts_new' && newContacts > 0 && (
-                                        <span className="rounded-full bg-[var(--ds-blue-dot)] px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums text-[var(--ds-on-brand)]">
+                                        <span className="rounded-full bg-[var(--ds-blue-dot)] px-1.5 py-0.5 text-[12px] font-medium leading-none tabular-nums text-[var(--ds-on-brand)]">
                                             {newContacts}
                                         </span>
                                     )}

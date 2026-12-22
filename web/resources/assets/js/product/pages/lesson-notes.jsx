@@ -15,7 +15,7 @@ const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ 
 /** The editor in a box of its own, as in a text lesson. */
 export function Editor({ content, onChange, placeholder, autofocus = false, className }) {
     return (
-        <div className={cn('flex h-56 flex-col overflow-hidden rounded-md border border-separator bg-surface', className)} data-testid="note-editor">
+        <div className={cn('flex h-56 flex-col overflow-hidden rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)]', className)} data-testid="note-editor">
             <Suspense fallback={<Loading rows={2} />}>
                 <DocumentEditor content={content} onChange={onChange} autofocus={autofocus} placeholder={placeholder} />
             </Suspense>
@@ -38,16 +38,16 @@ function Note({ note, title, onJump, onSave, onRemove }) {
         }
     };
     return (
-        <li className="group grid gap-1 rounded-lg px-3 py-2 hover:bg-fill-1">
+        <li className="group grid gap-1 rounded-lg px-3 py-2 hover:bg-[var(--ds-fill-ghost-hover)]">
             {title && (
-                <button type="button" onClick={() => onJump(note.lesson_id, null)} className="justify-self-start text-xs font-medium text-label-3 hover:text-label-1">{title}</button>
+                <button type="button" onClick={() => onJump(note.lesson_id, null)} className="justify-self-start text-xs font-medium text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]">{title}</button>
             )}
             <div className="flex items-start gap-3">
                 {note.at_ms !== null && (
                     <button
                         type="button"
                         onClick={() => onJump(note.lesson_id, note.at_ms)}
-                        className="shrink-0 rounded bg-primary/10 px-1.5 text-xs font-medium leading-5 text-primary tabular-nums hover:bg-primary/15"
+                        className="shrink-0 rounded bg-[var(--ds-brand)]/10 px-1.5 text-xs font-medium leading-5 text-[var(--ds-brand)] tabular-nums hover:bg-[var(--ds-brand)]/15"
                         aria-label={__('Play from :time', { time: clock(note.at_ms) })}
                     >
                         {clock(note.at_ms)}
@@ -187,7 +187,7 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare 
         });
 
     return (
-        <section className={cn('grid gap-3', !bare && 'rounded-xl border border-stroke p-4')} data-testid="lesson-notes">
+        <section className={cn('grid gap-3', !bare && 'rounded-xl border border-[var(--ds-border)] p-4')} data-testid="lesson-notes">
             {!bare && <h2 className="font-sans text-sm font-semibold">{__('My notes')}</h2>}
             <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] p-0.5 text-xs" role="tablist" aria-label={__('My notes')}>
@@ -231,12 +231,12 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare 
             </div>
 
             {composing && (
-                <form onSubmit={add} className="motion-fade grid gap-2.5 rounded-lg border border-hairline bg-fill-1/40 p-3.5" data-testid="note-form">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-label-3">
+                <form onSubmit={add} className="motion-fade grid gap-2.5 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5" data-testid="note-form">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ds-text-muted)]">
                         <span className="inline-flex items-center gap-1.5">
                             {capturedAt !== null ? (
                                 <>
-                                    <span className="rounded bg-primary/10 px-1.5 py-0.5 font-medium tabular-nums text-primary">{clock(capturedAt)}</span>
+                                    <span className="rounded bg-[var(--ds-brand)]/10 px-1.5 py-0.5 font-medium tabular-nums text-[var(--ds-brand)]">{clock(capturedAt)}</span>
                                     <span>{__('Attached to this moment of the video.')}</span>
                                 </>
                             ) : (
@@ -265,7 +265,7 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare 
             )}
 
             {shown.length === 0 ? (
-                <p className="flex flex-wrap items-center gap-1.5 text-sm text-label-3">
+                <p className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--ds-text-muted)]">
                     <span>
                         {query
                             ? __('No note matches.')
@@ -274,7 +274,7 @@ export function LessonNotes({ path, lesson, lessons, playing, now, onJump, bare 
                                 : __('No note on this lesson yet.')}
                     </span>
                     {!query && (
-                        <span className="inline-flex items-center gap-1 text-xs text-label-3">
+                        <span className="inline-flex items-center gap-1 text-xs text-[var(--ds-text-muted)]">
                             · <Lock className="size-3" aria-hidden /> {__('Seen by you alone.')}
                         </span>
                     )}

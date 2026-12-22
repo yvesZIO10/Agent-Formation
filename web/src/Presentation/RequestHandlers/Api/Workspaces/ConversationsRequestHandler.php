@@ -164,6 +164,17 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
             ];
         }, $rows);
 
-        return new JsonResponse(['data' => $data, 'has_more' => false, 'next_offset' => null]);
+        // The documents written in these conversations, by their title.
+        $documents = $db->fetchAllAssociative(
+            'SELECT BIN_TO_UUID(d.id) AS id, d.title, BIN_TO_UUID(d.conversation_id) AS conversation_id, c.title AS conversation
+             FROM conversation_document d JOIN conversation c ON c.id = d.conversation_id
+             WHERE c.workspace_id = ? AND c.owner_id = ? AND LOWER(d.title) LIKE ?
+             ORDER BY d.updated_at DESC
+             LIMIT 5',
+            [$wsBytes, $ownerBytes, $like],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+        );
+
+        return new JsonResponse(['data' => $data, 'documents' => $documents, 'has_more' => false, 'next_offset' => null]);
     }
 }

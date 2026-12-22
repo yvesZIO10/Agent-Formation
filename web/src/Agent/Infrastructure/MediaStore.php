@@ -38,6 +38,26 @@ class MediaStore
         $this->secretKey ??= self::env('MEDIA_S3_SECRET_KEY');
     }
 
+    /** Only studio links use this address. Browser and workstation links keep their public host. */
+    public function forFilmStudio(): self
+    {
+        $endpoint = self::env('FILM_S3_ENDPOINT');
+        if (
+            $endpoint === '' && $this->publicEndpoint === 'http://127.0.0.1:8333'
+            && $this->endpoint === 'http://storage:8333' && is_file('/.dockerenv')
+        ) {
+            $endpoint = 'http://host.docker.internal:8333';
+        }
+        if ($endpoint === '') {
+            return $this;
+        }
+        $studio = clone $this;
+        $studio->publicEndpoint = $endpoint;
+        $studio->outside = null;
+
+        return $studio;
+    }
+
     public function isConfigured(): bool
     {
         return $this->endpoint !== '' && $this->accessKey !== '' && $this->secretKey !== '';
@@ -325,7 +345,7 @@ class MediaStore
     /**
      * Lists keys and byte sizes under a prefix (used for workspace persistent memory).
      *
-     * @return list<array{key:string,size:int}>
+     * @return list<array{key:string,size:int,modified:?string}>
      */
     public function listKeys(string $prefix, int $maxKeys = 100): array
     {
@@ -341,7 +361,11 @@ class MediaStore
         $out = [];
         foreach ($page['Contents'] ?? [] as $obj) {
             if (is_string($obj['Key'] ?? null)) {
-                $out[] = ['key' => $obj['Key'], 'size' => (int) ($obj['Size'] ?? 0)];
+                $out[] = [
+                    'key' => $obj['Key'],
+                    'size' => (int) ($obj['Size'] ?? 0),
+                    'modified' => ($obj['LastModified'] ?? null) instanceof \DateTimeInterface ? $obj['LastModified']->format(\DateTimeInterface::ATOM) : null,
+                ];
             }
         }
 
@@ -426,7 +450,7 @@ class MediaStore
     {
         $scheme = parse_url($endpoint, PHP_URL_SCHEME);
         $host = (string) parse_url($endpoint, PHP_URL_HOST);
-        if ($scheme === 'https') {
+        if ($endpoint === 'http://host.docker.internal:8333' || $scheme === 'https') {
             return;
         }
         $private = filter_var($host, FILTER_VALIDATE_IP) !== false

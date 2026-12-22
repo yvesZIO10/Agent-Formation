@@ -1,6 +1,7 @@
 import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../lib';
+import { Keys } from './keys';
 
 const GAP = 8;
 const MARGIN = 12;
@@ -90,11 +91,7 @@ function TooltipBubble({ anchor, label, side = 'bottom', shortcut = null, id, cl
         >
             <span className="min-w-0 break-words">{label}</span>
             {shortcut?.length > 0 && (
-                <span className="inline-flex shrink-0 items-center gap-1">
-                    {shortcut.map((key) => (
-                        <kbd key={key} className="rounded-[4px] bg-[var(--ds-fill-secondary)] px-1 font-sans text-[11px] leading-4 opacity-85">{key}</kbd>
-                    ))}
-                </span>
+                <Keys keys={shortcut} />
             )}
         </span>,
         portalTarget,

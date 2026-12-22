@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { IconArrowUpRight as ArrowUpRight, IconChevronDown as ChevronDown, IconAlertCircle as CircleAlert, IconShieldOff as ShieldOff } from '@tabler/icons-react';
 import { __ } from '../base/translate';
 import { humanError, cn, useSubmit } from './lib';
@@ -52,7 +53,7 @@ export function useListTools({ text, title = (item) => item.title ?? item.name ?
             />
         </div>
     );
-    return { apply, tools, searching: words.length > 0 };
+    return { apply, tools, query, setQuery, sort, searching: words.length > 0 };
 }
 
 export function PageHeader({ title, description, actions, children }) {
@@ -107,13 +108,13 @@ export function ActionMenuButton({
                             {Icon && <Icon className={cn('shrink-0', rich && 'mt-0.5')} aria-hidden />}
                             {rich ? (
                                 <span className="min-w-0 flex-1">
-                                    <span className="block truncate font-medium text-label-1">{item.label}</span>
-                                    <span className="block text-xs font-normal leading-snug text-label-3">{item.description}</span>
+                                    <span className="block truncate font-medium text-[var(--ds-text-primary)]">{item.label}</span>
+                                    <span className="block text-xs font-normal leading-snug text-[var(--ds-text-muted)]">{item.description}</span>
                                 </span>
                             ) : (
                                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                             )}
-                            {item.external && <ArrowUpRight className="ml-auto size-3.5 shrink-0 text-label-3" aria-hidden />}
+                            {item.external && <ArrowUpRight className="ml-auto size-3.5 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />}
                         </>
                     );
                     if (item.href) {
@@ -192,17 +193,16 @@ export function SideSubMenuLayout({
     return (
         <div className={cn('flex min-w-0 flex-col gap-6 md:flex-row md:items-start md:gap-8 lg:gap-10', className)}>
             <div className="relative w-full min-w-0 shrink-0 md:sticky md:top-6 md:w-52 lg:w-56">
-                <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[var(--ds-surface-1)] to-transparent md:hidden" />
                 <nav
                     role="tablist"
                     aria-label={ariaLabel}
                     data-testid={testId}
-                    className="no-scrollbar flex w-full snap-x gap-1 overflow-x-auto pb-2 pr-6 md:grid md:gap-5 md:overflow-visible md:pb-0 md:pr-0"
+                    className="no-scrollbar flex w-full snap-x gap-1 overflow-x-auto pb-2 md:grid md:gap-5 md:overflow-visible md:pb-0"
                 >
                 {normalizedSections.map((section, sIdx) => (
                     <div key={section.label || sIdx} className="flex shrink-0 items-center gap-1 md:grid md:gap-0.5">
                         {section.label && (
-                            <span className="mb-1 hidden px-2.5 text-xs font-medium text-label-3 md:block">
+                            <span className="mb-1 hidden px-2.5 text-xs font-medium text-[var(--ds-text-muted)] md:block">
                                 {section.label}
                             </span>
                         )}
@@ -213,14 +213,14 @@ export function SideSubMenuLayout({
                             const countNode = hasCount ? (
                                 <span
                                     className={cn(
-                                        'ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md px-1.5 text-[11px] font-medium tabular-nums',
+                                        'ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md px-1.5 text-[12px] font-medium tabular-nums',
                                         item.tone === 'destructive'
-                                            ? 'bg-destructive/12 text-destructive'
+                                            ? 'bg-[var(--ds-danger)]/12 text-[var(--ds-danger)]'
                                             : item.tone === 'accent'
-                                                ? 'bg-primary/12 text-primary'
+                                                ? 'bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]'
                                                 : active
-                                                    ? 'text-label-2'
-                                                    : 'text-label-3',
+                                                    ? 'text-[var(--ds-text-secondary)]'
+                                                    : 'text-[var(--ds-text-muted)]',
                                     )}
                                 >
                                     {item.count}
@@ -240,15 +240,15 @@ export function SideSubMenuLayout({
                                     onClick={() => onChange(item.key)}
                                     onKeyDown={(e) => handleKeyDown(e, item.key)}
                                     className={cn(
-                                        'flex h-8 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13.5px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-full',
+                                        'flex hit h-8 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-[13.5px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)] md:w-full',
                                         active
-                                            ? 'bg-fill-2 font-medium text-label-1'
-                                            : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                            ? 'bg-[var(--ds-fill-nav-active)] font-medium text-[var(--ds-text-primary)]'
+                                            : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                     )}
                                 >
                                     {Icon && (
                                         <Icon
-                                            className={cn('size-4 shrink-0', active ? 'text-label-1' : 'text-label-3')}
+                                            className={cn('size-4 shrink-0', active ? 'text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)]')}
                                             aria-hidden
                                         />
                                     )}
@@ -306,8 +306,8 @@ export function Field({ label, name, hint, error, onInvalid, onInput, children, 
                 : <Input id={name} name={name} aria-invalid={invalid || undefined} {...native} {...props} />}
             {children}
             {invalid
-                ? <p className="text-xs text-destructive">{checked ?? humanError(error)}</p>
-                : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+                ? <p className="text-xs text-[var(--ds-danger)]">{checked ?? humanError(error)}</p>
+                : hint && <p className="text-xs text-[var(--ds-text-secondary)]">{hint}</p>}
         </div>
     );
 }
@@ -320,8 +320,8 @@ export function DateField({ label, name, hint, error, ...props }) {
             <Label htmlFor={name}>{label}</Label>
             <DatePicker id={name} name={name} aria-invalid={invalid || undefined} {...props} />
             {invalid
-                ? <p className="text-xs text-destructive">{humanError(error)}</p>
-                : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+                ? <p className="text-xs text-[var(--ds-danger)]">{humanError(error)}</p>
+                : hint && <p className="text-xs text-[var(--ds-text-secondary)]">{hint}</p>}
         </div>
     );
 }
@@ -334,8 +334,8 @@ export function DateTimeField({ label, name, hint, error, ...props }) {
             <Label htmlFor={name}>{label}</Label>
             <DateTimePicker id={name} name={name} aria-invalid={invalid || undefined} {...props} />
             {invalid
-                ? <p className="text-xs text-destructive">{humanError(error)}</p>
-                : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+                ? <p className="text-xs text-[var(--ds-danger)]">{humanError(error)}</p>
+                : hint && <p className="text-xs text-[var(--ds-text-secondary)]">{hint}</p>}
         </div>
     );
 }
@@ -370,11 +370,16 @@ export const LoadError = ({ error, retry }) => (
 
 export const EmptyState = ({ icon: Icon, title, children, action }) => (
     <Card className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-        {Icon && <Icon className="mb-1 size-7 text-muted-foreground" aria-hidden />}
+        {Icon && <Icon className="mb-1 size-7 text-[var(--ds-text-secondary)]" aria-hidden />}
         <h2 className="text-lg font-semibold">{title}</h2>
-        {children && <p className="max-w-md text-sm text-muted-foreground">{children}</p>}
+        {children && <p className="max-w-md text-sm text-[var(--ds-text-secondary)]">{children}</p>}
         {action && <div className="mt-3">{action}</div>}
     </Card>
+);
+
+/** The way out of an empty page: the chat with the request begun, or the page where it starts. */
+export const NextStep = ({ to = '/app/chat', draft = null, mode = null, variant = 'default', children }) => (
+    <Button asChild variant={variant}><Link to={to} state={draft ? { draft, creationMode: mode } : undefined}>{children}</Link></Button>
 );
 
 export const Forbidden = () => (

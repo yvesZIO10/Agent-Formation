@@ -6,7 +6,7 @@ import { __ } from '../../base/translate';
 import { api, cn, humanError } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
-import { DateTimePicker } from '../ui/date-picker';
+import { DateTimePicker, TimeInput } from '../ui/date-picker';
 import { Input, Label, NumberInput } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { timezoneOptions } from '../ui/schedule-options';
@@ -490,10 +490,10 @@ export function DemoEmbedCrmPanel({
                 <Card className="grid gap-4 p-5 sm:p-6" data-testid="onboarding-elearning-card">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                                <GraduationCap className="size-4 text-primary" />{__('Internal E-learning access (employees)')}
+                            <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                                <GraduationCap className="size-4 text-[var(--ds-brand)]" />{__('Internal E-learning access (employees)')}
                             </h2>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                 {__('Employees launch this guided session with 1 click using their workspace account — no sign-up form needed.')}
                             </p>
                         </div>
@@ -504,10 +504,10 @@ export function DemoEmbedCrmPanel({
                         </Button>
                     </div>
 
-                    <div className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-fill-1/40 p-3.5">
+                    <div className="flex items-start justify-between gap-4 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5">
                         <div className="grid gap-0.5">
-                            <p className="text-sm font-medium text-label-1">{__('Show directly in the employee Catalogue')}</p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Show directly in the employee Catalogue')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('Displays this onboarding agent in the Learn › Catalogue section so any team member can start it directly, even outside a course.')}
                             </p>
                         </div>
@@ -522,10 +522,10 @@ export function DemoEmbedCrmPanel({
                         />
                     </div>
 
-                    <div className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-surface p-3.5">
+                    <div className="flex items-start justify-between gap-4 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-3.5">
                         <div className="grid gap-0.5">
-                            <p className="text-sm font-medium text-label-1">{__('Also enable external link & SaaS website embed')}</p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Also enable external link & SaaS website embed')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('For SaaS teams: generate a public link and single-line embed script to place this onboarding agent inside your own web product.')}
                             </p>
                         </div>
@@ -547,15 +547,15 @@ export function DemoEmbedCrmPanel({
                 <Card className="grid gap-4 p-5 sm:p-6" data-testid="webinar-schedule-card">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                                <Calendar className="size-4 text-primary" />
+                            <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                                <Calendar className="size-4 text-[var(--ds-brand)]" />
                                 {__('Webinar schedule & reminders')}
                             </h2>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                 {__('Schedule a single date, weekly recurring sessions or make the webinar available on demand.')}
                             </p>
                         </div>
-                        <div className="inline-flex rounded-xl border border-hairline bg-fill-1/60 p-1" role="radiogroup" aria-label={__('Schedule cadence')}>
+                        <div className="inline-flex rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 p-1" role="radiogroup" aria-label={__('Schedule cadence')}>
                             {[
                                 ['single', __('Single date')],
                                 ['weekly', __('Weekly recurring')],
@@ -571,8 +571,8 @@ export function DemoEmbedCrmPanel({
                                     className={cn(
                                         'rounded-lg px-2.5 py-1 text-xs font-medium transition-all',
                                         webinarScheduleKind === id
-                                            ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]'
-                                            : 'text-label-2 hover:text-label-1',
+                                            ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)]'
+                                            : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                     )}
                                 >
                                     {label}
@@ -628,10 +628,10 @@ export function DemoEmbedCrmPanel({
                                                 data-testid={`webinar-day-${isoDay}`}
                                                 onClick={() => toggleWeekDay(isoDay)}
                                                 className={cn(
-                                                    'inline-flex h-8 min-w-[2.75rem] items-center justify-center rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                                                    'inline-flex hit h-8 min-w-[2.75rem] items-center justify-center rounded-lg border px-2.5 text-xs font-medium transition-colors',
                                                     selected
-                                                        ? 'border-primary bg-primary text-primary-foreground'
-                                                        : 'border-hairline bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-[var(--ds-on-brand)]'
+                                                        : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                                 )}
                                             >
                                                 {dayLabel}
@@ -643,12 +643,7 @@ export function DemoEmbedCrmPanel({
                             <div className="grid gap-3 sm:grid-cols-3">
                                 <div className="grid gap-1.5">
                                     <Label htmlFor="wb-rec-time">{__('Session time')}</Label>
-                                    <Input
-                                        id="wb-rec-time"
-                                        type="time"
-                                        value={recurrence.time || '17:00'}
-                                        onChange={(e) => setRecurrence({ time: e.target.value || '17:00' })}
-                                    />
+                                    <TimeInput id="wb-rec-time" aria-label={__('Session time')} value={recurrence.time || '17:00'} onChange={(time) => setRecurrence({ time })} />
                                 </div>
                                 <div className="grid gap-1.5">
                                     <Label htmlFor="wb-rec-tz">{__('Time zone')}</Label>
@@ -666,10 +661,10 @@ export function DemoEmbedCrmPanel({
                                     />
                                 </div>
                             </div>
-                            <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                            <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3.5 py-2.5">
                                 <div>
-                                    <p className="text-xs font-medium text-label-1">{__('Skip public holidays')}</p>
-                                    <p className="text-[11px] text-muted-foreground">{__('Automatically skips French statutory public holidays when computing upcoming dates.')}</p>
+                                    <p className="text-xs font-medium text-[var(--ds-text-primary)]">{__('Skip public holidays')}</p>
+                                    <p className="text-[12px] text-[var(--ds-text-secondary)]">{__('Automatically skips French statutory public holidays when computing upcoming dates.')}</p>
                                 </div>
                                 <Switch
                                     checked={Boolean(recurrence.skip_holidays)}
@@ -681,17 +676,17 @@ export function DemoEmbedCrmPanel({
                     )}
 
                     {upcomingOccurrences.length > 0 && webinarScheduleKind !== 'evergreen' && (
-                        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-hairline bg-fill-1/35 px-3.5 py-2.5 text-xs">
-                            <span className="font-medium text-label-2">{__('Upcoming sessions:')}</span>
+                        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 px-3.5 py-2.5 text-xs">
+                            <span className="font-medium text-[var(--ds-text-secondary)]">{__('Upcoming sessions:')}</span>
                             {upcomingOccurrences.slice(0, 3).map((occ) => (
                                 <Badge key={occ.starts_at} variant="outline">{occ.local_label}</Badge>
                             ))}
                         </div>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3 text-[11px] text-label-2">
-                        <span className="inline-flex items-center gap-1 font-medium text-label-1">
-                            <Bell className="size-3.5 text-primary" />{__('Automated emails:')}
+                    <div className="flex flex-wrap items-center gap-2 border-t border-[var(--ds-border-divider)] pt-3 text-[12px] text-[var(--ds-text-secondary)]">
+                        <span className="inline-flex items-center gap-1 font-medium text-[var(--ds-text-primary)]">
+                            <Bell className="size-3.5 text-[var(--ds-brand)]" />{__('Automated emails:')}
                         </span>
                         <Badge variant="outline">{__('Confirmation + .ics')}</Badge>
                         {webinarScheduleKind !== 'evergreen' && (
@@ -707,10 +702,10 @@ export function DemoEmbedCrmPanel({
 
                     {/* the public list of the site is the platform's: only the super-admin sees this switch */}
                     {user?.role === 'admin' && (
-                        <div className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-fill-1/40 p-3.5">
+                        <div className="flex items-start justify-between gap-4 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5">
                             <div className="grid gap-0.5">
-                                <p className="text-sm font-medium text-label-1">{__('Show in the webinar list of the site')}</p>
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Show in the webinar list of the site')}</p>
+                                <p className="text-xs text-[var(--ds-text-secondary)]">
                                     {__('Shown on /webinaires while it is public and scheduled or live. Otherwise it can only be reached by its link.')}
                                 </p>
                             </div>
@@ -729,8 +724,8 @@ export function DemoEmbedCrmPanel({
             {(!isOnboarding || externalEnabled) && (
             <Card className="grid gap-4 p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                        <Globe className="size-4 text-primary" />
+                    <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                        <Globe className="size-4 text-[var(--ds-brand)]" />
                         {isOnboarding
                             ? __('External SaaS link & embed')
                             : isWebinar
@@ -739,7 +734,7 @@ export function DemoEmbedCrmPanel({
                     </h2>
 
                     <div
-                        className="inline-flex rounded-xl border border-hairline bg-fill-1/60 p-1"
+                        className="inline-flex rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 p-1"
                         role="tablist"
                         aria-label={__('Share your demo')}
                         data-testid="publish-mode-switch"
@@ -753,8 +748,8 @@ export function DemoEmbedCrmPanel({
                             className={cn(
                                 'rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
                                 publishTab === 'link'
-                                    ? 'bg-surface text-label-1 shadow-xs'
-                                    : 'text-label-2 hover:text-label-1',
+                                    ? 'bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]'
+                                    : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             {__('Direct link')}
@@ -768,8 +763,8 @@ export function DemoEmbedCrmPanel({
                             className={cn(
                                 'rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
                                 publishTab === 'embed'
-                                    ? 'bg-surface text-label-1 shadow-xs'
-                                    : 'text-label-2 hover:text-label-1',
+                                    ? 'bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]'
+                                    : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             {__('Embed on website')}
@@ -792,7 +787,7 @@ export function DemoEmbedCrmPanel({
                                 </Button>
                             )}
                         </div>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-[var(--ds-text-secondary)]">
                             {isActive
                                 ? __('Share this link by email, on LinkedIn or behind any button on your site — no code needed.')
                                 : __('Activate your agent above so prospects can open this page.')}
@@ -803,8 +798,8 @@ export function DemoEmbedCrmPanel({
                         {/* Appearance */}
                         <div className="grid gap-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <Label className="text-xs font-medium text-label-2">{__('Appearance')}</Label>
-                                <div className="inline-flex rounded-lg border border-hairline bg-fill-1/50 p-0.5 text-xs" role="radiogroup" aria-label={__('Floating launcher')}>
+                                <Label className="text-xs font-medium text-[var(--ds-text-secondary)]">{__('Appearance')}</Label>
+                                <div className="inline-flex rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 p-0.5 text-xs" role="radiogroup" aria-label={__('Floating launcher')}>
                                     <button
                                         type="button"
                                         role="radio"
@@ -813,7 +808,7 @@ export function DemoEmbedCrmPanel({
                                         data-testid="embed-mode-floating"
                                         className={cn(
                                             'rounded-md px-2.5 py-1 font-medium transition-colors',
-                                            isFloating ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]' : 'text-label-2 hover:text-label-1',
+                                            isFloating ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                         )}
                                     >
                                         {__('Floating button')}
@@ -826,7 +821,7 @@ export function DemoEmbedCrmPanel({
                                         data-testid="embed-mode-existing"
                                         className={cn(
                                             'rounded-md px-2.5 py-1 font-medium transition-colors',
-                                            !isFloating ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]' : 'text-label-2 hover:text-label-1',
+                                            !isFloating ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                         )}
                                     >
                                         {__('My existing buttons')}
@@ -863,8 +858,8 @@ export function DemoEmbedCrmPanel({
                                         />
                                     </div>
                                     <div className="grid gap-1.5">
-                                        <span className="text-[11px] text-label-3">{__('Live preview')}</span>
-                                        <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-[var(--ds-shadow-panel-sm)]">
+                                        <span className="text-[12px] text-[var(--ds-text-muted)]">{__('Live preview')}</span>
+                                        <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--ds-brand)] px-3.5 text-xs font-medium text-[var(--ds-on-brand)]">
                                             <Radio className="size-3.5" aria-hidden />
                                             {meta.embed_config?.button_label?.trim() || __('Book a live demo')}
                                         </span>
@@ -874,9 +869,9 @@ export function DemoEmbedCrmPanel({
                         </div>
 
                         {/* One-line install code */}
-                        <div className="grid gap-2 border-t border-hairline pt-4">
+                        <div className="grid gap-2 border-t border-[var(--ds-border-divider)] pt-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <Label className="text-xs font-medium text-label-2">{__('Install code (1 line)')}</Label>
+                                <Label className="text-xs font-medium text-[var(--ds-text-secondary)]">{__('Install code (1 line)')}</Label>
                                 <div className="flex flex-wrap items-center gap-1.5">
                                     <Button
                                         type="button"
@@ -898,7 +893,7 @@ export function DemoEmbedCrmPanel({
                                     </Button>
                                 </div>
                             </div>
-                            <pre className="overflow-x-auto rounded-lg border border-hairline bg-fill-1/60 p-3 font-mono text-xs text-label-1">
+                            <pre className="overflow-x-auto rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 p-3 font-mono text-xs text-[var(--ds-text-primary)]">
                                 <code>{embedScriptTag}</code>
                             </pre>
                         </div>
@@ -907,12 +902,12 @@ export function DemoEmbedCrmPanel({
                         {!isFloating && (
                             <div className="grid gap-2" data-testid="embed-step-bind-button">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <Label className="text-xs font-medium text-label-2">{__('Attribute on your existing button')}</Label>
+                                    <Label className="text-xs font-medium text-[var(--ds-text-secondary)]">{__('Attribute on your existing button')}</Label>
                                     <Button type="button" variant="outline" size="sm" onClick={() => copyText(triggerButtonSnippet, __('Button attribute copied.'))}>
                                         <Copy className="size-3.5" />{__('Copy snippet')}
                                     </Button>
                                 </div>
-                                <pre className="overflow-x-auto rounded-lg border border-hairline bg-fill-1/60 p-3 font-mono text-xs text-label-1">
+                                <pre className="overflow-x-auto rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 p-3 font-mono text-xs text-[var(--ds-text-primary)]">
                                     <code>{triggerButtonSnippet}</code>
                                 </pre>
                             </div>
@@ -925,13 +920,13 @@ export function DemoEmbedCrmPanel({
                                 onClick={() => setShowCmsGuide((v) => !v)}
                                 aria-expanded={showCmsGuide}
                                 data-testid="toggle-cms-guide-btn"
-                                className="inline-flex items-center gap-1.5 text-xs font-medium text-label-2 hover:text-label-1"
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
                             >
-                                {showCmsGuide ? <ChevronDown className="size-3.5 text-label-3" /> : <ChevronRight className="size-3.5 text-label-3" />}
+                                {showCmsGuide ? <ChevronDown className="size-3.5 text-[var(--ds-text-muted)]" /> : <ChevronRight className="size-3.5 text-[var(--ds-text-muted)]" />}
                                 {__('How to install? (WordPress, Webflow, Shopify, Wix…)')}
                             </button>
                             {showCmsGuide && (
-                                <div className="mt-2.5 grid gap-3 rounded-xl border border-hairline bg-fill-1/35 p-3.5" data-testid="embed-platform-guides">
+                                <div className="mt-2.5 grid gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 p-3.5" data-testid="embed-platform-guides">
                                     <div className="flex flex-wrap items-center gap-1.5" role="tablist">
                                         {guides.map((g) => {
                                             const active = activeGuide.id === g.id;
@@ -946,8 +941,8 @@ export function DemoEmbedCrmPanel({
                                                     className={cn(
                                                         'rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
                                                         active
-                                                            ? 'border-primary bg-primary text-primary-foreground'
-                                                            : 'border-hairline bg-surface text-label-2 hover:border-stroke hover:text-label-1',
+                                                            ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-[var(--ds-on-brand)]'
+                                                            : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:border-[var(--ds-border)] hover:text-[var(--ds-text-primary)]',
                                                     )}
                                                 >
                                                     {g.label}
@@ -955,10 +950,10 @@ export function DemoEmbedCrmPanel({
                                             );
                                         })}
                                     </div>
-                                    <ol className="grid gap-1.5 text-xs leading-relaxed text-label-2" data-testid="cms-guide-steps">
+                                    <ol className="grid gap-1.5 text-xs leading-relaxed text-[var(--ds-text-secondary)]" data-testid="cms-guide-steps">
                                         {activeGuide.steps.map((stepText, idx) => (
                                             <li key={idx} className="flex items-start gap-2">
-                                                <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-surface text-[10px] font-semibold tabular-nums text-label-2 ring-1 ring-hairline">
+                                                <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-[var(--ds-surface-1)] text-[12px] font-semibold tabular-nums text-[var(--ds-text-secondary)] ring-1 ring-[var(--ds-border-divider)]">
                                                     {idx + 1}
                                                 </span>
                                                 <span>{stepText}</span>
@@ -973,12 +968,12 @@ export function DemoEmbedCrmPanel({
 
                 {/* Subtle optional scheduling disclosure (Sales mode only — Webinar has its dedicated card above) */}
                 {!isOnboarding && !isWebinar && (
-                <div className="border-t border-hairline pt-3">
+                <div className="border-t border-[var(--ds-border-divider)] pt-3">
                     <button
                         type="button"
                         onClick={() => setShowSchedule((v) => !v)}
                         aria-expanded={showSchedule}
-                        className="inline-flex items-center gap-1.5 text-xs text-label-3 transition-colors hover:text-label-1"
+                        className="inline-flex items-center gap-1.5 text-xs text-[var(--ds-text-muted)] transition-colors hover:text-[var(--ds-text-primary)]"
                     >
                         {showSchedule ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
                         {__('Scheduling & seats (webinar mode)')}
@@ -1019,11 +1014,11 @@ export function DemoEmbedCrmPanel({
             <Card className="grid gap-5 p-5 sm:p-6" data-testid="webinar-mcp-policy">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                        <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                            <Plug className="size-4 text-primary" />
+                        <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                            <Plug className="size-4 text-[var(--ds-brand)]" />
                             {isOnboarding ? __('Notifications & connected apps') : __('CRM & connected apps')}
                         </h2>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
+                        <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                             {isOnboarding
                                 ? __('Notify your team on Slack/Teams or log completed onboarding sessions automatically.')
                                 : __('Sync qualified leads automatically and allow actions during live calls.')}
@@ -1038,7 +1033,7 @@ export function DemoEmbedCrmPanel({
 
                 {activeConnected.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs text-label-3">{__('Connected apps:')}</span>
+                        <span className="text-xs text-[var(--ds-text-muted)]">{__('Connected apps:')}</span>
                         {activeConnected.map((ct) => (
                             <Badge key={ct.toolkit} variant="success">
                                 {ct.name || ct.toolkit}
@@ -1048,9 +1043,9 @@ export function DemoEmbedCrmPanel({
                 )}
 
                 {/* After the demo: CRM & team alerts */}
-                <div className="grid gap-2.5 border-t border-hairline pt-4">
+                <div className="grid gap-2.5 border-t border-[var(--ds-border-divider)] pt-4">
                     <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-medium text-label-1">{__('After the demo (CRM & alerts)')}</h3>
+                        <h3 className="text-sm font-medium text-[var(--ds-text-primary)]">{__('After the demo (CRM & alerts)')}</h3>
                         <Button
                             type="button"
                             variant="ghost"
@@ -1081,7 +1076,7 @@ export function DemoEmbedCrmPanel({
                                 type="button"
                                 onClick={() => addRecipe(recipe)}
                                 data-testid={`crm-recipe-${recipe.id}`}
-                                className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-xs text-label-2 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-label-1"
+                                className="rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-2.5 py-1 text-xs text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-brand)]/30 hover:bg-[var(--ds-brand)]/5 hover:text-[var(--ds-text-primary)]"
                             >
                                 + {recipe.label}
                             </button>
@@ -1096,7 +1091,7 @@ export function DemoEmbedCrmPanel({
                                 const paramEntries = Object.entries(act.params || {});
                                 const paramsOpen = Boolean(expandedParams[i]);
                                 return (
-                                    <div key={`fa-${i}`} className="grid gap-3 rounded-xl border border-hairline bg-surface p-3.5">
+                                    <div key={`fa-${i}`} className="grid gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-3.5">
                                         <div className="grid gap-2 sm:grid-cols-[220px_155px_1fr_auto] sm:items-center">
                                             <Select
                                                 value={act.trigger}
@@ -1120,7 +1115,7 @@ export function DemoEmbedCrmPanel({
                                             />
                                             <div className="min-w-0">
                                                 {(toolErrors[act.toolkit] && discovered.length === 0 && !loadingToolkit[act.toolkit]) ? (
-                                                    <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-1.5 text-xs text-destructive">
+                                                    <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--ds-danger)]/40 bg-[var(--ds-danger)]/5 px-3 py-1.5 text-xs text-[var(--ds-danger)]">
                                                         <span className="truncate">{toolErrors[act.toolkit]}</span>
                                                         <Button type="button" variant="outline" size="sm" onClick={() => loadTools(act.toolkit, true)}>
                                                             <RefreshCw className="size-3" />{__('Try again')}
@@ -1154,7 +1149,7 @@ export function DemoEmbedCrmPanel({
                                                 type="button"
                                                 variant="ghost"
                                                 size="icon"
-                                                className="text-destructive"
+                                                className="text-[var(--ds-danger)]"
                                                 aria-label={__('Delete')}
                                                 onClick={() => setMcpPolicy((p) => ({
                                                     ...p,
@@ -1166,10 +1161,10 @@ export function DemoEmbedCrmPanel({
                                         </div>
 
                                         {selectedToolObj?.description && (
-                                            <p className="text-xs text-muted-foreground">{selectedToolObj.description}</p>
+                                            <p className="text-xs text-[var(--ds-text-secondary)]">{selectedToolObj.description}</p>
                                         )}
 
-                                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2.5">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ds-border-divider)]/70 pt-2.5">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 {act.trigger === 'funnel_end' && (
                                                     <button
@@ -1179,8 +1174,8 @@ export function DemoEmbedCrmPanel({
                                                         className={cn(
                                                             'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
                                                             act.only_hot
-                                                                ? 'border-primary/35 bg-primary/10 text-primary hover:bg-primary/15'
-                                                                : 'border-hairline bg-fill-1/50 text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                                                ? 'border-[var(--ds-brand)]/35 bg-[var(--ds-brand)]/10 text-[var(--ds-brand)] hover:bg-[var(--ds-brand)]/15'
+                                                                : 'border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                                         )}
                                                     >
                                                         {act.only_hot && <Flame className="size-3" />}
@@ -1196,7 +1191,7 @@ export function DemoEmbedCrmPanel({
                                                 onClick={() => setExpandedParams((cur) => ({ ...cur, [i]: !cur[i] }))}
                                                 aria-expanded={paramsOpen}
                                                 data-testid={`toggle-action-params-${i}`}
-                                                className="inline-flex items-center gap-1.5 text-xs font-medium text-label-3 transition-colors hover:text-label-1"
+                                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-muted)] transition-colors hover:text-[var(--ds-text-primary)]"
                                             >
                                                 <SlidersHorizontal className="size-3.5" />
                                                 {paramsOpen
@@ -1206,9 +1201,9 @@ export function DemoEmbedCrmPanel({
                                         </div>
 
                                         {paramsOpen && (
-                                            <div className="grid gap-2 rounded-lg border border-hairline bg-fill-1/35 p-3">
+                                            <div className="grid gap-2 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 p-3">
                                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                                    <span className="text-[11px] text-label-3">
+                                                    <span className="text-[12px] text-[var(--ds-text-muted)]">
                                                         {__('Variables:')} {'{email}'}, {'{first_name}'}, {'{company}'}, {'{qualification_score}'}, {'{qualification_tier}'}, {'{summary}'}
                                                     </span>
                                                     <Button
@@ -1226,19 +1221,19 @@ export function DemoEmbedCrmPanel({
                                                             value={pKey}
                                                             onChange={(e) => updateFunnelParam(i, pKey, e.target.value, String(pVal ?? ''))}
                                                             placeholder={__('Parameter name')}
-                                                            className="bg-surface font-mono text-xs"
+                                                            className="bg-[var(--ds-surface-1)] font-mono text-xs"
                                                         />
                                                         <Input
                                                             value={String(pVal ?? '')}
                                                             onChange={(e) => updateFunnelParam(i, pKey, pKey, e.target.value)}
                                                             placeholder="{email}"
-                                                            className="bg-surface text-xs"
+                                                            className="bg-[var(--ds-surface-1)] text-xs"
                                                         />
                                                         <Button
                                                             type="button"
                                                             variant="ghost"
                                                             size="icon"
-                                                            className="text-destructive"
+                                                            className="text-[var(--ds-danger)]"
                                                             aria-label={__('Delete')}
                                                             onClick={() => updateFunnelParam(i, pKey, null, '')}
                                                         >
@@ -1256,11 +1251,11 @@ export function DemoEmbedCrmPanel({
                 </div>
 
                 {/* During the demo: whitelisted live tools */}
-                <div className="grid gap-2.5 border-t border-hairline pt-4">
+                <div className="grid gap-2.5 border-t border-[var(--ds-border-divider)] pt-4">
                     <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-wrap items-baseline gap-2">
-                            <h3 className="text-sm font-medium text-label-1">{__('During the demo (live tools)')}</h3>
-                            <span className="text-xs text-label-3">{__('Only tools listed here can be used live.')}</span>
+                            <h3 className="text-sm font-medium text-[var(--ds-text-primary)]">{__('During the demo (live tools)')}</h3>
+                            <span className="text-xs text-[var(--ds-text-muted)]">{__('Only tools listed here can be used live.')}</span>
                         </div>
                         <Button
                             type="button"
@@ -1280,7 +1275,7 @@ export function DemoEmbedCrmPanel({
                                 key={chip.id}
                                 type="button"
                                 onClick={() => addLiveTool(chip.toolkit)}
-                                className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-xs text-label-2 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-label-1"
+                                className="rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-2.5 py-1 text-xs text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-brand)]/30 hover:bg-[var(--ds-brand)]/5 hover:text-[var(--ds-text-primary)]"
                             >
                                 + {chip.label}
                             </button>
@@ -1292,7 +1287,7 @@ export function DemoEmbedCrmPanel({
                             {(mcpPolicy.live_tools || []).map((lt, i) => {
                                 const discovered = toolsByToolkit[lt.toolkit] || [];
                                 return (
-                                    <div key={`lt-${i}`} className="grid gap-2 rounded-xl border border-hairline bg-surface p-3 sm:grid-cols-[190px_1fr_auto] sm:items-center">
+                                    <div key={`lt-${i}`} className="grid gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-3 sm:grid-cols-[190px_1fr_auto] sm:items-center">
                                         <Select
                                             value={lt.toolkit}
                                             onValueChange={(toolkit) => {
@@ -1332,7 +1327,7 @@ export function DemoEmbedCrmPanel({
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            className="text-destructive"
+                                            className="text-[var(--ds-danger)]"
                                             aria-label={__('Delete')}
                                             onClick={() => setMcpPolicy((p) => ({
                                                 ...p,
@@ -1355,19 +1350,19 @@ export function DemoEmbedCrmPanel({
                     'flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-shadow',
                     anyDirty
                         ? 'sticky bottom-3 z-20 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] shadow-[var(--ds-shadow-composer)]'
-                        : 'rounded-xl border border-hairline bg-fill-1/40',
+                        : 'rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40',
                 )}
                 data-testid="step4-save-bar"
             >
-                <div className="flex items-center gap-2 text-xs text-label-2">
+                <div className="flex items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                     {anyDirty ? (
                         <>
-                            <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
-                            <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
+                            <span className="size-2 shrink-0 rounded-full bg-[var(--ds-yellow)]" aria-hidden />
+                            <span className="font-medium text-[var(--ds-text-primary)]">{__('Unsaved changes')}</span>
                         </>
                     ) : (
                         <>
-                            <Check className="size-3.5 shrink-0 text-success" aria-hidden />
+                            <Check className="size-3.5 shrink-0 text-[var(--ds-green)]" aria-hidden />
                             <span>{__('All changes saved')}</span>
                         </>
                     )}

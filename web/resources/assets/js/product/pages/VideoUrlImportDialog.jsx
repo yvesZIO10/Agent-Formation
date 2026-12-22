@@ -149,23 +149,23 @@ export function VideoUrlImportDialog({ open, onOpenChange, workspace, conversati
                                 className={cn(
                                     'flex items-start gap-3 rounded-xl border p-3 text-left transition-colors duration-150',
                                     strategy !== 'embed_chapters'
-                                        ? 'border-primary bg-primary/[0.04]'
-                                        : 'border-hairline bg-surface hover:border-stroke hover:bg-fill-1/40',
+                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/[0.04]'
+                                        : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)]/40',
                                 )}
                             >
                                 <span className={cn(
                                     'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border',
-                                    strategy !== 'embed_chapters' ? 'border-primary bg-primary text-primary-foreground' : 'border-stroke',
+                                    strategy !== 'embed_chapters' ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'border-[var(--ds-border)]',
                                 )}>
                                     {strategy !== 'embed_chapters' && <Check className="size-3" />}
                                 </span>
                                 <span className="min-w-0 flex-1 grid gap-0.5">
-                                    <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-label-1">
-                                        <Sparkles className="size-3.5 text-primary" aria-hidden />
+                                    <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-[var(--ds-text-primary)]">
+                                        <Sparkles className="size-3.5 text-[var(--ds-brand)]" aria-hidden />
                                         <span>{__('Full AI watching & studio editing')}</span>
-                                        <Badge variant="outline" className="text-[10px]">{__('Recommended')}</Badge>
+                                        <Badge variant="outline" className="text-[12px]">{__('Recommended')}</Badge>
                                     </span>
-                                    <span className="text-xs leading-relaxed text-label-2">
+                                    <span className="text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                                         {__('Imports the video file for deep audio+visual analysis, annotated HD screenshots, voice-over, and studio montage. Automatically falls back to chaptered embed if the platform restricts downloads.')}
                                     </span>
                                 </span>
@@ -181,22 +181,22 @@ export function VideoUrlImportDialog({ open, onOpenChange, workspace, conversati
                                 className={cn(
                                     'flex items-start gap-3 rounded-xl border p-3 text-left transition-colors duration-150',
                                     strategy === 'embed_chapters'
-                                        ? 'border-primary bg-primary/[0.04]'
-                                        : 'border-hairline bg-surface hover:border-stroke hover:bg-fill-1/40',
+                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/[0.04]'
+                                        : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)]/40',
                                 )}
                             >
                                 <span className={cn(
                                     'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border',
-                                    strategy === 'embed_chapters' ? 'border-primary bg-primary text-primary-foreground' : 'border-stroke',
+                                    strategy === 'embed_chapters' ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'border-[var(--ds-border)]',
                                 )}>
                                     {strategy === 'embed_chapters' && <Check className="size-3" />}
                                 </span>
                                 <span className="min-w-0 flex-1 grid gap-0.5">
-                                    <span className="flex items-center gap-1.5 text-sm font-medium text-label-1">
-                                        <ListVideo className="size-3.5 text-label-2" aria-hidden />
+                                    <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--ds-text-primary)]">
+                                        <ListVideo className="size-3.5 text-[var(--ds-text-secondary)]" aria-hidden />
                                         <span>{__('Chaptered embedded player (no download)')}</span>
                                     </span>
-                                    <span className="text-xs leading-relaxed text-label-2">
+                                    <span className="text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                                         {__('Keeps the video hosted on its platform, extracts public chapters and captions, and lets you build an embedded chaptered lesson, summary sheet, and quiz.')}
                                     </span>
                                 </span>
@@ -205,7 +205,7 @@ export function VideoUrlImportDialog({ open, onOpenChange, workspace, conversati
                     )}
 
                     {detected && !detected.supportsEmbed && detected.kind !== 'invalid' && (
-                        <p className="rounded-xl border border-hairline bg-fill-1/50 px-3 py-2.5 text-xs leading-relaxed text-label-2">
+                        <p className="rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 px-3 py-2.5 text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                             {detected.kind === 'gdrive' || detected.kind === 'cloud'
                                 ? __('Make sure the link is shared publicly (“Anyone with the link”). The video will be imported directly for AI watching and full studio editing.')
                                 : __('The video file will be streamed directly into this thread for AI watching (audio + gestures), annotated captures, and full studio editing.')}

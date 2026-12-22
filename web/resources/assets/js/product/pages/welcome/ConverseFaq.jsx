@@ -53,21 +53,21 @@ export function ConverseFaq({ items = null }) {
     const [open, setOpen] = useState(0);
 
     return (
-        <section className="bg-surface text-label-1" id="questions" data-testid="landing-faq">
+        <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]" id="questions" data-testid="landing-faq">
             <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-12 lg:gap-12">
                 <div className="flex flex-col gap-5 lg:col-span-5">
                     <BracketBadge>{__('Questions')}</BracketBadge>
-                    <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
+                    <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-5xl">
                         {__('What people ask us')}{' '}
                         <span className="text-[var(--ds-brand)]">{__('before they start.')}</span>
                     </h2>
                 </div>
 
-                <div className="overflow-hidden rounded-2xl border border-hairline bg-surface lg:col-span-7 dark:border-white/[0.1] dark:bg-surface">
+                <div className="overflow-hidden rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] lg:col-span-7 dark:border-white/[0.1] dark:bg-[var(--ds-surface-1)]">
                     {list.map(({ q, a }, i) => {
                         const on = open === i;
                         return (
-                            <div key={q} className="border-b border-hairline last:border-b-0 dark:border-white/[0.08]">
+                            <div key={q} className="border-b border-[var(--ds-border-divider)] last:border-b-0 dark:border-white/[0.08]">
                                 <h3>
                                     <button
                                         type="button"
@@ -75,10 +75,10 @@ export function ConverseFaq({ items = null }) {
                                         aria-expanded={on}
                                         aria-controls={`faq-a-${i}`}
                                         onClick={() => setOpen(on ? -1 : i)}
-                                        className="flex w-full items-center justify-between gap-4 whitespace-normal px-5 py-4 text-left text-base font-semibold tracking-tight transition-colors duration-150 hover:bg-ground sm:px-6 dark:hover:bg-white/[0.03]"
+                                        className="flex w-full items-center justify-between gap-4 whitespace-normal px-5 py-4 text-left text-base font-semibold tracking-tight transition-colors duration-150 hover:bg-[var(--ds-surface-0)] sm:px-6 dark:hover:bg-white/[0.03]"
                                     >
                                         <span>{q}</span>
-                                        <Plus className={cn('size-4 shrink-0 transition-transform duration-300', on ? 'rotate-45 text-[var(--ds-brand)]' : 'text-label-2 dark:text-label-2')} aria-hidden />
+                                        <Plus className={cn('size-4 shrink-0 transition-transform duration-300', on ? 'rotate-45 text-[var(--ds-brand)]' : 'text-[var(--ds-text-secondary)] dark:text-[var(--ds-text-secondary)]')} aria-hidden />
                                     </button>
                                 </h3>
                                 <div
@@ -88,7 +88,7 @@ export function ConverseFaq({ items = null }) {
                                     className={cn('grid transition-[grid-template-rows] duration-300 ease-out', on ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}
                                 >
                                     <div className={cn('overflow-hidden', !on && 'invisible')}>
-                                        <p className="px-5 pb-5 text-sm leading-7 text-label-2 sm:px-6 dark:text-label-2">{a}</p>
+                                        <p className="px-5 pb-5 text-sm leading-7 text-[var(--ds-text-secondary)] sm:px-6 dark:text-[var(--ds-text-secondary)]">{a}</p>
                                     </div>
                                 </div>
                             </div>

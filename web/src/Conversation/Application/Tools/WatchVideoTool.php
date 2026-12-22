@@ -59,7 +59,7 @@ final class WatchVideoTool implements ConversationTool, AgentToolInterface
             'description' => "Lance le moteur de visionnage vidéo IA en arrière-plan sur une vidéo jointe ou sur une vidéo montée DemoBox "
                 . "(écoute native de la piste audio : paroles, ton, hésitations, clics mécaniques, bruit moteur, musique ; "
                 . "analyse continue de l'image avec zoom temporel sur les moments clés, et mode persistant pour les vidéos longues). "
-                . "En mode `training`, le moteur crée automatiquement le module vidéo DemoBox (chapitres, captures HD aux instants clés, "
+                . "En mode `training`, le montage initial démarre sans autre clic. Ne promets pas une confirmation ultérieure pour ce premier montage. Le moteur crée automatiquement le module vidéo DemoBox (chapitres, captures HD aux instants clés, "
                 . "script de narration avec mixage/ducking audio terrain, fiche de vigilance et quiz prêt pour `build_course`). "
                 . "En mode `qa`, le moteur effectue un contrôle qualité complet de la vidéo montée du fil (tutoriel filmé, leçon 2D ou film) "
                 . "ou d'une vidéo ciblée (`asset_id` / `tutorial_id` / `attachment_id`) : synchronisation image et voix off, cartons d'intro et de fin, "

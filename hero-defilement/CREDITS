@@ -1,0 +1,15 @@
+Héros au défilement DemoBox
+
+Polices
+- Inter (variable) — SIL Open Font License 1.1 — fonts/OFL-inter.txt (copiée de web/node_modules/@fontsource-variable/inter)
+- Source Serif 4 (variable) — SIL Open Font License 1.1 — fonts/OFL-source-serif-4.txt (copiée de web/node_modules/@fontsource-variable/source-serif-4)
+- Étiquettes : police monospace du système (comme l'app)
+
+Moteur de dessin : engine.js et lib.js, repris de Lemo-Opuscar (style Dark Tech Keynote), palette remplacée par les jetons DemoBox.
+Aucune image, aucun son, aucune vidéo de tiers.
+
+Voix off et bruitages (03/12/2026)
+- Voix : Microsoft Edge neural voices (fr-FR-YvesNeural, en-US-AndrewMultilingualNeural), via edge-tts (core/tts/tts_zh.py de Lemo-Opuscar). Service en ligne de Microsoft : vérifier ses conditions avant un usage commercial.
+- Vérification des voix et minutage des mots : faster-whisper (modèle « small », MIT).
+- Bruitages : synthèse procédurale avec core/audio/sfx.py de Lemo-Opuscar (aucun échantillon de tiers).
+- Sources : web/scripts/landing_voice.py, web/scripts/landing_sfx.py, web/resources/assets/js/product/pages/welcome/story/voice/ (branche feat/landing-episode-productions).

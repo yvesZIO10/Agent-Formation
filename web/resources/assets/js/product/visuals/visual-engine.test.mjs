@@ -36,6 +36,7 @@ import {
     applyBrandKitToElements,
     buildBrandKitSnapshot,
     isDarkBrandKitSnapshot,
+    resolveVisualStyleWithBrandKit,
 } from './visual-brand-kit.js';
 
 test('default visual style is hand-drawn (croquis main levée) with deterministic dual-pass paths', () => {
@@ -302,6 +303,11 @@ test('Brand Kit snapshot builds harmonious visual palette, applies to hand-drawn
     }, { name: 'Acme Corp', is_personal: false });
 
     assert.ok(snap);
+    const branded = resolveVisualStyleWithBrandKit({ id: 'paper' }, {
+        palette: BRAND_KIT_PALETTE_ID,
+        brandKit: { ...snap, background: '#faf9f6' },
+    });
+    assert.equal(branded.bg, '#faf9f6');
     assert.equal(snap.primary, '#6d28d9');
     assert.equal(snap.secondary, '#0d9488');
     assert.deepEqual(snap.colors.slice(0, 3), ['#6d28d9', '#0d9488', '#f59e0b']);

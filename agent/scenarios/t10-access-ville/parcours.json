@@ -1,0 +1,205 @@
+{
+  "consigne": "Dans la table Clients, change la ville de Kouassi en « Yamoussoukro », puis ferme la table.",
+  "etapes": [
+    {
+      "action": "double_click",
+      "entree": {
+        "coordinate": [
+          75,
+          378
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          530,
+          327
+        ]
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "F2"
+      },
+      "reference": "003.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+a"
+      },
+      "reference": "004.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Yamoussoukro"
+      },
+      "reference": "005.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "Return"
+      },
+      "reference": "006.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          540,
+          327
+        ]
+      },
+      "reference": "007.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+a"
+      },
+      "reference": "008.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Yamoussoukro"
+      },
+      "reference": "009.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "Return"
+      },
+      "reference": "010.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          540,
+          327
+        ]
+      },
+      "reference": "011.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+a"
+      },
+      "reference": "012.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Yamoussoukro"
+      },
+      "reference": "013.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          1000,
+          600
+        ]
+      },
+      "reference": "014.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          540,
+          327
+        ]
+      },
+      "reference": "015.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "Home"
+      },
+      "reference": "016.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "shift+End"
+      },
+      "reference": "017.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Yamoussoukro"
+      },
+      "reference": "018.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "Return"
+      },
+      "reference": "019.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          540,
+          327
+        ]
+      },
+      "reference": "020.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "End"
+      },
+      "reference": "021.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "repeat": 40,
+        "text": "BackSpace"
+      },
+      "reference": "022.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Yamoussoukro"
+      },
+      "reference": "023.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "Return"
+      },
+      "reference": "024.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          324,
+          275
+        ]
+      },
+      "reference": "025.png"
+    }
+  ]
+}

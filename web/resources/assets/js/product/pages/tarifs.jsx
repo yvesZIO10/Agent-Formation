@@ -117,8 +117,8 @@ function Ticket() {
                 className={cn('transition-all duration-700', seen ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0')}
                 innerClassName="overflow-hidden"
             >
-                <div className="flex items-center justify-between border-b border-dashed border-hairline px-6 py-4 dark:border-white/[0.12]">
-                    <span className={cn(mono, 'text-label-3')}>{__('Example')} · {yearly ? __('Your year') : __('Your month')}</span>
+                <div className="flex items-center justify-between border-b border-dashed border-[var(--ds-border-divider)] px-6 py-4 dark:border-white/[0.12]">
+                    <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('Example')} · {yearly ? __('Your year') : __('Your month')}</span>
                     <span className={cn(mono, 'text-[var(--ds-brand)]')}>{boot.site_name}</span>
                 </div>
                 <div className="grid gap-3 px-6 py-5">
@@ -128,18 +128,18 @@ function Ticket() {
                             className="flex items-baseline justify-between gap-3 text-sm transition-all duration-500"
                             style={{ opacity: seen ? 1 : 0, transform: seen ? 'none' : 'translateX(-8px)', transitionDelay: `${200 + i * 180}ms` }}
                         >
-                            <span className="text-label-2"><span className="font-mono text-label-1">{l.n} ×</span> {l.label}</span>
-                            <span className="font-medium tabular-nums text-label-1">{price(l.amount)}</span>
+                            <span className="text-[var(--ds-text-secondary)]"><span className="font-mono text-[var(--ds-text-primary)]">{l.n} ×</span> {l.label}</span>
+                            <span className="font-medium tabular-nums text-[var(--ds-text-primary)]">{price(l.amount)}</span>
                         </div>
                     )) : (
-                        <p className="text-sm text-label-2">{pricing ? __('On quote') : '—'}</p>
+                        <p className="text-sm text-[var(--ds-text-secondary)]">{pricing ? __('On quote') : '—'}</p>
                     )}
                 </div>
-                <div className="flex items-end justify-between gap-4 border-t border-dashed border-hairline bg-surface-2/50 px-6 py-5 dark:border-white/[0.12]">
-                    <span className="whitespace-nowrap text-sm text-label-2">{yearly ? __('per year') : __('per month')}</span>
-                    <span className="font-editorial text-3xl tabular-nums tracking-[-0.02em] text-label-1 sm:text-4xl" aria-live="polite">{plan ? price(shown) : '—'}</span>
+                <div className="flex items-end justify-between gap-4 border-t border-dashed border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/50 px-6 py-5 dark:border-white/[0.12]">
+                    <span className="whitespace-nowrap text-sm text-[var(--ds-text-secondary)]">{yearly ? __('per year') : __('per month')}</span>
+                    <span className="font-editorial text-3xl tabular-nums tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-4xl" aria-live="polite">{plan ? price(shown) : '—'}</span>
                 </div>
-                <p className="px-6 pb-5 pt-3 text-xs text-label-3">
+                <p className="px-6 pb-5 pt-3 text-xs text-[var(--ds-text-muted)]">
                     {__('Shared company credit pool included with each Creator seat, rechargeable on demand.')}
                 </p>
             </DottedFrameCard>
@@ -152,9 +152,9 @@ function TierCell({ value }) {
         return <Check className="mx-auto size-4 text-[var(--ds-brand)]" aria-label={__('Included')} />;
     }
     if (value === false) {
-        return <Minus className="mx-auto size-4 text-label-4" aria-label={__('Not included')} />;
+        return <Minus className="mx-auto size-4 text-[var(--ds-text-muted)]/72" aria-label={__('Not included')} />;
     }
-    return <span className="inline-block text-xs font-medium text-label-1">{value}</span>;
+    return <span className="inline-block text-xs font-medium text-[var(--ds-text-primary)]">{value}</span>;
 }
 
 function TiersComparison() {
@@ -166,7 +166,7 @@ function TiersComparison() {
         { key: 'ent', label: __('Enterprise') },
     ];
     return (
-        <section className="bg-surface-2/40 text-label-1" data-testid="tarifs-tiers-matrix">
+        <section className="bg-[var(--ds-surface-2)]/40 text-[var(--ds-text-primary)]" data-testid="tarifs-tiers-matrix">
             <div className={cn(wrap, 'flex flex-col gap-10')}>
                 <Reveal className="flex max-w-2xl flex-col gap-5">
                     <BracketBadge>{__('Tiers')}</BracketBadge>
@@ -174,7 +174,7 @@ function TiersComparison() {
                         {__('Standard, Pro or Enterprise:')}{' '}
                         <span className="text-[var(--ds-brand)]">{__('grow at your pace.')}</span>
                     </h2>
-                    <p className="text-sm leading-7 text-label-2 sm:text-base">
+                    <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">
                         {__('Every plan includes filmed tutorials, courses, verifiable certificates and unified credits. Pro and Enterprise unlock advanced governance, Copilot, MCP and AI Oral Roleplay.')}
                     </p>
                 </Reveal>
@@ -194,17 +194,17 @@ function TiersComparison() {
                             </Button>
                         ))}
                     </div>
-                    <ul className={cn(card, 'divide-y divide-hairline dark:divide-white/[0.08]')}>
+                    <ul className={cn(card, 'divide-y divide-[var(--ds-border-divider)] dark:divide-white/[0.08]')}>
                         {rows.map((row) => {
                             const val = row[mobileTier];
                             return (
                                 <li key={row.label} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                                    <span className="min-w-0 flex-1 text-label-1">{row.label}</span>
+                                    <span className="min-w-0 flex-1 text-[var(--ds-text-primary)]">{row.label}</span>
                                     <span className="shrink-0">
                                         {val === true ? (
                                             <Badge variant="success">{__('Included')}</Badge>
                                         ) : val === false ? (
-                                            <Minus className="size-4 text-label-4" aria-label={__('Not included')} />
+                                            <Minus className="size-4 text-[var(--ds-text-muted)]/72" aria-label={__('Not included')} />
                                         ) : (
                                             <Badge variant="outline">{val}</Badge>
                                         )}
@@ -219,20 +219,20 @@ function TiersComparison() {
                 <div className={cn(card, 'hidden overflow-hidden md:block')}>
                     <table className="w-full border-collapse text-left">
                         <thead>
-                            <tr className="border-b border-hairline dark:border-white/[0.08]">
-                                <th className="w-[46%] px-5 py-4 text-xs font-semibold uppercase tracking-wide text-label-3">{__('Capabilities')}</th>
-                                <th className="w-[18%] border-l border-hairline px-4 py-4 text-center text-sm font-semibold text-label-1 dark:border-white/[0.08]">Standard</th>
+                            <tr className="border-b border-[var(--ds-border-divider)] dark:border-white/[0.08]">
+                                <th className="w-[46%] px-5 py-4 text-xs font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">{__('Capabilities')}</th>
+                                <th className="w-[18%] border-l border-[var(--ds-border-divider)] px-4 py-4 text-center text-sm font-semibold text-[var(--ds-text-primary)] dark:border-white/[0.08]">Standard</th>
                                 <th className="w-[18%] border-l border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/[0.05] px-4 py-4 text-center text-sm font-semibold text-[var(--ds-brand)]">Pro</th>
-                                <th className="w-[18%] border-l border-hairline px-4 py-4 text-center text-sm font-semibold text-label-1 dark:border-white/[0.08]">{__('Enterprise')}</th>
+                                <th className="w-[18%] border-l border-[var(--ds-border-divider)] px-4 py-4 text-center text-sm font-semibold text-[var(--ds-text-primary)] dark:border-white/[0.08]">{__('Enterprise')}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {rows.map((row) => (
-                                <tr key={row.label} className="border-b border-hairline last:border-b-0 dark:border-white/[0.08]">
-                                    <td className="px-5 py-3.5 text-sm text-label-1">{row.label}</td>
-                                    <td className="border-l border-hairline px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.std} /></td>
+                                <tr key={row.label} className="border-b border-[var(--ds-border-divider)] last:border-b-0 dark:border-white/[0.08]">
+                                    <td className="px-5 py-3.5 text-sm text-[var(--ds-text-primary)]">{row.label}</td>
+                                    <td className="border-l border-[var(--ds-border-divider)] px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.std} /></td>
                                     <td className="border-l border-[var(--ds-brand)]/20 bg-[var(--ds-brand)]/[0.03] px-4 py-3.5 text-center"><TierCell value={row.pro} /></td>
-                                    <td className="border-l border-hairline px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.ent} /></td>
+                                    <td className="border-l border-[var(--ds-border-divider)] px-4 py-3.5 text-center dark:border-white/[0.08]"><TierCell value={row.ent} /></td>
                                 </tr>
                             ))}
                         </tbody>
@@ -248,7 +248,7 @@ export function TarifsPage() {
     const cta = landingCta();
     return (
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
-            <section className="overflow-clip bg-ground text-label-1">
+            <section className="overflow-clip bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-12">
                     <Reveal className="flex flex-col gap-6 lg:col-span-6">
                         <BracketBadge>{__('Pricing')}</BracketBadge>
@@ -256,7 +256,7 @@ export function TarifsPage() {
                             {__('A clear price,')}{' '}
                             <span className="italic text-[var(--ds-brand)]">{__('by the seat.')}</span>
                         </h1>
-                        <p className="text-base leading-7 text-label-2">
+                        <p className="text-base leading-7 text-[var(--ds-text-secondary)]">
                             {__('You pay for those who create the courses and, at a small price, for those who follow them. Nothing else to buy, nothing to install for your learners.')}
                         </p>
                         <div className="flex flex-wrap items-center gap-3">
@@ -277,7 +277,7 @@ export function TarifsPage() {
             <TiersComparison />
 
             <HatchDivider />
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'flex flex-col gap-10')}>
                     <Reveal className="flex max-w-2xl flex-col gap-5">
                         <BracketBadge>{__('Paying')}</BracketBadge>
@@ -291,15 +291,15 @@ export function TarifsPage() {
                             <Reveal key={w.title} delay={i * 120} className={cn(card, 'flex flex-col gap-6 p-6 sm:p-8')}>
                                 <BracketIcon><w.icon className="size-5" /></BracketIcon>
                                 <div className="grid gap-2">
-                                    <h3 className="text-lg font-semibold tracking-tight text-label-1">{w.title}</h3>
-                                    <p className="text-sm leading-6 text-label-2">{w.text}</p>
+                                    <h3 className="text-lg font-semibold tracking-tight text-[var(--ds-text-primary)]">{w.title}</h3>
+                                    <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{w.text}</p>
                                 </div>
                                 {/* the three steps, in order */}
                                 <ol className="flex flex-wrap items-center gap-x-2 gap-y-2">
                                     {w.steps.map((s, n) => (
                                         <li key={s} className="flex items-center gap-2">
                                             <Badge variant="outline"><span className="font-mono text-[var(--ds-brand)]">0{n + 1}</span>{s}</Badge>
-                                            {n < w.steps.length - 1 && <ArrowRight className="size-3.5 text-label-3" aria-hidden />}
+                                            {n < w.steps.length - 1 && <ArrowRight className="size-3.5 text-[var(--ds-text-muted)]" aria-hidden />}
                                         </li>
                                     ))}
                                 </ol>

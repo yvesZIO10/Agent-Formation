@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { IconSchool as GraduationCap, IconLock as Lock, IconPlayerPlay as Play, IconRotate as RotateCcw } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, LoadError, Loading } from '../common';
+import { EmptyState, LoadError, Loading, NextStep } from '../common';
 import { api, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard } from '../ui/artifact-card';
@@ -74,7 +74,7 @@ export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
 
     const notice = locked ? (
         <Tooltip label={__('After :course', { course: course.waiting_for })} side="top">
-            <span className="inline-flex max-w-full items-center gap-1 text-[11.5px] text-label-3">
+            <span className="inline-flex max-w-full items-center gap-1 text-[12px] text-[var(--ds-text-muted)]">
                 <Lock className="size-3 shrink-0" aria-hidden />
                 <span className="truncate">{__('After :course', { course: course.waiting_for })}</span>
             </span>
@@ -91,7 +91,7 @@ export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
             bottomRightPill={pill || null}
             topLeftBadge={locked ? (
                 <span
-                    className="inline-flex items-center gap-1 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-2 py-0.5 text-[11px] font-medium text-[var(--ds-text-secondary)] backdrop-blur-sm"
+                    className="inline-flex items-center gap-1 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-2 py-0.5 text-[12px] font-medium text-[var(--ds-text-secondary)] backdrop-blur-sm"
                     style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
                 >
                     <Lock className="size-3" aria-hidden />{__('Locked')}
@@ -112,17 +112,17 @@ export function CourseCard({ course, to = `/app/learn/${course.id}` }) {
 export function Progress({ done, total }) {
     return (
         <span className="grid gap-1">
-            <span className="h-1 overflow-hidden rounded-full bg-fill-2">
-                <span className="block h-full rounded-full bg-primary" style={{ width: `${total ? (100 * done) / total : 0}%` }} />
+            <span className="h-1 overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]">
+                <span className="block h-full rounded-full bg-[var(--ds-brand)]" style={{ width: `${total ? (100 * done) / total : 0}%` }} />
             </span>
-            <span className="text-xs text-label-3">{__('Completed: :done of :total', { done, total })}</span>
+            <span className="text-xs text-[var(--ds-text-muted)]">{__('Completed: :done of :total', { done, total })}</span>
         </span>
     );
 }
 
 /** The courses of the company one may follow (lot 6, palier 2), for every member. */
 export function Catalogue() {
-    const { workspace, view } = useSession();
+    const { workspace, view, hasFeature } = useSession();
     const [params, setParams] = useSearchParams();
     const query = params.get('q') ?? '';
     const filters = {
@@ -176,7 +176,7 @@ export function Catalogue() {
         <div className="mx-auto grid w-full max-w-[1000px] min-w-0 grid-cols-1 gap-8 pb-10">
             <h1
                 style={{ fontFamily: 'var(--font-editorial)' }}
-                className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
             >
                 {__('Catalogue')}
             </h1>
@@ -184,7 +184,7 @@ export function Catalogue() {
             {/* The paths first: courses in an order, the way the company advises. */}
             {paths.length > 0 && (
                 <section className="grid gap-3.5">
-                    <h2 className="text-xs font-medium uppercase tracking-[0.06em] text-label-3">{__('Paths')}</h2>
+                    <h2 className="text-xs font-medium uppercase tracking-[0.06em] text-[var(--ds-text-muted)]">{__('Paths')}</h2>
                     <PathCards paths={paths} />
                 </section>
             )}
@@ -192,7 +192,7 @@ export function Catalogue() {
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && all.length === 0 && (
-                <EmptyState icon={GraduationCap} title={__('No course yet')}>
+                <EmptyState icon={GraduationCap} title={__('No course yet')} action={hasFeature('learner_assistant') && !workspace?.is_personal && <NextStep to="/app/assistant" variant="outline">Poser une question à l’assistant</NextStep>}>
                     {__('The courses your company publishes appear here.')}
                 </EmptyState>
             )}
@@ -219,7 +219,7 @@ export function Catalogue() {
                     {courses.length === 0
                         ? (
                             <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-                                <p className="text-sm text-muted-foreground">{__('No course matches.')}</p>
+                                <p className="text-sm text-[var(--ds-text-secondary)]">{__('No course matches.')}</p>
                                 {isFiltered && (
                                     <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
                                         <RotateCcw className="size-3.5" />{__('Reset filters')}
@@ -272,7 +272,7 @@ export function LearnCourse({ workspaceId = null, crumb = null, community = true
     }
     if (error) {
         return error.status === 404
-            ? <EmptyState icon={GraduationCap} title={__('This course is not available')}>{workspaceId ? __('It is not among your purchases.') : __('It may have been withdrawn by your company.')}</EmptyState>
+            ? <EmptyState icon={GraduationCap} title={__('This course is not available')} action={<NextStep to={workspaceId ? '/formations/mes-achats' : '/app/catalogue'} variant="outline">{workspaceId ? 'Voir mes achats' : 'Voir le catalogue'}</NextStep>}>{workspaceId ? __('It is not among your purchases.') : __('It may have been withdrawn by your company.')}</EmptyState>
             : <LoadError error={error} retry={reload} />;
     }
     const course = now?.id === data.data.id ? now : data.data;

@@ -243,7 +243,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/usage/me',
         'PUT /api/workspaces/[uuid:id]/webinars/[uuid:wid]/access',
         // A film of the film studio: its creator validates its scenario or gives it up (FilmStudioTest).
-        'POST /api/workspaces/[uuid:id]/media/[uuid:mid]/film/[validate|cancel|scenario|keep-style|drop-style:decision]',
+        'POST /api/workspaces/[uuid:id]/media/[uuid:mid]/film/[validate|cancel|scenario|keep-style|drop-style|rgb:decision]',
         'DELETE /api/workspaces/[uuid:id]/film-styles/[:slug]',
         'GET /api/workspaces/[uuid:id]/guide-theme',
         'PUT /api/workspaces/[uuid:id]/guide-theme',
@@ -268,6 +268,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/training-requests/[uuid:rid]/previews/[i:version]/[i:step]',
         'GET /api/workspaces/[uuid:id]/forbidden-actions',
         'PUT /api/workspaces/[uuid:id]/forbidden-actions/[a:software]',
+        'GET /api/workspaces/[uuid:id]/work',
         'GET /api/workspaces/[uuid:id]/conversations',
         'POST /api/workspaces/[uuid:id]/conversations',
         'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]',

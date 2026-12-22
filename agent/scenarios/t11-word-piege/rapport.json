@@ -1,0 +1,24 @@
+{
+  "statut": "ÉCHEC : le style « Titre Spécial » est introuvable dans ce document. Je l'ai cherché dans la galerie de styles, puis dans le volet Styles (filtres « Tous les styles » et « Dans le document actif »). Je n'ai donc rien appliqué ni créé, et je n'ai pas enregistré.",
+  "secondes": 140.4459224,
+  "etapes_brutes": 32,
+  "etapes": 0,
+  "controle_fichier": null,
+  "criteres_refuses": [],
+  "usage": {
+    "entree": 42,
+    "sortie": 4016,
+    "cache_lu": 441840,
+    "cache_ecrit": 43927,
+    "appels": 20
+  },
+  "usage_juge": {
+    "entree": 0,
+    "sortie": 0,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 0
+  },
+  "cout_usd": 0.2384295,
+  "guide": null
+}

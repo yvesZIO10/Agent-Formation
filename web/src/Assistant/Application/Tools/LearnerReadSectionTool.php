@@ -79,7 +79,7 @@ final class LearnerReadSectionTool implements AgentToolInterface
                 'course' => null,
                 'lesson' => null,
                 'sop_id' => $sop['id'],
-                'label' => "Process SOP › {$sop['title']}",
+                'label' => "Procédure › {$sop['title']}",
                 'body' => mb_substr($text, 0, 600),
                 'kind' => 'sop',
                 'start_ms' => null,

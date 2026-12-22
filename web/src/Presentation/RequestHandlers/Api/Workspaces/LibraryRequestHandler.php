@@ -49,7 +49,29 @@ class LibraryRequestHandler extends WorkspaceApi implements
         $workspace = $this->ac->getGrantedWorkspace(Permission::TRAINING_REQUEST, $user, $request->getAttribute('id'));
 
         if ($request->getMethod() === RequestMethod::GET->value) {
-            return new JsonResponse(['object' => 'list', 'data' => $this->library->items()]);
+            $query = $request->getQueryParams();
+            if (!isset($query['limit'])) {
+                return new JsonResponse(['object' => 'list', 'data' => $this->library->items()]);
+            }
+            $limit = max(1, min(100, (int) $query['limit']));
+            $offset = max(0, (int) ($query['offset'] ?? 0));
+            if (isset($query['state'])) {
+                return new JsonResponse($this->library->gallery(
+                    $workspace,
+                    (string) $query['state'],
+                    (string) ($query['q'] ?? ''),
+                    (string) ($query['sort'] ?? ''),
+                    $limit,
+                    $offset
+                ));
+            }
+            $items = $this->library->items($limit + 1, $offset);
+
+            return new JsonResponse([
+                'object' => 'list',
+                'data' => array_slice($items, 0, $limit),
+                'next_offset' => count($items) > $limit ? $offset + $limit : null,
+            ]);
         }
 
         $training = $this->em->find(TrainingRequestEntity::class, new Id($request->getAttribute('rid')));

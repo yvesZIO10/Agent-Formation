@@ -1,0 +1,24 @@
+{
+  "statut": "TERMINÉ",
+  "secondes": 23.4521923,
+  "etapes_brutes": 4,
+  "etapes": 4,
+  "controle_fichier": null,
+  "criteres_refuses": [],
+  "usage": {
+    "entree": 15968,
+    "sortie": 1020,
+    "cache_lu": 17384,
+    "cache_ecrit": 17519,
+    "appels": 5
+  },
+  "usage_juge": {
+    "entree": 16459,
+    "sortie": 515,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 5
+  },
+  "cout_usd": 0.0913137,
+  "guide": "scenarios\\t12-web-equipe\\guide.json"
+}

@@ -162,8 +162,8 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
             {/* Stage Source Selector Card */}
             <Card className="grid gap-4 p-5 sm:p-6">
                 <div>
-                    <h2 className="text-base font-semibold text-label-1">{__('Presentation stage source')}</h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Presentation stage source')}</h2>
+                    <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                         {__('Choose what your AI host displays and pilots in the presentation screen during the webinar.')}
                     </p>
                 </div>
@@ -183,31 +183,31 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                 className={cn(
                                     'grid gap-1.5 rounded-xl border p-3.5 text-left transition-colors',
                                     active
-                                        ? 'border-primary bg-primary/[0.05] ring-1 ring-primary/25'
-                                        : 'border-stroke bg-surface hover:bg-fill-1/60',
+                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/[0.05] ring-1 ring-[var(--ds-brand)]/25'
+                                        : 'border-[var(--ds-border)] bg-[var(--ds-surface-1)] hover:bg-[var(--ds-fill-ghost-hover)]/60',
                                 )}
                             >
                                 <div className="flex items-center gap-2">
                                     <span className={cn(
                                         'grid size-7 shrink-0 place-items-center rounded-lg',
-                                        active ? 'bg-primary text-primary-foreground' : 'bg-fill-1 text-label-2',
+                                        active ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]',
                                     )}>
                                         <Icon className="size-3.5" />
                                     </span>
-                                    <span className="text-sm font-semibold text-label-1">{opt.label}</span>
+                                    <span className="text-sm font-semibold text-[var(--ds-text-primary)]">{opt.label}</span>
                                 </div>
-                                <p className="text-xs leading-relaxed text-muted-foreground">{opt.description}</p>
+                                <p className="text-xs leading-relaxed text-[var(--ds-text-secondary)]">{opt.description}</p>
                             </button>
                         );
                     })}
                 </div>
 
                 {needsPdf && (
-                    <div className="grid gap-3 border-t border-hairline pt-4">
+                    <div className="grid gap-3 border-t border-[var(--ds-border-divider)] pt-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <p className="text-sm font-medium text-label-1">{__('PDF presentation deck')}</p>
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('PDF presentation deck')}</p>
+                                <p className="text-xs text-[var(--ds-text-secondary)]">
                                     {__('Uploaded PDFs are automatically indexed in your Knowledge Base so the host answers questions accurately.')}
                                 </p>
                             </div>
@@ -266,9 +266,9 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                         </div>
 
                         {webinar?.deck_info && meta.deck_kb_item_id && (
-                            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5 text-xs">
-                                <FileText className="size-4 shrink-0 text-primary" />
-                                <span className="font-medium text-label-1">
+                            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3.5 py-2.5 text-xs">
+                                <FileText className="size-4 shrink-0 text-[var(--ds-brand)]" />
+                                <span className="font-medium text-[var(--ds-text-primary)]">
                                     {webinar.deck_info.original_name || webinar.deck_info.title}
                                 </span>
                                 <Badge variant="outline">{__(':n slide(s)', { n: deckPages.length || webinar.deck_info.page_count })}</Badge>
@@ -277,7 +277,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                     {'Une voix partagée par toute la salle'}
                                 </Badge>
                                 {totalScriptMin > 0 && (
-                                    <span className="text-label-3">
+                                    <span className="text-[var(--ds-text-muted)]">
                                         · {__('~ :min min spoken + :qa min Q&A', { min: totalScriptMin, qa: webinarCfg.qa_duration_min ?? 5 })}
                                     </span>
                                 )}
@@ -287,7 +287,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                     size="xs"
                                     onClick={detachDeck}
                                     data-testid="webinar-pdf-detach-btn"
-                                    className="ml-auto text-destructive"
+                                    className="ml-auto text-[var(--ds-danger)]"
                                 >
                                     <X className="size-3.5" />
                                     {__('Detach PDF')}
@@ -303,13 +303,13 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                 <Card className="grid gap-4 p-5 sm:p-6" data-testid="webinar-slide-scripts-card">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h2 className="text-base font-semibold text-label-1">{__('Slide-by-slide speaker script')}</h2>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
+                            <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Slide-by-slide speaker script')}</h2>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                 {__('Review or edit what your AI host says on each slide. Remember to click Save at the bottom of the page.')}
                             </p>
                         </div>
                         <div className="flex items-center gap-2">
-                            <Label htmlFor="wb-qa-min" className="text-xs text-label-2">{__('Q&A block (min)')}</Label>
+                            <Label htmlFor="wb-qa-min" className="text-xs text-[var(--ds-text-secondary)]">{__('Q&A block (min)')}</Label>
                             <Input
                                 id="wb-qa-min"
                                 type="number"
@@ -323,8 +323,8 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                     </div>
 
                     {preparing && (
-                        <div className="flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/[0.04] px-3.5 py-2.5 text-xs text-label-1">
-                            <Loader2 className="size-4 animate-spin text-primary" />
+                        <div className="flex items-center gap-2 rounded-xl border border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/[0.04] px-3.5 py-2.5 text-xs text-[var(--ds-text-primary)]">
+                            <Loader2 className="size-4 animate-spin text-[var(--ds-brand)]" />
                             {__('Extracting PDF pages and drafting slide narration…')}
                         </div>
                     )}
@@ -335,11 +335,11 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                             return (
                                 <div
                                     key={dp.page}
-                                    className="grid gap-2.5 rounded-xl border border-hairline bg-fill-1/30 p-3.5"
+                                    className="grid gap-2.5 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/30 p-3.5"
                                     data-testid={`deck-slide-editor-${dp.page}`}
                                 >
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className="inline-flex h-6 min-w-[2.25rem] items-center justify-center rounded-md bg-primary/10 px-2 text-xs font-semibold tabular-nums text-primary">
+                                        <span className="inline-flex h-6 min-w-[2.25rem] items-center justify-center rounded-md bg-[var(--ds-brand)]/10 px-2 text-xs font-semibold tabular-nums text-[var(--ds-brand)]">
                                             #{dp.page}
                                         </span>
                                         <Input
@@ -359,13 +359,13 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                                 onChange={(e) => updatePage(idx, { duration_sec: Math.max(10, Math.min(600, Number(e.target.value) || 35)) })}
                                                 aria-label={__('Duration (sec)')}
                                             />
-                                            <span className="text-xs text-label-3">s</span>
+                                            <span className="text-xs text-[var(--ds-text-muted)]">s</span>
                                             <IconButton
                                                 size="xs"
                                                 label={__('Remove slide')}
                                                 onClick={() => removePage(idx)}
                                                 data-testid={`deck-slide-delete-${dp.page}`}
-                                                className="text-label-3 hover:text-destructive"
+                                                className="text-[var(--ds-text-muted)] hover:text-[var(--ds-danger)]"
                                             >
                                                 <Trash2 />
                                             </IconButton>
@@ -383,13 +383,13 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                             <button
                                                 type="button"
                                                 onClick={() => setExpandedExtracted((cur) => ({ ...cur, [dp.page]: !cur[dp.page] }))}
-                                                className="inline-flex items-center gap-1 text-[11px] font-medium text-label-3 transition-colors hover:text-label-1"
+                                                className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--ds-text-muted)] transition-colors hover:text-[var(--ds-text-primary)]"
                                             >
                                                 {isExtractedOpen ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
                                                 {__('Extracted PDF text')}
                                             </button>
                                             {isExtractedOpen && (
-                                                <p className="mt-1.5 whitespace-pre-wrap rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-label-2">
+                                                <p className="mt-1.5 whitespace-pre-wrap rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-2 text-xs text-[var(--ds-text-secondary)]">
                                                     {dp.extracted_text}
                                                 </p>
                                             )}

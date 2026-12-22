@@ -1,0 +1,19 @@
+{
+  "consigne": "Ajoute un filtre automatique sur le tableau, puis enregistre.",
+  "etapes": [
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+shift+l"
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "002.png"
+    }
+  ]
+}

@@ -38,7 +38,7 @@ export function MegaMenu({ menu, triggerClassName }) {
                 onPointerLeave={leave}
                 // opened by the hover, a click with the mouse keeps it open instead of closing it
                 onPointerDown={(e) => { if (e.pointerType === 'mouse' && open) e.preventDefault(); }}
-                className={cn(triggerClassName, 'outline-none data-[state=open]:text-label-1 [&[data-state=open]>svg]:rotate-180')}
+                className={cn(triggerClassName, 'outline-none data-[state=open]:text-[var(--ds-text-primary)] [&[data-state=open]>svg]:rotate-180')}
             >
                 {menu.label}<ChevronDown className="size-3.5 transition-transform duration-200" aria-hidden />
             </DropdownMenuTrigger>
@@ -52,13 +52,13 @@ export function MegaMenu({ menu, triggerClassName }) {
                 style={{ width: `min(${cols * 320}px, calc(100vw - 2rem))`, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
             >
                 {menu.columns.map((col, c) => (
-                    <div key={col.title} className={cn('flex min-w-0 flex-col', c > 0 && 'border-l border-hairline dark:border-white/[0.08]')}>
-                        <p className="border-b border-hairline px-6 py-4 text-[13px] text-label-3 dark:border-white/[0.08]">{col.title}</p>
+                    <div key={col.title} className={cn('flex min-w-0 flex-col', c > 0 && 'border-l border-[var(--ds-border-divider)] dark:border-white/[0.08]')}>
+                        <p className="border-b border-[var(--ds-border-divider)] px-6 py-4 text-[13px] text-[var(--ds-text-muted)] dark:border-white/[0.08]">{col.title}</p>
                         {col.items.map((item) => {
                             const Icon = item.icon;
                             return (
-                                <div key={item.href} className="group/item flex flex-col gap-2 border-b border-hairline px-3 py-2 last:border-b-0 dark:border-white/[0.08]">
-                                    <DropdownMenuItem asChild className="h-auto items-start gap-3 rounded-lg px-3 py-2.5 data-[highlighted]:bg-fill-1 [&_svg]:size-[18px]">
+                                <div key={item.href} className="group/item flex flex-col gap-2 border-b border-[var(--ds-border-divider)] px-3 py-2 last:border-b-0 dark:border-white/[0.08]">
+                                    <DropdownMenuItem asChild className="h-auto items-start gap-3 rounded-lg px-3 py-2.5 data-[highlighted]:bg-[var(--ds-fill-ghost-hover)] [&_svg]:size-[18px]">
                                         <MenuLink href={item.href} onNavigate={() => setOpen(false)}>
                                             {Icon && <Icon className="mt-0.5 shrink-0 !text-[var(--ds-brand)]" stroke={1.5} aria-hidden />}
                                             <span className="grid min-w-0 gap-0.5">
@@ -70,7 +70,7 @@ export function MegaMenu({ menu, triggerClassName }) {
                                     {item.tags?.length > 0 && (
                                         <div className="flex flex-wrap gap-1.5 pb-1 pl-[42px]">
                                             {item.tags.map((tag) => (
-                                                <DropdownMenuItem key={tag.href} asChild className={cn(badgeLink, 'h-auto gap-1 px-2 py-0.5 data-[highlighted]:bg-fill-1 [&_svg]:size-3')}>
+                                                <DropdownMenuItem key={tag.href} asChild className={cn(badgeLink, 'h-auto gap-1 px-2 py-0.5 data-[highlighted]:bg-[var(--ds-fill-ghost-hover)] [&_svg]:size-3')}>
                                                     <MenuLink href={tag.href} onNavigate={() => setOpen(false)}>{tag.label}<ArrowUpRight aria-hidden /></MenuLink>
                                                 </DropdownMenuItem>
                                             ))}
@@ -82,8 +82,8 @@ export function MegaMenu({ menu, triggerClassName }) {
                     </div>
                 ))}
                 {menu.featured?.length > 0 && (
-                    <div className="flex min-w-0 flex-col border-l border-hairline dark:border-white/[0.08]">
-                        <p className="border-b border-hairline px-6 py-4 text-[13px] text-label-3 dark:border-white/[0.08]">{menu.featuredTitle}</p>
+                    <div className="flex min-w-0 flex-col border-l border-[var(--ds-border-divider)] dark:border-white/[0.08]">
+                        <p className="border-b border-[var(--ds-border-divider)] px-6 py-4 text-[13px] text-[var(--ds-text-muted)] dark:border-white/[0.08]">{menu.featuredTitle}</p>
                         {menu.featured.map((f) => (
                             <DropdownMenuItem
                                 key={f.href}
@@ -98,8 +98,8 @@ export function MegaMenu({ menu, triggerClassName }) {
                                 <MenuLink href={f.href} onNavigate={() => setOpen(false)}>
                                     <ArrowUpRight className="absolute right-5 top-5 transition-transform group-hover/feat:-translate-y-0.5 group-hover/feat:translate-x-0.5" aria-hidden />
                                     {f.badge && <Badge variant="outline" className={cn(f.accent ? 'border-white/60 text-white' : 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]')}>{f.badge}</Badge>}
-                                    <span className={cn('font-editorial text-[22px] leading-tight', f.accent ? 'text-white' : 'text-label-1')}>{f.title}</span>
-                                    {f.text && <span className={cn('text-sm leading-5', f.accent ? 'text-white/85' : 'text-label-2')}>{f.text}</span>}
+                                    <span className={cn('font-editorial text-[22px] leading-tight', f.accent ? 'text-white' : 'text-[var(--ds-text-primary)]')}>{f.title}</span>
+                                    {f.text && <span className={cn('text-sm leading-5', f.accent ? 'text-white/85' : 'text-[var(--ds-text-secondary)]')}>{f.text}</span>}
                                 </MenuLink>
                             </DropdownMenuItem>
                         ))}

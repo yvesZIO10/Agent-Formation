@@ -925,24 +925,24 @@ export function VisualStudioView({
         <NapkinPageContext.Provider value={contextValue}>
             <div
                 ref={studioRootRef}
-                className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
+                className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--ds-surface-1)]"
                 data-testid="visual-studio-view"
             >
                 {/* 1. CLAUDE-MINIMAL 44px TOP BAR (strictly single-line dropdowns, zero wrapping!) */}
-                <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-hairline bg-surface/95 px-3 backdrop-blur-sm">
+                <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/95 px-3 backdrop-blur-sm">
                     {/* Left: Back + Dual-Scope Infinite Page Switcher + New Blank Page */}
                     <div className="flex min-w-0 items-center gap-1.5">
                         <button
                             type="button"
                             onClick={onClose}
                             data-testid="visual-studio-back"
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                            className="inline-flex hit h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                         >
                             <ArrowLeft className="size-3.5 shrink-0" />
                             <span>{resolvedBackLabel}</span>
                         </button>
 
-                        <span className="h-4 w-px shrink-0 bg-hairline" />
+                        <span className="h-4 w-px shrink-0 bg-[var(--ds-border-divider)]" />
 
                         {renamingBoard ? (
                             <form
@@ -965,58 +965,58 @@ export function VisualStudioView({
                                         setRenamingBoard(false);
                                     }}
                                     onKeyDown={(e) => e.key === 'Escape' && setRenamingBoard(false)}
-                                    className="h-7 w-44 rounded-md border border-primary bg-surface px-2 text-xs font-medium text-label-1 outline-none"
+                                    className="h-7 w-44 rounded-md border border-[var(--ds-brand)] bg-[var(--ds-surface-1)] px-2 text-xs font-medium text-[var(--ds-text-primary)] outline-none"
                                 />
                             </form>
                         ) : (
                             <DropdownMenu modal={false}>
                                 <DropdownMenuTrigger
                                     data-testid="visual-board-switcher"
-                                    className="inline-flex h-8 max-w-[230px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium text-label-1 transition-colors hover:bg-fill-1 data-[state=open]:bg-fill-1"
+                                    className="inline-flex h-8 max-w-[230px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-medium text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     {activeBoard.scope === 'workspace'
-                                        ? <Globe className="size-3.5 shrink-0 text-primary" />
-                                        : <FileText className="size-3.5 shrink-0 text-label-3" />}
+                                        ? <Globe className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
+                                        : <FileText className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />}
                                     <span className="truncate">{activeBoard.name}</span>
-                                    <ChevronDown className="size-3 shrink-0 text-label-3" />
+                                    <ChevronDown className="size-3 shrink-0 text-[var(--ds-text-muted)]" />
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="start" className="w-auto min-w-[280px]">
                                     <DropdownMenuLabel className="flex items-center justify-between whitespace-nowrap">
                                         <span>{__('This document')}</span>
-                                        <span className="text-[10px] font-normal text-label-3">{docBoards.length}</span>
+                                        <span className="text-[12px] font-normal text-[var(--ds-text-muted)]">{docBoards.length}</span>
                                     </DropdownMenuLabel>
                                     {docBoards.map((b) => (
                                         <DropdownMenuItem key={b.id} onSelect={() => switchBoard(b.id)} className="gap-2 whitespace-nowrap">
-                                            <FileText className="size-3.5 shrink-0 text-label-3" />
+                                            <FileText className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
                                             <span className="max-w-[210px] flex-1 truncate whitespace-nowrap">{b.name}</span>
-                                            <span className="shrink-0 text-[10px] tabular-nums text-label-3">{countVisualsInBoard(b)}</span>
-                                            {b.id === activeBoard.id && <Check className="size-3.5 shrink-0 text-primary" />}
+                                            <span className="shrink-0 text-[12px] tabular-nums text-[var(--ds-text-muted)]">{countVisualsInBoard(b)}</span>
+                                            {b.id === activeBoard.id && <Check className="size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                         </DropdownMenuItem>
                                     ))}
                                     <DropdownMenuItem onSelect={() => createNewBlankCanvas('document')} data-testid="visual-new-doc-board" className="whitespace-nowrap">
-                                        <Plus className="size-3.5 shrink-0 text-primary" />
-                                        <span className="whitespace-nowrap font-medium text-primary">{__('New blank canvas')}</span>
+                                        <Plus className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
+                                        <span className="whitespace-nowrap font-medium text-[var(--ds-brand)]">{__('New blank canvas')}</span>
                                     </DropdownMenuItem>
 
                                     <DropdownMenuSeparator />
                                     <DropdownMenuLabel className="flex items-center justify-between whitespace-nowrap">
                                         <span>{__('Workspace library')}</span>
-                                        <span className="text-[10px] font-normal text-label-3">{wsBoards.length}</span>
+                                        <span className="text-[12px] font-normal text-[var(--ds-text-muted)]">{wsBoards.length}</span>
                                     </DropdownMenuLabel>
                                     {wsBoards.length === 0 ? (
-                                        <div className="whitespace-nowrap px-2 py-1.5 text-[11px] text-label-3">
+                                        <div className="whitespace-nowrap px-2 py-1.5 text-[12px] text-[var(--ds-text-muted)]">
                                             {__('No shared canvas yet.')}
                                         </div>
                                     ) : wsBoards.map((b) => (
                                         <DropdownMenuItem key={b.id} onSelect={() => switchBoard(b.id)} className="gap-2 whitespace-nowrap">
-                                            <Globe className="size-3.5 shrink-0 text-primary" />
+                                            <Globe className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
                                             <span className="max-w-[210px] flex-1 truncate whitespace-nowrap">{b.name}</span>
-                                            <span className="shrink-0 text-[10px] tabular-nums text-label-3">{countVisualsInBoard(b)}</span>
-                                            {b.id === activeBoard.id && <Check className="size-3.5 shrink-0 text-primary" />}
+                                            <span className="shrink-0 text-[12px] tabular-nums text-[var(--ds-text-muted)]">{countVisualsInBoard(b)}</span>
+                                            {b.id === activeBoard.id && <Check className="size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                         </DropdownMenuItem>
                                     ))}
                                     <DropdownMenuItem onSelect={() => createNewBlankCanvas('workspace')} data-testid="visual-new-ws-board" className="whitespace-nowrap">
-                                        <Plus className="size-3.5 shrink-0 text-label-2" />
+                                        <Plus className="size-3.5 shrink-0 text-[var(--ds-text-secondary)]" />
                                         <span className="whitespace-nowrap">{__('New shared canvas')}</span>
                                     </DropdownMenuItem>
 
@@ -1029,7 +1029,7 @@ export function VisualStudioView({
                                             <Share2 className="size-3.5 shrink-0" /><span className="whitespace-nowrap">{__('Save to workspace library')}</span>
                                         </DropdownMenuItem>
                                     )}
-                                    <DropdownMenuItem onSelect={deleteActiveBoard} className="whitespace-nowrap text-destructive focus:text-destructive">
+                                    <DropdownMenuItem onSelect={deleteActiveBoard} className="whitespace-nowrap text-[var(--ds-danger)] focus:text-[var(--ds-danger)]">
                                         <Trash2 className="size-3.5 shrink-0" /><span className="whitespace-nowrap">{__('Delete canvas')}</span>
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
@@ -1042,7 +1042,7 @@ export function VisualStudioView({
                                 onClick={() => createNewBlankCanvas('document')}
                                 aria-label={__('New blank canvas')}
                                 data-testid="visual-board-new"
-                                className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                className="grid hit size-7 shrink-0 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             >
                                 <Plus className="size-4" />
                             </button>
@@ -1058,7 +1058,7 @@ export function VisualStudioView({
                                     disabled={!editor.can().undo()}
                                     onClick={() => editor.chain().focus().undo().run()}
                                     aria-label={__('Undo')}
-                                    className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-30"
+                                    className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:opacity-30"
                                 >
                                     <Undo2 className="size-4" />
                                 </button>
@@ -1069,7 +1069,7 @@ export function VisualStudioView({
                                     disabled={!editor.can().redo()}
                                     onClick={() => editor.chain().focus().redo().run()}
                                     aria-label={__('Redo')}
-                                    className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-30"
+                                    className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:opacity-30"
                                 >
                                     <Redo2 className="size-4" />
                                 </button>
@@ -1083,10 +1083,10 @@ export function VisualStudioView({
                     {aiRailOpen && (
                         <aside
                             data-testid="visual-ai-rail"
-                            className="flex w-[276px] shrink-0 flex-col overflow-hidden border-r border-hairline bg-surface/98"
+                            className="flex w-[276px] shrink-0 flex-col overflow-hidden border-r border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/98"
                         >
-                            <div className="flex h-10 shrink-0 items-center justify-between border-b border-hairline px-3">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-label-1">
+                            <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--ds-border-divider)] px-3">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ds-text-primary)]">
                                     <Zap className="size-3.5 fill-current text-sky-500" />
                                     <span>{__('AI Suggestions')}</span>
                                 </span>
@@ -1094,20 +1094,20 @@ export function VisualStudioView({
                                     type="button"
                                     onClick={() => setAiRailOpen(false)}
                                     aria-label={__('Close')}
-                                    className="grid size-6 place-items-center rounded-md text-label-3 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                    className="grid hit size-6 place-items-center rounded-md text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     <X className="size-3.5" />
                                 </button>
                             </div>
 
                             <div className="relative shrink-0 px-2.5 pt-2.5">
-                                <Search className="pointer-events-none absolute left-5 top-[18px] size-3.5 text-label-3" />
+                                <Search className="pointer-events-none absolute left-5 top-[18px] size-3.5 text-[var(--ds-text-muted)]" />
                                 <input
                                     type="text"
                                     value={archetypeSearch}
                                     onChange={(e) => setArchetypeSearch(e.target.value)}
                                     placeholder={__('Search layout (Cycle, Timeline…)')}
-                                    className="h-7 w-full rounded-lg border border-hairline bg-fill-1/60 pl-7 pr-2 text-xs text-label-1 outline-none placeholder:text-label-3 focus:border-primary focus:bg-surface"
+                                    className="h-7 w-full rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 pl-7 pr-2 text-xs text-[var(--ds-text-primary)] outline-none placeholder:text-[var(--ds-text-muted)] focus:border-[var(--ds-brand)] focus:bg-[var(--ds-surface-1)]"
                                 />
                             </div>
 
@@ -1131,18 +1131,18 @@ export function VisualStudioView({
                                                 }}
                                                 data-testid={`visual-archetype-${key}`}
                                                 className={cn(
-                                                    'group flex flex-col overflow-hidden rounded-xl border bg-surface p-1.5 text-left transition-all',
+                                                    'group flex flex-col overflow-hidden rounded-xl border bg-[var(--ds-surface-1)] p-1.5 text-left transition-all',
                                                     active
-                                                        ? 'border-primary ring-2 ring-primary/25 shadow-xs'
-                                                        : 'border-hairline hover:border-stroke hover:shadow-2xs',
+                                                        ? 'border-[var(--ds-brand)] ring-2 ring-[var(--ds-brand)]/25'
+                                                        : 'border-[var(--ds-border-divider)] hover:border-[var(--ds-border)] hover:shadow-2xs',
                                                 )}
                                             >
-                                                <div className="pointer-events-none aspect-video w-full overflow-hidden rounded-lg border border-hairline/70 bg-surface">
+                                                <div className="pointer-events-none aspect-video w-full overflow-hidden rounded-lg border border-[var(--ds-border-divider)]/70 bg-[var(--ds-surface-1)]">
                                                     <VisualRenderer spec={thumbSpec} compact />
                                                 </div>
                                                 <span className={cn(
-                                                    'mt-1.5 truncate px-0.5 text-[11px]',
-                                                    active ? 'font-semibold text-label-1' : 'text-label-2 group-hover:text-label-1',
+                                                    'mt-1.5 truncate px-0.5 text-[12px]',
+                                                    active ? 'font-semibold text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] group-hover:text-[var(--ds-text-primary)]',
                                                 )}>
                                                     {meta.name}
                                                 </span>
@@ -1154,7 +1154,7 @@ export function VisualStudioView({
                                     <button
                                         type="button"
                                         onClick={() => setShowAllArchetypes((v) => !v)}
-                                        className="mt-2.5 w-full rounded-lg py-1.5 text-center text-[11px] font-medium text-label-3 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                        className="mt-2.5 w-full rounded-lg py-1.5 text-center text-[12px] font-medium text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         {showAllArchetypes ? __('Show top 6') : __('Show all 10 layouts')}
                                     </button>
@@ -1166,7 +1166,7 @@ export function VisualStudioView({
                     {/* INFINITE SCROLLABLE & ZOOMABLE NAPKIN NOTEBOOK SHEET (ruled paper + vertical sky-blue margin + unlimited prose & visuals!) */}
                     <div
                         ref={pageScrollRef}
-                        className="chat-scroll relative min-h-0 flex-1 overflow-auto bg-surface"
+                        className="chat-scroll relative min-h-0 flex-1 overflow-auto bg-[var(--ds-surface-1)]"
                         data-testid="napkin-infinite-page"
                         style={{
                             backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0px, transparent 31px, rgba(148, 163, 184, 0.13) 31px, rgba(148, 163, 184, 0.13) 32px)',
@@ -1221,7 +1221,7 @@ export function VisualStudioView({
                                             })}
                                             style={{ top: `${Math.max(0, sparkAnchor.height / 2 - 18)}px` }}
                                             className={cn(
-                                                'pointer-events-auto absolute -left-11 grid size-9 place-items-center rounded-full bg-[#0ea5e9] text-white shadow-[0_6px_18px_-4px_rgba(14,165,233,0.6)] transition-all hover:scale-105 hover:bg-[#0284c7] active:scale-95 disabled:opacity-60',
+                                                'pointer-events-auto absolute -left-11 grid hit size-9 place-items-center rounded-full bg-[#0ea5e9] text-white shadow-[var(--ds-shadow-tile-more)] transition-all hover:scale-105 hover:bg-[#0284c7] active:scale-95 disabled:opacity-60',
                                                 generating && 'animate-pulse',
                                             )}
                                         >
@@ -1250,7 +1250,7 @@ export function VisualStudioView({
                 {/* Quiet bottom-right floating Zoom Control + Saved indicator (Ctrl+Scroll / Ctrl+± / Ctrl+0) */}
                 <div className="pointer-events-none absolute bottom-3.5 right-4 z-20 hidden items-center gap-2.5 sm:flex">
                     {savedPulse && (
-                        <div className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <div className="inline-flex items-center gap-1 text-[12px] font-medium text-emerald-600 dark:text-emerald-400">
                             <span className="grid size-3.5 place-items-center rounded-full bg-emerald-500 text-white">
                                 <Check className="size-2 stroke-[3]" />
                             </span>
@@ -1274,7 +1274,7 @@ export function VisualStudioView({
                 {/* 3. NAPKIN CENTERED FLOATING BOTTOM 4-TOOL DOCK (strictly single-line dropdowns!) */}
                 <div className="pointer-events-none absolute inset-x-0 bottom-3.5 z-20 flex justify-center px-4">
                     <div
-                        className="pointer-events-auto inline-flex items-center gap-1 rounded-2xl border border-stroke bg-surface/95 p-1.5 shadow-float backdrop-blur-md"
+                        className="pointer-events-auto inline-flex items-center gap-1 rounded-2xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)]/95 p-1.5 backdrop-blur-md"
                         role="toolbar"
                         aria-label={__('Canvas tools')}
                         data-testid="visual-studio-dock"
@@ -1319,7 +1319,7 @@ export function VisualStudioView({
                                     }), { editImmediately: true });
                                 })}
                                 data-testid="visual-dock-text"
-                                className="grid size-9 place-items-center rounded-xl text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                className="grid hit size-9 place-items-center rounded-xl text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             >
                                 <Type className="size-[18px]" />
                             </button>
@@ -1330,10 +1330,10 @@ export function VisualStudioView({
                             <Tooltip label={__('Add shape')} side="top">
                                 <DropdownMenuTrigger
                                     data-testid="visual-dock-shape"
-                                    className="inline-flex h-9 items-center gap-0.5 rounded-xl px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1"
+                                    className="inline-flex h-9 items-center gap-0.5 rounded-xl px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <Square className="size-[17px]" />
-                                    <ChevronDown className="size-3 text-label-3" />
+                                    <ChevronDown className="size-3 text-[var(--ds-text-muted)]" />
                                 </DropdownMenuTrigger>
                             </Tooltip>
                             <DropdownMenuContent side="top" align="center" sideOffset={10} className="w-auto min-w-[235px]">
@@ -1425,7 +1425,7 @@ export function VisualStudioView({
                                         insertVisualNodeOnPage(blankSpec);
                                     }}
                                 >
-                                    <Plus className="size-4 shrink-0 text-primary" /><span className="whitespace-nowrap font-medium text-primary">{__('Blank visual frame')}</span>
+                                    <Plus className="size-4 shrink-0 text-[var(--ds-brand)]" /><span className="whitespace-nowrap font-medium text-[var(--ds-brand)]">{__('Blank visual frame')}</span>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -1436,12 +1436,12 @@ export function VisualStudioView({
                                 <DropdownMenuTrigger
                                     data-testid="visual-dock-pen"
                                     className={cn(
-                                        'inline-flex h-9 items-center gap-0.5 rounded-xl px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1',
-                                        activeTool !== 'select' && 'bg-primary/12 text-primary',
+                                        'inline-flex h-9 items-center gap-0.5 rounded-xl px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]',
+                                        activeTool !== 'select' && 'bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]',
                                     )}
                                 >
                                     {activeTool === 'highlighter' ? <Highlighter className="size-[18px]" /> : <PenTool className="size-[18px]" />}
-                                    <ChevronDown className="size-3 text-label-3" />
+                                    <ChevronDown className="size-3 text-[var(--ds-text-muted)]" />
                                 </DropdownMenuTrigger>
                             </Tooltip>
                             <DropdownMenuContent side="top" align="center" sideOffset={10} className="w-auto min-w-[225px]">
@@ -1454,7 +1454,7 @@ export function VisualStudioView({
                                     })}
                                 >
                                     <PenTool className="size-4 shrink-0" /><span className="whitespace-nowrap">{__('Freehand pen')}</span>
-                                    {activeTool === 'pen' && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                    {activeTool === 'pen' && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                     className="whitespace-nowrap"
@@ -1465,7 +1465,7 @@ export function VisualStudioView({
                                     })}
                                 >
                                     <Highlighter className="size-4 shrink-0" /><span className="whitespace-nowrap">{__('Highlighter')}</span>
-                                    {activeTool === 'highlighter' && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                    {activeTool === 'highlighter' && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                 </DropdownMenuItem>
                                 {activeTool !== 'select' && (
                                     <>
@@ -1484,7 +1484,7 @@ export function VisualStudioView({
                                 type="button"
                                 onClick={() => { pendingImageTargetRef.current = null; fileInputRef.current?.click(); }}
                                 data-testid="visual-dock-image"
-                                className="grid size-9 place-items-center rounded-xl text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                className="grid hit size-9 place-items-center rounded-xl text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             >
                                 <ImageIcon className="size-[18px]" />
                             </button>

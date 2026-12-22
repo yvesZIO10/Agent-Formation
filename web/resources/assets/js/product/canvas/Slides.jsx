@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { IconArrowDown as ArrowDown, IconArrowRight as ArrowRight, IconArrowUp as ArrowUp, IconCheck as Check, IconChevronDown as ChevronDown, IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight, IconCircle as Circle, IconCopy as Copy, IconDiamond as Diamond, IconFileDownload as FileDown, IconLayoutGrid as Grid2x2, IconHighlight as Highlighter, IconPhoto as ImageIcon, IconPhotoPlus as ImagePlus, IconLayoutGrid as LayoutGrid, IconLink as Link2, IconArrowsMaximize as Maximize2, IconMessage as MessageSquare, IconMinus as Minus, IconDeviceDesktop as Monitor, IconDots as MoreHorizontal, IconPalette as Palette, IconPencil as PenTool, IconPlayerPlay as Play, IconPlus as Plus, IconRectangle as RectangleHorizontal, IconArrowForwardUp as Redo2, IconRepeat as Repeat, IconRotate as RotateCcw, IconLayoutRows as Rows3, IconShare as Share, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconSquare as Square, IconNote as StickyNote, IconTable as TableIcon, IconTrash as Trash2, IconTypography as Type, IconArrowBackUp as Undo2, IconUpload as Upload, IconWand as Wand2, IconX as X, IconBolt as Zap, IconZoomIn as ZoomIn, IconZoomOut as ZoomOut } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { cn } from '../lib';
+import { cn, keysOf } from '../lib';
+import { Keys } from '../ui/keys';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import {
@@ -75,17 +76,17 @@ function LayoutPreviewCard({ layout, large = false }) {
         )}>
             {layout === 'title' && (
                 <div className="flex h-full flex-col justify-center">
-                    <div className={cn('font-bold leading-tight text-[var(--ds-text-primary)]', large ? 'text-[11px]' : 'text-[5.5px]')}>
+                    <div className={cn('font-bold leading-tight text-[var(--ds-text-primary)]', large ? '[font-size:11px]' : '[font-size:5.5px]')}>
                         {large ? __('Presentation title') : __('Title')}
                     </div>
-                    <div className={cn('mt-0.5 text-[var(--ds-text-muted)]', large ? 'text-[6.5px]' : 'text-[3.5px]')}>
+                    <div className={cn('mt-0.5 text-[var(--ds-text-muted)]', large ? '[font-size:6.5px]' : '[font-size:3.5px]')}>
                         {large ? __('A one-line subtitle for the presentation.') : __('Subtitle text here')}
                     </div>
                 </div>
             )}
             {layout === 'title-body' && (
                 <div className="flex h-full flex-col gap-1">
-                    <div className={cn('font-bold text-[var(--ds-text-primary)]', large ? 'text-[9px]' : 'text-[4.5px]')}>{__('Heading')}</div>
+                    <div className={cn('font-bold text-[var(--ds-text-primary)]', large ? '[font-size:9px]' : '[font-size:4.5px]')}>{__('Heading')}</div>
                     <div className="grid gap-[2px] pt-0.5">
                         <span className="h-[2.5px] w-11/12 rounded-full bg-[var(--ds-border-strong)]" />
                         <span className="h-[2.5px] w-9/12 rounded-full bg-[var(--ds-fill-ghost-selected)]" />
@@ -95,7 +96,7 @@ function LayoutPreviewCard({ layout, large = false }) {
             )}
             {layout === 'bullets' && (
                 <div className="flex h-full flex-col">
-                    <div className={cn('font-bold text-[var(--ds-text-primary)]', large ? 'text-[9.5px]' : 'text-[4.5px]')}>
+                    <div className={cn('font-bold text-[var(--ds-text-primary)]', large ? '[font-size:9.5px]' : '[font-size:4.5px]')}>
                         {__('Key points')}
                     </div>
                     <div className={cn('mt-1.5 grid', large ? 'gap-1' : 'gap-[2px]')}>
@@ -103,7 +104,7 @@ function LayoutPreviewCard({ layout, large = false }) {
                             <div key={idx} className="flex items-center gap-1">
                                 <span className={cn('shrink-0 rounded-full bg-[var(--ds-text-secondary)]', large ? 'size-[3px]' : 'size-[2px]')} />
                                 {large ? (
-                                    <span className="truncate text-[6px] text-[var(--ds-text-secondary)]">{txt}</span>
+                                    <span className="truncate [font-size:6px] text-[var(--ds-text-secondary)]">{txt}</span>
                                 ) : (
                                     <span className="h-[2px] w-8/12 rounded-full bg-[var(--ds-border-strong)]" />
                                 )}
@@ -114,7 +115,7 @@ function LayoutPreviewCard({ layout, large = false }) {
             )}
             {layout === 'two-columns' && (
                 <div className="flex h-full flex-col gap-1">
-                    <div className={cn('font-bold text-[var(--ds-text-primary)]', large ? 'text-[9px]' : 'text-[4.5px]')}>{__('Heading')}</div>
+                    <div className={cn('font-bold text-[var(--ds-text-primary)]', large ? '[font-size:9px]' : '[font-size:4.5px]')}>{__('Heading')}</div>
                     <div className="grid flex-1 grid-cols-2 gap-1.5 pt-0.5">
                         <div className="grid content-start gap-[2px]">
                             <span className="h-[2px] w-full rounded-full bg-[var(--ds-border-strong)]" />
@@ -132,7 +133,7 @@ function LayoutPreviewCard({ layout, large = false }) {
             {layout === 'image-caption' && (
                 <div className="flex h-full flex-col items-center justify-center gap-1">
                     <div className={cn('w-7/12 flex-1 rounded-[3px] bg-[var(--ds-fill-ghost-selected)]', large ? 'my-0.5' : '')} />
-                    <div className={cn('text-center text-[var(--ds-text-muted)]', large ? 'text-[5.5px]' : 'text-[3px]')}>
+                    <div className={cn('text-center text-[var(--ds-text-muted)]', large ? '[font-size:5.5px]' : '[font-size:3px]')}>
                         {large ? __('Caption for the image') : __('Caption')}
                     </div>
                 </div>
@@ -222,7 +223,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
                 {current ? (
                     <SlideCanvas slide={current} themeId={deck.theme} readOnly />
                 ) : (
-                    <div className="flex aspect-video w-full items-center justify-center bg-surface text-sm text-label-3">
+                    <div className="flex aspect-video w-full items-center justify-center bg-[var(--ds-surface-1)] text-sm text-[var(--ds-text-muted)]">
                         {__('No slides yet.')}
                     </div>
                 )}
@@ -230,7 +231,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
 
             {showNotes && current?.notes && (
                 <div className="absolute inset-x-6 bottom-16 mx-auto max-w-2xl rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] px-4 py-3 text-sm text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]">
-                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">{__('Speaker notes')}</p>
+                    <p className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">{__('Speaker notes')}</p>
                     <p className="whitespace-pre-wrap leading-relaxed">{current.notes}</p>
                 </div>
             )}
@@ -242,7 +243,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
                         aria-label={__('Previous slide')}
                         disabled={index === 0}
                         onClick={() => setIndex((i) => Math.max(0, i - 1))}
-                        className="grid size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)] disabled:opacity-40"
+                        className="grid hit size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)] disabled:opacity-40"
                     >
                         <ChevronLeft className="size-4" />
                     </button>
@@ -252,7 +253,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
                         aria-label={__('Next slide')}
                         disabled={index >= last}
                         onClick={() => setIndex((i) => Math.min(last, i + 1))}
-                        className="grid size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)] disabled:opacity-40"
+                        className="grid hit size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)] disabled:opacity-40"
                     >
                         <ChevronRight className="size-4" />
                     </button>
@@ -261,7 +262,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
                             type="button"
                             aria-label={__('Speaker notes')}
                             onClick={() => setShowNotes((v) => !v)}
-                            className={cn('grid size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)]', showNotes && 'bg-[var(--ds-fill-ghost-selected)]')}
+                            className={cn('grid hit size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)]', showNotes && 'bg-[var(--ds-fill-ghost-selected)]')}
                         >
                             <StickyNote className="size-4" />
                         </button>
@@ -270,7 +271,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
                         type="button"
                         aria-label={__('Close')}
                         onClick={onClose}
-                        className="grid size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)]"
+                        className="grid hit size-8 place-items-center rounded-lg hover:bg-[var(--ds-fill-ghost-hover)]"
                     >
                         <X className="size-4" />
                     </button>
@@ -283,6 +284,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
 
 /** Export every slide on its own 1280×720 landscape PDF page via browser print. */
 export function printSlides(input) {
+    if (typeof input !== 'string' && !Array.isArray(input) && !Array.isArray(input?.slides)) return;
     const deck = resolveDeckInput(input);
     if (!deck.slides.length) return;
     const host = document.createElement('div');
@@ -314,7 +316,7 @@ export function SlidesView({ content, onPresentSlide = null }) {
     const deck = useMemo(() => parseDeck(content), [content]);
     if (!deck.slides.length) {
         return (
-            <div className="flex flex-col items-center justify-center px-6 py-16 text-center text-sm text-label-3" data-testid="canvas-slides">
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center text-sm text-[var(--ds-text-muted)]" data-testid="canvas-slides">
                 {__('No slides yet.')}
             </div>
         );
@@ -323,14 +325,14 @@ export function SlidesView({ content, onPresentSlide = null }) {
         <div className="mx-auto flex max-w-[960px] flex-col gap-6 px-4 py-6 sm:px-8" data-testid="canvas-slides">
             {deck.slides.map((slide, i) => (
                 <div key={slide.id || i} className="group flex items-start gap-3">
-                    <span className="w-6 shrink-0 pt-1.5 text-right text-xs tabular-nums text-label-3">{i + 1}</span>
-                    <div className="relative flex-1 overflow-hidden rounded-[var(--ds-radius-card)] border border-[var(--ds-border-tile)] shadow-[var(--ds-shadow-tile)]">
+                    <span className="w-6 shrink-0 pt-1.5 text-right text-xs tabular-nums text-[var(--ds-text-muted)]">{i + 1}</span>
+                    <div className="relative flex-1 overflow-hidden rounded-[var(--ds-radius-card)] border border-[var(--ds-border-tile)]">
                         <SlideCanvas slide={slide} themeId={deck.theme} readOnly />
                         {onPresentSlide && (
                             <button
                                 type="button"
                                 onClick={() => onPresentSlide(i)}
-                                className="absolute right-3 top-3 inline-flex h-7 items-center gap-1 rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-popover)] px-2.5 text-xs font-medium text-[var(--ds-text-primary)] opacity-0 shadow-[var(--ds-shadow-tile-more)] transition-opacity group-hover:opacity-100"
+                                className="absolute right-3 top-3 inline-flex hit h-7 items-center gap-1 rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-popover)] px-2.5 text-xs font-medium text-[var(--ds-text-primary)] opacity-0 shadow-[var(--ds-shadow-tile-more)] transition-opacity group-hover:opacity-100"
                             >
                                 <Play className="size-3" />{__('Present')}
                             </button>
@@ -1184,7 +1186,7 @@ export function SlidesEditor({
                             aria-label={__('Undo')}
                             disabled={!histFlags.canUndo}
                             onClick={undo}
-                            className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-30"
+                            className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:opacity-30"
                         >
                             <Undo2 className="size-4" />
                         </button>
@@ -1195,28 +1197,28 @@ export function SlidesEditor({
                             aria-label={__('Redo')}
                             disabled={!histFlags.canRedo}
                             onClick={redo}
-                            className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 disabled:opacity-30"
+                            className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:opacity-30"
                         >
                             <Redo2 className="size-4" />
                         </button>
                     </Tooltip>
-                    <span className="mx-1 h-4 w-px bg-hairline" />
+                    <span className="mx-1 h-4 w-px bg-[var(--ds-border-divider)]" />
                 </>
             )}
 
             {/* Claude-style split Play / Present button + dropdown */}
             <div className={cn(
                 'inline-flex h-8 items-center rounded-lg transition-colors',
-                hasSlides ? 'hover:bg-fill-1/80' : 'opacity-40 pointer-events-none',
+                hasSlides ? 'hover:bg-[var(--ds-fill-ghost-hover)]/80' : 'opacity-40 pointer-events-none',
             )}>
-                <Tooltip label={`${__('Present')} (Ctrl+Entrée)`} side="bottom">
+                <Tooltip label={__('Present')} shortcut={keysOf('Ctrl', 'Entrée')} side="bottom">
                     <button
                         type="button"
                         aria-label={__('Present')}
                         disabled={!hasSlides}
                         onClick={() => startPresent(activeIndex, true)}
                         data-testid="slides-present-play"
-                        className="grid h-8 w-8 place-items-center rounded-l-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                        className="grid hit h-8 w-8 place-items-center rounded-l-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                     >
                         <Play className="size-4" />
                     </button>
@@ -1226,7 +1228,7 @@ export function SlidesEditor({
                         aria-label={__('Presentation options')}
                         disabled={!hasSlides}
                         data-testid="slides-present-menu"
-                        className="grid h-8 w-5 place-items-center rounded-r-lg text-label-3 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
+                        className="grid h-8 w-5 place-items-center rounded-r-lg text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:text-[var(--ds-text-primary)]"
                     >
                         <ChevronDown className="size-3" />
                     </DropdownMenuTrigger>
@@ -1235,7 +1237,7 @@ export function SlidesEditor({
                         <DropdownMenuItem onSelect={() => startPresent(activeIndex, true)} className="whitespace-nowrap">
                             <Maximize2 className="size-4 shrink-0" />
                             <span className="whitespace-nowrap">{__('Full screen')}</span>
-                            <span className="ml-auto shrink-0 whitespace-nowrap pl-5 text-[11px] text-label-3">Ctrl+Entrée</span>
+                            <Keys keys={keysOf('Ctrl', 'Entrée')} className="ml-auto pl-5 text-[var(--ds-text-muted)]" />
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => startPresent(activeIndex, false)} className="whitespace-nowrap">
                             <Monitor className="size-4 shrink-0" />
@@ -1244,13 +1246,13 @@ export function SlidesEditor({
                         <DropdownMenuItem onSelect={() => startPresent(0, true)} className="whitespace-nowrap">
                             <RotateCcw className="size-4 shrink-0" />
                             <span className="whitespace-nowrap">{__('From the beginning')}</span>
-                            <span className="ml-auto shrink-0 whitespace-nowrap pl-5 text-[11px] text-label-3">Ctrl+Maj+Entrée</span>
+                            <Keys keys={keysOf('Ctrl', 'Maj', 'Entrée')} className="ml-auto pl-5 text-[var(--ds-text-muted)]" />
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={() => setShowNotes((v) => !v)} className="whitespace-nowrap">
                             <StickyNote className="size-4 shrink-0" />
                             <span className="whitespace-nowrap">{__('Speaker notes')}</span>
-                            {showNotes && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                            {showNotes && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={triggerExportPdf} className="whitespace-nowrap">
@@ -1267,14 +1269,14 @@ export function SlidesEditor({
                     <DropdownMenuTrigger
                         aria-label={__('Theme & style')}
                         data-testid="slides-theme-menu"
-                        className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
+                        className="grid size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:text-[var(--ds-text-primary)]"
                     >
                         <SlidersHorizontal className="size-4" />
                     </DropdownMenuTrigger>
                 </Tooltip>
                 <DropdownMenuContent align="end" className="w-64 p-2.5">
-                    <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-label-1">
-                        <Palette className="size-3.5 text-label-3" />
+                    <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--ds-text-primary)]">
+                        <Palette className="size-3.5 text-[var(--ds-text-muted)]" />
                         <span>{__('Deck theme')}</span>
                     </div>
                     <div className="grid gap-1">
@@ -1287,32 +1289,32 @@ export function SlidesEditor({
                                     onClick={() => commitDeck({ ...deckRef.current, theme: t.id })}
                                     className={cn(
                                         'flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors',
-                                        active ? 'bg-fill-2 font-medium text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                        active ? 'bg-[var(--ds-fill-nav-active)] font-medium text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                     )}
                                 >
                                     <span
-                                        className="flex size-5 shrink-0 items-center justify-center rounded-md border border-stroke shadow-2xs"
+                                        className="flex size-5 shrink-0 items-center justify-center rounded-md border border-[var(--ds-border)] shadow-2xs"
                                         style={{ backgroundColor: t.bg }}
                                     >
                                         <span className="size-2 rounded-full" style={{ backgroundColor: t.accent }} />
                                     </span>
                                     <span className="flex-1 truncate">{__(t.name)}</span>
-                                    {active && <Check className="size-3.5 text-primary" />}
+                                    {active && <Check className="size-3.5 text-[var(--ds-brand)]" />}
                                 </button>
                             );
                         })}
                     </div>
 
-                    <div className="mt-3 border-t border-hairline pt-2.5">
+                    <div className="mt-3 border-t border-[var(--ds-border-divider)] pt-2.5">
                         <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-label-2">
-                                <Sparkles className="size-3 text-primary" />
+                            <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ds-text-secondary)]">
+                                <Sparkles className="size-3 text-[var(--ds-brand)]" />
                                 <span>{__('Brand Kit')}</span>
                             </span>
                             {hasBrandKit && (
                                 <span className="flex items-center -space-x-1">
                                     {brandTheme.colors.slice(0, 4).map((c, idx) => (
-                                        <span key={idx} className="size-3 rounded-full border border-surface" style={{ backgroundColor: c }} />
+                                        <span key={idx} className="size-3 rounded-full border border-[var(--ds-surface-1)]" style={{ backgroundColor: c }} />
                                     ))}
                                 </span>
                             )}
@@ -1323,18 +1325,18 @@ export function SlidesEditor({
                                     type="button"
                                     onClick={() => applyBrandKitToSlide(false)}
                                     data-testid="slides-apply-brand-kit-slide"
-                                    className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs text-label-1 transition-colors hover:bg-fill-1"
+                                    className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
-                                    <Wand2 className="size-3.5 shrink-0 text-primary" />
+                                    <Wand2 className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
                                     <span className="whitespace-nowrap">{__('Apply to this slide')}</span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => applyBrandKitToSlide(true)}
                                     data-testid="slides-apply-brand-kit-deck"
-                                    className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                    className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                 >
-                                    <Palette className="size-3.5 shrink-0 text-label-3" />
+                                    <Palette className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
                                     <span className="whitespace-nowrap">{__('Apply to all slides')}</span>
                                 </button>
                             </div>
@@ -1343,17 +1345,17 @@ export function SlidesEditor({
                                 type="button"
                                 onClick={() => window.open('/app/brand-kit', '_blank', 'noopener')}
                                 data-testid="slides-configure-brand-kit"
-                                className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-left text-xs text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             >
-                                <Sparkles className="size-3.5 shrink-0 text-primary" />
+                                <Sparkles className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
                                 <span className="whitespace-nowrap">{__('Configure Brand Kit')}</span>
                             </button>
                         ) : null}
                     </div>
 
                     {activeSlide && (
-                        <div className="mt-3 border-t border-hairline pt-2.5">
-                            <p className="mb-1.5 text-[11px] font-medium text-label-3">{__('Slide background')}</p>
+                        <div className="mt-3 border-t border-[var(--ds-border-divider)] pt-2.5">
+                            <p className="mb-1.5 text-[12px] font-medium text-[var(--ds-text-muted)]">{__('Slide background')}</p>
                             <div className="grid grid-cols-5 gap-1.5">
                                 {SLIDE_BG_SWATCHES.map((bg, idx) => (
                                     <button
@@ -1362,12 +1364,12 @@ export function SlidesEditor({
                                         onClick={() => updateActiveSlide({ bg })}
                                         title={bg || __('Theme default')}
                                         className={cn(
-                                            'grid h-6 w-full place-items-center rounded-md border border-stroke transition-transform hover:scale-105',
-                                            (activeSlide.bg || null) === bg && 'ring-2 ring-primary ring-offset-1',
+                                            'grid hit h-6 w-full place-items-center rounded-md border border-[var(--ds-border)] transition-transform hover:scale-105',
+                                            (activeSlide.bg || null) === bg && 'ring-2 ring-[var(--ds-brand)] ring-offset-1',
                                         )}
                                         style={{ backgroundColor: bg || getTheme(deck.theme).bg }}
                                     >
-                                        {bg === null && <span className="text-[9px] font-semibold text-label-3">Auto</span>}
+                                        {bg === null && <span className="text-[12px] font-semibold text-[var(--ds-text-muted)]">Auto</span>}
                                     </button>
                                 ))}
                             </div>
@@ -1376,7 +1378,7 @@ export function SlidesEditor({
                 </DropdownMenuContent>
             </DropdownMenu>
 
-            {(onOpenComments || onShare) && <span className="mx-1 h-4 w-px bg-hairline" />}
+            {(onOpenComments || onShare) && <span className="mx-1 h-4 w-px bg-[var(--ds-border-divider)]" />}
 
             {onOpenComments && (
                 <Tooltip label={__('Comments')} side="bottom">
@@ -1386,12 +1388,12 @@ export function SlidesEditor({
                         onClick={onOpenComments}
                         data-testid="slides-comments-btn"
                         className={cn(
-                            'inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1',
-                            commentsOpen && 'bg-fill-2 text-label-1',
+                            'inline-flex hit h-8 min-w-8 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
+                            commentsOpen && 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]',
                         )}
                     >
                         <MessageSquare className="size-4" />
-                        {commentsCount > 0 && <span className="text-[11px] font-semibold tabular-nums">{commentsCount}</span>}
+                        {commentsCount > 0 && <span className="text-[12px] font-semibold tabular-nums">{commentsCount}</span>}
                     </button>
                 </Tooltip>
             )}
@@ -1401,12 +1403,12 @@ export function SlidesEditor({
                     type="button"
                     onClick={onShare}
                     data-testid="slides-share-btn"
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                    className="inline-flex hit h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                 >
                     <Share className="size-3.5" />
                     <span>{__('Share')}</span>
                     {shareCount > 0 && (
-                        <span className="rounded-full bg-fill-2 px-1.5 text-[10px] font-semibold tabular-nums text-label-1">{shareCount}</span>
+                        <span className="rounded-full bg-[var(--ds-fill-nav-active)] px-1.5 text-[12px] font-semibold tabular-nums text-[var(--ds-text-primary)]">{shareCount}</span>
                     )}
                 </button>
             )}
@@ -1442,7 +1444,7 @@ export function SlidesEditor({
     if (!hasSlides) {
         return (
             <div
-                className="relative flex min-h-0 flex-1 flex-col bg-surface-2/40"
+                className="relative flex min-h-0 flex-1 flex-col bg-[var(--ds-surface-2)]/40"
                 data-testid="canvas-slides-empty"
             >
                 {/* Minimal Claude-like top bar (View menu on left if extra modes exist, right cluster on right) */}
@@ -1452,10 +1454,10 @@ export function SlidesEditor({
                             <DropdownMenu modal={false}>
                                 <DropdownMenuTrigger
                                     data-testid="slides-view-menu"
-                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:text-[var(--ds-text-primary)]"
                                 >
                                     <span>{__('Display')}</span>
-                                    <ChevronDown className="size-3.5 text-label-3" />
+                                    <ChevronDown className="size-3.5 text-[var(--ds-text-muted)]" />
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="start" className="w-auto min-w-[235px]">
                                     {viewMenuExtra}
@@ -1468,10 +1470,10 @@ export function SlidesEditor({
 
                 <div className="flex flex-1 flex-col items-center justify-center px-6 pb-10">
                     <div className="flex w-full max-w-[740px] flex-col items-center text-center">
-                        <h2 className="text-lg font-semibold tracking-tight text-label-1">
+                        <h2 className="text-lg font-semibold tracking-tight text-[var(--ds-text-primary)]">
                             {__('Nothing here yet')}
                         </h2>
-                        <p className="mt-1 text-sm text-label-3">
+                        <p className="mt-1 text-sm text-[var(--ds-text-muted)]">
                             {__('Choose a first slide.')}
                         </p>
 
@@ -1484,10 +1486,10 @@ export function SlidesEditor({
                                     data-testid={`slides-starter-${layoutKey}`}
                                     className="group -m-1.5 flex flex-col items-center gap-2.5 rounded-[var(--ds-radius-tile-halo)] p-1.5 text-center transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-tile-halo-hover)] focus-visible:outline-none"
                                 >
-                                    <div className="w-full rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] p-1 shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] group-hover:border-[var(--ds-border-strong)] group-focus-visible:ring-2 group-focus-visible:ring-primary">
+                                    <div className="w-full rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] p-1 transition-colors duration-[var(--ds-dur-hover)] group-hover:border-[var(--ds-border-strong)] group-focus-visible:ring-2 group-focus-visible:ring-[var(--ds-brand)]">
                                         <LayoutPreviewCard layout={layoutKey} large />
                                     </div>
-                                    <span className="text-xs font-medium text-label-2 transition-colors group-hover:text-label-1">
+                                    <span className="text-xs font-medium text-[var(--ds-text-secondary)] transition-colors group-hover:text-[var(--ds-text-primary)]">
                                         {layoutLabels[layoutKey]}
                                     </span>
                                 </button>
@@ -1502,10 +1504,10 @@ export function SlidesEditor({
                                 onClick={onToggleAi}
                                 data-testid="slides-empty-ask-ai"
                                 className={cn(
-                                    'inline-flex h-9 items-center gap-2 rounded-xl border px-4 text-xs font-medium transition-colors',
+                                    'inline-flex hit h-9 items-center gap-2 rounded-xl border px-4 text-xs font-medium transition-colors',
                                     aiOpen
-                                        ? 'border-primary bg-primary text-[var(--ds-on-brand)] hover:bg-brand-emphasized'
-                                        : 'border-stroke bg-surface text-label-1 hover:bg-fill-1',
+                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-[var(--ds-on-brand)] hover:bg-[var(--ds-brand-emphasized)]'
+                                        : 'border-[var(--ds-border)] bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]',
                                 )}
                             >
                                 <Sparkles className="size-3.5" />
@@ -1522,56 +1524,56 @@ export function SlidesEditor({
      * 2. ACTIVE CLAUDE SLIDES STUDIO EDITOR
      * --------------------------------------------------------------------- */
     return (
-        <div ref={editorRootRef} className="flex min-h-0 flex-1 flex-col bg-surface-2/45" data-testid="canvas-slides-editor">
+        <div ref={editorRootRef} className="flex min-h-0 flex-1 flex-col bg-[var(--ds-surface-2)]/45" data-testid="canvas-slides-editor">
             {/* SINGLE UNIFIED CLAUDE SLIDES TOOLBAR (View · + Add · [Undo/Redo] · Play|v · Theme · | · Comments · Share) */}
-            <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-hairline bg-surface/85 px-3 backdrop-blur-sm">
+            <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/85 px-3 backdrop-blur-sm">
                 <div className="flex items-center gap-1">
                     {/* View dropdown */}
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
                             data-testid="slides-view-menu"
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:text-[var(--ds-text-primary)]"
                         >
                             <span>{__('Display')}</span>
-                            <ChevronDown className="size-3.5 text-label-3" />
+                            <ChevronDown className="size-3.5 text-[var(--ds-text-muted)]" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" className="w-auto min-w-[235px]">
                             <DropdownMenuItem onSelect={() => setViewMode('filmstrip')} className="whitespace-nowrap">
                                 <Rows3 className="size-4 shrink-0" />
                                 <span className="whitespace-nowrap">{__('Filmstrip')}</span>
-                                {viewMode === 'filmstrip' && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                {viewMode === 'filmstrip' && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setViewMode('grid')} className="whitespace-nowrap">
                                 <LayoutGrid className="size-4 shrink-0" />
                                 <span className="whitespace-nowrap">{__('Grid view')}</span>
-                                {viewMode === 'grid' && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                {viewMode === 'grid' && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onSelect={() => setShowNotes((v) => !v)} className="whitespace-nowrap">
                                 <StickyNote className="size-4 shrink-0" />
                                 <span className="whitespace-nowrap">{__('Speaker notes')}</span>
-                                {showNotes && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                {showNotes && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setShowGrid((v) => !v)} className="whitespace-nowrap">
                                 <Grid2x2 className="size-4 shrink-0" />
                                 <span className="whitespace-nowrap">{__('Alignment grid')}</span>
-                                {showGrid && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                {showGrid && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onSelect={() => stepStageZoom(0.15)} className="whitespace-nowrap">
                                 <ZoomIn className="size-4 shrink-0" />
                                 <span className="whitespace-nowrap">{__('Zoom in')}</span>
-                                <span className="ml-auto pl-4 text-[11px] text-label-3">Ctrl++</span>
+                                <Keys keys={keysOf('Ctrl', '+')} className="ml-auto pl-4 text-[var(--ds-text-muted)]" />
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => stepStageZoom(-0.15)} className="whitespace-nowrap">
                                 <ZoomOut className="size-4 shrink-0" />
                                 <span className="whitespace-nowrap">{__('Zoom out')}</span>
-                                <span className="ml-auto pl-4 text-[11px] text-label-3">Ctrl+-</span>
+                                <Keys keys={keysOf('Ctrl', '-')} className="ml-auto pl-4 text-[var(--ds-text-muted)]" />
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={resetStageZoom} className="whitespace-nowrap">
                                 <Maximize2 className="size-4 shrink-0" />
                                 <span className="whitespace-nowrap">{__('Fit to screen')}</span>
-                                <span className="ml-auto pl-4 text-[11px] text-label-3">Ctrl+0</span>
+                                <Keys keys={keysOf('Ctrl', '0')} className="ml-auto pl-4 text-[var(--ds-text-muted)]" />
                             </DropdownMenuItem>
                             {viewMenuExtra && (
                                 <>
@@ -1583,12 +1585,12 @@ export function SlidesEditor({
                     </DropdownMenu>
 
                     {/* + Add / Transform slide visual layout popover */}
-                    <div className="inline-flex h-8 items-center rounded-lg border border-transparent hover:border-hairline hover:bg-fill-1/60">
+                    <div className="inline-flex h-8 items-center rounded-lg border border-transparent hover:border-[var(--ds-border-divider)] hover:bg-[var(--ds-fill-ghost-hover)]/60">
                         <button
                             type="button"
                             onClick={() => addSlideWithLayout(activeSlide?.layout === 'title' ? 'bullets' : 'title-body')}
                             data-testid="slides-add"
-                            className="inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-l-lg px-2.5 text-xs font-medium text-label-1 transition-colors hover:bg-fill-1"
+                            className="inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-l-lg px-2.5 text-xs font-medium text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
                         >
                             <Plus className="size-3.5 shrink-0" />
                             <span>{__('Add a slide')}</span>
@@ -1609,7 +1611,7 @@ export function SlidesEditor({
                                         setLayoutMenuMode('add');
                                     }
                                 }}
-                                className="grid h-full w-6 place-items-center rounded-r-lg text-label-3 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
+                                className="grid h-full w-6 place-items-center rounded-r-lg text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:text-[var(--ds-text-primary)]"
                             >
                                 <ChevronDown className="size-3" />
                             </DropdownMenuTrigger>
@@ -1618,7 +1620,7 @@ export function SlidesEditor({
                                 <div
                                     role="tablist"
                                     aria-label={__('Slide layout action')}
-                                    className="grid grid-cols-2 gap-1 rounded-lg bg-fill-1 p-1"
+                                    className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--ds-fill-ghost-hover)] p-1"
                                 >
                                     <button
                                         type="button"
@@ -1627,13 +1629,13 @@ export function SlidesEditor({
                                         data-testid="slides-layout-mode-add"
                                         onClick={() => setLayoutMenuMode('add')}
                                         className={cn(
-                                            'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium transition-all',
+                                            'inline-flex hit h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium transition-all',
                                             layoutMenuMode === 'add'
-                                                ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]'
-                                                : 'text-label-3 hover:text-label-1',
+                                                ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)]'
+                                                : 'text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
                                         )}
                                     >
-                                        <Plus className={cn('size-3.5 shrink-0', layoutMenuMode === 'add' && 'text-primary')} />
+                                        <Plus className={cn('size-3.5 shrink-0', layoutMenuMode === 'add' && 'text-[var(--ds-brand)]')} />
                                         <span>{__('Add new slide')}</span>
                                     </button>
                                     <button
@@ -1644,13 +1646,13 @@ export function SlidesEditor({
                                         data-testid="slides-layout-mode-transform"
                                         onClick={() => setLayoutMenuMode('transform')}
                                         className={cn(
-                                            'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium transition-all disabled:opacity-40',
+                                            'inline-flex hit h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium transition-all disabled:opacity-40',
                                             layoutMenuMode === 'transform'
-                                                ? 'bg-surface-2 text-label-1 shadow-[var(--ds-shadow-tile)]'
-                                                : 'text-label-3 hover:text-label-1',
+                                                ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)]'
+                                                : 'text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
                                         )}
                                     >
-                                        <Repeat className={cn('size-3.5 shrink-0', layoutMenuMode === 'transform' && 'text-primary')} />
+                                        <Repeat className={cn('size-3.5 shrink-0', layoutMenuMode === 'transform' && 'text-[var(--ds-brand)]')} />
                                         <span>{__('Transform current slide')}</span>
                                     </button>
                                 </div>
@@ -1658,16 +1660,16 @@ export function SlidesEditor({
                                 {/* Dynamic 1-line explanatory caption so Add vs Transform is 100% explicit */}
                                 <p
                                     data-testid="slides-layout-mode-hint"
-                                    className="mt-2.5 mb-2.5 flex items-center gap-1.5 px-0.5 text-[11px] leading-snug text-label-2"
+                                    className="mt-2.5 mb-2.5 flex items-center gap-1.5 px-0.5 text-[12px] leading-snug text-[var(--ds-text-secondary)]"
                                 >
                                     {layoutMenuMode === 'add' ? (
                                         <>
-                                            <Plus className="size-3 shrink-0 text-primary" />
+                                            <Plus className="size-3 shrink-0 text-[var(--ds-brand)]" />
                                             <span>{__('Inserts a new slide after slide :n', { n: activeIndex + 1 })}</span>
                                         </>
                                     ) : (
                                         <>
-                                            <Repeat className="size-3 shrink-0 text-primary" />
+                                            <Repeat className="size-3 shrink-0 text-[var(--ds-brand)]" />
                                             <span>{__('Changes slide :n layout without losing content', { n: activeIndex + 1 })}</span>
                                         </>
                                     )}
@@ -1699,34 +1701,34 @@ export function SlidesEditor({
                                                 <div className={cn(
                                                     'relative w-full rounded-lg border p-0.5 transition-colors',
                                                     isCurrent
-                                                        ? 'border-primary ring-2 ring-primary/35'
-                                                        : 'border-[var(--ds-border-tile)] group-hover:border-[var(--ds-border-strong)] group-focus-visible:ring-2 group-focus-visible:ring-primary',
+                                                        ? 'border-[var(--ds-brand)] ring-2 ring-[var(--ds-brand)]/35'
+                                                        : 'border-[var(--ds-border-tile)] group-hover:border-[var(--ds-border-strong)] group-focus-visible:ring-2 group-focus-visible:ring-[var(--ds-brand)]',
                                                 )}>
                                                     <LayoutPreviewCard layout={layoutKey} />
                                                     {isTransform ? (
                                                         isCurrent ? (
                                                             <span
                                                                 aria-label={__('Current')}
-                                                                className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-primary text-[var(--ds-on-brand)]"
+                                                                className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-[var(--ds-brand)] text-[var(--ds-on-brand)]"
                                                             >
                                                                 <Check className="size-2.5 stroke-[3]" />
                                                             </span>
                                                         ) : (
-                                                            <span className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-label-1/85 text-surface opacity-0 transition-opacity group-hover:opacity-100">
+                                                            <span className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-[var(--ds-text-primary)]/85 text-[var(--ds-surface-1)] opacity-0 transition-opacity group-hover:opacity-100">
                                                                 <Repeat className="size-2.5" />
                                                             </span>
                                                         )
                                                     ) : (
-                                                        <span className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-primary text-[var(--ds-on-brand)] opacity-0 transition-opacity group-hover:opacity-100">
+                                                        <span className="pointer-events-none absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-[var(--ds-brand)] text-[var(--ds-on-brand)] opacity-0 transition-opacity group-hover:opacity-100">
                                                             <Plus className="size-2.5 stroke-[3]" />
                                                         </span>
                                                     )}
                                                 </div>
                                                 <span className={cn(
-                                                    'whitespace-nowrap text-[11px] leading-tight transition-colors',
+                                                    'whitespace-nowrap text-[12px] leading-tight transition-colors',
                                                     isCurrent
-                                                        ? 'font-semibold text-label-1'
-                                                        : 'text-label-2 group-hover:text-label-1',
+                                                        ? 'font-semibold text-[var(--ds-text-primary)]'
+                                                        : 'text-[var(--ds-text-secondary)] group-hover:text-[var(--ds-text-primary)]',
                                                 )}>
                                                     {layoutLabels[layoutKey]}
                                                 </span>
@@ -1761,26 +1763,26 @@ export function SlidesEditor({
                                 }}
                                 className={cn(
                                     'group relative flex flex-col gap-1.5 rounded-[var(--ds-radius-tile-halo)] p-1.5 transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-tile-halo-hover)]',
-                                    dropSlideIdx === idx && 'ring-2 ring-primary/60',
+                                    dropSlideIdx === idx && 'ring-2 ring-[var(--ds-brand)]/60',
                                 )}
                             >
                                 <button
                                     type="button"
                                     onClick={() => { selectSlide(idx); setViewMode('filmstrip'); }}
                                     className={cn(
-                                        'overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] shadow-[var(--ds-shadow-card-flat)] transition-colors hover:border-[var(--ds-border-strong)]',
-                                        idx === activeIndex && 'ring-2 ring-primary',
+                                        'overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] transition-colors hover:border-[var(--ds-border-strong)]',
+                                        idx === activeIndex && 'ring-2 ring-[var(--ds-brand)]',
                                     )}
                                 >
                                     <SlideCanvas slide={slide} themeId={deck.theme} readOnly showEmptyPlaceholders />
                                 </button>
-                                <div className="flex items-center justify-between px-1 text-xs text-label-3">
+                                <div className="flex items-center justify-between px-1 text-xs text-[var(--ds-text-muted)]">
                                     <span className="tabular-nums font-medium">{idx + 1}</span>
                                     <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                                        <button type="button" onClick={() => duplicateSlideAt(idx)} aria-label={__('Duplicate')} className="grid size-6 place-items-center rounded hover:bg-fill-1 hover:text-label-1">
+                                        <button type="button" onClick={() => duplicateSlideAt(idx)} aria-label={__('Duplicate')} className="grid hit size-6 place-items-center rounded hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                                             <Copy className="size-3.5" />
                                         </button>
-                                        <button type="button" onClick={() => deleteSlideAt(idx)} aria-label={__('Delete the slide')} className="grid size-6 place-items-center rounded hover:bg-destructive/10 hover:text-destructive">
+                                        <button type="button" onClick={() => deleteSlideAt(idx)} aria-label={__('Delete the slide')} className="grid hit size-6 place-items-center rounded hover:bg-[var(--ds-danger)]/10 hover:text-[var(--ds-danger)]">
                                             <Trash2 className="size-3.5" />
                                         </button>
                                     </div>
@@ -1790,7 +1792,7 @@ export function SlidesEditor({
                         <button
                             type="button"
                             onClick={() => addSlideWithLayout('title-body', deck.slides.length - 1)}
-                            className="flex aspect-video flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stroke text-xs font-medium text-label-3 transition-colors hover:border-primary/60 hover:bg-fill-1/50 hover:text-label-1"
+                            className="flex aspect-video flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[var(--ds-border)] text-xs font-medium text-[var(--ds-text-muted)] transition-colors hover:border-[var(--ds-brand)]/60 hover:bg-[var(--ds-fill-ghost-hover)]/50 hover:text-[var(--ds-text-primary)]"
                         >
                             <Plus className="size-5" />
                             <span>{__('Add a slide')}</span>
@@ -1801,7 +1803,7 @@ export function SlidesEditor({
                 <div className="flex min-h-0 flex-1 overflow-hidden">
                     {/* LEFT FILMSTRIP THUMBNAIL RAIL */}
                     <div
-                        className="chat-scroll flex w-36 shrink-0 flex-col gap-2.5 overflow-y-auto border-r border-hairline bg-surface/50 p-2.5 sm:w-44"
+                        className="chat-scroll flex w-36 shrink-0 flex-col gap-2.5 overflow-y-auto border-r border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/50 p-2.5 sm:w-44"
                         data-testid="slides-filmstrip"
                     >
                         {deck.slides.map((slide, idx) => (
@@ -1819,12 +1821,12 @@ export function SlidesEditor({
                                 }}
                                 className={cn(
                                     'group relative flex items-start gap-1.5 rounded-lg p-0.5 transition-colors hover:bg-[var(--ds-tile-halo-hover)]',
-                                    dropSlideIdx === idx && 'bg-primary/10',
+                                    dropSlideIdx === idx && 'bg-[var(--ds-brand)]/10',
                                 )}
                             >
                                 <span className={cn(
-                                    'w-4 shrink-0 pt-1 text-right text-[11px] tabular-nums',
-                                    idx === activeIndex ? 'font-semibold text-label-1' : 'text-label-3',
+                                    'w-4 shrink-0 pt-1 text-right text-[12px] tabular-nums',
+                                    idx === activeIndex ? 'font-semibold text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)]',
                                 )}>
                                     {idx + 1}
                                 </span>
@@ -1834,9 +1836,9 @@ export function SlidesEditor({
                                     aria-current={idx === activeIndex}
                                     aria-label={__('Slide :n', { n: idx + 1 })}
                                     className={cn(
-                                        'flex-1 overflow-hidden rounded-md border bg-[var(--ds-surface-2)] shadow-[var(--ds-shadow-card-flat)] transition-colors',
+                                        'flex-1 overflow-hidden rounded-md border bg-[var(--ds-surface-2)] transition-colors',
                                         idx === activeIndex
-                                            ? 'border-primary ring-2 ring-primary/80'
+                                            ? 'border-[var(--ds-brand)] ring-2 ring-[var(--ds-brand)]/80'
                                             : 'border-[var(--ds-border-tile)] hover:border-[var(--ds-border-strong)]',
                                     )}
                                 >
@@ -1882,7 +1884,7 @@ export function SlidesEditor({
                                         </DropdownMenuItem>
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem
-                                            className="whitespace-nowrap text-destructive focus:text-destructive"
+                                            className="whitespace-nowrap text-[var(--ds-danger)] focus:text-[var(--ds-danger)]"
                                             onSelect={() => deleteSlideAt(idx)}
                                         >
                                             <Trash2 className="size-3.5 shrink-0" /><span className="whitespace-nowrap">{__('Delete the slide')}</span>
@@ -1951,7 +1953,7 @@ export function SlidesEditor({
                                             width: Math.round(stageSize.w * effectiveZoom),
                                             height: Math.round(stageSize.h * effectiveZoom),
                                         }}
-                                        className="overflow-hidden rounded-[var(--ds-radius-card)] border border-[var(--ds-border-tile)] shadow-[var(--ds-shadow-tile)] transition-[width,height] duration-75 ease-out"
+                                        className="overflow-hidden rounded-[var(--ds-radius-card)] border border-[var(--ds-border-tile)] transition-[width,height] duration-75 ease-out"
                                     >
                                         <SlideCanvas
                                             slide={activeSlide}
@@ -1995,7 +1997,7 @@ export function SlidesEditor({
                                     value={activeSlide.notes || ''}
                                     onChange={(e) => updateActiveSlide({ notes: e.target.value }, { commit: true, recordHistory: false })}
                                     placeholder={__('Add speaker notes for this slide…')}
-                                    className="w-full resize-none rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs text-label-1 outline-none placeholder:text-label-3 focus:border-primary"
+                                    className="w-full resize-none rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-1.5 text-xs text-[var(--ds-text-primary)] outline-none placeholder:text-[var(--ds-text-muted)] focus:border-[var(--ds-brand)]"
                                 />
                             </div>
                         )}
@@ -2015,7 +2017,7 @@ export function SlidesEditor({
                                         aria-label={__('Add text box')}
                                         data-testid="slides-insert-text"
                                         onClick={handleInsertTextBox}
-                                        className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                        className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         <Type className="size-4" />
                                     </button>
@@ -2027,10 +2029,10 @@ export function SlidesEditor({
                                         <DropdownMenuTrigger
                                             aria-label={__('Add image')}
                                             data-testid="slides-insert-image"
-                                            className="inline-flex h-8 items-center gap-0.5 rounded-lg px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
+                                            className="inline-flex h-8 items-center gap-0.5 rounded-lg px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:text-[var(--ds-text-primary)]"
                                         >
                                             <ImageIcon className="size-4" />
-                                            <ChevronDown className="size-3 text-label-3" />
+                                            <ChevronDown className="size-3 text-[var(--ds-text-muted)]" />
                                         </DropdownMenuTrigger>
                                     </Tooltip>
                                     <DropdownMenuContent side="top" align="center" sideOffset={10} className="w-auto min-w-[230px]">
@@ -2056,7 +2058,7 @@ export function SlidesEditor({
                                         aria-label={__('Add table')}
                                         data-testid="slides-insert-table"
                                         onClick={handleInsertTable}
-                                        className="grid size-8 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                                        className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         <TableIcon className="size-4" />
                                     </button>
@@ -2068,10 +2070,10 @@ export function SlidesEditor({
                                         <DropdownMenuTrigger
                                             aria-label={__('Add shape')}
                                             data-testid="slides-insert-shape"
-                                            className="inline-flex h-8 items-center gap-0.5 rounded-lg px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 data-[state=open]:text-label-1"
+                                            className="inline-flex h-8 items-center gap-0.5 rounded-lg px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:text-[var(--ds-text-primary)]"
                                         >
                                             <Square className="size-4" />
-                                            <ChevronDown className="size-3 text-label-3" />
+                                            <ChevronDown className="size-3 text-[var(--ds-text-muted)]" />
                                         </DropdownMenuTrigger>
                                     </Tooltip>
                                     <DropdownMenuContent side="top" align="center" sideOffset={10} className="w-auto min-w-[225px]">
@@ -2108,12 +2110,12 @@ export function SlidesEditor({
                                             aria-label={__('Freehand draw')}
                                             data-testid="slides-insert-pen"
                                             className={cn(
-                                                'inline-flex h-8 items-center gap-0.5 rounded-lg px-2 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1',
-                                                activeTool !== 'select' && 'bg-primary/12 text-primary',
+                                                'inline-flex h-8 items-center gap-0.5 rounded-lg px-2 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]',
+                                                activeTool !== 'select' && 'bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]',
                                             )}
                                         >
                                             {activeTool === 'highlighter' ? <Highlighter className="size-4" /> : <PenTool className="size-4" />}
-                                            <ChevronDown className="size-3 text-label-3" />
+                                            <ChevronDown className="size-3 text-[var(--ds-text-muted)]" />
                                         </DropdownMenuTrigger>
                                     </Tooltip>
                                     <DropdownMenuContent side="top" align="center" sideOffset={10} className="w-auto min-w-[225px]">
@@ -2125,7 +2127,7 @@ export function SlidesEditor({
                                             setEditingId(null);
                                         }}>
                                             <PenTool className="size-4 shrink-0" /><span className="whitespace-nowrap">{__('Freehand pen')}</span>
-                                            {activeTool === 'pen' && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                            {activeTool === 'pen' && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                         </DropdownMenuItem>
                                         <DropdownMenuItem className="whitespace-nowrap" onSelect={() => {
                                             setActiveTool('highlighter');
@@ -2134,7 +2136,7 @@ export function SlidesEditor({
                                             setEditingId(null);
                                         }}>
                                             <Highlighter className="size-4 shrink-0" /><span className="whitespace-nowrap">{__('Highlighter')}</span>
-                                            {activeTool === 'highlighter' && <Check className="ml-auto size-3.5 shrink-0 text-primary" />}
+                                            {activeTool === 'highlighter' && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                                         </DropdownMenuItem>
                                         {activeTool !== 'select' && (
                                             <>
@@ -2155,7 +2157,7 @@ export function SlidesEditor({
                                             aria-label={__('Generate visual diagram')}
                                             data-testid="slides-insert-visual"
                                             onClick={() => openVisualStudioForSlide({ autoGenerate: false })}
-                                            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[var(--ds-brand)] transition-colors hover:bg-[var(--ds-tint-orange-bg)]"
+                                            className="inline-flex hit h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[var(--ds-brand)] transition-colors hover:bg-[var(--ds-tint-orange-bg)]"
                                         >
                                             <Zap className="size-3.5 fill-current" />
                                             <span className="hidden sm:inline">{__('Visual')}</span>
@@ -2166,16 +2168,16 @@ export function SlidesEditor({
                                 {/* Ask the AI pill button */}
                                 {onToggleAi && (
                                     <>
-                                        <span className="mx-1 h-5 w-px bg-hairline" />
+                                        <span className="mx-1 h-5 w-px bg-[var(--ds-border-divider)]" />
                                         <button
                                             type="button"
                                             data-testid="slides-ask-ai"
                                             onClick={onToggleAi}
                                             className={cn(
-                                                'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors',
+                                                'inline-flex hit h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors',
                                                 aiOpen
-                                                    ? 'bg-primary text-[var(--ds-on-brand)] hover:bg-brand-emphasized'
-                                                    : 'bg-fill-2 text-label-1 hover:bg-fill-2-hover',
+                                                    ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)] hover:bg-[var(--ds-brand-emphasized)]'
+                                                    : 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-selected)]',
                                             )}
                                         >
                                             <Sparkles className="size-3.5" />

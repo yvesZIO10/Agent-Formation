@@ -132,8 +132,8 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
         <Card className="grid min-w-0 content-start gap-4 p-5 sm:p-6" data-testid="copilot-extension-card">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                    <KeyRound className="size-4 shrink-0 text-primary" aria-hidden />
-                    <h2 className="text-base font-semibold text-label-1">{__('Chrome & Edge extension')}</h2>
+                    <KeyRound className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                    <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Chrome & Edge extension')}</h2>
                     <Badge variant="outline">{__('No screenshot')}</Badge>
                 </div>
                 <Button type="button" size="xs" variant="outline" asChild>
@@ -150,19 +150,19 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
             </div>
 
             {isInitialLoading ? (
-                <p className="text-sm text-label-3">{__('Loading extension settings…')}</p>
+                <p className="text-sm text-[var(--ds-text-muted)]">{__('Loading extension settings…')}</p>
             ) : (
                 <>
                     {!entitledWeb && scope === 'personal' && (
                         <Alert variant="warning" className="min-w-0" data-testid="copilot-personal-upgrade-notice">
-                            <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                            <p className="min-w-0 flex-1 text-sm text-label-1">
+                            <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                            <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                                 {__('The In-The-Flow Web Copilot is included in the Pro and Enterprise plans. Ask your administrator to enable it for your company.')}
                             </p>
                         </Alert>
                     )}
 
-                    <ol className="grid min-w-0 list-decimal gap-1.5 pl-5 text-sm text-label-2 break-words">
+                    <ol className="grid min-w-0 list-decimal gap-1.5 pl-5 text-sm text-[var(--ds-text-secondary)] break-words">
                         <li>{__('Download and unzip the extension above, open chrome://extensions (or edge://extensions), enable Developer mode, and load the unzipped folder.')}</li>
                         <li>{__('Generate a personal Copilot key below and copy it (it is shown only once).')}</li>
                         <li>
@@ -183,8 +183,8 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                     </ol>
 
                     {scope === 'personal' && entitledWeb && (
-                        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-label-2">
-                            <span className="font-medium text-label-3">{__('Authorized tools:')}</span>
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-[var(--ds-text-secondary)]">
+                            <span className="font-medium text-[var(--ds-text-muted)]">{__('Authorized tools:')}</span>
                             {allowedDomains.length === 0 ? (
                                 <span>{__('No domain authorized yet by your administrator.')}</span>
                             ) : (
@@ -196,7 +196,7 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                     )}
 
                     {scope === 'personal' && entitledWeb && desktopEnabled && (
-                        <p className="text-xs text-label-2" data-testid="copilot-personal-desktop-note">
+                        <p className="text-xs text-[var(--ds-text-secondary)]" data-testid="copilot-personal-desktop-note">
                             {__('This same personal key also connects the Windows Desktop Copilot (Alt+Space).')}
                         </p>
                     )}
@@ -234,7 +234,7 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                         <Alert variant="success" className="min-w-0" data-testid="copilot-token-secret-alert">
                             <div className="grid min-w-0 flex-1 gap-2">
                                 <div className="flex items-start justify-between gap-2">
-                                    <p className="text-sm font-medium text-label-1">
+                                    <p className="text-sm font-medium text-[var(--ds-text-primary)]">
                                         {__('Copy this key now — it will never be shown again.')}
                                     </p>
                                     <Button
@@ -249,7 +249,7 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                                     </Button>
                                 </div>
                                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                    <code className="min-w-0 flex-1 break-all rounded bg-fill-1 px-2 py-1 font-mono text-xs text-label-1">
+                                    <code className="min-w-0 flex-1 break-all rounded bg-[var(--ds-fill-ghost-hover)] px-2 py-1 font-mono text-xs text-[var(--ds-text-primary)]">
                                         {newSecret.secret}
                                     </code>
                                     <Button
@@ -268,7 +268,7 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                     )}
 
                     {tokens.length === 0 ? (
-                        <p className="text-xs text-label-3" data-testid="copilot-tokens-empty">
+                        <p className="text-xs text-[var(--ds-text-muted)]" data-testid="copilot-tokens-empty">
                             {__('No extension key generated yet.')}
                         </p>
                     ) : (
@@ -276,16 +276,16 @@ export function CopilotExtensionCard({ scope = 'personal', base = '', entitledWe
                             {tokens.map((tok) => (
                                 <li
                                     key={tok.id}
-                                    className="flex min-w-0 flex-col gap-2 rounded-lg border border-stroke px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+                                    className="flex min-w-0 flex-col gap-2 rounded-lg border border-[var(--ds-border)] px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
                                 >
                                     <div className="min-w-0 flex-1">
                                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                            <span className="font-medium text-label-1 break-words">{tok.label}</span>
+                                            <span className="font-medium text-[var(--ds-text-primary)] break-words">{tok.label}</span>
                                             <Badge variant={tok.active ? 'success' : 'outline'}>
                                                 {tok.active ? __('Active') : __('Revoked')}
                                             </Badge>
                                         </div>
-                                        <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-label-3">
+                                        <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--ds-text-muted)]">
                                             <span className="font-mono">{tok.token_prefix}</span>
                                             {scope === 'workspace' && tok.user_name && (
                                                 <span>{tok.user_name}</span>
@@ -398,8 +398,8 @@ function CopilotDomainsCard({ base, entitledWeb }) {
         <Card className="grid min-w-0 content-start gap-4 p-5 sm:p-6" data-testid="copilot-domains-card">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                    <Globe className="size-4 shrink-0 text-primary" aria-hidden />
-                    <h2 className="text-base font-semibold text-label-1">{__('Allowed business domains')}</h2>
+                    <Globe className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                    <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Allowed business domains')}</h2>
                 </div>
                 {!isInitialLoading && (
                     <Badge variant={draftDomains.length > 0 ? 'success' : 'warning'}>
@@ -411,12 +411,12 @@ function CopilotDomainsCard({ base, entitledWeb }) {
                     </Badge>
                 )}
             </div>
-            <p className="text-sm text-label-2">
+            <p className="text-sm text-[var(--ds-text-secondary)]">
                 {__('List only the web addresses of your business tools (for example crm.company.com or *.salesforce.com). The extension stays completely inactive on all other sites, with zero screenshots.')}
             </p>
 
             {isInitialLoading ? (
-                <p className="text-sm text-label-3">{__('Loading authorized domains…')}</p>
+                <p className="text-sm text-[var(--ds-text-muted)]">{__('Loading authorized domains…')}</p>
             ) : (
                 <>
                     {canManageDomains ? (
@@ -449,23 +449,23 @@ function CopilotDomainsCard({ base, entitledWeb }) {
                                 </Button>
                             </form>
                             {domainError && (
-                                <p className="text-xs text-destructive" role="alert" data-testid="copilot-domain-error">
+                                <p className="text-xs text-[var(--ds-danger)]" role="alert" data-testid="copilot-domain-error">
                                     {domainError}
                                 </p>
                             )}
                         </div>
                     ) : (
-                        <p className="text-xs text-label-3" data-testid="copilot-domains-readonly-note">
+                        <p className="text-xs text-[var(--ds-text-muted)]" data-testid="copilot-domains-readonly-note">
                             {__('Only a company administrator can edit allowed business domains.')}
                         </p>
                     )}
 
                     {draftDomains.length === 0 ? (
                         <div
-                            className="flex items-start gap-3 rounded-lg border border-dashed border-stroke bg-fill-1/40 px-4 py-3 text-sm text-label-2"
+                            className="flex items-start gap-3 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 px-4 py-3 text-sm text-[var(--ds-text-secondary)]"
                             data-testid="copilot-domains-empty"
                         >
-                            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-label-3" aria-hidden />
+                            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                             <span>
                                 {__('No domain authorized yet. Add at least one business tool domain so the browser extension can guide your teams.')}
                             </span>
@@ -475,7 +475,7 @@ function CopilotDomainsCard({ base, entitledWeb }) {
                             {draftDomains.map((domain) => (
                                 <span
                                     key={domain}
-                                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-stroke bg-fill-1 px-3 py-1 font-mono text-xs text-label-1"
+                                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)] px-3 py-1 font-mono text-xs text-[var(--ds-text-primary)]"
                                 >
                                     <span className="break-all">{domain}</span>
                                     {canManageDomains && entitledWeb && (
@@ -497,7 +497,7 @@ function CopilotDomainsCard({ base, entitledWeb }) {
 
                     {canManageDomains && (
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <span className="text-xs text-label-3">
+                            <span className="text-xs text-[var(--ds-text-muted)]">
                                 {domainsDirty ? __('Unsaved changes') : __('Changes apply immediately to connected extensions.')}
                             </span>
                             <Button
@@ -568,8 +568,8 @@ function CopilotDesktopCard({ base }) {
         <Card className="grid min-w-0 content-start gap-4 p-5 sm:p-6" data-testid="copilot-desktop-card">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                    <Monitor className="size-4 shrink-0 text-primary" aria-hidden />
-                    <h2 className="text-base font-semibold text-label-1">
+                    <Monitor className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                    <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">
                         {__('Windows Desktop Copilot (Learner PC)')}
                     </h2>
                 </div>
@@ -585,33 +585,33 @@ function CopilotDesktopCard({ base }) {
                 )}
             </div>
 
-            <p className="text-sm text-label-2">
+            <p className="text-sm text-[var(--ds-text-secondary)]">
                 {__('Deploy the read-only MSIX Learner profile on Windows PCs. Learners press Alt+Space to get step-by-step guidance: only the active software name and window title are read, with zero background screenshots and non-blocking click-through highlights.')}
             </p>
 
             {isInitialLoading ? (
-                <p className="text-sm text-label-3">{__('Loading Windows Desktop settings…')}</p>
+                <p className="text-sm text-[var(--ds-text-muted)]">{__('Loading Windows Desktop settings…')}</p>
             ) : (
                 <>
                     {!entitledDesktop && (
                         <Alert variant="warning" className="min-w-0" data-testid="copilot-desktop-upgrade-notice">
-                            <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                            <p className="min-w-0 flex-1 text-sm text-label-1">
+                            <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                            <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                                 {__('The Windows Desktop Copilot (MSIX Learner profile) is included in the Enterprise plan.')}
                             </p>
                         </Alert>
                     )}
 
-                    <div className="flex min-w-0 items-start justify-between gap-4 rounded-lg border border-stroke px-4 py-3">
+                    <div className="flex min-w-0 items-start justify-between gap-4 rounded-lg border border-[var(--ds-border)] px-4 py-3">
                         <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-label-1">
+                            <p className="text-sm font-medium text-[var(--ds-text-primary)]">
                                 {__('Allow on-demand visual capture on explicit click')}
                             </p>
-                            <p className="mt-0.5 text-xs text-label-2">
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                 {__('Off by default. Even when enabled, the agent never captures the screen in the background: a visual capture is only taken if the learner explicitly clicks to ask for visual help.')}
                             </p>
                             {!canManage && entitledDesktop && (
-                                <p className="mt-1 text-xs text-label-3">
+                                <p className="mt-1 text-xs text-[var(--ds-text-muted)]">
                                     {__('Only a company administrator can change this setting.')}
                                 </p>
                             )}
@@ -625,9 +625,9 @@ function CopilotDesktopCard({ base }) {
                         />
                     </div>
 
-                    <div className="grid min-w-0 gap-1.5 rounded-lg border border-stroke bg-fill-1/40 px-4 py-3">
+                    <div className="grid min-w-0 gap-1.5 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 px-4 py-3">
                         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-label-2">
+                            <span className="text-xs font-medium text-[var(--ds-text-secondary)]">
                                 {__('Launch command (MSIX Learner profile)')}
                             </span>
                             <Button
@@ -642,7 +642,7 @@ function CopilotDesktopCard({ base }) {
                             </Button>
                         </div>
                         <div className="min-w-0 overflow-x-auto pb-1">
-                            <code className="block whitespace-pre font-mono text-xs text-label-1">
+                            <code className="block whitespace-pre font-mono text-xs text-[var(--ds-text-primary)]">
                                 {cliSnippet}
                             </code>
                         </div>
@@ -706,8 +706,8 @@ export function CopilotInsightsPanel({ base }) {
         <div className="grid min-w-0 gap-5" data-testid="copilot-insights-panel">
             {!data.entitled_web && (
                 <Alert variant="warning" className="min-w-0" data-testid="copilot-upgrade-notice">
-                    <Lock className="size-4 shrink-0 text-warning" aria-hidden />
-                    <p className="min-w-0 flex-1 text-sm text-label-1">
+                    <Lock className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                    <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                         {__('The In-The-Flow Web Copilot is included in the Pro plan, and the hybrid Web + Windows Desktop Copilot is included in the Enterprise plan.')}
                     </p>
                 </Alert>
@@ -716,22 +716,22 @@ export function CopilotInsightsPanel({ base }) {
             {/* KPI Summary Row */}
             <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4" data-testid="copilot-kpi-grid">
                 <Card className="grid min-w-0 gap-1 p-4">
-                    <span className="text-xs font-medium text-label-3">{__('Guided helps')}</span>
-                    <span className="text-2xl font-semibold tabular-nums text-label-1">{kpis.total_hits ?? 0}</span>
+                    <span className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Guided helps')}</span>
+                    <span className="text-2xl font-semibold tabular-nums text-[var(--ds-text-primary)]">{kpis.total_hits ?? 0}</span>
                 </Card>
                 <Card className="grid min-w-0 gap-1 p-4">
-                    <span className="text-xs font-medium text-label-3">{__('Coverage rate')}</span>
-                    <span className="text-2xl font-semibold tabular-nums text-label-1">
+                    <span className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Coverage rate')}</span>
+                    <span className="text-2xl font-semibold tabular-nums text-[var(--ds-text-primary)]">
                         {kpis.coverage_rate === null || kpis.coverage_rate === undefined ? '—' : `${kpis.coverage_rate} %`}
                     </span>
                 </Card>
                 <Card className="grid min-w-0 gap-1 p-4">
-                    <span className="text-xs font-medium text-label-3">{__('Friction points')}</span>
-                    <span className="text-2xl font-semibold tabular-nums text-label-1">{kpis.total_frictions ?? 0}</span>
+                    <span className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Friction points')}</span>
+                    <span className="text-2xl font-semibold tabular-nums text-[var(--ds-text-primary)]">{kpis.total_frictions ?? 0}</span>
                 </Card>
                 <Card className="grid min-w-0 gap-1 p-4">
-                    <span className="text-xs font-medium text-label-3">{__('Unanswered questions')}</span>
-                    <span className="text-2xl font-semibold tabular-nums text-label-1">{kpis.open_gaps_count ?? 0}</span>
+                    <span className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Unanswered questions')}</span>
+                    <span className="text-2xl font-semibold tabular-nums text-[var(--ds-text-primary)]">{kpis.open_gaps_count ?? 0}</span>
                 </Card>
             </div>
 
@@ -746,24 +746,24 @@ export function CopilotInsightsPanel({ base }) {
             <Card className="grid min-w-0 gap-4 p-5 sm:p-6" data-testid="copilot-friction-card">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                        <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
-                        <h2 className="text-base font-semibold text-label-1">{__('Steps with highest friction')}</h2>
+                        <AlertTriangle className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Steps with highest friction')}</h2>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant={data.entitled_web ? 'success' : 'outline'}>{__('Web Copilot')}</Badge>
                         <Badge variant={data.entitled_desktop ? 'success' : 'outline'}>{__('Windows Desktop')}</Badge>
                     </div>
                 </div>
-                <p className="text-sm text-label-2">
+                <p className="text-sm text-[var(--ds-text-secondary)]">
                     {__('Identify the exact software steps where learners repeatedly ask for help or get stuck, so you can clarify or re-record only what matters.')}
                 </p>
 
                 {frictionSteps.length === 0 ? (
                     <div
-                        className="flex items-start gap-3 rounded-lg border border-dashed border-stroke bg-fill-1/40 px-4 py-3.5 text-sm text-label-2"
+                        className="flex items-start gap-3 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 px-4 py-3.5 text-sm text-[var(--ds-text-secondary)]"
                         data-testid="copilot-friction-empty"
                     >
-                        <Compass className="mt-0.5 size-4 shrink-0 text-label-3" aria-hidden />
+                        <Compass className="mt-0.5 size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                         <span>
                             {__('No step friction recorded yet. As learners use the In-The-Flow Copilot on your web apps or Windows software, the most challenging steps will surface here automatically.')}
                         </span>
@@ -779,18 +779,18 @@ export function CopilotInsightsPanel({ base }) {
                             return (
                                 <li
                                     key={step.id}
-                                    className="flex min-w-0 flex-col gap-2 rounded-lg border border-stroke px-3.5 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+                                    className="flex min-w-0 flex-col gap-2 rounded-lg border border-[var(--ds-border)] px-3.5 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
                                 >
                                     <div className="min-w-0 flex-1">
                                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                                             <Badge variant="outline">{__('Step :n', { n: step.step_index })}</Badge>
-                                            <p className="font-medium text-label-1 break-words">{step.step_label}</p>
+                                            <p className="font-medium text-[var(--ds-text-primary)] break-words">{step.step_label}</p>
                                             <Badge variant="default">
                                                 {step.channel === 'desktop' ? __('Windows') : __('Web')}
                                             </Badge>
                                         </div>
                                         {step.context && (
-                                            <p className="mt-0.5 break-all font-mono text-xs text-label-3">{step.context}</p>
+                                            <p className="mt-0.5 break-all font-mono text-xs text-[var(--ds-text-muted)]">{step.context}</p>
                                         )}
                                     </div>
                                     <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -814,21 +814,21 @@ export function CopilotInsightsPanel({ base }) {
             <Card className="grid min-w-0 gap-4 p-5 sm:p-6" data-testid="copilot-gaps-card">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
-                        <HelpCircle className="size-4 shrink-0 text-primary" aria-hidden />
-                        <h2 className="text-base font-semibold text-label-1">{__('Unanswered Copilot questions')}</h2>
+                        <HelpCircle className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                        <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Unanswered Copilot questions')}</h2>
                     </div>
                     <Badge variant="outline">{unansweredGaps.length}</Badge>
                 </div>
-                <p className="text-sm text-label-2">
+                <p className="text-sm text-[var(--ds-text-secondary)]">
                     {__('Screens and questions where no verified procedure matched yet. Turn recurring needs into a draft tutorial request in one click.')}
                 </p>
 
                 {unansweredGaps.length === 0 ? (
                     <div
-                        className="flex items-start gap-3 rounded-lg border border-dashed border-stroke bg-fill-1/40 px-4 py-3.5 text-sm text-label-2"
+                        className="flex items-start gap-3 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 px-4 py-3.5 text-sm text-[var(--ds-text-secondary)]"
                         data-testid="copilot-gaps-empty"
                     >
-                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--ds-green)]" aria-hidden />
                         <span>
                             {__('No unanswered Copilot questions right now. Every recurring gap detected in the field will appear here for your creators.')}
                         </span>
@@ -838,11 +838,11 @@ export function CopilotInsightsPanel({ base }) {
                         {unansweredGaps.map((gap) => (
                             <li
                                 key={gap.id}
-                                className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-stroke px-3.5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+                                className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-[var(--ds-border)] px-3.5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
                             >
                                 <div className="min-w-0 flex-1">
                                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                                        <p className="font-medium text-label-1 break-words">{gap.query_text}</p>
+                                        <p className="font-medium text-[var(--ds-text-primary)] break-words">{gap.query_text}</p>
                                         <Badge variant="warning">
                                             {__(':n× requested', { n: gap.occurrences })}
                                         </Badge>
@@ -860,7 +860,7 @@ export function CopilotInsightsPanel({ base }) {
                                             )}
                                         </Badge>
                                     </div>
-                                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-label-3">
+                                    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--ds-text-muted)]">
                                         {gap.context && <span className="break-all font-mono">{gap.context}</span>}
                                         <span className="whitespace-nowrap">{__('Last seen :date', { date: dateTimeOf(gap.last_seen_at) })}</span>
                                     </div>

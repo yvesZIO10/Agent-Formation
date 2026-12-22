@@ -18,7 +18,7 @@ export function Stars({ value, className }) {
     return (
         <span className={cn('inline-flex items-center gap-0.5', className)} role="img" aria-label={__(':n out of 5', { n: number(value) })}>
             {[1, 2, 3, 4, 5].map((i) => (
-                <Star key={i} className={cn('size-[1em]', i <= full ? 'fill-warning text-warning' : 'text-label-3')} aria-hidden />
+                <Star key={i} className={cn('size-[1em]', i <= full ? 'fill-[var(--ds-yellow)] text-[var(--ds-yellow)]' : 'text-[var(--ds-text-muted)]')} aria-hidden />
             ))}
         </span>
     );
@@ -30,9 +30,9 @@ export function RatingLine({ rating }) {
         return null;
     }
     return (
-        <span className="inline-flex items-center gap-1 text-xs text-label-2" data-testid="rating">
-            <Star className="size-3.5 fill-warning text-warning" aria-hidden />
-            <span className="font-medium text-label-1">{number(rating.average)}</span>
+        <span className="inline-flex items-center gap-1 text-xs text-[var(--ds-text-secondary)]" data-testid="rating">
+            <Star className="size-3.5 fill-[var(--ds-yellow)] text-[var(--ds-yellow)]" aria-hidden />
+            <span className="font-medium text-[var(--ds-text-primary)]">{number(rating.average)}</span>
             <span>({rating.count})</span>
         </span>
     );
@@ -55,13 +55,13 @@ function StarPicker({ value, onChange }) {
                         aria-label={__(':n out of 5', { n: i })}
                         onMouseEnter={() => setHover(i)}
                         onClick={() => onChange(i)}
-                        className="rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="rounded p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)]"
                     >
-                        <Star className={cn('size-7 transition-colors duration-100', i <= shown ? 'fill-warning text-warning' : 'text-label-3')} aria-hidden />
+                        <Star className={cn('size-7 transition-colors duration-100', i <= shown ? 'fill-[var(--ds-yellow)] text-[var(--ds-yellow)]' : 'text-[var(--ds-text-muted)]')} aria-hidden />
                     </button>
                 ))}
             </div>
-            {shown > 0 && <span className="text-sm text-label-2">{labels[shown - 1]}</span>}
+            {shown > 0 && <span className="text-sm text-[var(--ds-text-secondary)]">{labels[shown - 1]}</span>}
         </div>
     );
 }
@@ -73,14 +73,14 @@ function Summary({ data }) {
             <div className="grid justify-items-start gap-1">
                 <span className="text-4xl font-semibold tabular-nums">{number(data.average)}</span>
                 <Stars value={data.average} className="text-base" />
-                <span className="text-xs text-label-3">{data.count === 1 ? __('1 review') : __(':n reviews', { n: data.count })}</span>
+                <span className="text-xs text-[var(--ds-text-muted)]">{data.count === 1 ? __('1 review') : __(':n reviews', { n: data.count })}</span>
             </div>
             <ul className="grid gap-1.5">
                 {data.stars.map(({ star, count }) => (
-                    <li key={star} className="grid grid-cols-[2.5rem_minmax(0,1fr)_2rem] items-center gap-2 text-xs text-label-2">
-                        <span className="inline-flex items-center gap-1">{star}<Star className="size-3 fill-warning text-warning" aria-hidden /></span>
-                        <span className="h-2 overflow-hidden rounded-full bg-fill-2">
-                            <span className="block h-full rounded-full bg-warning" style={{ width: `${data.count ? (count / data.count) * 100 : 0}%` }} />
+                    <li key={star} className="grid grid-cols-[2.5rem_minmax(0,1fr)_2rem] items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
+                        <span className="inline-flex items-center gap-1">{star}<Star className="size-3 fill-[var(--ds-yellow)] text-[var(--ds-yellow)]" aria-hidden /></span>
+                        <span className="h-2 overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]">
+                            <span className="block h-full rounded-full bg-[var(--ds-yellow)]" style={{ width: `${data.count ? (count / data.count) * 100 : 0}%` }} />
                         </span>
                         <span className="text-right tabular-nums">{count}</span>
                     </li>
@@ -97,15 +97,15 @@ function Review({ review, children = null }) {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <Stars value={review.rating} className="text-sm" />
                 <span className="text-sm font-medium">{review.author}</span>
-                {review.mine && <span className="text-xs text-primary">{__('Your review')}</span>}
-                <span className="text-xs text-label-3">{when(review.updated_at)}</span>
+                {review.mine && <span className="text-xs text-[var(--ds-brand)]">{__('Your review')}</span>}
+                <span className="text-xs text-[var(--ds-text-muted)]">{when(review.updated_at)}</span>
             </div>
             {review.hidden && <HiddenNote />}
-            {review.body && <p className="whitespace-pre-line break-words text-sm text-label-2">{review.body}</p>}
+            {review.body && <p className="whitespace-pre-line break-words text-sm text-[var(--ds-text-secondary)]">{review.body}</p>}
             {review.reply && (
-                <div className="ml-3 grid gap-1 border-l-2 border-primary/40 pl-3">
-                    <p className="text-xs text-label-3">{__('Answer of :name · :date', { name: review.reply.by, date: when(review.reply.at) })}</p>
-                    <p className="whitespace-pre-line break-words text-sm text-label-2">{review.reply.body}</p>
+                <div className="ml-3 grid gap-1 border-l-2 border-[var(--ds-brand)]/40 pl-3">
+                    <p className="text-xs text-[var(--ds-text-muted)]">{__('Answer of :name · :date', { name: review.reply.by, date: when(review.reply.at) })}</p>
+                    <p className="whitespace-pre-line break-words text-sm text-[var(--ds-text-secondary)]">{review.reply.body}</p>
                 </div>
             )}
             {children}
@@ -152,9 +152,9 @@ function MyReview({ mine, path, onSaved }) {
                 <StarPicker value={rating} onChange={setRating} />
             </div>
             <div className="grid gap-2">
-                <Label htmlFor="review-body">{__('Your review')} <span className="font-normal text-label-3">{`(${__('optional')})`}</span></Label>
+                <Label htmlFor="review-body">{__('Your review')} <span className="font-normal text-[var(--ds-text-muted)]">{`(${__('optional')})`}</span></Label>
                 <Textarea id="review-body" value={body} rows={3} maxLength={2000} placeholder={__('What helped you, what was missing.')} onChange={(e) => setBody(e.target.value)} />
-                <p className="text-xs text-label-3">{__('Signed with your first name and initial, for your colleagues.')}</p>
+                <p className="text-xs text-[var(--ds-text-muted)]">{__('Signed with your first name and initial, for your colleagues.')}</p>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
                 {mine && <Button variant="ghost" onClick={() => setEditing(false)}>{__('Cancel')}</Button>}
@@ -188,9 +188,9 @@ export function CourseReviews({ path, readOnly = false }) {
             {state.mine && <ul><Review review={state.mine} /></ul>}
             {state.can_review
                 ? <MyReview key={state.mine?.id ?? 'new'} mine={state.mine} path={reviews} onSaved={(d) => { setFresh(d); reload(); }} />
-                : !state.mine && !readOnly && <p className="text-sm text-label-3">{__('Finish a lesson to give your review.')}</p>}
+                : !state.mine && !readOnly && <p className="text-sm text-[var(--ds-text-muted)]">{__('Finish a lesson to give your review.')}</p>}
             {others.length > 0 && (
-                <ul className="grid divide-y divide-hairline">
+                <ul className="grid divide-y divide-[var(--ds-border-divider)]">
                     {others.map((r) => <Review key={r.id} review={r}>{!readOnly && <span className="justify-self-start"><ReportButton path={path} kind="review" id={r.id} /></span>}</Review>)}
                 </ul>
             )}
@@ -243,16 +243,16 @@ export function CourseReviewsEditor({ coursePath }) {
     const list = useListTools({ text: (r) => `${r.author ?? ''} ${r.body ?? ''}`, title: (r) => r.author, placeholder: 'Rechercher un avis : auteur ou texte', testId: 'reviews-tools' });
     return (
         <div className="grid max-w-3xl gap-5" data-testid="reviews-editor">
-            <p className="text-sm text-label-2">{__('The learners give their review once a lesson is finished. You answer once under each; its author is told.')}</p>
+            <p className="text-sm text-[var(--ds-text-secondary)]">{__('The learners give their review once a lesson is finished. You answer once under each; its author is told.')}</p>
             {loading && !data && <Loading rows={2} />}
             {error && <LoadError error={error} retry={reload} />}
-            {state && state.count === 0 && <p className="text-sm text-label-3">{__('No review yet.')}</p>}
+            {state && state.count === 0 && <p className="text-sm text-[var(--ds-text-muted)]">{__('No review yet.')}</p>}
             {state && state.count > 0 && (
                 <>
                     <Summary data={state} />
                     {list.tools(state.reviews.length)}
-                    {list.apply(state.reviews).length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
-                    <ul className="grid divide-y divide-hairline">
+                    {list.apply(state.reviews).length === 0 && <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">Aucun résultat pour cette recherche.</div>}
+                    <ul className="grid divide-y divide-[var(--ds-border-divider)]">
                         {list.apply(state.reviews).map((r) => (
                             <Review key={r.id} review={{ ...r, mine: false }}>
                                 <ReplyForm key={r.reply?.at ?? 0} review={r} path={path} onSaved={setFresh} />

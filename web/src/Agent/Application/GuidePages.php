@@ -25,6 +25,26 @@ class GuidePages
     /** The frame of an animation in its 1600×1000 page: 16:9, as the video. */
     public const CLIP_FRAME = ['x' => 160, 'y' => 140, 'width' => 1280, 'height' => 720];
 
+    /**
+     * The renderer takes at most six seconds from the supplied start. A late
+     * decision must still be visible. Keep roughly four seconds before it
+     * and two seconds to inspect the result, bounded by the original step.
+     *
+     * @param array<string,int> $chapter
+     * @return array{int, int}
+     */
+    public static function clipWindow(array $chapter): array
+    {
+        $start = $chapter['start_ms'];
+        $end = $chapter['end_ms'];
+        if (isset($chapter['click_ms']) && $end - $start > 6000) {
+            $start = max($start, min($end - 6000, $chapter['click_ms'] - 4000));
+            $end = $start + 6000;
+        }
+
+        return [$start, $end];
+    }
+
     public function __construct(
         private MediaStore $store,
         private MediaPlayback $playback,
@@ -93,7 +113,31 @@ class GuidePages
             'conclusion' => PdfText::cleanPlain(Narrations::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? ''))),
             'theme' => $theme,
             'steps' => $steps,
+            'reminder' => self::reminder($asset, $scenario),
         ];
+    }
+
+    /** Both on-demand and worker PDFs must use the same layout for short training videos.
+     *
+     * @param array<string,mixed> $scenario
+     * @return array{seconds:int,notes:array<int,array<string,string>>}|null
+     */
+    public static function reminder(MediaAssetEntity $asset, array $scenario): ?array
+    {
+        $duration = (int) ($asset->getNarration()['video_vision']['source_duration_ms'] ?? 0);
+        if ($duration < 1 || $duration > 30000 || !empty($asset->getPresentation()['chosen'])) {
+            return null;
+        }
+        $notes = [];
+        foreach (array_values((array) ($scenario['etapes'] ?? [])) as $index => $step) {
+            $warnings = array_filter((array) ($step['vigilance'] ?? []), 'is_string');
+            $notes[$index + 1] = [
+                'check' => PdfText::cleanPlain((string) ($step['attendu'] ?? '')),
+                'warning' => PdfText::cleanPlain(implode(' ', array_unique($warnings))),
+            ];
+        }
+
+        return ['seconds' => (int) ceil($duration / 1000), 'notes' => $notes];
     }
 
     /**
@@ -103,6 +147,16 @@ class GuidePages
      */
     public static function template(string $name, array $vars): string
     {
+        $doc = $vars['doc'] ?? [];
+        // Explicit introductions, conclusions and long-form material retain the full guide.
+        if (
+            in_array($name, ['guide', 'slides'], true) && !empty($doc['reminder'])
+            && in_array(count($doc['steps'] ?? []), [1, 2], true)
+            && trim((string) ($doc['introduction'] ?? '')) === '' && trim((string) ($doc['conclusion'] ?? '')) === ''
+        ) {
+            $vars['isSlide'] = $name === 'slides';
+            $name = 'reminder';
+        }
         $file = dirname(__DIR__, 3) . "/resources/guide/{$name}.php";
         $e = static fn(mixed $text): string => htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         extract($vars, EXTR_SKIP);

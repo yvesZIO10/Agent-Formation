@@ -88,7 +88,7 @@ class Tracking
                 // A path is finished the day its last course is (test du palier 4 : the date stayed empty).
                 $ends = array_map(static fn(string $course): ?int => $finished["$id:$course"] ?? null, $path['course_ids']);
                 $rows[] = $this->row($id, 'path', $path, $given, $path['courses_done'], $path['courses_count']) + [
-                    'completed_at' => $path['completed'] && $ends !== [] ? max($ends) : null,
+                    'completed_at' => $path['completed_at'] ?? ($path['completed'] && $ends !== [] ? max($ends) : null),
                     'quizzes' => [],
                 ];
             }
@@ -140,7 +140,7 @@ class Tracking
             'mandatory' => (bool) ($given['mandatory'] ?? false),
             'due_on' => $given['due_on'] ?? null,
             'overdue' => (bool) ($given['overdue'] ?? false),
-            'started' => $done > 0 || ($item['last_lesson_id'] ?? null) !== null,
+            'started' => $item['started'] ?? ($done > 0 || ($item['last_lesson_id'] ?? null) !== null),
             'completed' => (bool) $item['completed'],
             'done' => $done,
             'total' => $total,

@@ -9,7 +9,7 @@ import { policyLinks, SmartLink } from '../../ui/public-frame';
 
 const NETWORKS = { linkedin: 'LinkedIn', youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', x: 'X', tiktok: 'TikTok', telegram: 'Telegram', discord: 'Discord', github: 'GitHub', vk: 'VK' };
 
-const link = 'w-fit text-sm text-label-2 transition-colors duration-150 hover:text-label-1 dark:text-label-2 dark:hover:text-white';
+const link = 'w-fit text-sm text-[var(--ds-text-secondary)] transition-colors duration-150 hover:text-[var(--ds-text-primary)] dark:text-[var(--ds-text-secondary)] dark:hover:text-white';
 
 /** A link of the footer: SPA `<Link>` for internal showcase routes, plain `<a>` for anchors/external/app. */
 function Item({ to, href, children }) {
@@ -23,7 +23,7 @@ function PolicyItems() {
 function Column({ title, children }) {
     return (
         <nav aria-label={title} className="grid content-start gap-3.5">
-            <h3 className="text-xs font-semibold text-label-1">
+            <h3 className="text-xs font-semibold text-[var(--ds-text-primary)]">
                 {title}
             </h3>
             <ul className="grid gap-2.5">{children}</ul>
@@ -37,12 +37,12 @@ function Column({ title, children }) {
  */
 export function LandingFooter() {
     return (
-        <footer className="mt-auto border-t border-hairline bg-surface text-label-1" data-testid="landing-footer">
+        <footer className="mt-auto border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]" data-testid="landing-footer">
             <div className="mx-auto max-w-6xl overflow-hidden">
                 <div className="grid gap-10 px-4 py-14 sm:px-8 lg:grid-cols-12">
                     <div className="grid content-start gap-3 lg:col-span-3">
                         <Link to="/" className="justify-self-start"><Logo className="text-xl" /></Link>
-                        <p className="max-w-xs text-sm leading-6 text-label-2 dark:text-label-2">
+                        <p className="max-w-xs text-sm leading-6 text-[var(--ds-text-secondary)] dark:text-[var(--ds-text-secondary)]">
                             {__('Software tutorials filmed by an AI and kept up to date, for companies.')}
                         </p>
                         {/* the networks set in Settings › Public details */}

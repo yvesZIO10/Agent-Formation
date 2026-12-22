@@ -89,15 +89,15 @@ const MAX_SPEED = 2.2; // story units per second: a fast flick still plays at a 
 const STILL = [0, 4.45, 6.3, 8.2, DUR]; // reduced motion: one settled frame per chapter
 const chapterAt = (t) => Math.max(0, CH.filter((c) => t >= c).length - 1);
 
-/** Palette from the theme tokens of product.css; the engine mixes colours as #rrggbb, so the canvas normalises #fff, rgb()… */
+/** Palette from the theme tokens (--ds-*); the engine mixes colours as #rrggbb, so the canvas normalises #fff, rgb()… */
 export function applyTheme(g) {
     E.setTheme(document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light');
     const css = getComputedStyle(document.documentElement);
     const v = (n, d) => { const c = css.getPropertyValue(n).trim(); if (!c) return d; g.fillStyle = d; g.fillStyle = c; return g.fillStyle.startsWith('#') ? g.fillStyle : d; };
     const P = E.PAL;
     Object.assign(P, {
-        bg0: v('--ground', P.bg0), surf: v('--surface', P.surf), surf2: v('--surface-2', P.surf2),
-        text: v('--label-1', P.text), dim: v('--label-2', P.dim), mute: v('--label-3', P.mute), faint: v('--label-4', P.faint),
+        bg0: v('--ds-surface-0', P.bg0), surf: v('--ds-surface-1', P.surf), surf2: v('--ds-surface-2', P.surf2),
+        text: v('--ds-text-primary', P.text), dim: v('--ds-text-secondary', P.dim), mute: v('--ds-text-muted', P.mute),
         vig: 0, // canvases meet the page edge to edge
     });
 }
@@ -191,8 +191,8 @@ export function useScrollStory(refs, { placeholder, typing }) {
                 label.children[0].textContent = `0${c + 1}`;
                 label.children[2].textContent = text.chapters[c];
                 dots.forEach((d, i) => {
-                    d.style.background = i === c ? '#FA5D19' : i < c ? 'var(--label-2)' : '';
-                    d.style.borderColor = i === c ? '#FA5D19' : i < c ? 'var(--label-2)' : '';
+                    d.style.background = i === c ? '#FA5D19' : i < c ? 'var(--ds-text-secondary)' : '';
+                    d.style.borderColor = i === c ? '#FA5D19' : i < c ? 'var(--ds-text-secondary)' : '';
                     d.style.transform = i === c ? 'scale(1.35)' : '';
                 });
             }

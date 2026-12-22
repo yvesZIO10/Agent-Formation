@@ -25,7 +25,7 @@ const firecrawlPill = 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-
 
 const mobileRow = (active) => cn(
     'flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors duration-150 [&_svg]:size-4 [&_svg]:shrink-0',
-    active ? 'bg-fill-2 font-medium text-label-1' : 'text-label-1 hover:bg-fill-1',
+    active ? 'bg-[var(--ds-fill-nav-active)] font-medium text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]',
 );
 
 const SPA_PUBLIC_ROUTE = /^\/(?:$|tarifs|contact|securite|login|signup|guides(?:\/[^.#?]+)?|aide(?:\/[^.#?]+)?|nouveautes|webinaires|produit\/[^#?]+|solutions\/[^#?]+|formations(?:\/.*)?)(?:\?.*)?$/;
@@ -148,7 +148,7 @@ export function PublicFrame({
                                 <Link to="/formations/panier" aria-label={__('Basket')} data-testid="basket-link">
                                     <ShoppingCart />
                                     {basketCount > 0 && (
-                                        <span className="rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-foreground">
+                                        <span className="rounded-full bg-[var(--ds-brand)] px-1.5 text-xs font-semibold tabular-nums text-[var(--ds-on-brand)]">
                                             {basketCount}
                                         </span>
                                     )}
@@ -192,7 +192,7 @@ export function PublicFrame({
                                 <Link to="/formations/panier" aria-label={__('Basket')} data-testid="basket-link-mobile">
                                     <ShoppingCart />
                                     {basketCount > 0 && (
-                                        <span className="rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-foreground">
+                                        <span className="rounded-full bg-[var(--ds-brand)] px-1.5 text-xs font-semibold tabular-nums text-[var(--ds-on-brand)]">
                                             {basketCount}
                                         </span>
                                     )}
@@ -204,7 +204,7 @@ export function PublicFrame({
                             <IconButton label={__('Open the menu')} onClick={() => setMenuOpen(true)}>
                                 <Equal />
                             </IconButton>
-                            <SheetContent title={__('Main menu')} className="w-72 max-w-[85vw] bg-ground">
+                            <SheetContent title={__('Main menu')} className="w-72 max-w-[85vw] bg-[var(--ds-surface-0)]">
                                 <div className="flex h-full min-h-0 flex-col gap-3 p-4">
                                     <Link to="/" onClick={() => setMenuOpen(false)} className="shrink-0">
                                         <Logo />
@@ -215,12 +215,12 @@ export function PublicFrame({
                                         </NavLink>
                                         {menus?.map((menu) => (
                                             <div key={menu.label} className="grid gap-1">
-                                                <span className="px-3 pb-1 pt-2 font-mono text-[10px] uppercase tracking-[0.12em] text-label-3">{menu.label}</span>
+                                                <span className="px-3 pb-1 pt-2 font-mono text-[12px] uppercase tracking-[0.12em] text-[var(--ds-text-muted)]">{menu.label}</span>
                                                 {menu.columns.flatMap((c) => c.items).map((m) => {
                                                     const Icon = m.icon;
                                                     return <SmartLink key={m.href} href={m.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{Icon && <Icon className="!text-[var(--ds-brand)]" aria-hidden />}{m.label}</SmartLink>;
                                                 })}
-                                                <span className="my-1 h-px bg-hairline" aria-hidden="true" />
+                                                <span className="my-1 h-px bg-[var(--ds-border-divider)]" aria-hidden="true" />
                                             </div>
                                         ))}
                                         {links ? links.map((l) => <SmartLink key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className={mobileRow(false)}>{l.label}</SmartLink>) : <>
@@ -234,7 +234,7 @@ export function PublicFrame({
                                             <ShoppingCart aria-hidden />
                                             <span>{__('Basket')}</span>
                                             {basketCount > 0 && (
-                                                <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">
+                                                <span className="ml-auto rounded-full bg-[var(--ds-brand)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--ds-on-brand)]">
                                                     {basketCount}
                                                 </span>
                                             )}
@@ -246,7 +246,7 @@ export function PublicFrame({
                                         )}
                                         </>}
                                     </nav>
-                                    <div className="grid shrink-0 gap-2 border-t border-hairline pt-3">
+                                    <div className="grid shrink-0 gap-2 border-t border-[var(--ds-border-divider)] pt-3">
                                         {boot.signed_in ? (
                                             <>
                                                 {!boot.buyer_only && (
@@ -290,27 +290,27 @@ export function PublicFrame({
             )}
 
             {footer ?? (
-            <footer className="mt-auto border-t border-hairline bg-surface/60">
+            <footer className="mt-auto border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/60">
                 <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                     <div className="grid gap-1">
                         <Link to="/" className="justify-self-start">
                             <Logo className="text-base" />
                         </Link>
-                        <p className="text-xs text-label-3">
+                        <p className="text-xs text-[var(--ds-text-muted)]">
                             {__('AI tutorial studio, interactive e-learning and live agents for companies.')}
                         </p>
                     </div>
-                    <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-label-2" aria-label={__('Footer navigation')}>
-                        <Link to="/" className="transition-colors hover:text-label-1">{__('Home')}</Link>
-                        <Link to="/formations" className="transition-colors hover:text-label-1">{__('Courses')}</Link>
-                        <a href="/verifier" className="transition-colors hover:text-label-1">{__('Verify a certificate')}</a>
-                        <a href="/contact" className="transition-colors hover:text-label-1">{__('Contact')}</a>
+                    <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--ds-text-secondary)]" aria-label={__('Footer navigation')}>
+                        <Link to="/" className="transition-colors hover:text-[var(--ds-text-primary)]">{__('Home')}</Link>
+                        <Link to="/formations" className="transition-colors hover:text-[var(--ds-text-primary)]">{__('Courses')}</Link>
+                        <a href="/verifier" className="transition-colors hover:text-[var(--ds-text-primary)]">{__('Verify a certificate')}</a>
+                        <a href="/contact" className="transition-colors hover:text-[var(--ds-text-primary)]">{__('Contact')}</a>
                         {boot.signed_in
-                            ? !boot.buyer_only && <a href="/app" className="transition-colors hover:text-label-1">{__('My space')}</a>
-                            : <a href="/login" className="transition-colors hover:text-label-1">{__('Sign in')}</a>}
-                        <a href="/securite" className="transition-colors hover:text-label-1">{__('Security')}</a>
-                        {policyLinks().map(([key, href, label]) => <a key={key} href={href} className="transition-colors hover:text-label-1">{label}</a>)}
-                        {boot.contact?.status && <a href={boot.contact.status} className="transition-colors hover:text-label-1">{__('Service status')}</a>}
+                            ? !boot.buyer_only && <a href="/app" className="transition-colors hover:text-[var(--ds-text-primary)]">{__('My space')}</a>
+                            : <a href="/login" className="transition-colors hover:text-[var(--ds-text-primary)]">{__('Sign in')}</a>}
+                        <a href="/securite" className="transition-colors hover:text-[var(--ds-text-primary)]">{__('Security')}</a>
+                        {policyLinks().map(([key, href, label]) => <a key={key} href={href} className="transition-colors hover:text-[var(--ds-text-primary)]">{label}</a>)}
+                        {boot.contact?.status && <a href={boot.contact.status} className="transition-colors hover:text-[var(--ds-text-primary)]">{__('Service status')}</a>}
                     </nav>
                 </div>
             </footer>

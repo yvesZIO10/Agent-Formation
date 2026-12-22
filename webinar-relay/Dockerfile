@@ -16,7 +16,7 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
 
-COPY guardrails.mjs host-bridge.html server.mjs ./
+COPY guardrails.mjs presentation.mjs host-bridge.html server.mjs ./
 RUN chown -R relay:relay /app
 
 ENV NODE_ENV=production \

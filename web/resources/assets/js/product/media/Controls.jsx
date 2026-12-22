@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { IconBadgeCc as Captions, IconCheck as Check, IconMaximize as Maximize, IconMinimize as Minimize, IconPlayerPause as Pause, IconPictureInPicture as PictureInPicture2, IconPlayerPlay as Play, IconRotate as RotateCcw, IconAdjustmentsHorizontal as Settings2, IconVolume2 as Volume1, IconVolume as Volume2, IconVolumeOff as VolumeX } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
-import { cn } from '../lib';
+import { cn, onPhone } from '../lib';
 import { ClickOutsidePopover, MenuPanel, MenuRowItem } from '../components/ui/Overlays';
+import { Dialog, SheetContent } from '../ui/dialog';
+import { Slider } from '../ui/input';
 import { Tooltip } from '../ui/tooltip';
 
 const clock = (s) => {
@@ -72,36 +74,60 @@ function useMedia(media, frame) {
     return state;
 }
 
-const DARK_BTN = 'relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:size-[17px]';
-const LIGHT_BTN = 'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-label-1 transition-colors duration-150 hover:bg-fill-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4';
+const DARK_BTN = 'relative inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 @[480px]:size-8 [&_svg]:size-[16px] @[480px]:[&_svg]:size-[17px]';
+const LIGHT_BTN = 'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[var(--ds-text-primary)] transition-colors duration-150 hover:bg-[var(--ds-fill-nav-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)] [&_svg]:size-4';
 
-/** Adaptive fixed-portal menu rendered inside document.fullscreenElement || document.body (zero position: absolute). */
-function OverlayMenuPopover({ open, onClose, label, trigger, children }) {
+/**
+ * A menu of the player: never over the video when there is no room for both. On a phone it is a drawer at the bottom
+ * of the screen, in a narrow canvas it opens under the video.
+ */
+export function PlayerMenu({ open, onClose, label, trigger, children }) {
+    const anchor = useRef(null);
+    const full = Boolean(document.fullscreenElement);
+    if (!full && onPhone()) {
+        return (
+            <>
+                {trigger}
+                <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+                    <SheetContent side="bottom" title={label}>
+                        <p className="px-2.5 pt-2.5 pb-2 text-[15px] font-semibold">{label}</p>
+                        <div role="menu" aria-label={label} className="grid">{children}</div>
+                    </SheetContent>
+                </Dialog>
+            </>
+        );
+    }
+    const small = !full && anchor.current?.closest('.video-stage')?.clientHeight < 400;
     return (
-        <ClickOutsidePopover
-            open={open}
-            onClose={onClose}
-            side="top"
-            align="end"
-            offset={8}
-            popover={(
-                <MenuPanel minWidth={148} aria-label={label} onClick={(e) => e.stopPropagation()}>
-                    <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--ds-text-muted)]">{label}</div>
-                    {children}
-                </MenuPanel>
-            )}
-        >
-            {trigger}
-        </ClickOutsidePopover>
+        <span ref={anchor} className="inline-flex">
+            <ClickOutsidePopover
+                open={open}
+                onClose={onClose}
+                side={small ? 'bottom' : 'top'}
+                align="end"
+                offset={small ? 14 : 8}
+                popover={(
+                    <MenuPanel minWidth={148} aria-label={label} onClick={(e) => e.stopPropagation()}>
+                        <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--ds-text-muted)]">{label}</div>
+                        {children}
+                    </MenuPanel>
+                )}
+            >
+                {trigger}
+            </ClickOutsidePopover>
+        </span>
     );
 }
 
-function OverlayMenuItem({ active, onClick, children }) {
+export function PlayerMenuItem({ active, onClick, hint = null, disabled = false, testId, children }) {
     return (
         <MenuRowItem
-            label={children}
+            label={hint ? <span className="grid"><span>{children}</span><span className="text-xs text-[var(--ds-text-muted)]">{hint}</span></span> : children}
             rightIcon={active ? 'check' : undefined}
+            disabled={disabled}
             onPress={onClick}
+            className={hint ? 'h-auto! py-1.5' : undefined}
+            data-testid={testId}
         />
     );
 }
@@ -143,20 +169,21 @@ export function MediaControls({
     useEffect(() => {
         if (!menu) return undefined;
         const close = (e) => {
-            if (!barRef.current?.contains(e.target)) {
+            if (!barRef.current?.contains(e.target) && !e.target.closest?.('[role="dialog"], [role="menu"]')) {
                 setMenu(null);
             }
         };
         const onEsc = (e) => {
             if (e.key === 'Escape') {
+                e.preventDefault(); // The canvas around stays open.
                 setMenu(null);
             }
         };
         document.addEventListener('pointerdown', close);
-        window.addEventListener('keydown', onEsc);
+        window.addEventListener('keydown', onEsc, true);
         return () => {
             document.removeEventListener('pointerdown', close);
-            window.removeEventListener('keydown', onEsc);
+            window.removeEventListener('keydown', onEsc, true);
         };
     }, [menu]);
 
@@ -239,13 +266,13 @@ export function MediaControls({
     if (tone === 'light') {
         return (
             <div
-                className={cn('flex items-center gap-2 rounded-xl border border-stroke bg-surface px-2.5 py-2 text-xs tabular-nums text-label-1 shadow-xs', className)}
+                className={cn('flex items-center gap-2 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 py-2 text-xs tabular-nums text-[var(--ds-text-primary)]', className)}
                 data-testid="media-controls"
             >
                 <button type="button" className={LIGHT_BTN} onClick={toggle} aria-label={playing ? __('Pause') : __('Play')}>
                     {playing ? <Pause className="fill-current" /> : <Play className="translate-x-px fill-current" />}
                 </button>
-                <span className="shrink-0 font-medium text-label-1">{clock(time)}</span>
+                <span className="shrink-0 font-medium text-[var(--ds-text-primary)]">{clock(time)}</span>
                 <div
                     role="slider"
                     tabIndex={0}
@@ -264,16 +291,16 @@ export function MediaControls({
                     onPointerUp={() => setDragging(false)}
                     onKeyDown={keys}
                 >
-                    <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-fill-2 group-focus-visible/scrub:ring-2 group-focus-visible/scrub:ring-ring">
-                        <span className="absolute inset-y-0 left-0 rounded-full bg-fill-3" style={{ width: `${bufferedShare}%` }} />
-                        <span className="absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: `${share}%` }} />
+                    <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)] group-focus-visible/scrub:ring-2 group-focus-visible/scrub:ring-[var(--ds-text-primary)]">
+                        <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--ds-border-strong)]" style={{ width: `${bufferedShare}%` }} />
+                        <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--ds-brand)]" style={{ width: `${share}%` }} />
                     </div>
                     <span
-                        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow ring-2 ring-surface transition-transform duration-150 group-hover/scrub:scale-110"
+                        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--ds-brand)] shadow ring-2 ring-[var(--ds-surface-1)] transition-transform duration-150 group-hover/scrub:scale-110"
                         style={{ left: `${share}%` }}
                     />
                 </div>
-                <span className="shrink-0 text-label-3">{clock(duration)}</span>
+                <span className="shrink-0 text-[var(--ds-text-muted)]">{clock(duration)}</span>
                 <button type="button" className={LIGHT_BTN} onClick={toggleMute} aria-label={muted ? __('Turn the sound on') : __('Mute')}>
                     <VolumeIcon />
                 </button>
@@ -293,7 +320,7 @@ export function MediaControls({
                         type="button"
                         onClick={toggle}
                         aria-label={ended ? __('Play') : __('Play')}
-                        className="pointer-events-auto inline-flex size-14 items-center justify-center rounded-full bg-black/50 text-white shadow-[0_8px_30px_rgba(0,0,0,0.35)] ring-1 ring-white/25 backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-primary hover:ring-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        className="pointer-events-auto inline-flex size-14 items-center justify-center rounded-full bg-black/50 text-white shadow-[var(--ds-shadow-popover)] ring-1 ring-white/25 backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-[var(--ds-brand)] hover:ring-[var(--ds-brand)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     >
                         {ended
                             ? <RotateCcw className="size-6" />
@@ -308,7 +335,7 @@ export function MediaControls({
                 data-testid="media-controls"
                 onClick={(e) => e.stopPropagation()}
                 className={cn(
-                    'absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3.5 pb-2.5 pt-10 text-white transition-opacity duration-200',
+                    '@container absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2.5 pb-2 pt-9 text-white transition-opacity duration-200 @[480px]:px-3.5 @[480px]:pb-2.5 @[480px]:pt-10',
                     showBar ? 'opacity-100' : 'pointer-events-none opacity-0',
                     className,
                 )}
@@ -343,7 +370,8 @@ export function MediaControls({
                 >
                     {hover && duration > 0 && (
                         <div
-                            className="pointer-events-none absolute bottom-6 z-30 flex max-w-[260px] -translate-x-1/2 items-center gap-1.5 rounded-lg border border-white/15 bg-neutral-950/90 px-2.5 py-1 text-[11px] leading-tight text-white shadow-xl backdrop-blur-md"
+                            data-scrub-tip
+                            className="pointer-events-none absolute bottom-6 z-30 flex max-w-[260px] -translate-x-1/2 items-center gap-1.5 rounded-lg border border-white/15 bg-neutral-950/90 px-2.5 py-1 text-[12px] leading-tight text-white shadow-[var(--ds-shadow-popover)] backdrop-blur-md"
                             style={{ left: `${Math.min(88, Math.max(12, hover.pct))}%` }}
                         >
                             <span className="shrink-0 font-semibold tabular-nums text-white">{clock(hover.sec)}</span>
@@ -358,7 +386,7 @@ export function MediaControls({
                         {hover && (
                             <span className="absolute inset-y-0 left-0 bg-white/25" style={{ width: `${hover.pct}%` }} />
                         )}
-                        <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${share}%` }} />
+                        <span className="absolute inset-y-0 left-0 bg-[var(--ds-brand)]" style={{ width: `${share}%` }} />
                         {duration > 0 && chapterMarks.map((s) => (
                             <span
                                 key={s}
@@ -369,7 +397,7 @@ export function MediaControls({
                     </div>
                     <span
                         className={cn(
-                            'pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-md ring-2 ring-primary transition-transform duration-150',
+                            'pointer-events-none absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[var(--ds-shadow-tile-more)] ring-2 ring-[var(--ds-brand)] transition-transform duration-150',
                             dragging ? 'scale-100' : 'scale-0 group-hover/scrub:scale-100 group-focus-visible/scrub:scale-100',
                         )}
                         style={{ left: `${share}%` }}
@@ -377,8 +405,8 @@ export function MediaControls({
                 </div>
 
                 {/* Row 2: Unified crisp playback + settings controls */}
-                <div className="flex items-center justify-between gap-2" data-testid="video-controls">
-                    <div className="flex min-w-0 items-center gap-1">
+                <div className="flex items-center justify-between gap-1 @[480px]:gap-2" data-testid="video-controls">
+                    <div className="flex min-w-0 items-center gap-0.5 @[480px]:gap-1">
                         <Tooltip label={playing ? __('Pause') : __('Play')} side="top">
                             <button type="button" className={DARK_BTN} onClick={toggle} aria-label={playing ? __('Pause') : __('Play')}>
                                 {playing
@@ -394,23 +422,22 @@ export function MediaControls({
                                     <VolumeIcon />
                                 </button>
                             </Tooltip>
-                            <div className="flex w-0 items-center overflow-hidden opacity-0 transition-all duration-200 group-hover/vol:w-16 group-hover/vol:pr-1 group-hover/vol:opacity-100 focus-within:w-16 focus-within:pr-1 focus-within:opacity-100">
-                                <input
-                                    type="range"
+                            <div className="hidden w-0 items-center overflow-hidden opacity-0 transition-all duration-200 @[520px]:flex group-hover/vol:w-16 group-hover/vol:pr-1 group-hover/vol:opacity-100 focus-within:w-16 focus-within:pr-1 focus-within:opacity-100">
+                                <Slider
                                     min={0}
                                     max={1}
                                     step={0.05}
                                     value={muted ? 0 : volume}
                                     aria-label={__('Volume')}
                                     onChange={(e) => setVol(Number(e.target.value))}
-                                    className="h-1 w-full cursor-pointer accent-primary"
+                                    className="w-full"
                                 />
                             </div>
                         </div>
 
-                        <span className="shrink-0 select-none whitespace-nowrap px-1.5 text-xs font-medium tabular-nums text-white/95">
+                        <span className="shrink-0 select-none whitespace-nowrap px-1 text-[12px] font-medium tabular-nums text-white/95 @[440px]:px-1.5 @[440px]:text-xs">
                             {clock(time)}
-                            <span className="text-white/50"> / {clock(duration)}</span>
+                            <span className="hidden text-white/50 @[360px]:inline"> / {clock(duration)}</span>
                         </span>
                     </div>
 
@@ -426,14 +453,14 @@ export function MediaControls({
                                 >
                                     <Captions className={cn(!subtitles && 'opacity-65')} />
                                     {subtitles && (
-                                        <span className="absolute bottom-1 left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-primary" />
+                                        <span className="absolute bottom-1 left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-[var(--ds-brand)]" />
                                     )}
                                 </button>
                             </Tooltip>
                         )}
 
                         {onSpeedChange && speed !== null && (
-                            <OverlayMenuPopover
+                            <PlayerMenu
                                 open={menu === 'speed'}
                                 onClose={() => setMenu(null)}
                                 label={__('Speed')}
@@ -446,7 +473,7 @@ export function MediaControls({
                                             aria-expanded={menu === 'speed'}
                                             aria-label={`${__('Speed')} : ${speed.replace('.', ',')}×`}
                                             className={cn(
-                                                'inline-flex h-8 shrink-0 items-center justify-center rounded-lg px-2 text-xs font-semibold tabular-nums text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+                                                'inline-flex hit h-7 shrink-0 items-center justify-center rounded-lg px-1.5 text-[12px] font-semibold tabular-nums text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 @[480px]:h-8 @[480px]:px-2 @[480px]:text-xs',
                                                 menu === 'speed' && 'bg-white/15 text-white',
                                             )}
                                         >
@@ -456,19 +483,19 @@ export function MediaControls({
                                 )}
                             >
                                 {speeds.map((s) => (
-                                    <OverlayMenuItem
+                                    <PlayerMenuItem
                                         key={s}
                                         active={speed === s}
                                         onClick={() => { onSpeedChange(s); setMenu(null); }}
                                     >
                                         {s === '1' ? '1× (Normal)' : `${s.replace('.', ',')}×`}
-                                    </OverlayMenuItem>
+                                    </PlayerMenuItem>
                                 ))}
-                            </OverlayMenuPopover>
+                            </PlayerMenu>
                         )}
 
                         {levels.length > 1 && onLevelChange && (
-                            <OverlayMenuPopover
+                            <PlayerMenu
                                 open={menu === 'quality'}
                                 onClose={() => setMenu(null)}
                                 label={__('Quality')}
@@ -481,32 +508,32 @@ export function MediaControls({
                                             aria-expanded={menu === 'quality'}
                                             aria-label={`${__('Quality')} : ${activeLevel ? activeLevel.label : __('Auto')}`}
                                             className={cn(
-                                                'inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:size-3.5',
+                                                'inline-flex hit h-7 shrink-0 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-white/90 transition-colors duration-150 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 @[480px]:h-8 @[480px]:px-2 [&_svg]:size-3.5',
                                                 menu === 'quality' && 'bg-white/15 text-white',
                                             )}
                                         >
                                             <Settings2 />
-                                            <span className="hidden tabular-nums sm:inline">{activeLevel ? activeLevel.label : __('Auto')}</span>
+                                            <span className="hidden tabular-nums @[520px]:inline">{activeLevel ? activeLevel.label : __('Auto')}</span>
                                         </button>
                                     </Tooltip>
                                 )}
                             >
-                                <OverlayMenuItem
+                                <PlayerMenuItem
                                     active={level === '-1'}
                                     onClick={() => { onLevelChange('-1'); setMenu(null); }}
                                 >
                                     {__('Automatic')}
-                                </OverlayMenuItem>
+                                </PlayerMenuItem>
                                 {levels.slice().reverse().map((opt) => (
-                                    <OverlayMenuItem
+                                    <PlayerMenuItem
                                         key={opt.value}
                                         active={level === opt.value}
                                         onClick={() => { onLevelChange(opt.value); setMenu(null); }}
                                     >
                                         {opt.label}
-                                    </OverlayMenuItem>
+                                    </PlayerMenuItem>
                                 ))}
-                            </OverlayMenuPopover>
+                            </PlayerMenu>
                         )}
 
                         {extraRight}
@@ -515,7 +542,7 @@ export function MediaControls({
                             <Tooltip label={__('Picture-in-Picture')} side="top">
                                 <button
                                     type="button"
-                                    className={DARK_BTN}
+                                    className={cn(DARK_BTN, 'hidden @[440px]:inline-flex')}
                                     onClick={togglePip}
                                     aria-pressed={pip}
                                     aria-label={__('Picture-in-Picture')}

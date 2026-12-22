@@ -1,0 +1,70 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "<w:tbl>",
+      "genre": "xml",
+      "gras": false,
+      "partie": "word/document.xml",
+      "sql": ""
+    },
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "<w:gridCol",
+      "genre": "xml",
+      "gras": false,
+      "partie": "word/document.xml",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "key",
+      "attendu": "Le curseur clignote à la fin de la phrase « Le prochain point aura lieu en décembre. »",
+      "avant": "Word est ouvert avec le document « Rapport mensuel » affiché, dont la dernière ligne est « Le prochain point aura lieu en décembre. »",
+      "cible": "",
+      "facultative": false,
+      "source": 1,
+      "valeur": "ctrl+End"
+    },
+    {
+      "action": "left_click",
+      "attendu": "L'onglet Insertion est actif et le ruban affiche le bouton Tableau dans le groupe Tableaux",
+      "avant": "Le ruban affiche les onglets Fichier, Accueil, Insertion, Conception, avec le texte du document visible",
+      "cible": "onglet Insertion dans la barre des onglets du ruban, entre Accueil et Conception",
+      "facultative": false,
+      "source": 2,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Un menu déroulant est ouvert avec le titre « Insérer un tableau », une grille de cases et l'entrée « Insérer un tableau… »",
+      "avant": "L'onglet Insertion est actif et le bouton Tableau est visible à gauche du ruban",
+      "cible": "bouton Tableau avec icône de grille, dans le groupe Tableaux à gauche du ruban",
+      "facultative": false,
+      "source": 3,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Un tableau vide de 3 colonnes et 2 lignes apparaît sous la dernière ligne de texte, et l'onglet Création de tableau apparaît dans le ruban",
+      "avant": "Le menu déroulant avec le titre « Insérer un tableau » et la grille de cases est ouvert",
+      "cible": "case de la grille située en 2e ligne et 3e colonne, en partant du coin supérieur gauche de la grille",
+      "facultative": false,
+      "source": 5,
+      "valeur": ""
+    },
+    {
+      "action": "key",
+      "attendu": "Aucune boîte de dialogue n'est ouverte et le tableau de 3 colonnes et 2 lignes reste visible sous le texte",
+      "avant": "Le tableau de 3 colonnes et 2 lignes est visible sous la dernière ligne de texte, avec l'onglet Création de tableau dans le ruban",
+      "cible": "",
+      "facultative": false,
+      "source": 6,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

@@ -1,0 +1,62 @@
+{
+  "consigne": "Passe le document en orientation paysage avec des marges Ã©troites, puis enregistre.",
+  "etapes": [
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          406,
+          80
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          119,
+          140
+        ]
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          165,
+          290
+        ]
+      },
+      "reference": "003.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          50,
+          140
+        ]
+      },
+      "reference": "004.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          145,
+          330
+        ]
+      },
+      "reference": "005.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "006.png"
+    }
+  ]
+}

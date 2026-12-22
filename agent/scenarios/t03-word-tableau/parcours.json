@@ -1,0 +1,59 @@
+{
+  "consigne": "Insère à la fin du document un tableau de 3 colonnes et 2 lignes, puis enregistre.",
+  "etapes": [
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+End"
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          192,
+          80
+        ]
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          222,
+          140
+        ]
+      },
+      "reference": "003.png"
+    },
+    {
+      "action": "mouse_move",
+      "entree": {
+        "coordinate": [
+          283,
+          288
+        ]
+      },
+      "reference": "004.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          283,
+          288
+        ]
+      },
+      "reference": "005.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "006.png"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 # Atelier de films : un agent sans écran + la bibliothèque Lemo-Opuscar, telle quelle.
 # Même moteur d'agent, même skill, mêmes guides, mêmes outils que sur un poste : un brief entre, un film sort.
-# Un seul fichier de la bibliothèque est remplacé : core/image/gen_image.py, qui demande ses images à la plateforme
-# au lieu du Codex CLI (gen_image.py). Nos règles vivent dans SANS-ECRAN.md.
+# Les images sont demandées à la plateforme. Une entrée de rendu limite le parallélisme selon la mémoire.
+# Les consignes du réalisateur vivent dans SANS-ECRAN.md.
 FROM node:22-trixie-slim
 
 # La version de la bibliothèque est figée : la changer se fait ici, par une PR.
@@ -38,7 +38,10 @@ USER root
 WORKDIR /opt/film-studio
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error
-COPY SANS-ECRAN.md produire.mjs atelier.mjs ./
+COPY SANS-ECRAN.md produire.mjs atelier.mjs livraison.mjs couleurs.mjs concurrence.mjs cout.mjs ./
+# Preserve the original renderer beside the entry point that enforces the runtime memory budget.
+RUN cp /opt/lemo-opuscar/core/render/video.mjs /opt/lemo-opuscar/core/render/video.lemo.mjs
+COPY entree-rendu.mjs /opt/lemo-opuscar/core/render/video.mjs
 COPY --chown=studio:studio gen_image.py /opt/lemo-opuscar/core/image/gen_image.py
 RUN mkdir /job /data && chown studio:studio /job
 

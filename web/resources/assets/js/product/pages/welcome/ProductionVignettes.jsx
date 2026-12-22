@@ -7,7 +7,7 @@ import { cn } from '../../lib';
  * The four productions themselves are now episodes (story/episodes.js).
  */
 
-export const paper = 'border-hairline bg-ground dark:border-white/[0.1] dark:bg-black/20';
+export const paper = 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] dark:border-white/[0.1] dark:bg-black/20';
 export const ink = 'bg-[var(--ds-text-primary)]/12 dark:bg-white/15';
 
 /** A line of text, drawn as a bar. */
@@ -28,7 +28,7 @@ export function Wave({ bars = 24, className }) {
 
 export function Chip({ icon: Icon, children }) {
     return (
-        <span className={cn('inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-label-1 dark:text-white/90', paper)}>
+        <span className={cn('inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ds-text-primary)] dark:text-white/90', paper)}>
             <Icon className="size-3 text-[var(--ds-brand)]" />
             {children}
         </span>
@@ -39,7 +39,7 @@ export function Chip({ icon: Icon, children }) {
 export function AgentWindow() {
     return (
         <div className={cn('relative h-[150px] overflow-hidden rounded-lg border', paper)}>
-            <div className="flex h-7 items-center gap-1.5 border-b border-hairline px-3 dark:border-white/[0.1]">
+            <div className="flex h-7 items-center gap-1.5 border-b border-[var(--ds-border-divider)] px-3 dark:border-white/[0.1]">
                 <span className={cn('size-1.5 rounded-full', ink)} /><span className={cn('size-1.5 rounded-full', ink)} /><span className={cn('size-1.5 rounded-full', ink)} />
                 <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[9px] font-medium text-[var(--ds-brand)]"><span className="mini-pulse size-1.5 rounded-full bg-[var(--ds-brand)]" />REC</span>
             </div>

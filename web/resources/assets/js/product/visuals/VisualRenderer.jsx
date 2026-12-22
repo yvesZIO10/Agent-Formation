@@ -358,15 +358,15 @@ export function VisualRenderer({
                             {nd.metric && (
                                 <g>
                                     <rect
-                                        x={nd.x + nd.w - 38}
+                                        x={nd.x + nd.w - 58}
                                         y={nd.y + 10}
-                                        width="28"
+                                        width="48"
                                         height="22"
                                         rx="11"
                                         fill={`${nd.accent}20`}
                                     />
                                     <text
-                                        x={nd.x + nd.w - 24}
+                                        x={nd.x + nd.w - 34}
                                         y={nd.y + 25}
                                         textAnchor="middle"
                                         fill={nd.accent}
@@ -374,7 +374,7 @@ export function VisualRenderer({
                                         fontSize="11"
                                         fontWeight="700"
                                     >
-                                        {nd.metric.slice(0, 4)}
+                                        {nd.metric.slice(0, 6)}
                                     </text>
                                 </g>
                             )}
@@ -419,7 +419,7 @@ export function VisualRenderer({
             {interactive && editingTitle && onChange && (
                 <div
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-stroke bg-surface p-2.5 text-xs shadow-float"
+                    className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-2.5 text-xs"
                     data-testid="visual-title-editor"
                 >
                     <input
@@ -428,14 +428,14 @@ export function VisualRenderer({
                         value={normSpec.title}
                         onChange={(e) => patchSpec({ title: e.target.value })}
                         placeholder={__('Visual title')}
-                        className="h-8 min-w-[200px] flex-1 rounded-lg border border-stroke bg-surface px-2.5 text-xs font-semibold text-label-1 outline-none focus:border-primary"
+                        className="h-8 min-w-[200px] flex-1 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs font-semibold text-[var(--ds-text-primary)] outline-none focus:border-[var(--ds-brand)]"
                     />
                     <input
                         type="text"
                         value={normSpec.subtitle}
                         onChange={(e) => patchSpec({ subtitle: e.target.value })}
                         placeholder={__('Subtitle (optional)')}
-                        className="h-8 min-w-[180px] flex-1 rounded-lg border border-stroke bg-surface px-2.5 text-xs text-label-1 outline-none focus:border-primary"
+                        className="h-8 min-w-[180px] flex-1 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs text-[var(--ds-text-primary)] outline-none focus:border-[var(--ds-brand)]"
                     />
                     {normSpec.archetype === 'hub-spoke' && (
                         <input
@@ -443,14 +443,14 @@ export function VisualRenderer({
                             value={normSpec.centerLabel}
                             onChange={(e) => patchSpec({ centerLabel: e.target.value })}
                             placeholder={__('Center node label')}
-                            className="h-8 w-44 rounded-lg border border-stroke bg-surface px-2.5 text-xs text-label-1 outline-none focus:border-primary"
+                            className="h-8 w-44 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs text-[var(--ds-text-primary)] outline-none focus:border-[var(--ds-brand)]"
                         />
                     )}
                     <button
                         type="button"
                         onClick={() => setEditingTitle(false)}
                         aria-label={__('Close')}
-                        className="grid size-7 place-items-center rounded-lg text-label-3 hover:bg-fill-1 hover:text-label-1"
+                        className="grid hit size-7 place-items-center rounded-lg text-[var(--ds-text-muted)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                     >
                         <X className="size-3.5" />
                     </button>
@@ -461,7 +461,7 @@ export function VisualRenderer({
             {interactive && selectedItem && onChange && (
                 <div
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-2.5 grid gap-2 rounded-xl border border-stroke bg-surface p-2.5 text-xs shadow-float"
+                    className="mt-2.5 grid gap-2 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-2.5 text-xs"
                     data-testid="visual-node-editor"
                 >
                     <div className="flex flex-wrap items-center gap-2">
@@ -470,8 +470,8 @@ export function VisualRenderer({
                             type="button"
                             onClick={() => setIconPickerOpen((v) => !v)}
                             className={cn(
-                                'inline-flex h-8 items-center gap-1.5 rounded-lg border border-stroke px-2.5 text-xs font-medium text-label-1 transition-colors hover:bg-fill-1',
-                                iconPickerOpen && 'border-primary bg-primary/10 text-primary',
+                                'inline-flex hit h-8 items-center gap-1.5 rounded-lg border border-[var(--ds-border)] px-2.5 text-xs font-medium text-[var(--ds-text-primary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)]',
+                                iconPickerOpen && 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]',
                             )}
                             title={__('Change icon')}
                         >
@@ -489,7 +489,7 @@ export function VisualRenderer({
                             value={selectedItem.label}
                             onChange={(e) => patchItem(selectedItemIdx, { label: e.target.value })}
                             placeholder={__('Label')}
-                            className="h-8 min-w-[160px] flex-1 rounded-lg border border-stroke bg-surface px-2.5 text-xs font-semibold text-label-1 outline-none focus:border-primary"
+                            className="h-8 min-w-[160px] flex-1 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs font-semibold text-[var(--ds-text-primary)] outline-none focus:border-[var(--ds-brand)]"
                         />
 
                         {/* Description */}
@@ -498,20 +498,20 @@ export function VisualRenderer({
                             value={selectedItem.description}
                             onChange={(e) => patchItem(selectedItemIdx, { description: e.target.value })}
                             placeholder={__('Short description…')}
-                            className="h-8 min-w-[200px] flex-[1.6] rounded-lg border border-stroke bg-surface px-2.5 text-xs text-label-1 outline-none focus:border-primary"
+                            className="h-8 min-w-[200px] flex-[1.6] rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs text-[var(--ds-text-primary)] outline-none focus:border-[var(--ds-brand)]"
                         />
 
                         {/* Node color swatches */}
                         <div className="flex items-center gap-1 pl-1">
-                            <Palette className="size-3.5 text-label-3" />
+                            <Palette className="size-3.5 text-[var(--ds-text-muted)]" />
                             {ELEMENT_COLOR_SWATCHES.slice(0, 7).map((c, idx) => (
                                 <button
                                     key={idx}
                                     type="button"
                                     onClick={() => patchItem(selectedItemIdx, { color: c })}
                                     className={cn(
-                                        'size-4 rounded-full border border-stroke transition-transform hover:scale-110',
-                                        selectedItem.color === c && 'ring-2 ring-primary ring-offset-1',
+                                        'hit size-4 rounded-full border border-[var(--ds-border)] transition-transform hover:scale-110',
+                                        selectedItem.color === c && 'ring-2 ring-[var(--ds-brand)] ring-offset-1',
                                     )}
                                     style={{ backgroundColor: c || 'transparent' }}
                                     title={c || __('Theme default')}
@@ -525,7 +525,7 @@ export function VisualRenderer({
                             disabled={normSpec.items.length >= 8}
                             onClick={addItem}
                             aria-label={__('Add item')}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-stroke px-2 text-label-2 hover:bg-fill-1 hover:text-label-1 disabled:opacity-40"
+                            className="inline-flex hit h-8 items-center gap-1 rounded-lg border border-[var(--ds-border)] px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:opacity-40"
                         >
                             <Plus className="size-3.5" />
                         </button>
@@ -534,7 +534,7 @@ export function VisualRenderer({
                             disabled={normSpec.items.length <= 2}
                             onClick={() => removeItem(selectedItemIdx)}
                             aria-label={__('Delete')}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-stroke px-2 text-label-2 hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
+                            className="inline-flex hit h-8 items-center gap-1 rounded-lg border border-[var(--ds-border)] px-2 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-danger)]/10 hover:text-[var(--ds-danger)] disabled:opacity-40"
                         >
                             <Trash2 className="size-3.5" />
                         </button>
@@ -542,7 +542,7 @@ export function VisualRenderer({
                             type="button"
                             onClick={() => { setSelectedItemIdx(null); setIconPickerOpen(false); }}
                             aria-label={__('Close')}
-                            className="grid size-7 place-items-center rounded-lg text-label-3 hover:bg-fill-1 hover:text-label-1"
+                            className="grid hit size-7 place-items-center rounded-lg text-[var(--ds-text-muted)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                         >
                             <X className="size-3.5" />
                         </button>
@@ -550,16 +550,16 @@ export function VisualRenderer({
 
                     {/* Icon search & grid popover */}
                     {iconPickerOpen && (
-                        <div className="grid gap-2 border-t border-hairline pt-2" data-testid="visual-icon-picker">
+                        <div className="grid gap-2 border-t border-[var(--ds-border-divider)] pt-2" data-testid="visual-icon-picker">
                             <div className="relative">
-                                <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-label-3" />
+                                <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-[var(--ds-text-muted)]" />
                                 <input
                                     type="text"
                                     autoFocus
                                     value={iconQuery}
                                     onChange={(e) => setIconQuery(e.target.value)}
                                     placeholder={__('Search an icon (e.g. team, finance, rocket, security)…')}
-                                    className="h-7.5 w-full rounded-lg border border-stroke bg-surface pl-8 pr-2.5 text-xs text-label-1 outline-none focus:border-primary"
+                                    className="h-7.5 w-full rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] pl-8 pr-2.5 text-xs text-[var(--ds-text-primary)] outline-none focus:border-[var(--ds-brand)]"
                                 />
                             </div>
                             <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
@@ -574,10 +574,10 @@ export function VisualRenderer({
                                         }}
                                         title={ic.label}
                                         className={cn(
-                                            'flex flex-col items-center gap-0.5 rounded-lg border p-1.5 transition-colors hover:bg-fill-1',
+                                            'flex flex-col items-center gap-0.5 rounded-lg border p-1.5 transition-colors hover:bg-[var(--ds-fill-ghost-hover)]',
                                             selectedItem.icon === ic.key
-                                                ? 'border-primary bg-primary/10 text-primary'
-                                                : 'border-hairline text-label-2 hover:text-label-1',
+                                                ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]'
+                                                : 'border-[var(--ds-border-divider)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                         )}
                                     >
                                         <svg viewBox="0 0 24 24" className="size-4">
@@ -585,7 +585,7 @@ export function VisualRenderer({
                                                 <path key={pi} d={p} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
                                             ))}
                                         </svg>
-                                        <span className="max-w-full truncate text-[9px]">{ic.label.split('/')[0].trim()}</span>
+                                        <span className="max-w-full truncate text-[12px]">{ic.label.split('/')[0].trim()}</span>
                                     </button>
                                 ))}
                             </div>

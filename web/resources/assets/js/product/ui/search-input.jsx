@@ -13,7 +13,7 @@ function HighlightedText({ text, query, className }) {
     return (
         <span className={className}>
             {segments.map((seg, i) => (seg.match
-                ? <mark key={i} className="rounded-[3px] bg-primary/15 px-0.5 font-semibold text-primary">{seg.text}</mark>
+                ? <mark key={i} className="rounded-[3px] bg-[var(--ds-brand)]/15 px-0.5 font-semibold text-[var(--ds-brand)]">{seg.text}</mark>
                 : <span key={i}>{seg.text}</span>))}
         </span>
     );
@@ -191,7 +191,7 @@ export function SearchWithSuggestions({
         <div ref={containerRef} className={cn('relative min-w-0', className)}>
             <div
                 className={cn(
-                    'flex h-9 w-full items-center gap-2 rounded-md border border-separator bg-surface px-3 text-sm text-label-1 transition-colors duration-150 hover:border-fill-4 focus-within:border-label-3',
+                    'flex h-9 w-full items-center gap-2 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 text-sm text-[var(--ds-text-primary)] transition-colors duration-150 hover:border-[var(--ds-text-primary)]/26 focus-within:border-[var(--ds-text-muted)]',
                     inputClassName,
                 )}
             >
@@ -219,7 +219,7 @@ export function SearchWithSuggestions({
                         setActiveIndex(-1);
                     }}
                     onKeyDown={handleKeyDown}
-                    className="h-full w-0 min-w-0 flex-1 bg-transparent text-sm text-label-1 placeholder:text-label-4 focus:outline-none"
+                    className="h-full w-0 min-w-0 flex-1 bg-transparent text-sm text-[var(--ds-text-primary)] placeholder:text-[var(--ds-text-muted)]/72 focus:outline-none"
                 />
                 {value && (
                     <Tooltip label={__('Clear')} side="top">
@@ -227,7 +227,7 @@ export function SearchWithSuggestions({
                             type="button"
                             onClick={clear}
                             aria-label={__('Clear')}
-                            className="grid size-6 shrink-0 place-items-center rounded-sm text-label-3 transition-colors hover:bg-fill-1 hover:text-label-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="grid hit size-6 shrink-0 place-items-center rounded-sm text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)]"
                         >
                             <IconX size={13} stroke={1.5} aria-hidden="true" />
                         </button>
@@ -254,12 +254,12 @@ export function SearchWithSuggestions({
                 >
                     <div className="chat-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5 [--scroll-inset:8px]">
                         {showEmpty ? (
-                            <p className="px-2.5 py-4 text-center text-xs text-label-3">{emptyText}</p>
+                            <p className="px-2.5 py-4 text-center text-xs text-[var(--ds-text-muted)]">{emptyText}</p>
                         ) : (
                             groups.map((group, groupIdx) => (
-                                <div key={group.group || groupIdx} className={cn(groupIdx > 0 && 'mt-1.5 border-t border-hairline pt-1.5')}>
+                                <div key={group.group || groupIdx} className={cn(groupIdx > 0 && 'mt-1.5 border-t border-[var(--ds-border-divider)] pt-1.5')}>
                                     {group.group && (
-                                        <p className="px-2.5 py-1 text-[11px] font-medium uppercase tracking-wide text-label-3">
+                                        <p className="px-2.5 py-1 text-[12px] font-medium uppercase tracking-wide text-[var(--ds-text-muted)]">
                                             {group.group}
                                         </p>
                                     )}
@@ -279,13 +279,13 @@ export function SearchWithSuggestions({
                                                 onClick={() => pick(item)}
                                                 className={cn(
                                                     'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors duration-100',
-                                                    active ? 'bg-fill-1 text-label-1' : 'text-label-1 hover:bg-fill-1/70',
+                                                    active ? 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]/70',
                                                 )}
                                             >
                                                 {Icon && (
                                                     <span className={cn(
                                                         'grid size-7 shrink-0 place-items-center rounded-md',
-                                                        active ? 'bg-primary/12 text-primary' : 'bg-fill-1 text-label-3',
+                                                        active ? 'bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]' : 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-muted)]',
                                                     )}
                                                     >
                                                         <Icon className="size-3.5" aria-hidden />
@@ -296,7 +296,7 @@ export function SearchWithSuggestions({
                                                         <HighlightedText text={item.label} query={value} />
                                                     </span>
                                                     {item.sublabel && (
-                                                        <span className="block truncate text-xs text-label-3">
+                                                        <span className="block truncate text-xs text-[var(--ds-text-muted)]">
                                                             <HighlightedText text={item.sublabel} query={value} />
                                                         </span>
                                                     )}
@@ -307,7 +307,7 @@ export function SearchWithSuggestions({
                                                     </Badge>
                                                 )}
                                                 {item.meta && (
-                                                    <span className="shrink-0 text-xs tabular-nums text-label-3">
+                                                    <span className="shrink-0 text-xs tabular-nums text-[var(--ds-text-muted)]">
                                                         {item.meta}
                                                     </span>
                                                 )}
@@ -323,7 +323,7 @@ export function SearchWithSuggestions({
                     </div>
 
                     {!showEmpty && (
-                        <div className="hidden items-center justify-between border-t border-hairline bg-fill-1/40 px-3 py-1.5 text-[11px] text-label-3 sm:flex">
+                        <div className="hidden items-center justify-between border-t border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3 py-1.5 text-[12px] text-[var(--ds-text-muted)] sm:flex">
                             <span>{__('↑↓ to navigate · Enter to pick')}</span>
                             <span>{__('Esc to close')}</span>
                         </div>

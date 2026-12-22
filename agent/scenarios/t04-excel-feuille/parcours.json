@@ -1,0 +1,36 @@
+{
+  "consigne": "Renomme la feuille en « Budget 2026 », puis enregistre.",
+  "etapes": [
+    {
+      "action": "double_click",
+      "entree": {
+        "coordinate": [
+          173,
+          970
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+a"
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Budget 2026\n"
+      },
+      "reference": "003.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "004.png"
+    }
+  ]
+}

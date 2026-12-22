@@ -53,7 +53,7 @@ function ways() {
 function Pills({ label, options, value, onChange }) {
     return (
         <div className="grid gap-2.5">
-            <p className="text-sm font-medium text-label-1">{label}</p>
+            <p className="text-sm font-medium text-[var(--ds-text-primary)]">{label}</p>
             <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
                 {options.map((o) => (
                     <Button
@@ -87,25 +87,25 @@ function ContactForm() {
 
     return (
         <DottedFrameCard padding="md" innerClassName="overflow-hidden">
-            <div className="flex items-center gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
+            <div className="flex items-center gap-3 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/60 px-5 py-3 dark:border-white/[0.08]">
                 <span className="flex gap-1.5" aria-hidden>
-                    <span className="size-2.5 rounded-full bg-label-3/30" />
-                    <span className="size-2.5 rounded-full bg-label-3/30" />
+                    <span className="size-2.5 rounded-full bg-[var(--ds-text-muted)]/30" />
+                    <span className="size-2.5 rounded-full bg-[var(--ds-text-muted)]/30" />
                     <span className="size-2.5 rounded-full bg-[var(--ds-brand)]/70" />
                 </span>
-                <span className={cn(mono, 'text-label-3')}>{__('New message')} · {boot.site_name}</span>
+                <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('New message')} · {boot.site_name}</span>
             </div>
 
             {sent ? (
                 <div className="grid justify-items-center gap-5 px-6 py-16 text-center sm:px-10" role="status">
                     <div className="relative">
                         <Orb size={72} speaking={false} />
-                        <span className="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full bg-[var(--ds-brand)] text-white shadow-lg">
+                        <span className="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full bg-[var(--ds-brand)] text-white shadow-[var(--ds-shadow-popover)]">
                             <Check className="size-4" aria-hidden />
                         </span>
                     </div>
-                    <h2 className="font-editorial text-3xl font-medium tracking-[-0.02em] text-label-1">{__('Message received.')}</h2>
-                    <p className="max-w-sm text-sm leading-6 text-label-2">{__('We answer you by e-mail, at the address you gave.')}</p>
+                    <h2 className="font-editorial text-3xl font-medium tracking-[-0.02em] text-[var(--ds-text-primary)]">{__('Message received.')}</h2>
+                    <p className="max-w-sm text-sm leading-6 text-[var(--ds-text-secondary)]">{__('We answer you by e-mail, at the address you gave.')}</p>
                 </div>
             ) : (
                 <form onSubmit={submission.submit} className="relative grid gap-6 p-6 sm:p-8">
@@ -125,8 +125,8 @@ function ContactForm() {
                     {/* left empty by people, filled by robots: the server drops those messages */}
                     <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] size-px opacity-0" />
                     {submission.message && <Alert variant="destructive">{submission.message}</Alert>}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-5 dark:border-white/[0.08]">
-                        <p className="text-xs text-label-3">{__('Used only to answer you.')}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-border-divider)] pt-5 dark:border-white/[0.08]">
+                        <p className="text-xs text-[var(--ds-text-muted)]">{__('Used only to answer you.')}</p>
                         <Button type="submit" variant="brand" busy={submission.busy}><Send aria-hidden />{__('Send')}</Button>
                     </div>
                 </form>
@@ -142,10 +142,10 @@ function NextSteps() {
     const steps = nextSteps();
     return (
         <div ref={ref} className="grid gap-4">
-            <p className={cn(mono, 'text-label-3')}>{__('What happens next')}</p>
+            <p className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('What happens next')}</p>
             <ol className="relative grid gap-5">
                 {/* the line that fills as the steps light up */}
-                <span className="absolute bottom-4 left-[15px] top-4 w-px bg-hairline dark:bg-white/[0.1]" aria-hidden />
+                <span className="absolute bottom-4 left-[15px] top-4 w-px bg-[var(--ds-border-divider)] dark:bg-white/[0.1]" aria-hidden />
                 <span
                     className="absolute left-[15px] top-4 w-px origin-top bg-[var(--ds-brand)] transition-transform duration-[1400ms] ease-out"
                     style={{ bottom: '1rem', transform: `scaleY(${seen ? 1 : 0})` }}
@@ -159,13 +159,13 @@ function NextSteps() {
                     >
                         <span className={cn(
                             'relative z-[1] flex size-8 shrink-0 items-center justify-center rounded-full border font-mono text-xs transition-colors duration-500',
-                            seen ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white' : 'border-hairline bg-surface text-label-3',
+                            seen ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-white' : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-muted)]',
                         )} style={{ transitionDelay: `${seen ? i * 450 : 0}ms` }}>
                             0{i + 1}
                         </span>
                         <div className="grid gap-0.5 pt-1">
-                            <p className="text-sm font-semibold tracking-tight text-label-1">{s.title}</p>
-                            <p className="text-sm leading-6 text-label-2">{s.text}</p>
+                            <p className="text-sm font-semibold tracking-tight text-[var(--ds-text-primary)]">{s.title}</p>
+                            <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{s.text}</p>
                         </div>
                     </li>
                 ))}
@@ -180,7 +180,7 @@ export function ContactPage() {
     const list = ways();
     return (
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
-            <section className="relative overflow-hidden bg-ground text-label-1">
+            <section className="relative overflow-hidden bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 {/* a soft glow behind the window, as on the product pages */}
                 <div className="pointer-events-none absolute -right-40 top-10 size-[520px] rounded-full bg-[var(--ds-brand)]/[0.07] blur-3xl" aria-hidden />
                 <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-12">
@@ -191,7 +191,7 @@ export function ContactPage() {
                                 {__('Let\'s talk about')}{' '}
                                 <span className="italic text-[var(--ds-brand)]">{__('your software.')}</span>
                             </h1>
-                            <p className="text-base leading-7 text-label-2">
+                            <p className="text-base leading-7 text-[var(--ds-text-secondary)]">
                                 {__('Tell us which software your teams use and who needs to learn it: we come back to you with a demo, a quote or a place in the pilot programme.')}
                             </p>
                         </div>
@@ -206,7 +206,7 @@ export function ContactPage() {
             {list.length > 0 && (
                 <>
                     <HatchDivider />
-                    <section className="bg-surface text-label-1">
+                    <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                         <div className={cn(wrap, 'flex flex-col gap-10')}>
                             <Reveal className="flex max-w-2xl flex-col gap-5">
                                 <BracketBadge>{__('Other ways')}</BracketBadge>
@@ -226,8 +226,8 @@ export function ContactPage() {
                                         >
                                             {w.live ? <Orb size={44} /> : <BracketIcon><w.icon className="size-5" /></BracketIcon>}
                                             <div className="grid min-w-0 gap-1">
-                                                <p className="text-base font-semibold tracking-tight text-label-1">{w.title}</p>
-                                                <p className="break-words text-sm leading-6 text-label-2">{w.text}</p>
+                                                <p className="text-base font-semibold tracking-tight text-[var(--ds-text-primary)]">{w.title}</p>
+                                                <p className="break-words text-sm leading-6 text-[var(--ds-text-secondary)]">{w.text}</p>
                                             </div>
                                             <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ds-brand)]">
                                                 {w.action}<ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />

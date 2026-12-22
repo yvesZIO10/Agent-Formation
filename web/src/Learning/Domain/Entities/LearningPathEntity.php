@@ -46,6 +46,9 @@ class LearningPathEntity implements WorkspaceScoped
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $description = null;
 
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 1])]
+    private int $revision = 1;
+
     /** The order imposed: a course opens once the one before is finished. */
     #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
     private bool $ordered = false;
@@ -93,6 +96,17 @@ class LearningPathEntity implements WorkspaceScoped
     public function getDescription(): ?string
     {
         return $this->description;
+    }
+
+    public function getRevision(): int
+    {
+        return $this->revision;
+    }
+
+    public function nextRevision(): void
+    {
+        ++$this->revision;
+        $this->touch();
     }
 
     public function isOrdered(): bool

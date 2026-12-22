@@ -35,7 +35,7 @@ Les jetons vivent dans `web/resources/assets/css/design-system/tokens.css` (et `
 | Bannière héro | `--ds-surface-hero` | `rgba(251,179,21,0.125)` | `rgba(251,179,21,0.085)` |
 | Texte principal | `--ds-text-primary` | `#0b0b0b` | `#efefef` |
 | Texte secondaire | `--ds-text-secondary` | `#515151` | `#c2c2c2` |
-| Texte discret / métadonnées | `--ds-text-muted` | `#878787` | `#878787` |
+| Texte discret / métadonnées | `--ds-text-muted` | `#666666` | `#878787` |
 | Texte sur primaire | `--ds-text-on-primary` | `#ffffff` | `#0b0b0b` |
 
 ### 2.2 Opacités interactives & Sémantique
@@ -66,6 +66,9 @@ Les jetons vivent dans `web/resources/assets/css/design-system/tokens.css` (et `
 - **Contrôles & Saisie** : `Button`, `IconButton`, `PillTabs`, `SegmentedControl`, `Switch`, `SearchBar`, `TintBadge`, `TaskLink`, `AvatarDot`, `RiskBadge`.
 - **Overlays & Menus** : `ClickOutsidePopover`, `AdaptiveContextMenu`, `createContextAnchor`, `MenuPanel`, `MenuRowItem`, `MenuDivider`, `MenuFooter`, `QuickReactionBar`, `AdaptiveHoverPill`, `ModalShell`.
 - **Icônes & Indicateurs** : `Icon` (Tabler `stroke={1.5}` + 5 icônes signature), `TaskRing`, `TaskLinkBubbleIcon`, `BriefingSketchIcon`.
+- **Champs (`product/ui/`)** : `Slider`, `TimeInput`, `Disclosure`, `Select`, `DatePicker`, `NumberInput` : jamais leur équivalent natif.
+- **Zones et tailles** : classe `.hit` sur toute action plus petite que `32 px` (`44 px` au doigt) ; aucun texte sous `12 px`.
+- **Vidéo en fabrication** : `VideoProgressCard` + `FilmFrame`, une seule carte par film dans le fil, du scénario au lecteur ; `product/work.js` dit l'état de tout travail (« En cours », accueil, barre latérale).
 
 ---
 

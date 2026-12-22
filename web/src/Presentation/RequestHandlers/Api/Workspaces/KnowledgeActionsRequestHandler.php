@@ -52,6 +52,14 @@ class KnowledgeActionsRequestHandler extends ConversationApi implements RequestH
             }
             $result = $this->knowledge->search($workspace, $q, $filters, $limit);
 
+            // A fusion rank is not a confidence score. Only label passages with supporting terms as matches.
+            if (($body['verify_terms'] ?? false) === true) {
+                $words = array_unique(\Assistant\Application\Words::of($q));
+                $result['chunks'] = array_values(array_filter($result['chunks'], static function (array $hit) use ($words): bool {
+                    $terms = \Assistant\Application\Words::of($hit['title'] . ' ' . $hit['excerpt']);
+                    return count(array_intersect($words, $terms)) >= max(1, min(2, count($words)));
+                }));
+            }
             return new JsonResponse(['data' => $result]);
         } catch (RuntimeException $e) {
             throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY);

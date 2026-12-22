@@ -11,6 +11,7 @@ import { api, canSeeTeams, cn, humanError, requestHeaders, upload, useResource, 
 import { FileSender, fileSize } from '../course-files';
 import { useSession } from '../shell';
 import { Button, buttonVariants } from '../ui/button';
+import { Button as SuiteButton, Card } from '../components/ui';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Label, NumberInput, SearchField, Textarea } from '../ui/input';
@@ -96,10 +97,10 @@ function CourseImage({ course, base, onSaved }) {
 
     return (
         <div className="flex flex-wrap items-center gap-4" data-testid="course-image">
-            <div className="relative aspect-video w-48 overflow-hidden rounded-md bg-fill-2">
+            <div className="relative aspect-video w-48 overflow-hidden rounded-md bg-[var(--ds-fill-nav-active)]">
                 {course.poster_url
                     ? <img src={course.poster_url} alt="" className="size-full object-cover" />
-                    : <ImagePlus className="absolute inset-0 m-auto size-7 text-label-3" aria-hidden />}
+                    : <ImagePlus className="absolute inset-0 m-auto size-7 text-[var(--ds-text-muted)]" aria-hidden />}
             </div>
             <div className="grid gap-1.5">
                 <input ref={input} type="file" accept="image/png,image/jpeg" className="sr-only" tabIndex={-1} onChange={send} data-testid="file-image" />
@@ -109,7 +110,7 @@ function CourseImage({ course, base, onSaved }) {
                     </Button>
                     {course.has_image && <Button type="button" variant="ghost" size="sm" onClick={remove}>{__('Remove')}</Button>}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-[var(--ds-text-secondary)]">
                     {course.has_image ? __('PNG or JPEG, 5 MB at most.') : __('PNG or JPEG, 5 MB at most. Without one, the image of the first tutorial is shown.')}
                 </p>
             </div>
@@ -232,7 +233,7 @@ const SHOWN_MAX = 100;
 function TutorialPicker({ tutorials, chosen, multiple, onChange }) {
     const [query, setQuery] = useState('');
     if (tutorials.length === 0) {
-        return <p className="text-sm text-muted-foreground">{__('No tutorial in your library yet. Ask the agent for one in a conversation.')}</p>;
+        return <p className="text-sm text-[var(--ds-text-secondary)]">{__('No tutorial in your library yet. Ask the agent for one in a conversation.')}</p>;
     }
     const words = folded(query).split(/\s+/).filter(Boolean);
     const found = tutorials.filter((one) => {
@@ -259,7 +260,7 @@ function TutorialPicker({ tutorials, chosen, multiple, onChange }) {
                 aria-label={__('Search a tutorial')}
                 autoFocus
             />
-            <p className="flex items-center justify-between text-xs text-label-2" aria-live="polite">
+            <p className="flex items-center justify-between text-xs text-[var(--ds-text-secondary)]" aria-live="polite">
                 <span>
                     {found.length === tutorials.length
                         ? (tutorials.length === 1 ? __('1 tutorial') : __(':count tutorials', { count: tutorials.length }))
@@ -273,7 +274,7 @@ function TutorialPicker({ tutorials, chosen, multiple, onChange }) {
                 )}
             </p>
             {shown.length === 0
-                ? <p className="py-6 text-center text-sm text-muted-foreground">{__('No tutorial matches this search.')}</p>
+                ? <p className="py-6 text-center text-sm text-[var(--ds-text-secondary)]">{__('No tutorial matches this search.')}</p>
                 : (
                     <ul className="grid max-h-80 gap-1 overflow-y-auto" role="listbox" aria-label={__('Tutorials')} aria-multiselectable={multiple || undefined}>
                         {shown.map((one) => {
@@ -287,26 +288,26 @@ function TutorialPicker({ tutorials, chosen, multiple, onChange }) {
                                         onClick={() => pick(one)}
                                         className={cn(
                                             'flex w-full items-center gap-3 rounded-md p-1.5 text-left text-sm transition-colors duration-150',
-                                            rank >= 0 ? 'bg-primary/15' : 'hover:bg-fill-1',
+                                            rank >= 0 ? 'bg-[var(--ds-brand)]/15' : 'hover:bg-[var(--ds-fill-ghost-hover)]',
                                         )}
                                     >
                                         {multiple && (
                                             <span
                                                 className={cn(
-                                                    'grid size-5 shrink-0 place-items-center rounded border text-[11px] font-semibold',
-                                                    rank >= 0 ? 'border-primary bg-primary text-primary-foreground' : 'border-separator',
+                                                    'grid size-5 shrink-0 place-items-center rounded border text-[12px] font-semibold',
+                                                    rank >= 0 ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'border-[var(--ds-border-strong)]',
                                                 )}
                                                 aria-hidden
                                             >
                                                 {rank >= 0 ? rank + 1 : ''}
                                             </span>
                                         )}
-                                        <span className="relative aspect-video w-24 shrink-0 overflow-hidden rounded bg-fill-2">
+                                        <span className="relative aspect-video w-24 shrink-0 overflow-hidden rounded bg-[var(--ds-fill-nav-active)]">
                                             {one.poster_url && <img src={one.poster_url} alt="" loading="lazy" className="size-full object-cover" />}
                                         </span>
                                         <span className="min-w-0 flex-1">
                                             <span className="line-clamp-2 font-medium">{one.title}</span>
-                                            <span className="text-xs text-label-2">{duration(one.duration_ms)}{one.software ? ` · ${one.software.name}` : ''}</span>
+                                            <span className="text-xs text-[var(--ds-text-secondary)]">{duration(one.duration_ms)}{one.software ? ` · ${one.software.name}` : ''}</span>
                                         </span>
                                     </button>
                                 </li>
@@ -471,7 +472,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                 onValueChange={setActiveType}
                                 options={Object.entries(allTypes).map(([k, v]) => ({ value: k, label: k === 'planned' ? __('Garder « À produire »') : v.label }))}
                             />
-                            <p className="text-xs text-muted-foreground">{__('Choose a concrete type (video tutorial, text, quiz…) to fill this slot and unlock publication.')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Choose a concrete type (video tutorial, text, quiz…) to fill this slot and unlock publication.')}</p>
                         </div>
                     )}
                     {(activeType === 'tutorial' || activeType === 'simulation') && (
@@ -499,7 +500,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                         onChange={(event) => setPassPercent(event.target.value)}
                                         data-testid="simulation-pass-percent"
                                     />
-                                    <p className="text-xs text-muted-foreground">
+                                    <p className="text-xs text-[var(--ds-text-secondary)]">
                                         {__('Learners validate this lesson once they reach this score in Evaluation mode.')}
                                     </p>
                                 </div>
@@ -512,7 +513,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                         </>
                     )}
                     {many
-                        ? <p className="text-sm text-muted-foreground">{__('Each tutorial becomes a lesson, with its own title, in the order you ticked them.')}</p>
+                        ? <p className="text-sm text-[var(--ds-text-secondary)]">{__('Each tutorial becomes a lesson, with its own title, in the order you ticked them.')}</p>
                         : (
                     <div className="grid gap-1.5">
                         <Label htmlFor="lesson-title">{__('Lesson title')}</Label>
@@ -523,12 +524,12 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                             required
                             maxLength={120}
                             autoFocus={lesson.type !== 'tutorial'}
-                            className="h-9 rounded-md border border-separator bg-surface px-3 text-sm focus:outline-none focus-visible:border-label-3"
+                            className="h-9 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 text-sm focus:outline-none focus-visible:border-[var(--ds-text-muted)]"
                         />
                     </div>
                         )}
                     {activeType === 'text' && (
-                        <div className="flex h-[46dvh] min-h-[260px] flex-col overflow-hidden rounded-md border border-separator">
+                        <div className="flex h-[46dvh] min-h-[260px] flex-col overflow-hidden rounded-md border border-[var(--ds-border-strong)]">
                             <Suspense fallback={<Loading />}>
                                 <DocumentEditor content={lesson.body ?? ''} onChange={setBody} autofocus={false} />
                             </Suspense>
@@ -545,7 +546,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                 onChange={(event) => setBrief(event.target.value)}
                                 placeholder={__('Ex. Vidéo animée 45 s sur les 3 réflexes sécurité, ou tuto filmé dans Excel…')}
                             />
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('Cette leçon reste marquée « À produire » et bloque la publication tant qu\'elle n\'est pas remplie.')}{' '}
                                 {!fresh && course ? (
                                     <button
@@ -554,13 +555,13 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                             onClose();
                                             navigate('/app/chat', { state: buildPlannedLessonState(course, sectionTitle, { ...lesson, title: title || lesson.title }, brief) });
                                         }}
-                                        className="font-medium text-primary hover:underline"
+                                        className="font-medium text-[var(--ds-brand)] hover:underline"
                                         data-testid="dialog-produce-planned-btn"
                                     >
                                         {__('Ask the assistant to produce it')}
                                     </button>
                                 ) : (
-                                    <Link to="/app/chat" className="font-medium text-primary hover:underline">{__('Ask the assistant to produce it')}</Link>
+                                    <Link to="/app/chat" className="font-medium text-[var(--ds-brand)] hover:underline">{__('Ask the assistant to produce it')}</Link>
                                 )}
                             </p>
                         </div>
@@ -592,18 +593,18 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                 </Suspense>
                             )}
                             {file && (
-                                <p className="flex items-center gap-2 rounded-md bg-fill-1 px-3 py-2 text-sm" data-testid="lesson-file">
-                                    <type.icon className="size-4 shrink-0 text-label-2" aria-hidden />
+                                <p className="flex items-center gap-2 rounded-md bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-sm" data-testid="lesson-file">
+                                    <type.icon className="size-4 shrink-0 text-[var(--ds-text-secondary)]" aria-hidden />
                                     <span className="min-w-0 flex-1 truncate">{file.name}</span>
                                     <VideoState file={file} />
-                                    <span className="text-xs text-label-2">{fileSize(file.size)}</span>
+                                    <span className="text-xs text-[var(--ds-text-secondary)]">{fileSize(file.size)}</span>
                                 </p>
                             )}
                             {file?.status === 'processing' && (
-                                <p className="text-xs text-muted-foreground">{__('The video is being prepared in several qualities. You can save the lesson now: it will be playable in a few minutes.')}</p>
+                                <p className="text-xs text-[var(--ds-text-secondary)]">{__('The video is being prepared in several qualities. You can save the lesson now: it will be playable in a few minutes.')}</p>
                             )}
                             {file?.status === 'failed' && (
-                                <p className="text-xs text-destructive">{__('This video could not be prepared: replace it.')} {file.failure_reason}</p>
+                                <p className="text-xs text-[var(--ds-danger)]">{__('This video could not be prepared: replace it.')} {file.failure_reason}</p>
                             )}
                             <FileSender
                                 base={base}
@@ -611,7 +612,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                 label={file ? __('Replace the file') : { video: __('Choose a video'), audio: __('Choose an audio file'), document: __('Choose a PDF') }[activeType]}
                                 onSent={sent}
                             />
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {{
                                     video: __('MP4, MOV, WEBM or MKV, 2 GB at most.'),
                                     audio: __('MP3, M4A, WAV, OGG or AAC, 200 MB at most.'),
@@ -623,7 +624,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                 <Switch checked={downloadable} onCheckedChange={setDownloadable} />
                                 <span>
                                     {__('Download allowed')}
-                                    <span className="block text-xs text-muted-foreground">
+                                    <span className="block text-xs text-[var(--ds-text-secondary)]">
                                         {downloadable
                                             ? __('On: the learner can download it from the lesson resources.')
                                             : __('Off: the learner reads it in the page only.')}
@@ -655,7 +656,7 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                     maxLength={60000}
                                     placeholder={"[00:00] Introduction — Présentation rapide\n[02:15] Réglage — Points de vigilance"}
                                 />
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-xs text-[var(--ds-text-secondary)]">
                                     {__('Add one timestamped chapter per line (e.g. [02:15] Title) so learners can jump directly to each key moment.')}
                                 </p>
                             </div>
@@ -666,9 +667,9 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                             <Label htmlFor="lesson-webinar">{__('Webinar to embed')}</Label>
                             {webinars.length === 0
                                 ? (
-                                    <p className="rounded-md border border-hairline bg-fill-1 p-3 text-sm text-muted-foreground">
+                                    <p className="rounded-md border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] p-3 text-sm text-[var(--ds-text-secondary)]">
                                         {__('No webinar created yet.')}{' '}
-                                        <Link to="/app/webinars" className="font-medium text-primary hover:underline">{__('Create a webinar')}</Link>
+                                        <Link to="/app/webinars" className="font-medium text-[var(--ds-brand)] hover:underline">{__('Create a webinar')}</Link>
                                     </p>
                                 )
                                 : (
@@ -689,32 +690,32 @@ function LessonDialog({ lesson, section, sectionTitle = '', course = null, base,
                                         ]}
                                     />
                                 )}
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('Learners register in one click from this course to join the AI live room, then access the chaptered replay and Q&A summary once ended.')}
                             </p>
                         </div>
                     )}
                     {!fresh && (
-                        <section className="grid gap-2 border-t border-hairline pt-4" data-testid="lesson-resources">
+                        <section className="grid gap-2 border-t border-[var(--ds-border-divider)] pt-4" data-testid="lesson-resources">
                             <h3 className="font-sans text-sm font-semibold">{__('Attachments')}</h3>
                             {resources.length > 0 && (
-                                <ul className="divide-y divide-hairline rounded-md border border-separator">
+                                <ul className="divide-y divide-[var(--ds-border-divider)] rounded-md border border-[var(--ds-border-strong)]">
                                     {resources.map((resource) => (
                                         <li key={resource.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-                                            <Paperclip className="size-4 shrink-0 text-label-2" aria-hidden />
+                                            <Paperclip className="size-4 shrink-0 text-[var(--ds-text-secondary)]" aria-hidden />
                                             <span className="min-w-0 flex-1 truncate">{resource.file.name}</span>
-                                            <span className="text-xs text-label-2">{fileSize(resource.file.size)}</span>
+                                            <span className="text-xs text-[var(--ds-text-secondary)]">{fileSize(resource.file.size)}</span>
                                             <Button type="button" variant="ghost" size="icon-sm" aria-label={__('Remove :name', { name: resource.file.name })} onClick={() => unjoin(resource)}><Trash2 /></Button>
                                         </li>
                                     ))}
                                 </ul>
                             )}
                             <FileSender base={base} kind="attachment" label={__('Add an attachment')} onSent={join} />
-                            <p className="text-xs text-muted-foreground">{__('Files the learner takes away: a template, an exercise. 100 MB at most each.')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Files the learner takes away: a template, an exercise. 100 MB at most each.')}</p>
                         </section>
                     )}
                     </div>
-                    <div className="flex shrink-0 items-center justify-end gap-2 border-t border-hairline bg-surface px-6 py-3">
+                    <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-6 py-3">
                         <Button type="button" variant="ghost" onClick={onClose}>{__('Cancel')}</Button>
                         <Button type="submit" busy={save.busy} disabled={(activeType === 'tutorial' && picked.length === 0) || (withFile && !file) || (isQuiz && !quiz) || (isRoleplay && (!roleplay || roleplay.entitled_roleplay === false)) || (activeType === 'webinar' && !webinarId)}>
                             {many ? __('Add :count lessons', { count: picked.length }) : fresh ? __('Add the lesson') : (wasPlanned && activeType !== 'planned' ? __('Remplir la leçon') : __('Save'))}
@@ -801,22 +802,22 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
     const last = course.sections.length - 1;
 
     return (
-        <div className="grid max-w-3xl gap-4" data-testid="programme">
+        <div className="grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4" data-testid="programme">
             {course.sections.map((section, index) => (
-                <section
+                <Card variant="flat"
                     key={section.id}
                     className={cn(
-                        'rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] shadow-[var(--ds-shadow-card-flat)]',
+                        'min-w-0',
                         over === section.id && 'ring-1 ring-[var(--ds-brand)]',
                     )}
                     onDragOver={allow(section.id)}
                     onDrop={drop(section.id, null)}
                 >
-                    <header className="flex items-center gap-1 border-b border-hairline px-3 py-2">
+                    <div className="flex min-w-0 items-center gap-1 px-3 py-2">
                         {renaming === section.id
                             ? (
                                 <form
-                                    className="flex flex-1 gap-2"
+                                    className="flex min-w-0 flex-1 flex-wrap gap-2"
                                     onSubmit={async (event) => {
                                         event.preventDefault();
                                         await call('PATCH', `/sections/${section.id}`, { title: new FormData(event.currentTarget).get('title') });
@@ -836,20 +837,20 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                                 setRenaming(null);
                                             }
                                         }}
-                                        className="h-8 min-w-0 flex-1 rounded-md border border-separator bg-surface px-2 text-sm"
+                                        className="h-8 min-w-0 basis-full rounded-md border sm:flex-1 border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-2 text-sm"
                                     />
-                                    <Button type="submit" size="sm" variant="outline">{__('Rename')}</Button>
-                                    <Button type="button" size="sm" variant="ghost" onClick={() => setRenaming(null)}>{__('Cancel')}</Button>
+                                    <SuiteButton type="submit" size="sm" variant="outline">{__('Rename')}</SuiteButton>
+                                    <SuiteButton type="button" size="sm" variant="ghost" onClick={() => setRenaming(null)}>{__('Cancel')}</SuiteButton>
                                 </form>
                             )
                             : (
                                 <>
                                     <h2 className="min-w-0 flex-1 truncate font-sans text-sm font-semibold">{section.title}</h2>
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: section.title })} disabled={index === 0} onClick={() => stepSection(index, -1)}><ArrowUp /></Button>
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: section.title })} disabled={index === last} onClick={() => stepSection(index, 1)}><ArrowDown /></Button>
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Rename :name', { name: section.title })} onClick={() => setRenaming(section.id)}><Pencil /></Button>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: section.title })} disabled={index === 0} onClick={() => stepSection(index, -1)}><ArrowUp size={16} stroke={1.5} aria-hidden /></SuiteButton>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: section.title })} disabled={index === last} onClick={() => stepSection(index, 1)}><ArrowDown size={16} stroke={1.5} aria-hidden /></SuiteButton>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Rename :name', { name: section.title })} onClick={() => setRenaming(section.id)}><Pencil size={16} stroke={1.5} aria-hidden /></SuiteButton>
                                     <ConfirmDialog
-                                        trigger={<Button variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: section.title })}><Trash2 /></Button>}
+                                        trigger={<SuiteButton variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: section.title })}><Trash2 size={16} stroke={1.5} aria-hidden /></SuiteButton>}
                                         title={__('Delete :name?', { name: section.title })}
                                         description={section.lessons.length ? __('Its lessons are deleted with it.') : __('This section is empty.')}
                                         confirm={__('Delete')}
@@ -857,8 +858,8 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     />
                                 </>
                             )}
-                    </header>
-                    <ul className="divide-y divide-hairline">
+                    </div>
+                    <ul className="divide-y divide-[var(--ds-border-divider)]">
                         {section.lessons.map((lesson, place) => {
                             const Icon = types[lesson.type]?.icon ?? FileText;
                             return (
@@ -870,18 +871,18 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     onDragOver={allow(lesson.id)}
                                     onDrop={drop(section.id, lesson.id)}
                                     className={cn(
-                                        'flex items-center gap-2 px-3 py-1.5 text-sm',
+                                        'flex min-w-0 flex-wrap items-center gap-1 px-3 py-1.5 text-sm sm:gap-2',
                                         dragged === lesson.id && 'opacity-40',
                                         over === lesson.id && dragged !== lesson.id && 'shadow-[inset_0_2px_0_var(--ds-brand)]',
                                     )}
                                 >
-                                    <GripVertical className="size-4 shrink-0 cursor-grab text-label-3" aria-hidden />
-                                    <Icon className={cn('size-4 shrink-0', lesson.type === 'planned' ? 'text-warning' : 'text-label-2')} aria-hidden />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate">{lesson.title}</span>
-                                        {lesson.type === 'planned' && lesson.brief && <span className="block truncate text-xs text-label-3">{lesson.brief}</span>}
+                                    <GripVertical stroke={1.5} className="hidden size-4 shrink-0 cursor-grab text-[var(--ds-text-muted)] sm:block" aria-hidden />
+                                    <Icon stroke={1.5} className={cn('size-4 shrink-0', lesson.type === 'planned' ? 'text-[var(--ds-yellow)]' : 'text-[var(--ds-text-secondary)]')} aria-hidden />
+                                    <span className="min-w-0 flex-[1_1_8rem]">
+                                        <span className="line-clamp-2 break-words sm:line-clamp-1">{lesson.title}</span>
+                                        {lesson.type === 'planned' && lesson.brief && <span className="block truncate text-xs text-[var(--ds-text-muted)]">{lesson.brief}</span>}
                                         {lesson.type === 'roleplay' && lesson.roleplay && (
-                                            <span className="block truncate text-xs text-label-3">
+                                            <span className="block truncate text-xs text-[var(--ds-text-muted)]">
                                                 {lesson.roleplay.persona_name} · {__(':count criteria', { count: lesson.roleplay.criteria_count })} · {lesson.roleplay.max_minutes} min
                                             </span>
                                         )}
@@ -892,28 +893,28 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                     {lesson.type === 'planned' && (
                                         <>
                                             <Badge variant="warning">{__('À produire')}</Badge>
-                                            <Button
+                                            <SuiteButton
                                                 type="button"
                                                 size="xs"
                                                 variant="outline"
-                                                className="shrink-0 gap-1 text-primary"
+                                                className="shrink-0 gap-1 text-[var(--ds-brand)]"
                                                 onClick={() => navigate('/app/chat', { state: buildPlannedLessonState(course, section.title, lesson) })}
                                                 data-testid="produce-planned-lesson-btn"
                                             >
                                                 <Sparkles className="size-3" />{__('Produce with AI')}
-                                            </Button>
+                                            </SuiteButton>
                                         </>
                                     )}
                                     {lesson.type === 'webinar' && lesson.webinar?.has_replay && <Badge variant="success">{__('Replay ready')}</Badge>}
                                     {lesson.newer_video && <Badge variant="warning">{__('New version')}</Badge>}
                                     <VideoState file={lesson.type === 'video' ? lesson.file : null} />
-                                    {lesson.resources?.length > 0 && <span className="flex items-center gap-0.5 text-xs text-label-3"><Paperclip className="size-3" aria-hidden />{lesson.resources.length}</span>}
-                                    {lesson.duration_ms ? <span className="text-xs text-label-3">{duration(lesson.duration_ms)}</span> : null}
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp /></Button>
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: lesson.title })} disabled={index === last && place === section.lessons.length - 1} onClick={() => step(section, place, 1)}><ArrowDown /></Button>
-                                    <Button variant="ghost" size="icon-sm" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson, section: section.id, sectionTitle: section.title })}><Pencil /></Button>
+                                    {lesson.resources?.length > 0 && <span className="flex items-center gap-0.5 text-xs text-[var(--ds-text-muted)]"><Paperclip stroke={1.5} className="size-3" aria-hidden />{lesson.resources.length}</span>}
+                                    {lesson.duration_ms ? <span className="text-xs text-[var(--ds-text-muted)]">{duration(lesson.duration_ms)}</span> : null}
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Move :name up', { name: lesson.title })} disabled={index === 0 && place === 0} onClick={() => step(section, place, -1)}><ArrowUp size={16} stroke={1.5} aria-hidden /></SuiteButton>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Move :name down', { name: lesson.title })} disabled={index === last && place === section.lessons.length - 1} onClick={() => step(section, place, 1)}><ArrowDown size={16} stroke={1.5} aria-hidden /></SuiteButton>
+                                    <SuiteButton variant="ghost" size="icon-sm" aria-label={__('Edit :name', { name: lesson.title })} onClick={() => setEditing({ lesson, section: section.id, sectionTitle: section.title })}><Pencil size={16} stroke={1.5} aria-hidden /></SuiteButton>
                                     <ConfirmDialog
-                                        trigger={<Button variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 /></Button>}
+                                        trigger={<SuiteButton variant="ghost" size="icon-sm" aria-label={__('Delete :name', { name: lesson.title })}><Trash2 size={16} stroke={1.5} aria-hidden /></SuiteButton>}
                                         title={__('Delete :name?', { name: lesson.title })}
                                         description={lesson.type === 'tutorial' || lesson.type === 'simulation' ? __('The tutorial stays in your library.') : __('What this lesson holds is lost, its files too.')}
                                         confirm={__('Delete')}
@@ -922,28 +923,28 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                                 </li>
                             );
                         })}
-                        {section.lessons.length === 0 && <li className="px-3 py-3 text-sm text-muted-foreground">{__('No lesson in this section yet.')}</li>}
+                        {section.lessons.length === 0 && <li className="px-3 py-3 text-sm text-[var(--ds-text-secondary)]">{__('No lesson in this section yet.')}</li>}
                     </ul>
-                    <footer className="border-t border-hairline p-2">
+                    <footer className="border-t border-[var(--ds-border-divider)] p-2">
                         <DropdownMenu>
                             {/* The trigger itself, not a Button inside it: the menu is placed from the element Radix holds. */}
                             <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-                                <Plus />{__('Add a lesson')}
+                                <Plus size={16} stroke={1.5} aria-hidden />{__('Add a lesson')}
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" side="bottom" className="grid w-[min(32rem,calc(100vw-2rem))] grid-cols-1 gap-0.5 p-1.5 sm:grid-cols-2">
                                 {Object.entries(types).map(([type, { label, icon: Icon }]) => (
                                     <DropdownMenuItem key={type} className="whitespace-nowrap" onSelect={() => setEditing({ lesson: { type }, section: section.id })}>
-                                        <Icon className="size-4 shrink-0" />
+                                        <Icon stroke={1.5} className="size-4 shrink-0" />
                                         <span className="truncate">{label}</span>
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </footer>
-                </section>
+                </Card>
             ))}
             <form
-                className="flex gap-2"
+                className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
                 onSubmit={async (event) => {
                     event.preventDefault();
                     const form = event.currentTarget;
@@ -951,8 +952,8 @@ function Programme({ course, base, coursePath, tutorials, webinars = [], onSaved
                     form.reset();
                 }}
             >
-                <input name="title" required maxLength={120} placeholder={__('New section')} aria-label={__('New section')} className="h-9 min-w-0 flex-1 rounded-md border border-separator bg-surface px-3 text-sm" />
-                <Button type="submit" variant="outline"><Plus />{__('Add a section')}</Button>
+                <input name="title" required maxLength={120} placeholder={__('New section')} aria-label={__('New section')} className="h-9 w-full min-w-0 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 text-sm" />
+                <SuiteButton type="submit" variant="outline"><Plus size={16} stroke={1.5} aria-hidden />{__('Add a section')}</SuiteButton>
             </form>
             {editing && (
                 <LessonDialog
@@ -1020,16 +1021,16 @@ function Publication({ course, coursePath, onSaved }) {
         <div className="grid max-w-2xl gap-4" data-testid="publication">
             <p className="flex items-center gap-2 text-sm">
                 <Badge variant={courseStatusVariant[course.status]}>{courseStatusLabels()[course.status]}</Badge>
-                <span className="text-label-2">{contents(course)}</span>
+                <span className="text-[var(--ds-text-secondary)]">{contents(course)}</span>
             </p>
             <ul className="grid gap-1.5 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-4 shadow-[var(--ds-shadow-card-flat)]" data-testid="checks" aria-label={__('Before publishing')}>
                 {checks.map((check) => (
                     <li key={check.label} className="flex items-center gap-2 text-sm">
                         {check.ok
-                            ? <CircleCheck className="size-4 shrink-0 text-success" aria-hidden />
-                            : <CircleAlert className={cn('size-4 shrink-0', check.required ? 'text-destructive' : 'text-warning')} aria-hidden />}
-                        <span className={cn(!check.ok && 'text-label-1', check.ok && 'text-label-2')}>{check.label}</span>
-                        {!check.ok && <span className="text-xs text-label-3">{check.required ? __('required') : __('advised')}</span>}
+                            ? <CircleCheck className="size-4 shrink-0 text-[var(--ds-green)]" aria-hidden />
+                            : <CircleAlert className={cn('size-4 shrink-0', check.required ? 'text-[var(--ds-danger)]' : 'text-[var(--ds-yellow)]')} aria-hidden />}
+                        <span className={cn(!check.ok && 'text-[var(--ds-text-primary)]', check.ok && 'text-[var(--ds-text-secondary)]')}>{check.label}</span>
+                        {!check.ok && <span className="text-xs text-[var(--ds-text-muted)]">{check.required ? __('required') : __('advised')}</span>}
                     </li>
                 ))}
             </ul>
@@ -1040,7 +1041,7 @@ function Publication({ course, coursePath, onSaved }) {
             {course.status === 'published'
                 ? (
                     <>
-                        <p className="text-sm text-muted-foreground">{__('This course is published: your employees find it in their catalogue.')}</p>
+                        <p className="text-sm text-[var(--ds-text-secondary)]">{__('This course is published: your employees find it in their catalogue.')}</p>
                         <div className="flex flex-wrap gap-2">
                             <Button variant="outline" onClick={() => move('draft', __('The course is a draft again.'))}>{__('Unpublish')}</Button>
                             <Button variant="outline" onClick={() => move('archived', __('Course archived.'))}>{__('Archive')}</Button>
@@ -1049,7 +1050,7 @@ function Publication({ course, coursePath, onSaved }) {
                 )
                 : (
                     <>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-[var(--ds-text-secondary)]">
                             {!ready
                                 ? __('What is required above holds the publication back.')
                                 : course.status === 'archived'
@@ -1068,7 +1069,7 @@ function Publication({ course, coursePath, onSaved }) {
                             {course.status === 'archived' && <Button variant="outline" onClick={() => move('draft', __('The course is a draft again.'))}>{__('Back to draft')}</Button>}
                             {(course.status === 'draft' || course.status === 'archived') && (
                                 <ConfirmDialog
-                                    trigger={<Button variant="outline" className="text-destructive">{__('Delete the course')}</Button>}
+                                    trigger={<Button variant="outline" className="text-[var(--ds-danger)]">{__('Delete the course')}</Button>}
                                     title={__('Delete :name?', { name: course.title })}
                                     description={__('Its sections and its lessons are deleted. The tutorials stay in your library.')}
                                     confirm={__('Delete')}
@@ -1131,8 +1132,8 @@ function ScormExportCard({ coursePath, courseTitle }) {
     return (
         <section className="mt-4 grid gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-0)] p-4 shadow-[var(--ds-shadow-card-flat)]" data-testid="scorm-export">
             <div>
-                <h3 className="text-sm font-semibold text-label-1">{__('Export to an external LMS (SCORM 1.2)')}</h3>
-                <p className="mt-0.5 text-xs text-label-2">
+                <h3 className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Export to an external LMS (SCORM 1.2)')}</h3>
+                <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                     {__('Download a standard SCORM 1.2 ZIP package compatible with Moodle, 360Learning, TalentLMS and corporate LMS platforms.')}
                 </p>
             </div>
@@ -1248,6 +1249,13 @@ export function Course() {
                         {course.status === 'published' && <FreshnessBadge freshness={course.freshness} />}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                    {course.sections.some(section => section.lessons.length > 0) && (
+                        <SuiteButton variant="secondary" asChild>
+                            <Link to={'/app/courses/' + course.id + '/preview'} data-testid="course-learner-preview">
+                                <Eye size={16} stroke={1.5} aria-hidden /> {__('Learner preview')}
+                            </Link>
+                        </SuiteButton>
+                    )}
                     {course.status === 'published' && (
                         <PublishVersionDialog course={course} base={base} onPublished={reload} />
                     )}

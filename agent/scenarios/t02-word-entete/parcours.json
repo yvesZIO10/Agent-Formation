@@ -1,0 +1,29 @@
+{
+  "consigne": "Ajoute le texte « Confidentiel » dans l'en-tête du document, puis enregistre.",
+  "etapes": [
+    {
+      "action": "double_click",
+      "entree": {
+        "coordinate": [
+          948,
+          300
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Confidentiel"
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "003.png"
+    }
+  ]
+}

@@ -52,13 +52,15 @@ const iconOf = (lesson) => (lesson.type === 'link' && lesson.embed ? Clapperboar
 /** Numbered lessons under their section, what each is and how long it lasts, the one open marked. */
 export function Sections({ course, lessons, current, onOpen, progress = {} }) {
     return course.sections.map((section, s) => (
-        <section key={section.id} className={cn('py-2', s > 0 && 'border-t border-hairline')}>
+        <section key={section.id} className={cn('py-2', s > 0 && 'border-t border-[var(--ds-border-divider)]')}>
             <div className="px-4 pb-1">
-                <h3 className="font-sans text-[13px] font-semibold text-label-1">{section.title}</h3>
-                <p className="text-xs text-label-3">{sectionLine(section.lessons)}</p>
+                <h3 className="font-sans text-[13px] font-semibold text-[var(--ds-text-primary)]">{section.title}</h3>
+                <p className="text-xs text-[var(--ds-text-muted)]">{sectionLine(section.lessons)}</p>
             </div>
             <ol>
                 {section.lessons.map((one) => {
+                    const label = kindOf(one);
+                    const redundant = one.title?.trim().localeCompare(label, undefined, { sensitivity: 'accent' }) === 0;
                     const Icon = iconOf(one);
                     const open = one.id === current;
                     return (
@@ -71,25 +73,27 @@ export function Sections({ course, lessons, current, onOpen, progress = {} }) {
                                     disabled={one.locked}
                                     className={cn(
                                         'relative flex w-full items-start gap-3 px-4 py-2 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
-                                        open ? 'bg-fill-2 before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary' : 'hover:bg-fill-1 disabled:hover:bg-transparent',
+                                        open ? 'bg-[var(--ds-fill-nav-active)] before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[var(--ds-brand)]' : 'hover:bg-[var(--ds-fill-ghost-hover)] disabled:hover:bg-transparent',
                                     )}
                                 >
-                                {one.locked && <Lock className="mt-0.5 size-4 shrink-0 text-label-3" aria-label={__('Locked')} />}
+                                {one.locked && <Lock className="mt-0.5 size-4 shrink-0 text-[var(--ds-text-muted)]" aria-label={__('Locked')} />}
                                 {!one.locked && (progress?.[one.id]?.completed
-                                    ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-label={__('Lesson completed')} />
+                                    ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--ds-brand)]" aria-label={__('Lesson completed')} />
                                     : (
-                                        <span className={cn('w-4 shrink-0 pt-px text-right text-xs tabular-nums', open ? 'font-semibold text-primary' : 'text-label-3')}>
+                                        <span className={cn('w-4 shrink-0 pt-px text-right text-xs tabular-nums', open ? 'font-semibold text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>
                                             {lessons.findIndex((l) => l.id === one.id) + 1}
                                         </span>
                                     ))}
                                 <span className="grid min-w-0 flex-1 gap-0.5">
-                                    <span className={cn('line-clamp-2 text-sm leading-5 text-label-1', open && 'font-medium')}>{one.title}</span>
-                                    <span className="flex items-center gap-1.5 text-xs text-label-3">
-                                        <Icon className="size-3.5" aria-hidden />
-                                        {kindOf(one)}
-                                        {one.duration_ms ? <span>· {duration(one.duration_ms)}</span> : null}
-                                        {course.on_sale && !one.locked && <span className="inline-flex items-center gap-1 font-medium text-primary">· <Eye className="size-3" aria-hidden />{__('Open to all')}</span>}
-                                    </span>
+                                    <span className={cn('line-clamp-2 text-sm leading-5 text-[var(--ds-text-primary)]', open && 'font-medium')}>{one.title}</span>
+                                    {(!redundant || one.duration_ms > 0 || (course.on_sale && !one.locked)) && (
+                                        <span className="flex items-center gap-1.5 text-xs text-[var(--ds-text-muted)]">
+                                            <Icon className="size-3.5" stroke={1.5} aria-hidden />
+                                            {!redundant && label}
+                                            {one.duration_ms ? <span>· {duration(one.duration_ms)}</span> : null}
+                                            {course.on_sale && !one.locked && <span className="inline-flex items-center gap-1 font-medium text-[var(--ds-brand)]">· <Eye className="size-3" aria-hidden />{__('Open to all')}</span>}
+                                        </span>
+                                    )}
                                 </span>
                             </button>
                             </Tooltip>
@@ -115,7 +119,7 @@ function Programme({ course, lessons, current, onOpen, progress, embedded = fals
             <nav aria-label={__('Programme')} className="flex min-h-0 flex-1 flex-col">
                 <div className="px-4 pt-3 pb-2">
                     <h2 className="font-sans text-sm font-semibold">{__('Course content')}</h2>
-                    <p className="text-xs text-label-3">{sectionLine(lessons)}</p>
+                    <p className="text-xs text-[var(--ds-text-muted)]">{sectionLine(lessons)}</p>
                     {progress && <Done lessons={lessons} progress={progress} />}
                 </div>
                 <FadeScrollView ref={list} surfaceColor="var(--ds-surface-1)" containerClassName="min-h-0 flex-1">
@@ -128,7 +132,7 @@ function Programme({ course, lessons, current, onOpen, progress, embedded = fals
         <nav aria-label={__('Programme')} className="self-start overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] shadow-[var(--ds-shadow-card-flat)] lg:sticky lg:top-20">
             <div className="px-4 pt-3.5 pb-2">
                 <h2 className="font-sans text-sm font-semibold">{__('Course content')}</h2>
-                <p className="text-xs text-label-3">{sectionLine(lessons)}</p>
+                <p className="text-xs text-[var(--ds-text-muted)]">{sectionLine(lessons)}</p>
                 {progress && <Done lessons={lessons} progress={progress} />}
             </div>
             <FadeScrollView ref={list} surfaceColor="var(--ds-surface-1)" className="max-h-[calc(100dvh-11rem)]">
@@ -143,10 +147,10 @@ function Done({ lessons, progress }) {
     const done = lessons.filter((l) => progress[l.id]?.completed).length;
     return (
         <div className="mt-2 grid gap-1" data-testid="course-progress">
-            <div className="h-1.5 overflow-hidden rounded-full bg-fill-2">
-                <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${lessons.length ? (100 * done) / lessons.length : 0}%` }} />
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]">
+                <div className="h-full rounded-full bg-[var(--ds-brand)] transition-[width] duration-300" style={{ width: `${lessons.length ? (100 * done) / lessons.length : 0}%` }} />
             </div>
-            <p className="text-xs text-label-2">{__('Completed: :done of :total', { done, total: lessons.length })}</p>
+            <p className="text-xs text-[var(--ds-text-secondary)]">{__('Completed: :done of :total', { done, total: lessons.length })}</p>
         </div>
     );
 }
@@ -164,7 +168,7 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
 
     if (!wb) {
         return (
-            <div className="rounded-xl border border-stroke p-6 text-sm text-muted-foreground">
+            <div className="rounded-xl border border-[var(--ds-border)] p-6 text-sm text-[var(--ds-text-secondary)]">
                 {__('This webinar is no longer available.')}
             </div>
         );
@@ -209,24 +213,24 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
 
     return (
         <div className="grid gap-5" data-testid="webinar-lesson">
-            <section className="grid gap-4 rounded-xl border border-stroke bg-surface p-5">
+            <section className="grid gap-4 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-5">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={statusBadge.variant}>
                         <Radio className="size-3" aria-hidden />
                         {statusBadge.label}
                     </Badge>
                     {wb.starts_at && (
-                        <span className="inline-flex items-center gap-1 text-xs text-label-2">
+                        <span className="inline-flex items-center gap-1 text-xs text-[var(--ds-text-secondary)]">
                             <Calendar className="size-3.5" aria-hidden />
                             {instantOf(wb.starts_at)}
                         </span>
                     )}
                     {!wb.starts_at && wb.schedule_mode !== 'fixed' && (
-                        <span className="text-xs text-label-2">{__('On demand')}</span>
+                        <span className="text-xs text-[var(--ds-text-secondary)]">{__('On demand')}</span>
                     )}
-                    <span className="text-xs text-label-3">· {wb.duration_min} min</span>
+                    <span className="text-xs text-[var(--ds-text-muted)]">· {wb.duration_min} min</span>
                     {isOnboarding && wb.agent_name && (
-                        <span className="text-xs text-label-2">· {__('Instructor: :name', { name: wb.agent_name })}</span>
+                        <span className="text-xs text-[var(--ds-text-secondary)]">· {__('Instructor: :name', { name: wb.agent_name })}</span>
                     )}
                     {isOnboarding && wb.auto_complete_lesson && (
                         <Badge variant="outline">{__('Auto-completed at end of session')}</Badge>
@@ -234,19 +238,19 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
                     {wb.registered && !isOnboarding && <Badge variant="success">{__('Registered')}</Badge>}
                 </div>
 
-                {wb.subtitle && <p className="text-base font-medium text-label-1">{wb.subtitle}</p>}
-                {wb.description && <p className="whitespace-pre-line text-sm text-label-2">{wb.description}</p>}
+                {wb.subtitle && <p className="text-base font-medium text-[var(--ds-text-primary)]">{wb.subtitle}</p>}
+                {wb.description && <p className="whitespace-pre-line text-sm text-[var(--ds-text-secondary)]">{wb.description}</p>}
 
                 {isOnboarding && onboardingSteps.length > 0 && (
-                    <ol className="grid gap-1.5 rounded-lg border border-hairline bg-fill-1/40 p-3.5 text-sm">
+                    <ol className="grid gap-1.5 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5 text-sm">
                         {onboardingSteps.map((st, idx) => (
-                            <li key={st.id || idx} className="flex items-center gap-2 text-label-2">
-                                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-surface text-[11px] font-semibold text-label-2 ring-1 ring-hairline">
+                            <li key={st.id || idx} className="flex items-center gap-2 text-[var(--ds-text-secondary)]">
+                                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--ds-surface-1)] text-[12px] font-semibold text-[var(--ds-text-secondary)] ring-1 ring-[var(--ds-border-divider)]">
                                     {idx + 1}
                                 </span>
-                                <span className="min-w-0 flex-1 text-label-1">{st.title}</span>
+                                <span className="min-w-0 flex-1 text-[var(--ds-text-primary)]">{st.title}</span>
                                 {st.actor === 'user' && (
-                                    <Badge variant="outline" className="text-[10px]">{__('Hands-on')}</Badge>
+                                    <Badge variant="outline" className="text-[12px]">{__('Hands-on')}</Badge>
                                 )}
                             </li>
                         ))}
@@ -256,9 +260,9 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
                 {canJoinLive && (
                     <div className="flex flex-wrap items-center gap-3 pt-1">
                         {onSale
-                            ? <p className="text-xs text-muted-foreground">{__('Buy this course to join the live sessions.')}</p>
+                            ? <p className="text-xs text-[var(--ds-text-secondary)]">{__('Buy this course to join the live sessions.')}</p>
                             : preview
-                                ? <p className="text-xs text-muted-foreground">{isOnboarding ? __('In the catalogue, employees click here to start the live guided onboarding session.') : __('In the catalogue, learners click here to register in one click and enter the live AI webinar room.')}</p>
+                                ? <p className="text-xs text-[var(--ds-text-secondary)]">{isOnboarding ? __('In the catalogue, employees click here to start the live guided onboarding session.') : __('In the catalogue, learners click here to register in one click and enter the live AI webinar room.')}</p>
                                 : (
                                     <>
                                         <Button busy={busy} onClick={joinLive} data-testid="lms-webinar-join">
@@ -279,24 +283,24 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
             </section>
 
             {chapters.length > 0 && (
-                <section className="grid gap-3 rounded-xl border border-stroke p-5">
+                <section className="grid gap-3 rounded-xl border border-[var(--ds-border)] p-5">
                     <h2 className="font-sans text-base font-semibold">
                         {replay ? __('Chaptered replay') : __('Webinar agenda')}
                     </h2>
                     <ol className="grid gap-3">
                         {chapters.map((ch, idx) => (
-                            <li key={`${ch.position ?? idx}-${ch.title}`} className="rounded-lg border border-hairline bg-fill-1/40 p-3.5">
+                            <li key={`${ch.position ?? idx}-${ch.title}`} className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5">
                                 <div className="flex items-baseline justify-between gap-2">
-                                    <p className="text-sm font-semibold text-label-1">{idx + 1}. {ch.title}</p>
-                                    {ch.duration_sec > 0 && <span className="text-xs text-label-3">{Math.max(1, Math.round(ch.duration_sec / 60))} min</span>}
+                                    <p className="text-sm font-semibold text-[var(--ds-text-primary)]">{idx + 1}. {ch.title}</p>
+                                    {ch.duration_sec > 0 && <span className="text-xs text-[var(--ds-text-muted)]">{Math.max(1, Math.round(ch.duration_sec / 60))} min</span>}
                                 </div>
-                                {ch.heading && <p className="mt-1 text-sm text-label-2">{ch.heading}</p>}
+                                {ch.heading && <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{ch.heading}</p>}
                                 {Array.isArray(ch.bullets) && ch.bullets.length > 0 && (
-                                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-label-2">
+                                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--ds-text-secondary)]">
                                         {ch.bullets.map((b, bIdx) => <li key={bIdx}>{b}</li>)}
                                     </ul>
                                 )}
-                                {ch.highlight && <p className="mt-2 text-xs font-medium text-primary">{ch.highlight}</p>}
+                                {ch.highlight && <p className="mt-2 text-xs font-medium text-[var(--ds-brand)]">{ch.highlight}</p>}
                             </li>
                         ))}
                     </ol>
@@ -304,20 +308,20 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
             )}
 
             {replay?.qa?.length > 0 && (
-                <section className="grid gap-3 rounded-xl border border-stroke p-5" data-testid="webinar-replay-qa">
+                <section className="grid gap-3 rounded-xl border border-[var(--ds-border)] p-5" data-testid="webinar-replay-qa">
                     <h2 className="flex items-center gap-2 font-sans text-base font-semibold">
-                        <MessageSquare className="size-4 text-primary" aria-hidden />
+                        <MessageSquare className="size-4 text-[var(--ds-brand)]" aria-hidden />
                         {__('Live Q&A summary')}
                     </h2>
                     <div className="grid gap-3">
                         {replay.qa.map((item, idx) => (
-                            <div key={idx} className="grid gap-1.5 rounded-lg border border-hairline p-3.5 text-sm">
-                                <p className="font-medium text-label-1">
-                                    <span className="text-primary">{__('Q:')}</span> {item.question}
+                            <div key={idx} className="grid gap-1.5 rounded-lg border border-[var(--ds-border-divider)] p-3.5 text-sm">
+                                <p className="font-medium text-[var(--ds-text-primary)]">
+                                    <span className="text-[var(--ds-brand)]">{__('Q:')}</span> {item.question}
                                 </p>
                                 {item.answer && (
-                                    <p className="whitespace-pre-line text-label-2">
-                                        <span className="font-medium text-label-1">{__('A:')}</span> {item.answer}
+                                    <p className="whitespace-pre-line text-[var(--ds-text-secondary)]">
+                                        <span className="font-medium text-[var(--ds-text-primary)]">{__('A:')}</span> {item.answer}
                                     </p>
                                 )}
                             </div>
@@ -327,23 +331,23 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
             )}
 
             {replay?.polls?.length > 0 && (
-                <section className="grid gap-3 rounded-xl border border-stroke p-5">
+                <section className="grid gap-3 rounded-xl border border-[var(--ds-border)] p-5">
                     <h2 className="font-sans text-base font-semibold">{__('Poll results')}</h2>
                     <div className="grid gap-3">
                         {replay.polls.map((poll) => (
-                            <div key={poll.slide_id} className="grid gap-2 rounded-lg border border-hairline p-3.5 text-sm">
-                                <p className="font-medium text-label-1">{poll.question}</p>
+                            <div key={poll.slide_id} className="grid gap-2 rounded-lg border border-[var(--ds-border-divider)] p-3.5 text-sm">
+                                <p className="font-medium text-[var(--ds-text-primary)]">{poll.question}</p>
                                 <div className="grid gap-1.5">
                                     {(poll.options || []).map((opt) => {
                                         const pct = poll.total_votes > 0 ? Math.round((opt.votes / poll.total_votes) * 100) : 0;
                                         return (
                                             <div key={opt.index} className="grid gap-1">
-                                                <div className="flex justify-between text-xs text-label-2">
+                                                <div className="flex justify-between text-xs text-[var(--ds-text-secondary)]">
                                                     <span>{opt.label}</span>
                                                     <span className="tabular-nums">{opt.votes} ({pct}%)</span>
                                                 </div>
-                                                <div className="h-1.5 overflow-hidden rounded-full bg-fill-2">
-                                                    <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                                                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--ds-fill-nav-active)]">
+                                                    <div className="h-full rounded-full bg-[var(--ds-brand)]" style={{ width: `${pct}%` }} />
                                                 </div>
                                             </div>
                                         );
@@ -356,10 +360,10 @@ function WebinarLessonView({ lesson, courseId, base, onCourseUpdated, preview = 
             )}
 
             {wb.cta?.url && (
-                <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
+                <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/5 p-4">
                     <div className="grid gap-0.5">
-                        <p className="text-sm font-semibold text-label-1">{wb.cta.label || __('Next step')}</p>
-                        {wb.cta.description && <p className="text-xs text-label-2">{wb.cta.description}</p>}
+                        <p className="text-sm font-semibold text-[var(--ds-text-primary)]">{wb.cta.label || __('Next step')}</p>
+                        {wb.cta.description && <p className="text-xs text-[var(--ds-text-secondary)]">{wb.cta.description}</p>}
                     </div>
                     <Button asChild size="sm">
                         <a href={wb.cta.url} target="_blank" rel="noopener noreferrer">
@@ -425,13 +429,13 @@ function ChapteredVideoEmbed({ lesson }) {
                 className="aspect-video w-full rounded-[var(--ds-radius-card)] border-0 bg-[var(--ds-surface-0)] shadow-[var(--ds-shadow-card-flat)]"
             />
             {chapters.length > 0 && (
-                <div className="grid gap-2 rounded-xl border border-hairline bg-surface p-3.5" data-testid="embed-chapter-list">
+                <div className="grid gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-3.5" data-testid="embed-chapter-list">
                     <div className="flex items-center justify-between gap-2 px-1">
-                        <span className="flex items-center gap-1.5 text-xs font-medium text-label-2">
-                            <ListVideo className="size-3.5 text-primary" aria-hidden />
+                        <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-secondary)]">
+                            <ListVideo className="size-3.5 text-[var(--ds-brand)]" aria-hidden />
                             {__('Chapters')}
                         </span>
-                        <span className="text-[11px] text-label-3">
+                        <span className="text-[12px] text-[var(--ds-text-muted)]">
                             {__('Click a timestamp to jump straight to that moment')}
                         </span>
                     </div>
@@ -447,20 +451,20 @@ function ChapteredVideoEmbed({ lesson }) {
                                     className={cn(
                                         'flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors duration-150',
                                         selected
-                                            ? 'bg-primary/10 text-label-1'
-                                            : 'hover:bg-fill-1 text-label-1',
+                                            ? 'bg-[var(--ds-brand)]/10 text-[var(--ds-text-primary)]'
+                                            : 'hover:bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-primary)]',
                                     )}
                                 >
                                     <span className={cn(
-                                        'mt-0.5 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums',
-                                        selected ? 'bg-primary text-primary-foreground' : 'bg-fill-2 text-label-2',
+                                        'mt-0.5 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[12px] font-medium tabular-nums',
+                                        selected ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-secondary)]',
                                     )}>
                                         {ch.label}
                                     </span>
                                     <span className="min-w-0 flex-1 grid gap-0.5">
                                         <span className="font-medium leading-snug">{ch.title}</span>
                                         {ch.description && (
-                                            <span className="text-xs leading-relaxed text-label-2">{ch.description}</span>
+                                            <span className="text-xs leading-relaxed text-[var(--ds-text-secondary)]">{ch.description}</span>
                                         )}
                                     </span>
                                 </button>
@@ -481,6 +485,18 @@ function ChapteredVideoEmbed({ lesson }) {
 }
 
 /** What a lesson shows, as the learner will see it. */
+// A standalone handout can include its own heading. The reader already renders the lesson title.
+function lessonText({ title, body = '' }) {
+    const source = body || '';
+    const heading = source.match(/^\s*#\s+([^\r\n]+)(?:\r?\n|$)/);
+    if (!heading || !title) return source;
+    const text = heading[1].trim();
+    if (text === title.trim()) return source.slice(heading[0].length);
+    const prefix = title.trim() + ' — ';
+    if (!text.startsWith(prefix)) return source;
+    return '## ' + text.slice(prefix.length) + '\n\n' + source.slice(heading[0].length);
+}
+
 function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime, quizOf, onCourseUpdated, preview = false, onSale = false, onMediaState = null, onOpenSteps = null }) {
     const fileUrl = lesson.file ? `${base}/course-files/${lesson.file.id}/content` : null;
     switch (lesson.type) {
@@ -491,7 +507,7 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
         case 'video':
             return lesson.file?.status === 'ready'
                 ? <Suspense fallback={<Loading />}><VideoFile master={`${base}/course-files/${lesson.file.id}/hls/master`} poster={lesson.poster_url} startAt={startAt} onTime={onTime} /></Suspense>
-                : <p className="rounded-md bg-fill-1 px-4 py-10 text-center text-sm text-muted-foreground">{__('This video is still being prepared.')}</p>;
+                : <p className="rounded-md bg-[var(--ds-fill-ghost-hover)] px-4 py-10 text-center text-sm text-[var(--ds-text-secondary)]">{__('This video is still being prepared.')}</p>;
         case 'audio':
             return <AudioFile src={fileUrl} startAt={startAt} onTime={onTime} />;
         case 'document':
@@ -510,7 +526,7 @@ function LessonContent({ lesson, courseId, workspace, base, startAt = 0, onTime,
                     className="prose-thread max-w-none"
                     // The Markdown is sanitised by markdownToHtml, as in the thread.
                     // eslint-disable-next-line react/no-danger
-                    dangerouslySetInnerHTML={{ __html: markdownToHtml(lesson.body || '') }}
+                    dangerouslySetInnerHTML={{ __html: markdownToHtml(lessonText(lesson)) }}
                 />
             );
         case 'link':
@@ -575,8 +591,8 @@ export function CoursePreview() {
         return null;
     }
     const banner = (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-hairline bg-fill-1 px-4 py-2 text-sm" role="status">
-            <span className="flex-1 text-label-2">{__('Preview: the course as your employees will see it. Nothing is recorded.')}</span>
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] px-4 py-2 text-sm" role="status">
+            <span className="basis-full text-[var(--ds-text-secondary)] sm:flex-1">{__('Preview: the course as your employees will see it. Nothing is recorded.')}</span>
             <Button asChild variant="outline" size="sm"><Link to={`/app/courses/${data.data.id}`}><ArrowLeft />{__('Back to the builder')}</Link></Button>
         </div>
     );
@@ -757,7 +773,7 @@ function RailResizeHandle({ resizing, onPointerDown, onDoubleClick, onStep }) {
                 <span
                     className={cn(
                         'h-full w-px transition-all duration-150',
-                        resizing ? 'w-[3px] bg-primary' : 'bg-hairline group-hover:w-[3px] group-hover:bg-primary/60 group-focus-visible:w-[3px] group-focus-visible:bg-primary',
+                        resizing ? 'w-[3px] bg-[var(--ds-brand)]' : 'bg-[var(--ds-border-divider)] group-hover:w-[3px] group-hover:bg-[var(--ds-brand)]/60 group-focus-visible:w-[3px] group-focus-visible:bg-[var(--ds-brand)]',
                     )}
                 />
                 <span
@@ -767,9 +783,9 @@ function RailResizeHandle({ resizing, onPointerDown, onDoubleClick, onStep }) {
                     )}
                     aria-hidden
                 >
-                    <span className="size-0.5 rounded-full bg-label-3" />
-                    <span className="size-0.5 rounded-full bg-label-3" />
-                    <span className="size-0.5 rounded-full bg-label-3" />
+                    <span className="size-0.5 rounded-full bg-[var(--ds-text-muted)]" />
+                    <span className="size-0.5 rounded-full bg-[var(--ds-text-muted)]" />
+                    <span className="size-0.5 rounded-full bg-[var(--ds-text-muted)]" />
                 </span>
             </div>
         </Tooltip>
@@ -784,11 +800,11 @@ function RailResizeHandle({ resizing, onPointerDown, onDoubleClick, onStep }) {
 /** The moment a course is finished: said once, with where its certificate arrives. */
 function Finished({ to }) {
     return (
-        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4" role="status" data-testid="course-finished">
-            <Award className="size-6 shrink-0 text-primary" aria-hidden />
+        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--ds-brand)]/30 bg-[var(--ds-brand)]/5 p-4" role="status" data-testid="course-finished">
+            <Award className="size-6 shrink-0 text-[var(--ds-brand)]" aria-hidden />
             <div className="grid min-w-0 flex-1 gap-0.5">
-                <p className="font-medium text-label-1">{__('Well done, you finished this course.')}</p>
-                <p className="text-sm text-label-2">{__('Your certificate arrives in a few moments.')}</p>
+                <p className="font-medium text-[var(--ds-text-primary)]">{__('Well done, you finished this course.')}</p>
+                <p className="text-sm text-[var(--ds-text-secondary)]">{__('Your certificate arrives in a few moments.')}</p>
             </div>
             {to && <Link to={to} className={badgeLink}>{__('See my certificates')}</Link>}
         </section>
@@ -925,48 +941,50 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                             onClick={() => { setRailTab('assistant'); setRailOpen(true); }}
                             data-testid="open-assistant-rail"
                         >
-                            <Sparkles className="size-3.5 text-primary" />{__('Ask the assistant')}
+                            <Sparkles className="size-3.5 text-[var(--ds-brand)]" />{__('Ask the assistant')}
                         </Button>
                     )}
                 </div>
                 <article className="grid min-w-0 gap-8" data-testid="course-preview">
                     <header className="grid items-center gap-6 @[46rem]:grid-cols-[minmax(0,1fr)_18rem]">
                         <div className="grid min-w-0 content-start gap-3">
-                            {course.category && <p className="text-sm font-medium text-primary">{course.category.name}</p>}
+                            {course.category && <p className="text-sm font-medium text-[var(--ds-brand)]">{course.category.name}</p>}
                             <h1 className="break-words text-3xl font-semibold tracking-tight">{course.title}</h1>
-                            {course.subtitle && <p className="break-words text-lg text-label-2">{course.subtitle}</p>}
-                            <p className="flex flex-wrap items-center gap-2 text-sm text-label-2">
+                            {course.subtitle && <p className="break-words text-lg text-[var(--ds-text-secondary)]">{course.subtitle}</p>}
+                            <p className="flex flex-wrap items-center gap-2 text-sm text-[var(--ds-text-secondary)]">
                                 <Badge>{levelLabels()[course.level] ?? course.level}</Badge>
-                                {course.freshness && <FreshnessBadge freshness={course.freshness} />}
+                                {course.status === 'draft' ? <Badge>{__('Draft')}</Badge>
+                                    : course.status === 'archived' ? <Badge>{__('Archived')}</Badge>
+                                    : course.freshness && <FreshnessBadge freshness={course.freshness} />}
                                 {onRecord && course.completed && <Badge variant="success">{__('Course completed')}</Badge>}
                                 <span>{contents(course)}</span>
                                 {course.software && <span>· {course.software.name}</span>}
-                                {course.rating && <a href="#avis" className="hover:text-label-1"><RatingLine rating={course.rating} /></a>}
+                                {course.rating && <a href="#avis" className="hover:text-[var(--ds-text-primary)]"><RatingLine rating={course.rating} /></a>}
                             </p>
                             <div className="grid justify-items-start gap-2 pt-2">
                                 <Button size="lg" disabled={lessons.length === 0 || Boolean(course.waiting_for)} onClick={start}>{startLabel ?? __('Start the course')}</Button>
                                 {course.waiting_for && (
-                                    <p className="flex items-center gap-2 text-sm text-label-2" data-testid="course-waiting">
+                                    <p className="flex items-center gap-2 text-sm text-[var(--ds-text-secondary)]" data-testid="course-waiting">
                                         <Lock className="size-4 shrink-0" aria-hidden />
                                         {__('Opens once « :course » is finished, in your path.', { course: course.waiting_for })}
                                     </p>
                                 )}
                             </div>
                         </div>
-                        <div className="relative aspect-video min-w-0 overflow-hidden rounded-xl border border-hairline bg-fill-2">
+                        <div className="relative aspect-video min-w-0 overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-nav-active)]">
                             {course.poster_url
                                 ? <img src={course.poster_url} alt="" className="size-full object-cover" />
-                                : <GraduationCap className="absolute inset-0 m-auto size-10 text-label-3" aria-hidden />}
+                                : <GraduationCap className="absolute inset-0 m-auto size-10 text-[var(--ds-text-muted)]" aria-hidden />}
                         </div>
                     </header>
                     {onRecord && course.pending_delta && (
                         <DeltaRecertificationBanner delta={course.pending_delta} lessons={lessons} onOpenLesson={openLesson} />
                     )}
                     {course.objectives.length > 0 && (
-                        <section className="rounded-xl border border-stroke p-5">
+                        <section className="rounded-xl border border-[var(--ds-border)] p-5">
                             <h2 className="mb-3 font-sans text-base font-semibold">{__('What you will learn')}</h2>
                             <ul className="grid gap-2 sm:grid-cols-2">
-                                {course.objectives.map((line) => <li key={line} className="flex gap-2 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />{line}</li>)}
+                                {course.objectives.map((line) => <li key={line} className="flex gap-2 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />{line}</li>)}
                             </ul>
                         </section>
                     )}
@@ -977,20 +995,20 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                                 // The text of the shop window, in Markdown, sanitised by markdownToHtml.
                                 // eslint-disable-next-line react/no-danger
                                 ? <div className="prose-thread max-w-none text-sm" dangerouslySetInnerHTML={{ __html: markdownToHtml(course.pitch) }} />
-                                : <p className="whitespace-pre-line text-sm leading-6 text-label-2">{course.description}</p>}
+                                : <p className="whitespace-pre-line text-sm leading-6 text-[var(--ds-text-secondary)]">{course.description}</p>}
                         </section>
                     )}
                     {course.requirements.length > 0 && (
                         <section>
                             <h2 className="mb-2 font-sans text-base font-semibold">{__('Prerequisites')}</h2>
-                            <ul className="list-disc pl-5 text-sm text-label-2">{course.requirements.map((line) => <li key={line}>{line}</li>)}</ul>
+                            <ul className="list-disc pl-5 text-sm text-[var(--ds-text-secondary)]">{course.requirements.map((line) => <li key={line}>{line}</li>)}</ul>
                         </section>
                     )}
                     {onRecord && community && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} />}
                     <section id="programme" className="scroll-mt-6">
                         <h2 className="mb-1 font-sans text-base font-semibold">{__('Programme')}</h2>
-                        <p className="mb-3 text-sm text-label-3">{sectionLine(lessons)}</p>
-                        <div className="overflow-hidden rounded-xl border border-stroke">
+                        <p className="mb-3 text-sm text-[var(--ds-text-muted)]">{sectionLine(lessons)}</p>
+                        <div className="overflow-hidden rounded-xl border border-[var(--ds-border)]">
                             <Sections course={course} lessons={lessons} current={null} onOpen={openLesson} progress={progress ?? {}} />
                         </div>
                     </section>
@@ -1008,10 +1026,10 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     ? (isDesktop ? { width: `${railWidth}px` } : undefined)
                     : (dynamicRailHeight ? { height: `${dynamicRailHeight}px` } : undefined)}
                 className={cn(
-                    'flex min-h-0 flex-col overflow-hidden bg-surface',
+                    'flex min-h-0 flex-col overflow-hidden bg-[var(--ds-surface-1)]',
                     split
-                        ? 'h-[520px] shrink-0 border-t border-hairline lg:h-full lg:border-t-0'
-                        : 'h-[540px] rounded-xl border border-stroke lg:sticky lg:top-20',
+                        ? 'h-[520px] shrink-0 border-t border-[var(--ds-border-divider)] lg:h-full lg:border-t-0'
+                        : 'h-[540px] rounded-xl border border-[var(--ds-border)] lg:sticky lg:top-20',
                 )}
                 data-testid="course-assistant-rail"
             >
@@ -1102,12 +1120,12 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                 aria-selected={railTab === 'assistant'}
                 onClick={() => setRailTab('assistant')}
                 className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-2.5 text-xs font-medium transition-colors',
+                    'inline-flex hit h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-2.5 text-xs font-medium transition-colors',
                     railTab === 'assistant' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                 )}
                 data-testid="rail-tab-assistant"
             >
-                <Sparkles className="size-3.5 text-primary" stroke={1.5} aria-hidden />
+                <Sparkles className="size-3.5 text-[var(--ds-brand)]" stroke={1.5} aria-hidden />
                 {__('Assistant')}
             </button>
             <button
@@ -1116,7 +1134,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                 aria-selected={railTab === 'programme'}
                 onClick={() => setRailTab('programme')}
                 className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-2.5 text-xs font-medium transition-colors',
+                    'inline-flex hit h-7 items-center gap-1.5 rounded-[var(--ds-radius-xs)] px-2.5 text-xs font-medium transition-colors',
                     railTab === 'programme' ? 'bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                 )}
                 data-testid="rail-tab-programme"
@@ -1134,14 +1152,14 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
             {split && <UnfoldSidebar className="-mt-2 mb-1" />}
             {banner}
             <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2">
-                <nav aria-label={__('You are here')} className="flex min-w-0 max-w-full flex-1 items-center gap-1 overflow-hidden text-sm text-label-2">
+                <nav aria-label={__('You are here')} className="flex min-w-0 max-w-full flex-1 items-center gap-1 overflow-hidden text-sm text-[var(--ds-text-secondary)]">
                     {crumb && (
                         <>
-                            <Link to={crumb.to} className="shrink-0 hover:text-label-1">{crumb.label}</Link>
-                            <ChevronRight className="size-3.5 shrink-0 text-label-3" aria-hidden />
+                            <Link to={crumb.to} className="shrink-0 hover:text-[var(--ds-text-primary)]">{crumb.label}</Link>
+                            <ChevronRight className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                         </>
                     )}
-                    <button type="button" onClick={() => openLesson(null)} className="min-w-0 truncate text-left hover:text-label-1">{course.title}</button>
+                    <button type="button" onClick={() => openLesson(null)} className="min-w-0 truncate text-left hover:text-[var(--ds-text-primary)]">{course.title}</button>
                 </nav>
                 {showDockedAssistant && !railOpen && (
                     <div className="flex items-center gap-1.5">
@@ -1160,29 +1178,29 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                             onClick={() => { setRailTab('assistant'); setRailOpen(true); }}
                             data-testid="open-assistant-rail"
                         >
-                            <Sparkles className="size-3.5 text-primary" />{__('Ask the assistant')}
+                            <Sparkles className="size-3.5 text-[var(--ds-brand)]" />{__('Ask the assistant')}
                         </Button>
                     </div>
                 )}
             </div>
             <div className="min-w-0">
-                <p className="text-xs font-medium text-label-3">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
+                <p className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Lesson :n of :total', { n: index + 1, total: lessons.length })}</p>
                 <h1 className="break-words text-2xl font-semibold tracking-tight">{lesson.title}</h1>
             </div>
             {finished}
             {inPendingDelta && !deltaLessonDone && (
                 <Alert variant="warning" className="min-w-0" data-testid="delta-lesson-banner">
-                    <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden />
-                    <p className="min-w-0 flex-1 text-sm text-label-1">
+                    <AlertTriangle className="size-4 shrink-0 text-[var(--ds-yellow)]" aria-hidden />
+                    <p className="min-w-0 flex-1 text-sm text-[var(--ds-text-primary)]">
                         {__('This lesson was updated in v:to. Complete it to validate your recertification.', { to: pendingDelta.to_version })}
                     </p>
                 </Alert>
             )}
             {lesson.locked
                 ? (
-                    <div className="grid justify-items-start gap-3 rounded-xl border border-stroke px-5 py-6" data-testid="lesson-locked">
-                        <p className="flex items-center gap-2 font-medium"><Lock className="size-4 text-label-2" aria-hidden />{__('This lesson is still closed')}</p>
-                        <p className="text-sm text-label-2">
+                    <div className="grid justify-items-start gap-3 rounded-xl border border-[var(--ds-border)] px-5 py-6" data-testid="lesson-locked">
+                        <p className="flex items-center gap-2 font-medium"><Lock className="size-4 text-[var(--ds-text-secondary)]" aria-hidden />{__('This lesson is still closed')}</p>
+                        <p className="text-sm text-[var(--ds-text-secondary)]">
                             {course.on_sale
                                 ? __('It opens once the course is bought. The lessons marked « Open to all » are read for free.')
                                 : course.waiting_for
@@ -1197,12 +1215,12 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                 inPendingDelta && !deltaLessonDone
                     ? <Button className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="delta-lesson-complete"><Check />{__('Validate this update')}</Button>
                     : mine?.completed
-                        ? <p className="flex items-center gap-2 text-sm text-primary" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
+                        ? <p className="flex items-center gap-2 text-sm text-[var(--ds-brand)]" data-testid="lesson-completed"><CheckCircle2 className="size-4" />{__('Lesson completed')}</p>
                         : <Button variant="outline" className="justify-self-start" onClick={() => onRecord(lesson.id, { completed: true })} data-testid="lesson-complete"><Check />{__('Mark as completed')}</Button>
             )}
             {hubTabs.length > 0 && (
-                <section className="overflow-hidden rounded-xl border border-stroke bg-surface" data-testid="lesson-hub">
-                    <div role="tablist" aria-label={__('Lesson tools')} className="no-scrollbar flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-hairline px-3 pt-1.5">
+                <section className="overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)]" data-testid="lesson-hub">
+                    <div role="tablist" aria-label={__('Lesson tools')} className="no-scrollbar flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--ds-border-divider)] px-3 pt-1.5">
                         {hubTabs.map(({ key, label, icon: TabIcon, count }) => {
                             const selected = activePane === key;
                             return (
@@ -1215,17 +1233,17 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                                     data-testid={`lesson-tab-${key}`}
                                     className={cn(
                                         'relative inline-flex shrink-0 items-center gap-1.5 px-3 pb-2.5 pt-1.5 text-sm transition-colors duration-150',
-                                        selected ? 'font-medium text-label-1' : 'text-label-2 hover:text-label-1',
+                                        selected ? 'font-medium text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                     )}
                                 >
-                                    <TabIcon className={cn('size-3.5', selected ? 'text-primary' : 'text-label-3')} aria-hidden />
+                                    <TabIcon className={cn('size-3.5', selected ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')} aria-hidden />
                                     <span>{label}</span>
                                     {count !== null && count > 0 && (
-                                        <span className={cn('rounded-full px-1.5 py-px text-[11px] tabular-nums', selected ? 'bg-primary/10 font-medium text-primary' : 'bg-fill-1 text-label-3')}>
+                                        <span className={cn('rounded-full px-1.5 py-px text-[12px] tabular-nums', selected ? 'bg-[var(--ds-brand)]/10 font-medium text-[var(--ds-brand)]' : 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-muted)]')}>
                                             {count}
                                         </span>
                                     )}
-                                    {selected && <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary" aria-hidden />}
+                                    {selected && <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[var(--ds-brand)]" aria-hidden />}
                                 </button>
                             );
                         })}
@@ -1289,17 +1307,17 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                         {hasResources && (
                             <div role="tabpanel" className={activePane === 'resources' ? 'motion-fade grid gap-2' : 'hidden'}>
                                 {downloadable && (
-                                    <a href={`${base}/course-files/${lesson.file.id}/content?download=1`} className="flex items-center gap-3 rounded-lg border border-hairline px-3.5 py-2.5 text-sm transition-colors hover:bg-fill-1">
-                                        <Download className="size-4 shrink-0 text-primary" aria-hidden />
-                                        <span className="min-w-0 flex-1 truncate font-medium text-label-1">{lesson.file.name}</span>
-                                        <span className="shrink-0 text-xs tabular-nums text-label-3">{fileSize(lesson.file.size)}</span>
+                                    <a href={`${base}/course-files/${lesson.file.id}/content?download=1`} className="flex items-center gap-3 rounded-lg border border-[var(--ds-border-divider)] px-3.5 py-2.5 text-sm transition-colors hover:bg-[var(--ds-fill-ghost-hover)]">
+                                        <Download className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
+                                        <span className="min-w-0 flex-1 truncate font-medium text-[var(--ds-text-primary)]">{lesson.file.name}</span>
+                                        <span className="shrink-0 text-xs tabular-nums text-[var(--ds-text-muted)]">{fileSize(lesson.file.size)}</span>
                                     </a>
                                 )}
                                 {lesson.resources?.map((resource) => (
-                                    <a key={resource.id} href={`${base}/course-files/${resource.file.id}/content`} className="flex items-center gap-3 rounded-lg border border-hairline px-3.5 py-2.5 text-sm transition-colors hover:bg-fill-1">
-                                        <Paperclip className="size-4 shrink-0 text-label-2" aria-hidden />
-                                        <span className="min-w-0 flex-1 truncate font-medium text-label-1">{resource.file.name}</span>
-                                        <span className="shrink-0 text-xs tabular-nums text-label-3">{fileSize(resource.file.size)}</span>
+                                    <a key={resource.id} href={`${base}/course-files/${resource.file.id}/content`} className="flex items-center gap-3 rounded-lg border border-[var(--ds-border-divider)] px-3.5 py-2.5 text-sm transition-colors hover:bg-[var(--ds-fill-ghost-hover)]">
+                                        <Paperclip className="size-4 shrink-0 text-[var(--ds-text-secondary)]" aria-hidden />
+                                        <span className="min-w-0 flex-1 truncate font-medium text-[var(--ds-text-primary)]">{resource.file.name}</span>
+                                        <span className="shrink-0 text-xs tabular-nums text-[var(--ds-text-muted)]">{fileSize(resource.file.size)}</span>
                                     </a>
                                 ))}
                             </div>
@@ -1307,7 +1325,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     </div>
                 </section>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-border-divider)] pt-4">
                 {index > 0
                     ? <Button variant="ghost" onClick={() => go(index - 1)}><ChevronLeft />{__('Previous lesson')}</Button>
                     : <span />}
@@ -1319,7 +1337,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                                 type="button"
                                 onClick={() => go(index + 1)}
                                 disabled={lessons[index + 1].locked}
-                                className="group flex min-w-0 max-w-[60%] items-center gap-3 rounded-lg bg-primary px-4 py-2 text-left text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:max-w-full disabled:cursor-not-allowed disabled:opacity-50"
+                                className="group flex min-w-0 max-w-[60%] items-center gap-3 rounded-lg bg-[var(--ds-brand)] px-4 py-2 text-left text-[var(--ds-on-brand)] transition-colors duration-150 hover:bg-[var(--ds-brand)]/90 disabled:max-w-full disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 <span className="grid min-w-0">
                                     <span className="text-xs opacity-80">{__('Next lesson')}</span>
@@ -1344,10 +1362,10 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     ? (isDesktop ? { width: `${railWidth}px` } : undefined)
                     : (dynamicRailHeight ? { height: `${dynamicRailHeight}px` } : undefined)}
                 className={cn(
-                    'flex min-h-0 flex-col overflow-hidden bg-surface',
+                    'flex min-h-0 flex-col overflow-hidden bg-[var(--ds-surface-1)]',
                     split
-                        ? 'h-[540px] shrink-0 border-t border-hairline lg:h-full lg:border-t-0'
-                        : 'h-[560px] rounded-xl border border-stroke lg:sticky lg:top-20',
+                        ? 'h-[540px] shrink-0 border-t border-[var(--ds-border-divider)] lg:h-full lg:border-t-0'
+                        : 'h-[560px] rounded-xl border border-[var(--ds-border)] lg:sticky lg:top-20',
                 )}
                 data-testid="course-assistant-rail"
             >
@@ -1368,7 +1386,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
                     <div className="chat-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
                         <Programme course={course} lessons={lessons} current={lesson.id} onOpen={openLesson} progress={progress} embedded />
                         {onRecord && community && (
-                            <div className="border-t border-hairline p-4">
+                            <div className="border-t border-[var(--ds-border-divider)] p-4">
                                 <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />
                             </div>
                         )}
@@ -1377,7 +1395,7 @@ export function CourseReader({ course, workspace, split = false, base = `/api/wo
             </aside>
         )
     ) : (
-        <aside className={cn('grid min-w-0 content-start gap-6', split ? 'subtle-scroll w-full shrink-0 border-t border-hairline p-4 lg:h-full lg:w-[22rem] lg:overflow-y-auto lg:border-t-0 lg:border-l' : 'lg:sticky lg:top-20')}>
+        <aside className={cn('grid min-w-0 content-start gap-6', split ? 'subtle-scroll w-full shrink-0 border-t border-[var(--ds-border-divider)] p-4 lg:h-full lg:w-[22rem] lg:overflow-y-auto lg:border-t-0 lg:border-l' : 'lg:sticky lg:top-20')}>
             <Programme course={course} lessons={lessons} current={lesson.id} onOpen={openLesson} progress={progress} embedded={split} />
             {onRecord && community && <CourseAnnouncements path={`${base}/catalogue/${course.id}`} compact />}
         </aside>

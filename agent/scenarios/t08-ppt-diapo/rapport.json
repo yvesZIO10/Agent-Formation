@@ -1,0 +1,24 @@
+{
+  "statut": "TERMINÉ",
+  "secondes": 27.0643942,
+  "etapes_brutes": 5,
+  "etapes": 5,
+  "controle_fichier": true,
+  "criteres_refuses": [],
+  "usage": {
+    "entree": 18557,
+    "sortie": 1472,
+    "cache_lu": 17436,
+    "cache_ecrit": 17596,
+    "appels": 5
+  },
+  "usage_juge": {
+    "entree": 19821,
+    "sortie": 1769,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 6
+  },
+  "cout_usd": 0.1021778,
+  "guide": "scenarios\\t08-ppt-diapo\\guide.json"
+}

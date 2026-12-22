@@ -487,7 +487,9 @@ final class MontageTest extends AgentTestCase
         $view = $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/{$asset->getId()}", $this->c->creator))['data'];
         self::assertNotNull($view['master_url'], 'still playable');
         $notes = $this->notes();
-        self::assertSame("La voix off n'a pas pu être ajoutée : OpenAI injoignable. La vidéo reste lisible sans voix.", end($notes));
+        self::assertStringStartsWith("La voix off n'a pas pu être ajoutée : Ce service est momentanément indisponible.", end($notes));
+        self::assertStringNotContainsString('OpenAI', end($notes) . $view['progress']['reason'], 'a supplier is never named to a company');
+        self::assertSame('montage_failed', $view['progress']['phase']);
     }
 
     public function testAnotherCompanyFindsNoMontage(): void
@@ -544,6 +546,7 @@ final class MontageTest extends AgentTestCase
         self::assertSame('ready', $this->connection()->fetchOne('SELECT render FROM media_asset'));
 
         $base = "/api/workspaces/{$this->c->id()}/media/{$id}";
+        self::assertSame(1, $this->json($this->request('GET', $base, $this->c->creator))['data']['presentation']['version']);
         self::assertSame('%PDF-1.7 rendu', (string) $this->request('GET', "$base/guide", $this->c->creator)->getBody(), 'the rendered guide');
         self::assertSame('%PDF-1.7 diapos', (string) $this->request('GET', "$base/slides", $this->c->creator)->getBody());
         $zip = $this->request('GET', "$base/steps", $this->c->creator);

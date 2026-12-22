@@ -40,9 +40,9 @@ export function SoftwareMarquee() {
     }, []);
 
     return (
-        <section className="bg-surface text-label-1" data-testid="landing-software">
-            <div ref={band} className="mx-auto flex max-w-6xl flex-col gap-5 overflow-hidden border-x border-hairline py-10 dark:border-white/[0.08]">
-                <p className="px-4 text-center font-mono text-[11px] uppercase tracking-[0.1em] text-label-2 sm:px-8 dark:text-label-2">
+        <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]" data-testid="landing-software">
+            <div ref={band} className="mx-auto flex max-w-6xl flex-col gap-5 overflow-hidden border-x border-[var(--ds-border-divider)] py-10 dark:border-white/[0.08]">
+                <p className="px-4 text-center font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ds-text-secondary)] sm:px-8 dark:text-[var(--ds-text-secondary)]">
                     {__('Works in the software your teams already use, on the desktop and on the web')}
                 </p>
                 {kinds().map((row, i) => (
@@ -55,7 +55,7 @@ export function SoftwareMarquee() {
                             <li
                                 key={`${kind}-${n}`}
                                 aria-hidden={n >= row.length}
-                                className="inline-flex items-center gap-2.5 whitespace-nowrap border border-hairline bg-surface px-4 py-2.5 text-sm font-medium text-label-1 dark:border-white/[0.1] dark:bg-surface dark:text-label-1"
+                                className="inline-flex items-center gap-2.5 whitespace-nowrap border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-4 py-2.5 text-sm font-medium text-[var(--ds-text-primary)] dark:border-white/[0.1] dark:bg-[var(--ds-surface-1)] dark:text-[var(--ds-text-primary)]"
                             >
                                 <span className="size-1.5 bg-[var(--ds-brand)]" aria-hidden="true" />
                                 {kind}

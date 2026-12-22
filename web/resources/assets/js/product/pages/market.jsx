@@ -69,15 +69,15 @@ export function MarketCourseCard({ course }) {
             topLeft={hasPreview ? <CourseCardPill tone="primary" icon={Eye}>{__('Free preview')}</CourseCardPill> : null}
             topRight={levelLabel ? <CourseCardPill tone="neutral">{levelLabel}</CourseCardPill> : null}
             notice={(
-                <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs text-label-2">
+                <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-xs text-[var(--ds-text-secondary)]">
                     {course.company_logo_url ? (
                         <img
                             src={course.company_logo_url}
                             alt=""
-                            className="size-4 shrink-0 rounded-sm border border-hairline bg-white object-contain p-0.5"
+                            className="size-4 shrink-0 rounded-sm border border-[var(--ds-border-divider)] bg-white object-contain p-0.5"
                         />
                     ) : (
-                        <Building2 className="size-3.5 shrink-0 text-label-3" aria-hidden />
+                        <Building2 className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                     )}
                     <span className="truncate font-medium">{course.company}</span>
                 </span>
@@ -166,10 +166,10 @@ export function MarketHome() {
             aria-pressed={category === id}
             onClick={() => setParam('category', id)}
             className={cn(
-                'h-8 shrink-0 rounded-full border px-3.5 text-sm transition-colors duration-150',
+                'hit h-8 shrink-0 rounded-full border px-3.5 text-sm transition-colors duration-150',
                 category === id
-                    ? 'border-primary bg-primary/10 font-medium text-primary'
-                    : 'border-stroke bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
+                    ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 font-medium text-[var(--ds-brand)]'
+                    : 'border-[var(--ds-border)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
             )}
         >
             {label}
@@ -185,26 +185,26 @@ export function MarketHome() {
         <Frame>
             {/* Editorial storefront hero */}
             <section
-                className="mb-8 rounded-2xl border border-hairline bg-surface p-6 shadow-[0_2px_12px_-6px_rgba(17,17,19,0.06)] sm:p-8"
+                className="mb-8 rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-6 sm:p-8"
                 data-testid="market-hero"
             >
                 <div className="grid gap-5">
                     <div className="grid gap-2">
-                        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--ds-brand)]/10 px-3 py-1 text-xs font-medium text-[var(--ds-brand)]">
                             <BookOpen className="size-3.5" aria-hidden />
                             {__('Open e-learning')}
                         </span>
                         <h1 className="max-w-3xl text-balance font-editorial text-3xl font-medium tracking-[-0.02em] sm:text-4xl">
                             {__('Learn on real business software.')}
                         </h1>
-                        <p className="max-w-2xl font-sans text-sm leading-6 text-label-2 sm:text-base">
+                        <p className="max-w-2xl font-sans text-sm leading-6 text-[var(--ds-text-secondary)] sm:text-base">
                             {__('Courses built by companies on their own tools. Try free preview lessons before buying, and earn a verifiable certificate.')}
                         </p>
                     </div>
 
                     <form role="search" className="flex max-w-2xl flex-col gap-2 sm:flex-row" onSubmit={submitSearch}>
                         <div className="relative flex-1">
-                            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--ds-text-muted)]" aria-hidden />
                             <Input
                                 enterKeyHint="search"
                                 value={typed}
@@ -219,7 +219,7 @@ export function MarketHome() {
                                     type="button"
                                     aria-label={__('Clear search')}
                                     onClick={() => { setTyped(''); setParam('q', ''); }}
-                                    className="absolute right-2.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-label-3 hover:bg-fill-1 hover:text-label-1"
+                                    className="absolute right-2.5 top-1/2 grid hit size-6 -translate-y-1/2 place-items-center rounded-md text-[var(--ds-text-muted)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     <X className="size-3.5" />
                                 </button>
@@ -230,17 +230,17 @@ export function MarketHome() {
                         </Button>
                     </form>
 
-                    <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-hairline pt-4 text-xs text-label-2">
+                    <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--ds-border-divider)] pt-4 text-xs text-[var(--ds-text-secondary)]">
                         <li className="inline-flex items-center gap-1.5">
-                            <Eye className="size-3.5 text-primary" aria-hidden />
+                            <Eye className="size-3.5 text-[var(--ds-brand)]" aria-hidden />
                             {__('Free preview lessons without an account')}
                         </li>
                         <li className="inline-flex items-center gap-1.5">
-                            <ShieldCheck className="size-3.5 text-primary" aria-hidden />
+                            <ShieldCheck className="size-3.5 text-[var(--ds-brand)]" aria-hidden />
                             {__('Lifetime self-paced access')}
                         </li>
                         <li className="inline-flex items-center gap-1.5">
-                            <Award className="size-3.5 text-primary" aria-hidden />
+                            <Award className="size-3.5 text-[var(--ds-brand)]" aria-hidden />
                             {__('Verifiable PDF certificate')}
                         </li>
                     </ul>
@@ -285,10 +285,10 @@ export function MarketHome() {
                             onClick={() => setParam('preview', previewOnly ? '' : '1')}
                             data-testid="market-filter-preview"
                             className={cn(
-                                'inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm transition-colors duration-150',
+                                'inline-flex hit h-9 items-center gap-1.5 rounded-md border px-3 text-sm transition-colors duration-150',
                                 previewOnly
-                                    ? 'border-primary bg-primary/10 font-medium text-primary'
-                                    : 'border-separator bg-surface text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                    ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 font-medium text-[var(--ds-brand)]'
+                                    : 'border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                             )}
                         >
                             <Eye className="size-3.5" aria-hidden />
@@ -303,7 +303,7 @@ export function MarketHome() {
 
                     <div className="flex items-center gap-3">
                         {data && (
-                            <span className="text-xs font-medium tabular-nums text-label-3" data-testid="market-count">
+                            <span className="text-xs font-medium tabular-nums text-[var(--ds-text-muted)]" data-testid="market-count">
                                 {courses.length === 1 ? __('1 course') : __(':count courses', { count: courses.length })}
                             </span>
                         )}
@@ -350,7 +350,7 @@ function MarketActions({ course, inBasket, adding, buying, onAdd, onBuy, compact
         return (
             <div className={cn('grid gap-2', compact && 'flex flex-wrap items-center gap-2')}>
                 {!compact && (
-                    <p className="rounded-lg border border-hairline bg-fill-1 px-3 py-2 text-xs text-label-2" data-testid="market-own-company">
+                    <p className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-xs text-[var(--ds-text-secondary)]" data-testid="market-own-company">
                         {__('This course belongs to your company. Follow it directly in your workspace.')}
                     </p>
                 )}
@@ -485,13 +485,13 @@ export function MarketCourse() {
             <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-testid="market-seller">
                 <div className="flex min-w-0 items-center gap-3">
                     {course.company.logo_url ? (
-                        <img src={course.company.logo_url} alt="" className="h-7 w-auto max-w-20 rounded-sm border border-hairline bg-white object-contain p-0.5" />
+                        <img src={course.company.logo_url} alt="" className="h-7 w-auto max-w-20 rounded-sm border border-[var(--ds-border-divider)] bg-white object-contain p-0.5" />
                     ) : (
-                        <Building2 className="size-4 shrink-0 text-label-3" aria-hidden />
+                        <Building2 className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                     )}
                     <div className="grid min-w-0">
-                        <span className="text-xs font-medium text-primary">{__('Free preview')}</span>
-                        <span className="truncate text-sm font-medium text-label-1">{course.company.name}</span>
+                        <span className="text-xs font-medium text-[var(--ds-brand)]">{__('Free preview')}</span>
+                        <span className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{course.company.name}</span>
                     </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -524,14 +524,14 @@ export function MarketCourse() {
         <Frame>
             <div className="pb-24 lg:pb-6">
                 {/* Clean breadcrumb at very top */}
-                <nav aria-label={__('You are here')} className="mb-6 flex flex-wrap items-center gap-1.5 text-sm text-label-2">
+                <nav aria-label={__('You are here')} className="mb-6 flex flex-wrap items-center gap-1.5 text-sm text-[var(--ds-text-secondary)]">
                     <Link to="/formations" className={badgeLink}>
                         <ArrowLeft className="size-3" />{__('All the courses')}
                     </Link>
                     {categoryTrail.map((label) => (
                         <span key={label} className="inline-flex items-center gap-1.5">
-                            <ChevronRight className="size-3.5 text-label-3" aria-hidden />
-                            <span className="text-xs font-medium text-label-2">{label}</span>
+                            <ChevronRight className="size-3.5 text-[var(--ds-text-muted)]" aria-hidden />
+                            <span className="text-xs font-medium text-[var(--ds-text-secondary)]">{label}</span>
                         </span>
                     ))}
                 </nav>
@@ -541,23 +541,23 @@ export function MarketCourse() {
                     <article className="grid min-w-0 gap-8" data-testid="market-course-overview">
                         <header className="grid gap-4">
                             {course.category && (
-                                <p className="text-sm font-medium text-primary">{categoryTrail.join(' · ')}</p>
+                                <p className="text-sm font-medium text-[var(--ds-brand)]">{categoryTrail.join(' · ')}</p>
                             )}
                             <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
                                 {course.title}
                             </h1>
                             {course.subtitle && (
-                                <p className="break-words text-base leading-7 text-label-2 sm:text-lg">
+                                <p className="break-words text-base leading-7 text-[var(--ds-text-secondary)] sm:text-lg">
                                     {course.subtitle}
                                 </p>
                             )}
 
                             {/* Metadata badges */}
-                            <div className="flex flex-wrap items-center gap-2.5 text-sm text-label-2">
+                            <div className="flex flex-wrap items-center gap-2.5 text-sm text-[var(--ds-text-secondary)]">
                                 <Badge>{levels()[course.level] ?? course.level}</Badge>
                                 <span>{contents(course)}</span>
                                 {freeLessons.length > 0 && (
-                                    <Badge variant="outline" className="border-primary/30 text-primary">
+                                    <Badge variant="outline" className="border-[var(--ds-brand)]/30 text-[var(--ds-brand)]">
                                         <Eye className="size-3" aria-hidden />
                                         {freeLessons.length === 1
                                             ? __('1 free preview lesson')
@@ -565,7 +565,7 @@ export function MarketCourse() {
                                     </Badge>
                                 )}
                                 {course.rating && (
-                                    <a href="#avis" className="hover:text-label-1">
+                                    <a href="#avis" className="hover:text-[var(--ds-text-primary)]">
                                         <RatingLine rating={course.rating} />
                                     </a>
                                 )}
@@ -577,27 +577,27 @@ export function MarketCourse() {
                                     <img
                                         src={course.company.logo_url}
                                         alt=""
-                                        className="h-9 w-auto max-w-24 rounded-lg border border-hairline bg-white object-contain p-1"
+                                        className="h-9 w-auto max-w-24 rounded-lg border border-[var(--ds-border-divider)] bg-white object-contain p-1"
                                     />
                                 ) : (
-                                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-hairline bg-surface text-label-3">
+                                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] text-[var(--ds-text-muted)]">
                                         <Building2 className="size-4" aria-hidden />
                                     </span>
                                 )}
                                 <div className="grid min-w-0">
-                                    <span className="text-xs text-label-3">{__('Created and sold by')}</span>
-                                    <span className="truncate text-sm font-medium text-label-1">{course.company.name}</span>
+                                    <span className="text-xs text-[var(--ds-text-muted)]">{__('Created and sold by')}</span>
+                                    <span className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{course.company.name}</span>
                                 </div>
                             </div>
                         </header>
 
                         {course.objectives?.length > 0 && (
-                            <section className="rounded-2xl border border-hairline bg-surface p-6">
-                                <h2 className="mb-4 font-editorial text-xl font-medium tracking-[-0.015em] text-label-1">{__('What you will learn')}</h2>
+                            <section className="rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-6">
+                                <h2 className="mb-4 font-editorial text-xl font-medium tracking-[-0.015em] text-[var(--ds-text-primary)]">{__('What you will learn')}</h2>
                                 <ul className="grid gap-3 sm:grid-cols-2">
                                     {course.objectives.map((line) => (
-                                        <li key={line} className="flex items-start gap-2.5 text-sm leading-6 text-label-1">
-                                            <Check className="mt-1 size-4 shrink-0 text-primary" aria-hidden />
+                                        <li key={line} className="flex items-start gap-2.5 text-sm leading-6 text-[var(--ds-text-primary)]">
+                                            <Check className="mt-1 size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                             <span>{line}</span>
                                         </li>
                                     ))}
@@ -607,7 +607,7 @@ export function MarketCourse() {
 
                         {(course.pitch || course.description) && (
                             <section className="grid gap-3">
-                                <h2 className="font-editorial text-xl font-medium tracking-[-0.015em] text-label-1">{__('About this course')}</h2>
+                                <h2 className="font-editorial text-xl font-medium tracking-[-0.015em] text-[var(--ds-text-primary)]">{__('About this course')}</h2>
                                 {course.pitch ? (
                                     <div
                                         className="prose-thread max-w-none text-sm"
@@ -616,15 +616,15 @@ export function MarketCourse() {
                                         dangerouslySetInnerHTML={{ __html: markdownToHtml(course.pitch) }}
                                     />
                                 ) : (
-                                    <p className="whitespace-pre-line text-sm leading-6 text-label-2">{course.description}</p>
+                                    <p className="whitespace-pre-line text-sm leading-6 text-[var(--ds-text-secondary)]">{course.description}</p>
                                 )}
                             </section>
                         )}
 
                         {course.requirements?.length > 0 && (
                             <section className="grid gap-2">
-                                <h2 className="font-editorial text-xl font-medium tracking-[-0.015em] text-label-1">{__('Prerequisites')}</h2>
-                                <ul className="list-disc space-y-1.5 pl-5 text-sm text-label-2">
+                                <h2 className="font-editorial text-xl font-medium tracking-[-0.015em] text-[var(--ds-text-primary)]">{__('Prerequisites')}</h2>
+                                <ul className="list-disc space-y-1.5 pl-5 text-sm text-[var(--ds-text-secondary)]">
                                     {course.requirements.map((line) => <li key={line}>{line}</li>)}
                                 </ul>
                             </section>
@@ -633,8 +633,8 @@ export function MarketCourse() {
                         <section id="programme" className="grid scroll-mt-20 gap-3">
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                                 <div>
-                                    <h2 className="font-editorial text-xl font-medium tracking-[-0.015em] text-label-1">{__('Programme')}</h2>
-                                    <p className="text-xs text-label-3">
+                                    <h2 className="font-editorial text-xl font-medium tracking-[-0.015em] text-[var(--ds-text-primary)]">{__('Programme')}</h2>
+                                    <p className="text-xs text-[var(--ds-text-muted)]">
                                         {totalSections === 1 ? __('1 section') : __(':count sections', { count: totalSections })}
                                         {' · '}
                                         {contents(course)}
@@ -646,14 +646,14 @@ export function MarketCourse() {
                                     </Button>
                                 )}
                             </div>
-                            <div className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+                            <div className="overflow-hidden rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]">
                                 <Sections course={course} lessons={lessons} current={null} onOpen={setOpenLessonId} progress={{}} />
                             </div>
                         </section>
 
                         <CourseReviews path={`/api/market/courses/${course.id}`} readOnly />
 
-                        <div className="flex justify-start border-t border-hairline pt-4" data-testid="market-report">
+                        <div className="flex justify-start border-t border-[var(--ds-border-divider)] pt-4" data-testid="market-report">
                             <ReportButton
                                 url={`/api/market/courses/${course.id}/report`}
                                 choices={['offensive', 'misleading', 'rights', 'other']}
@@ -668,12 +668,12 @@ export function MarketCourse() {
 
                     {/* Right sticky purchase card */}
                     <aside className="lg:sticky lg:top-20" aria-label={__('Course purchase')}>
-                        <Card className="overflow-hidden rounded-2xl shadow-float" data-testid="market-buy-card">
-                            <div className="relative aspect-video overflow-hidden border-b border-hairline bg-fill-2">
+                        <Card className="overflow-hidden rounded-2xl shadow-[var(--ds-shadow-card-flat)]" data-testid="market-buy-card">
+                            <div className="relative aspect-video overflow-hidden border-b border-[var(--ds-border-divider)] bg-[var(--ds-fill-nav-active)]">
                                 {course.poster_url ? (
                                     <img src={course.poster_url} alt="" className="size-full object-cover" />
                                 ) : (
-                                    <GraduationCap className="absolute inset-0 m-auto size-10 text-label-3" aria-hidden />
+                                    <GraduationCap className="absolute inset-0 m-auto size-10 text-[var(--ds-text-muted)]" aria-hidden />
                                 )}
                                 {firstFree && (
                                     <button
@@ -682,8 +682,8 @@ export function MarketCourse() {
                                         data-testid="market-cover-preview"
                                         className="group absolute inset-0 flex items-end justify-start bg-gradient-to-t from-black/45 via-transparent to-transparent p-3 transition-opacity duration-200 hover:from-black/55"
                                     >
-                                        <span className="inline-flex items-center gap-2 rounded-full bg-surface/95 px-3.5 py-1.5 text-xs font-medium text-label-1 shadow-float ring-1 ring-black/10 backdrop-blur-md transition-transform duration-200 group-hover:scale-[1.03]">
-                                            <Play className="size-3.5 fill-primary text-primary" aria-hidden />
+                                        <span className="inline-flex items-center gap-2 rounded-full bg-[var(--ds-surface-1)]/95 px-3.5 py-1.5 text-xs font-medium text-[var(--ds-text-primary)] ring-1 ring-black/10 backdrop-blur-md transition-transform duration-200 group-hover:scale-[1.03]">
+                                            <Play className="size-3.5 fill-[var(--ds-brand)] text-[var(--ds-brand)]" aria-hidden />
                                             {__('Watch the free preview')}
                                         </span>
                                     </button>
@@ -692,10 +692,10 @@ export function MarketCourse() {
 
                             <div className="grid gap-5 p-5">
                                 <div className="grid gap-0.5">
-                                    <span className="text-3xl font-semibold tracking-normal tabular-nums text-label-1" data-testid="market-price">
+                                    <span className="text-3xl font-semibold tracking-normal tabular-nums text-[var(--ds-text-primary)]" data-testid="market-price">
                                         {price(course.price)}
                                     </span>
-                                    <span className="text-xs text-label-3">
+                                    <span className="text-xs text-[var(--ds-text-muted)]">
                                         {__('One-time payment · Lifetime access')}
                                     </span>
                                 </div>
@@ -709,16 +709,16 @@ export function MarketCourse() {
                                     onBuy={buy}
                                 />
 
-                                <div className="grid gap-2.5 border-t border-hairline pt-4">
-                                    <p className="text-xs font-semibold text-label-1">{__('This course includes')}</p>
-                                    <ul className="grid gap-2 text-xs text-label-2">
+                                <div className="grid gap-2.5 border-t border-[var(--ds-border-divider)] pt-4">
+                                    <p className="text-xs font-semibold text-[var(--ds-text-primary)]">{__('This course includes')}</p>
+                                    <ul className="grid gap-2 text-xs text-[var(--ds-text-secondary)]">
                                         <li className="flex items-center gap-2">
-                                            <BookOpen className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                            <BookOpen className="size-3.5 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                             <span>{contents(course)}</span>
                                         </li>
                                         {freeLessons.length > 0 && (
                                             <li className="flex items-center gap-2">
-                                                <Eye className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                                <Eye className="size-3.5 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                                 <span>
                                                     {freeLessons.length === 1
                                                         ? __('1 free preview lesson')
@@ -727,15 +727,15 @@ export function MarketCourse() {
                                             </li>
                                         )}
                                         <li className="flex items-center gap-2">
-                                            <Award className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                            <Award className="size-3.5 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                             <span>{__('Verifiable PDF certificate on completion')}</span>
                                         </li>
                                         <li className="flex items-center gap-2">
-                                            <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                            <ShieldCheck className="size-3.5 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                             <span>{__('Unlimited access at your own pace')}</span>
                                         </li>
                                         <li className="flex items-center gap-2">
-                                            <CreditCard className="size-3.5 shrink-0 text-primary" aria-hidden />
+                                            <CreditCard className="size-3.5 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                             <span>{__('Secure payment by card or mobile money')}</span>
                                         </li>
                                     </ul>
@@ -747,11 +747,11 @@ export function MarketCourse() {
             </div>
 
             {/* Mobile sticky bottom purchase bar */}
-            <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-stroke bg-surface/95 px-4 py-3 shadow-float backdrop-blur-md lg:hidden">
+            <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-[var(--ds-border)] bg-[var(--ds-surface-1)]/95 px-4 py-3 shadow-[var(--ds-shadow-popover)] backdrop-blur-md lg:hidden">
                 <div className="grid min-w-0">
-                    <span className="text-lg font-semibold tabular-nums text-label-1">{price(course.price)}</span>
+                    <span className="text-lg font-semibold tabular-nums text-[var(--ds-text-primary)]">{price(course.price)}</span>
                     {freeLessons.length > 0 && !course.bought && !course.own_company && (
-                        <button type="button" onClick={() => setOpenLessonId(firstFree.id)} className="justify-self-start text-xs font-medium text-primary hover:underline">
+                        <button type="button" onClick={() => setOpenLessonId(firstFree.id)} className="justify-self-start text-xs font-medium text-[var(--ds-brand)] hover:underline">
                             {__('Watch the free preview')}
                         </button>
                     )}

@@ -308,8 +308,7 @@ export function resolveVisualStyleWithBrandKit(baseStyle, spec) {
     if (!explicitDarkStyle) {
         const bgLum = snap.background ? hexWcagLum(snap.background) : null;
         if (snap.background && bgLum !== null) {
-            // Keep near-pure white seamless on document pages; tint colored/dark brand backgrounds
-            next.bg = bgLum > 0.96 ? '#ffffff' : snap.background;
+            next.bg = snap.background;
         }
         const effectiveBg = next.bg || '#ffffff';
         const darkBg = (hexWcagLum(effectiveBg) ?? 1) < 0.25;

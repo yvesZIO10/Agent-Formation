@@ -200,6 +200,16 @@ class Narrations
         return is_int($tempo) || is_float($tempo) ? (float) $tempo : 1.0;
     }
 
+    public static function normalizeRecommendation(mixed $value): ?string
+    {
+        return match ($value) {
+            'keep_original', self::AUDIO_KEEP_ORIGINAL => self::AUDIO_KEEP_ORIGINAL,
+            'voiceover_only', self::AUDIO_REPLACE => self::AUDIO_REPLACE,
+            'duck_with_cues', self::AUDIO_DUCK => self::AUDIO_DUCK,
+            default => null,
+        };
+    }
+
     /** Resolved audio mixing mode for montage (creator override -> Astra recommendation -> sensible default). */
     public static function audioMode(MediaAssetEntity $asset): string
     {
@@ -208,6 +218,7 @@ class Narrations
             return $edit;
         }
         $recommended = $asset->getNarration()['video_vision']['recommended_audio_mode'] ?? null;
+        $recommended = self::normalizeRecommendation($recommended);
         if ($asset->isIngested() && is_string($recommended) && in_array($recommended, self::AUDIO_MODES, true)) {
             return $recommended;
         }
@@ -233,6 +244,13 @@ class Narrations
     {
         $provider = $this->voices->current();
         $chosen = $asset->getNarration()['edits']['voice'] ?? null;
+        $rawImages = is_array($asset->getNarration()['preview']['images'] ?? null) ? $asset->getNarration()['preview']['images'] : [];
+        $frames = is_array($rawImages['frames'] ?? null) ? array_values(array_filter($rawImages['frames'], 'is_string')) : [];
+        $hasTitle = is_string($rawImages['title'] ?? null) && $rawImages['title'] !== '';
+        $hasCaption = is_string($rawImages['caption'] ?? null) && $rawImages['caption'] !== '';
+        $totalPreviews = $asset->is2d() && $frames !== []
+            ? count($frames)
+            : count($frames) + ($hasTitle ? 1 : 0) + ($hasCaption ? 1 : 0);
 
         return [
             'said' => array_map(static fn(array $p): array => ['part' => $p[0], 'step' => $p[1], 'text' => $p[2]], $this->parts($asset)),
@@ -246,6 +264,12 @@ class Narrations
             'captions' => Captions::of($asset),
             'montage' => $asset->getMontage(),
             'preview' => $asset->getRetouch(),
+            'preview_images' => [
+                'total' => $totalPreviews,
+                'effects_frames' => count($frames),
+                'title_screen' => $hasTitle,
+                'subtitles' => $hasCaption,
+            ],
         ];
     }
 }

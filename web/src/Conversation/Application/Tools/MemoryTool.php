@@ -99,7 +99,7 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
     /**
      * Lists all memory files for the workspace UI panel (with content preview).
      *
-     * @return list<array{path: string, name: string, size: int, preview: string}>
+     * @return list<array{path: string, name: string, size: int, updated_at: ?string, preview: string}>
      */
     public function listWorkspaceFiles(WorkspaceEntity $workspace): array
     {
@@ -119,6 +119,7 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
                 'path' => self::ROOT . '/' . $rel,
                 'name' => $rel,
                 'size' => (int) $item['size'],
+                'updated_at' => $item['modified'] ?? null,
                 'preview' => mb_substr(trim($raw), 0, 200),
             ];
         }

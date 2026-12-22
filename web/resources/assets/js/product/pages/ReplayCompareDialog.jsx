@@ -106,7 +106,7 @@ export function ReplayCompareDialog({ open, onOpenChange, replayId, workspace, b
                 {error && <LoadError error={error} />}
                 {data && replay && (
                     <div className="grid min-w-0 gap-5 pb-2">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-label-2">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                             {replay.software && <Badge variant="outline">{replay.software.name}</Badge>}
                             <span>
                                 {replay.base_version ? `v${replay.base_version}` : __('Previous version')}
@@ -140,7 +140,7 @@ export function ReplayCompareDialog({ open, onOpenChange, replayId, workspace, b
                         {data.candidate_video?.status === 'ready' && (
                             <section className="grid gap-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h3 className="text-sm font-medium text-label-1">{__('Side-by-side video preview')}</h3>
+                                    <h3 className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Side-by-side video preview')}</h3>
                                     <div className="flex flex-wrap gap-1.5">
                                         {data.chapter_comparisons.filter((c) => c.changed).map((c) => (
                                             <button
@@ -148,10 +148,10 @@ export function ReplayCompareDialog({ open, onOpenChange, replayId, workspace, b
                                                 type="button"
                                                 onClick={() => setPreviewStep(c.step)}
                                                 className={cn(
-                                                    'inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors',
+                                                    'inline-flex hit h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors',
                                                     activeComparison?.step === c.step
-                                                        ? 'bg-primary text-primary-foreground'
-                                                        : 'bg-fill-1 text-label-1 hover:bg-fill-2',
+                                                        ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]'
+                                                        : 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-nav-active)]',
                                                 )}
                                             >
                                                 <Play className="size-3" aria-hidden />
@@ -161,8 +161,8 @@ export function ReplayCompareDialog({ open, onOpenChange, replayId, workspace, b
                                     </div>
                                 </div>
                                 <div className="grid gap-3 md:grid-cols-2">
-                                    <div className="min-w-0 rounded-lg border border-border p-2.5">
-                                        <p className="mb-2 flex items-center justify-between text-xs font-medium text-label-2">
+                                    <div className="min-w-0 rounded-lg border border-[var(--ds-border)] p-2.5">
+                                        <p className="mb-2 flex items-center justify-between text-xs font-medium text-[var(--ds-text-secondary)]">
                                             <span>{__('Before (currently published)')}</span>
                                             <span>{fmtSec(data.base_video.duration_ms)}</span>
                                         </p>
@@ -175,8 +175,8 @@ export function ReplayCompareDialog({ open, onOpenChange, replayId, workspace, b
                                             />
                                         </Suspense>
                                     </div>
-                                    <div className="min-w-0 rounded-lg border border-primary/40 p-2.5">
-                                        <p className="mb-2 flex items-center justify-between text-xs font-medium text-primary">
+                                    <div className="min-w-0 rounded-lg border border-[var(--ds-brand)]/40 p-2.5">
+                                        <p className="mb-2 flex items-center justify-between text-xs font-medium text-[var(--ds-brand)]">
                                             <span>{__('After (new version)')}</span>
                                             <span>{fmtSec(data.candidate_video.duration_ms)}</span>
                                         </p>
@@ -194,7 +194,7 @@ export function ReplayCompareDialog({ open, onOpenChange, replayId, workspace, b
                         )}
 
                         <section className="grid gap-2.5">
-                            <h3 className="text-sm font-medium text-label-1">{__('Chapter-by-chapter comparison')}</h3>
+                            <h3 className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Chapter-by-chapter comparison')}</h3>
                             <ul className="grid gap-2.5">
                                 {data.chapter_comparisons.map((c) => (
                                     <li
@@ -207,30 +207,30 @@ export function ReplayCompareDialog({ open, onOpenChange, replayId, workspace, b
                                         )}
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <span className="text-sm font-medium text-label-1">{c.title}</span>
+                                            <span className="text-sm font-medium text-[var(--ds-text-primary)]">{c.title}</span>
                                             <div className="flex items-center gap-2">
                                                 {typeof c.change_score === 'number' && (
-                                                    <span className="text-xs text-label-2">{Math.round(c.change_score * 100)}%</span>
+                                                    <span className="text-xs text-[var(--ds-text-secondary)]">{Math.round(c.change_score * 100)}%</span>
                                                 )}
                                                 <Badge variant={c.changed ? 'default' : 'outline'}>
                                                     {statusMap[c.status] ?? c.status}
                                                 </Badge>
                                             </div>
                                         </div>
-                                        {c.reason && <p className="text-xs text-label-2">{c.reason}</p>}
+                                        {c.reason && <p className="text-xs text-[var(--ds-text-secondary)]">{c.reason}</p>}
                                         {c.changed && (c.before_image_url || c.after_image_url) && (
                                             <div className="grid gap-2 sm:grid-cols-2">
                                                 <figure className="grid gap-1">
-                                                    <figcaption className="text-[11px] text-label-3">{__('Before')}</figcaption>
+                                                    <figcaption className="text-[12px] text-[var(--ds-text-muted)]">{__('Before')}</figcaption>
                                                     {c.before_image_url
-                                                        ? <img src={c.before_image_url} alt="" className="aspect-video w-full rounded border border-border object-cover" />
-                                                        : <div className="flex aspect-video items-center justify-center rounded border border-dashed border-border text-xs text-label-3">—</div>}
+                                                        ? <img src={c.before_image_url} alt="" className="aspect-video w-full rounded border border-[var(--ds-border)] object-cover" />
+                                                        : <div className="flex aspect-video items-center justify-center rounded border border-dashed border-[var(--ds-border)] text-xs text-[var(--ds-text-muted)]">—</div>}
                                                 </figure>
                                                 <figure className="grid gap-1">
-                                                    <figcaption className="text-[11px] text-primary">{__('After')}</figcaption>
+                                                    <figcaption className="text-[12px] text-[var(--ds-brand)]">{__('After')}</figcaption>
                                                     {c.after_image_url
-                                                        ? <img src={c.after_image_url} alt="" className="aspect-video w-full rounded border border-primary/40 object-cover" />
-                                                        : <div className="flex aspect-video items-center justify-center rounded border border-dashed border-border text-xs text-label-3">—</div>}
+                                                        ? <img src={c.after_image_url} alt="" className="aspect-video w-full rounded border border-[var(--ds-brand)]/40 object-cover" />
+                                                        : <div className="flex aspect-video items-center justify-center rounded border border-dashed border-[var(--ds-border)] text-xs text-[var(--ds-text-muted)]">—</div>}
                                                 </figure>
                                             </div>
                                         )}
@@ -239,9 +239,9 @@ export function ReplayCompareDialog({ open, onOpenChange, replayId, workspace, b
                             </ul>
                         </section>
 
-                        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-border)] pt-4">
                             {canValidate && publishedCourses.length > 0 ? (
-                                <label className="flex cursor-pointer items-center gap-2 text-xs text-label-2">
+                                <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                                     <Switch checked={notifyLearners} onCheckedChange={setNotifyLearners} aria-label={__('Notify enrolled learners')} />
                                     <span>{__('Notify enrolled learners')}</span>
                                 </label>

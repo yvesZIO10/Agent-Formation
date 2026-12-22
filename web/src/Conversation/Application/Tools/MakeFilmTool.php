@@ -63,7 +63,7 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
                 . "enregistre la voix, compose la musique, mixe et livre le film fini avec ses sous-titres. C'est la meilleure qualité de film animé de la plateforme : "
                 . "utilise-le dès que le créateur demande un film, une capsule, un explainer, une vidéo de marque ou une animation qui ne filme pas un logiciel. "
                 . "Le film se fait en deux temps. 1) Cet outil demande le SCÉNARIO : l'atelier l'écrit en quelques minutes (plus s'il y a de l'attente), avec des images du style, et il s'affiche dans le canevas. "
-                . "2) Le créateur le relit et clique « Valider et lancer la fabrication » dans le canevas : toi, tu ne peux pas valider à sa place. La fabrication dure ensuite de une à plusieurs heures selon la durée et le style (les styles 3D sont les plus longs). "
+                . "2) Le créateur le relit et clique « Valider et lancer la fabrication » dans le canevas : toi, tu ne peux pas valider à sa place. La fabrication dure ensuite de quelques minutes à plusieurs heures selon le style selon la durée et le style (les styles 3D sont les plus longs). "
                 . "Si le créateur veut changer le scénario, rappelle cet outil avec `revise_plan: true` et, dans `brief`, seulement ce qui change. "
                 . "Pour corriger un film FINI, `retouch: true` et seulement ce qui change : l'atelier reprend le même film, au clic du créateur sur la carte. "
                 . "AVANT d'appeler cet outil pour un nouveau film, assure-toi de connaître la durée voulue, le public, le message principal et le ton ; s'il en manque, demande-les d'abord avec `ask_questions` (une seule carte, des réponses proposées). "
@@ -79,6 +79,7 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
                 'style' => ['type' => 'string', 'description' => "Le style choisi avec le créateur, par son identifiant : un style de la bibliothèque, ou un style gardé par l'entreprise. Sans lui, l'atelier choisit le style qui sert le mieux le sujet."],
                 'new_style_name' => ['type' => 'string', 'description' => "Pour créer un style propre à l'entreprise : le nom qu'elle lui donne, 60 caractères au plus."],
                 'aspect_ratio' => ['type' => 'string', 'enum' => array_keys(self::FORMATS), 'description' => 'Le format : 16:9 par défaut.'],
+                'brand_colors' => ['type' => 'boolean', 'description' => "Faux seulement si le créateur demande d'autres couleurs que celles de son entreprise. Vrai par défaut : l'atelier reçoit la palette du Brand Kit."],
                 'revise_plan' => ['type' => 'boolean', 'description' => 'Vrai pour corriger le scénario qui attend la validation du créateur.'],
                 'retouch' => ['type' => 'boolean', 'description' => 'Vrai pour corriger le dernier film fini de ce fil au lieu d\'en faire un nouveau.'],
             ], ['title', 'brief']),
@@ -116,6 +117,10 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
         }
         // A new film starts by its scenario, which the creator validates before anything is made.
         $film = ['stage' => FilmJobs::PLAN, 'mode' => 'first', 'brief' => $brief, 'style' => $style, 'format' => self::FORMATS[$input['aspect_ratio'] ?? ''] ?? self::FORMATS['16:9']];
+        if (($input['brand_colors'] ?? true) === false) {
+            // No palette of the company: FilmJobs gives it only to a film that has none.
+            $film['palette'] = [];
+        }
         $newStyle = is_string($input['new_style_name'] ?? null) ? trim($input['new_style_name']) : '';
         if ($newStyle !== '') {
             if (mb_strlen($newStyle) > 60 || isset($ofCompany[$style ?? ''])) {
@@ -131,7 +136,7 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
                 throw new ToolRefusal("Ce fil n'a pas de film fini à retoucher.", 'Demande un nouveau film, sans `retouch`.');
             }
             // The same project and the same conversation of the studio: only what the brief says changes, and the film is made again.
-            $film = ['stage' => FilmJobs::MAKE, 'mode' => 'retouch', 'brief' => $brief, 'style' => $made['style'] ?? null, 'format' => $made['format'] ?? null, 'job' => $made['job'], 'session' => $made['session']];
+            $film = ['stage' => FilmJobs::MAKE, 'mode' => 'retouch', 'brief' => $brief, 'style' => $made['style'] ?? null, 'format' => $made['format'] ?? null, 'job' => $made['job'], 'session' => $made['session'], 'palette' => $made['palette'] ?? null];
         }
 
         $resolved = Studio2dProjects::ensure($this->em, $this->playback, $conversation->getWorkspace(), $user, $conversation, $title, 0, [], updateTitleIfExisting: true);
@@ -148,7 +153,7 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
 
         return $retouch ? [
             'making' => true,
-            'next' => "La retouche est commandée à l'atelier : elle dure de quelques dizaines de minutes à plusieurs heures. Dis-le au créateur en une phrase, sans promettre d'heure ; un message dira dans ce fil quand le film sera prêt.",
+            'next' => "La retouche est commandée à l'atelier : elle dure de quelques minutes à plusieurs heures. Dis-le au créateur en une phrase, sans promettre d'heure ; un message dira dans ce fil quand le film sera prêt.",
         ] : [
             'planning' => true,
             'next' => "L'atelier écrit le scénario du film : quelques minutes, plus s'il a d'autres films avant. Il s'affichera dans le canevas, et un message le dira dans ce fil. "

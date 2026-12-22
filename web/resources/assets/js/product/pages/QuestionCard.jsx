@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
-import { IconArrowLeft as ArrowLeft, IconArrowRight as ArrowRight, IconCheck as Check, IconCircleCheck as CircleCheck, IconPencil as Pencil, IconSend as Send, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles } from '@tabler/icons-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { IconArrowRight as ArrowRight, IconCheck as Check, IconPencil as Pencil, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles } from '@tabler/icons-react';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
-import { Tooltip } from '../ui/tooltip';
+import { ChatNoteCard, DuetProposalCard, DuetSystemNotice } from '../ui/chat-primitives';
 
 const HEX_COLOR = /^#[0-9a-f]{3,8}$/i;
 
@@ -69,11 +69,20 @@ function hasAnswer(entry) {
         || (typeof entry.custom === 'string' && entry.custom.trim() !== '');
 }
 
+const LATER = (call) => `question-later:${call.tool_use_id}`;
+const isLater = (call) => {
+    try {
+        return localStorage.getItem(LATER(call)) === '1';
+    } catch {
+        return false;
+    }
+};
+
 /**
  * Modern Claude-style interactive elicitation card:
  * clickable option tiles with optional color swatches, single/multi-select,
- * inline "Autre..." free-text input, clean multi-question stepper, and
- * "Carte blanche" skip button.
+ * inline "Autre..." free-text input, clean multi-question stepper, and two ways out that say what
+ * they do: « Répondre plus tard » folds the card and the agent waits, « À vous de choisir » lets it go on.
  */
 export function QuestionCard({ call, onSubmit, onSkip }) {
     const questions = useMemo(() => normalizeQuestions(call.input?.questions), [call.input?.questions]);
@@ -82,7 +91,31 @@ export function QuestionCard({ call, onSubmit, onSkip }) {
     const [answers, setAnswers] = useState({});
     const [customOpen, setCustomOpen] = useState({});
     const [busy, setBusy] = useState(null);
+    const [problem, setProblem] = useState(null);
+    // Put aside by the creator, on this device: nothing is sent, the agent stays stopped.
+    const [later, setLaterState] = useState(() => isLater(call));
     const customInputRef = useRef(null);
+    const optionsRef = useRef(null);
+    const moved = useRef(false);
+
+    // The next question takes the focus of the one just answered: the keyboard goes on from there.
+    useEffect(() => {
+        if (moved.current) {
+            moved.current = false;
+            optionsRef.current?.querySelector('button')?.focus({ preventScroll: true });
+        }
+    }, [step]);
+
+    const setLater = (value) => {
+        setLaterState(value);
+        try {
+            if (value) {
+                localStorage.setItem(LATER(call), '1');
+            } else {
+                localStorage.removeItem(LATER(call));
+            }
+        } catch { /* Storage unavailable: the card stays folded until the page is left. */ }
+    };
 
     const pending = call.status === 'pending';
 
@@ -93,43 +126,36 @@ export function QuestionCard({ call, onSubmit, onSkip }) {
         const cancelled = call.status === 'cancelled';
 
         return (
-            <div
-                className="mt-2.5 grid gap-1.5 rounded-xl border border-hairline bg-fill-1/60 px-3.5 py-2.5 text-sm first:mt-0"
-                data-testid="question-card-done"
-            >
-                <div className="flex items-center gap-2">
-                    <CircleCheck className={cn('size-4 shrink-0', cancelled ? 'text-label-3' : 'text-success')} />
-                    <span className="font-medium text-label-1">{title}</span>
-                    <span className="ml-auto shrink-0 text-xs text-label-3">
-                        {cancelled
-                            ? 'Répondu dans le fil'
-                            : skipped
-                                ? 'Carte blanche'
-                                : answered.length > 0
-                                    ? `${answered.length} choix enregistré${answered.length > 1 ? 's' : ''}`
-                                    : 'Terminé'}
-                    </span>
-                </div>
-                {answered.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {answered.map((item) => {
-                            const vals = [...(item.selected || []), item.custom].filter(Boolean).join(', ');
-                            return (
-                                <Tooltip key={item.id || item.question} label={item.question} side="top">
-                                    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-xs text-label-2 ring-1 ring-hairline">
-                                        <span className="truncate font-medium text-label-1">{vals}</span>
-                                    </span>
-                                </Tooltip>
-                            );
-                        })}
-                    </div>
-                )}
-            </div>
+            <DuetSystemNotice testId="question-card-done">
+                <span>
+                    {cancelled
+                        ? `${title} · Répondu dans le fil`
+                        : skipped
+                            ? `${title} · Vous avez laissé l’agent choisir`
+                            : answered.length > 0
+                                ? `Vous avez choisi · ${answered.map((item) => [...(item.selected || []), item.custom].filter(Boolean).join(', ')).join(' · ')}`
+                                : `${title} · Terminé`}
+                </span>
+            </DuetSystemNotice>
         );
     }
 
     if (questions.length === 0) {
         return null;
+    }
+
+    if (later) {
+        return (
+            <ChatNoteCard testId="question-card-later" icon={SlidersHorizontal} className="mt-3 max-w-[576px] items-center first:mt-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="min-w-0">
+                        <span className="block font-medium">{title}</span>
+                        <span className="block text-[13px] leading-5 text-[var(--ds-text-secondary)]">L’agent attend votre réponse.</span>
+                    </span>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setLater(false)} data-testid="question-resume">Répondre</Button>
+                </div>
+            </ChatNoteCard>
+        );
     }
 
     const activeIdx = Math.min(step, questions.length - 1);
@@ -144,19 +170,29 @@ export function QuestionCard({ call, onSubmit, onSkip }) {
     const isMultiStep = questions.length > 1;
     const isLastStep = activeIdx === questions.length - 1;
 
+    const goTo = (i) => {
+        moved.current = i !== activeIdx;
+        setStep(i);
+    };
+
     const toggleOption = (label) => {
-        setAnswers((prev) => {
-            const cur = prev[q.id] || { selected: [], custom: '' };
-            if (q.multiSelect) {
-                const exists = cur.selected.includes(label);
-                const nextSelected = exists
-                    ? cur.selected.filter((x) => x !== label)
-                    : [...cur.selected, label];
-                return { ...prev, [q.id]: { ...cur, selected: nextSelected } };
-            }
-            setCustomOpen((c) => ({ ...c, [q.id]: false }));
-            return { ...prev, [q.id]: { selected: [label], custom: '' } };
-        });
+        if (q.multiSelect) {
+            setAnswers((prev) => {
+                const cur = prev[q.id] || { selected: [], custom: '' };
+                const selected = cur.selected.includes(label) ? cur.selected.filter((x) => x !== label) : [...cur.selected, label];
+                return { ...prev, [q.id]: { ...cur, selected } };
+            });
+            return;
+        }
+        // One choice: the click is the answer. The next question opens, or the only one is sent.
+        const next = { ...answers, [q.id]: { selected: [label], custom: '' } };
+        setCustomOpen((c) => ({ ...c, [q.id]: false }));
+        setAnswers(next);
+        if (!isMultiStep) {
+            submit(next);
+        } else if (!isLastStep) {
+            goTo(activeIdx + 1);
+        }
     };
 
     const setCustomText = (value) => {
@@ -179,168 +215,162 @@ export function QuestionCard({ call, onSubmit, onSkip }) {
         setTimeout(() => customInputRef.current?.focus(), 20);
     };
 
-    const submit = async () => {
-        setBusy('submit');
+    const send = async (kind, action) => {
+        setBusy(kind);
+        setProblem(null);
         try {
-            const payload = {};
-            for (const item of questions) {
-                const entry = answers[item.id];
-                if (hasAnswer(entry)) {
-                    payload[item.id] = {
-                        selected: entry.selected || [],
-                        ...(entry.custom?.trim() ? { custom: entry.custom.trim() } : {}),
-                    };
-                }
-            }
-            await onSubmit({ answers: payload });
+            setProblem(await action() || null);
         } finally {
             setBusy(null);
         }
     };
 
-    const skip = async () => {
-        setBusy('skip');
-        try {
-            await onSkip();
-        } finally {
-            setBusy(null);
+    const submit = (given = answers, kind = 'submit') => {
+        const payload = {};
+        for (const item of questions) {
+            const entry = given[item.id];
+            if (hasAnswer(entry)) {
+                payload[item.id] = {
+                    selected: entry.selected || [],
+                    ...(entry.custom?.trim() ? { custom: entry.custom.trim() } : {}),
+                };
+            }
+        }
+        return send(kind, () => onSubmit({ answers: payload }));
+    };
+
+    // What is already answered counts; the agent chooses the rest.
+    const skip = () => (answeredCount > 0 ? submit(answers, 'skip') : send('skip', onSkip));
+
+    // Enter in the free text, and the button on the right: the next question, else the first one left, else the answers go.
+    const advance = () => {
+        if (!isLastStep) {
+            goTo(activeIdx + 1);
+            return;
+        }
+        const missing = questions.findIndex((item) => !hasAnswer(answers[item.id]));
+        if (missing >= 0) {
+            goTo(missing);
+        } else {
+            submit();
         }
     };
 
     const customActive = Boolean(customOpen[q.id]) || Boolean(current.custom?.trim());
 
+    const stepper = isMultiStep ? (
+        <div className="flex items-center gap-1" role="tablist" aria-label="Questions">
+            {questions.map((item, i) => {
+                const done = hasAnswer(answers[item.id]);
+                const active = i === activeIdx;
+                return (
+                    <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => goTo(i)}
+                        data-testid={`question-tab-${i}`}
+                        className={cn(
+                            'inline-flex hit h-6 min-w-6 items-center justify-center gap-1 rounded-full px-2 text-xs font-medium transition-colors tabular-nums',
+                            active
+                                ? 'bg-[var(--ds-fill-primary)] text-[var(--ds-text-on-primary)]'
+                                : done
+                                    ? 'bg-[var(--ds-green-bg)] text-[var(--ds-green)]'
+                                    : 'bg-[var(--ds-fill-secondary)] text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
+                        )}
+                    >
+                        {done && !active ? <Check stroke={1.5} className="size-3" /> : i + 1}
+                    </button>
+                );
+            })}
+        </div>
+    ) : null;
+
     return (
-        <div
-            className="motion-message mt-3 overflow-hidden rounded-2xl border border-stroke bg-surface shadow-[0_2px_12px_rgba(0,0,0,0.04)] first:mt-0"
-            data-testid="question-card"
+        <DuetProposalCard
+            icon={SlidersHorizontal}
+            title={title}
+            subtitle={q.multiSelect ? `${q.question} · Plusieurs réponses possibles` : q.question}
+            headerRight={stepper}
+            testId="question-card"
+            footerLeft={(
+                <>
+                    <Button type="button" variant="ghost" size="sm" disabled={busy !== null} onClick={() => setLater(true)} data-testid="question-later">
+                        Répondre plus tard
+                    </Button>
+                    <Button type="button" variant="secondary" size="sm" busy={busy === 'skip'} disabled={busy !== null} onClick={skip} data-testid="question-skip">
+                        À vous de choisir
+                    </Button>
+                </>
+            )}
+            footerRight={isLastStep
+                ? (isMultiStep || q.multiSelect || customActive) && (
+                    <Button type="button" variant="primary" size="sm" busy={busy === 'submit'} disabled={busy !== null || !hasAnswer(answers[q.id])} onClick={advance} data-testid="question-submit">
+                        Valider
+                    </Button>
+                )
+                : (q.multiSelect || hasAnswer(answers[q.id])) && (
+                    <Button type="button" variant="primary" size="sm" disabled={busy !== null || !hasAnswer(answers[q.id])} onClick={advance} data-testid="question-next">
+                        Suivant<ArrowRight stroke={1.5} className="size-3.5" />
+                    </Button>
+                )}
         >
-            {/* Header with title + clickable multi-question step pills */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-hairline bg-fill-1/40 px-4 py-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                    <SlidersHorizontal className="size-3.5" />
-                </span>
-                <p className="min-w-0 flex-1 truncate text-sm font-semibold text-label-1">{title}</p>
-                {isMultiStep && (
-                    <div className="flex items-center gap-1" role="tablist" aria-label="Questions">
-                        {questions.map((item, i) => {
-                            const done = hasAnswer(answers[item.id]);
-                            const active = i === activeIdx;
+            {problem && <p className="text-[13px] text-[var(--ds-danger)]" role="alert">{problem}</p>}
+            {q.multiSelect && !showSwatches && !q.options.some((opt) => Boolean(opt.description)) ? (
+                <div
+                    className="grid gap-2.5"
+                    role="group"
+                    aria-label={q.question}
+                    data-testid="question-prompt"
+                ref={optionsRef}
+                >
+                    <div className="flex flex-wrap gap-2">
+                        {q.options.map((opt, idx) => {
+                            const selected = current.selected.includes(opt.label);
                             return (
                                 <button
-                                    key={item.id}
+                                    key={opt.label}
                                     type="button"
-                                    role="tab"
-                                    aria-selected={active}
-                                    onClick={() => setStep(i)}
-                                    data-testid={`question-tab-${i}`}
+                                    role="checkbox"
+                                    aria-checked={selected}
+                                    disabled={busy !== null}
+                                    onClick={() => toggleOption(opt.label)}
+                                    data-testid={`question-option-${idx}`}
                                     className={cn(
-                                        'inline-flex h-6 min-w-6 items-center justify-center gap-1 rounded-full px-2 text-xs font-medium transition-colors tabular-nums',
-                                        active
-                                            ? 'bg-primary text-primary-foreground'
-                                            : done
-                                                ? 'bg-success/15 text-success hover:bg-success/20'
-                                                : 'bg-fill-2 text-label-3 hover:text-label-1',
+                                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13.5px] leading-snug transition-colors duration-[var(--ds-dur-hover)] disabled:opacity-50',
+                                        selected
+                                            ? 'border-[var(--ds-text-primary)] bg-[var(--ds-surface-2)] font-medium text-[var(--ds-text-primary)]'
+                                            : 'border-[var(--ds-border)] bg-[var(--ds-surface-2)] text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                     )}
                                 >
-                                    {done && !active ? <Check className="size-3" /> : i + 1}
+                                    {selected && <Check stroke={1.5} className="size-3.5 shrink-0 text-[var(--ds-text-primary)]" aria-hidden="true" />}
+                                    <span>{opt.label}</span>
+                                    {opt.recommended && (
+                                        <span className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-[var(--ds-tint-orange-bg)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--ds-tint-orange-fg)]">
+                                            <Sparkles stroke={1.5} className="size-2.5" />
+                                        </span>
+                                    )}
                                 </button>
                             );
                         })}
                     </div>
-                )}
-            </div>
-
-            {/* Active question & tactile option tiles */}
-            <div className="grid gap-3 p-4">
-                <div className="flex items-baseline justify-between gap-2">
-                    <p className="text-[15px] leading-6 font-medium text-label-1" data-testid="question-prompt">
-                        {q.question}
-                    </p>
-                    {q.multiSelect && (
-                        <span className="shrink-0 text-[11px] font-medium text-label-3">Choix multiples</span>
-                    )}
-                </div>
-
-                <div
-                    className="grid gap-2"
-                    role={q.multiSelect ? 'group' : 'radiogroup'}
-                    aria-label={q.question}
-                >
-                    {q.options.map((opt, idx) => {
-                        const selected = current.selected.includes(opt.label);
-                        return (
-                            <button
-                                key={opt.label}
-                                type="button"
-                                role={q.multiSelect ? 'checkbox' : 'radio'}
-                                aria-checked={selected}
-                                disabled={busy !== null}
-                                onClick={() => toggleOption(opt.label)}
-                                data-testid={`question-option-${idx}`}
-                                className={cn(
-                                    'group flex w-full items-start gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all duration-150 disabled:opacity-50',
-                                    selected
-                                        ? 'border-primary bg-primary/[0.06] ring-1 ring-primary/20'
-                                        : 'border-stroke bg-surface hover:border-separator hover:bg-fill-1/60',
-                                )}
-                            >
-                                <span
-                                    className={cn(
-                                        'mt-0.5 grid size-4 shrink-0 place-items-center border transition-colors',
-                                        q.multiSelect ? 'rounded-[4px]' : 'rounded-full',
-                                        selected
-                                            ? 'border-primary bg-primary text-primary-foreground'
-                                            : 'border-label-4 bg-surface group-hover:border-label-2',
-                                    )}
-                                    aria-hidden
-                                >
-                                    {selected && <Check className="size-2.5 stroke-[3]" />}
-                                </span>
-
-                                <span className="grid min-w-0 flex-1 gap-0.5">
-                                    <span className="flex flex-wrap items-center gap-2">
-                                        <span className="text-sm font-medium text-label-1">{opt.label}</span>
-                                        {opt.recommended && (
-                                            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                                                <Sparkles className="size-2.5" />Recommandé
-                                            </span>
-                                        )}
-                                        {showSwatches && opt.swatch?.length > 0 && (
-                                            <span className="ml-auto inline-flex items-center -space-x-1" aria-hidden>
-                                                {opt.swatch.map((hex, cIdx) => (
-                                                    <span
-                                                        key={`${hex}-${cIdx}`}
-                                                        className="size-3.5 rounded-full ring-2 ring-surface"
-                                                        style={{ backgroundColor: hex }}
-                                                    />
-                                                ))}
-                                            </span>
-                                        )}
-                                    </span>
-                                    {opt.description && (
-                                        <span className="text-xs leading-relaxed text-label-3">{opt.description}</span>
-                                    )}
-                                </span>
-                            </button>
-                        );
-                    })}
-
                     {q.allowCustom && (
                         <div
                             className={cn(
-                                'flex items-center gap-3 rounded-xl border px-3.5 py-2 transition-all duration-150',
+                                'flex items-center gap-2.5 rounded-[var(--ds-radius-card)] border px-3 py-2 transition-colors duration-[var(--ds-dur-hover)]',
                                 customActive
-                                    ? 'border-primary bg-primary/[0.06] ring-1 ring-primary/20'
-                                    : 'border-dashed border-stroke bg-surface hover:border-separator hover:bg-fill-1/40',
+                                    ? 'border-[var(--ds-border-strong)] bg-[var(--ds-surface-2)]'
+                                    : 'border-[var(--ds-border)] bg-[var(--ds-surface-0)] hover:border-[var(--ds-border-strong)]',
                             )}
                         >
                             <button
                                 type="button"
                                 onClick={openCustom}
                                 disabled={busy !== null}
-                                className="flex shrink-0 items-center gap-2 text-xs font-medium text-label-2 hover:text-label-1"
+                                className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
                             >
-                                <Pencil className="size-3.5 text-label-3" />
+                                <Pencil stroke={1.5} className="size-3.5 text-[var(--ds-text-muted)]" />
                                 {!customActive && <span>Autre…</span>}
                             </button>
                             {customActive ? (
@@ -353,23 +383,19 @@ export function QuestionCard({ call, onSubmit, onSkip }) {
                                     onKeyDown={(e) => {
                                         if (e.key === 'Enter') {
                                             e.preventDefault();
-                                            if (!isLastStep) {
-                                                setStep((s) => Math.min(questions.length - 1, s + 1));
-                                            } else if (answeredCount > 0) {
-                                                submit();
-                                            }
+                                            if (hasAnswer(answers[q.id])) advance();
                                         }
                                     }}
                                     placeholder="Précisez votre préférence…"
                                     data-testid="question-custom-input"
-                                    className="min-w-0 flex-1 bg-transparent text-sm text-label-1 placeholder:text-label-4 focus:outline-none"
+                                    className="min-w-0 flex-1 bg-transparent text-sm text-[var(--ds-text-primary)] placeholder:text-[var(--ds-text-muted)] focus:outline-none"
                                 />
                             ) : (
                                 <button
                                     type="button"
                                     onClick={openCustom}
                                     disabled={busy !== null}
-                                    className="min-w-0 flex-1 text-left text-xs text-label-4"
+                                    className="min-w-0 flex-1 text-left text-xs text-[var(--ds-text-muted)]"
                                 >
                                     Écrire une autre réponse
                                 </button>
@@ -377,64 +403,133 @@ export function QuestionCard({ call, onSubmit, onSkip }) {
                         </div>
                     )}
                 </div>
-            </div>
-
-            {/* Footer actions: Carte blanche + navigation / Valider */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-fill-1/30 px-4 py-2.5">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    busy={busy === 'skip'}
-                    disabled={busy !== null}
-                    onClick={skip}
-                    data-testid="question-skip"
-                    className="text-label-2 hover:text-label-1"
-                >
-                    Passer (carte blanche)
-                </Button>
-
-                <div className="flex items-center gap-1.5">
-                    {isMultiStep && activeIdx > 0 && (
-                        <Button
+            ) : (
+            <div
+                className="grid gap-1.5"
+                role={q.multiSelect ? 'group' : 'radiogroup'}
+                aria-label={q.question}
+                data-testid="question-prompt"
+                ref={optionsRef}
+            >
+                {q.options.map((opt, idx) => {
+                    const selected = current.selected.includes(opt.label);
+                    return (
+                        <button
+                            key={opt.label}
                             type="button"
-                            variant="outline"
-                            size="sm"
+                            role={q.multiSelect ? 'checkbox' : 'radio'}
+                            aria-checked={selected}
                             disabled={busy !== null}
-                            onClick={() => setStep((s) => Math.max(0, s - 1))}
+                            onClick={() => toggleOption(opt.label)}
+                            data-testid={`question-option-${idx}`}
+                            className={cn(
+                                'group flex w-full items-center gap-3 rounded-[var(--ds-radius-card)] px-3.5 py-2.5 text-left transition-colors duration-[var(--ds-dur-hover)] disabled:opacity-50',
+                                selected
+                                    ? 'bg-[var(--ds-surface-bubble-assistant)] shadow-[var(--ds-shadow-card-flat)]'
+                                    : 'bg-transparent hover:bg-[var(--ds-fill-ghost-hover)]',
+                            )}
                         >
-                            <ArrowLeft className="size-3.5" />Précédent
-                        </Button>
-                    )}
-                    {isMultiStep && !isLastStep && (
-                        <Button
+                            {showSwatches && opt.swatch?.length > 0 && (
+                                <span
+                                    className="grid size-9 shrink-0 grid-cols-2 overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)]"
+                                    aria-hidden="true"
+                                >
+                                    {opt.swatch.slice(0, 4).map((hex, cIdx) => (
+                                        <span key={`${hex}-${cIdx}`} style={{ backgroundColor: hex }} />
+                                    ))}
+                                </span>
+                            )}
+
+                            <span className="grid min-w-0 flex-1 gap-0.5">
+                                <span className="flex flex-wrap items-center gap-2">
+                                    <span className="text-[14px] font-medium leading-snug text-[var(--ds-text-primary)]">{opt.label}</span>
+                                    {opt.recommended && (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--ds-tint-orange-bg)] px-2 py-0.5 text-[12px] font-medium text-[var(--ds-tint-orange-fg)]">
+                                            <Sparkles stroke={1.5} className="size-2.5" />Recommandé
+                                        </span>
+                                    )}
+                                </span>
+                                {opt.description && (
+                                    <span className="text-xs leading-relaxed text-[var(--ds-text-secondary)]">{opt.description}</span>
+                                )}
+                            </span>
+
+                            {q.multiSelect ? (
+                                <span
+                                    className={cn(
+                                        'grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors',
+                                        selected
+                                            ? 'border-[var(--ds-fill-primary)] bg-[var(--ds-fill-primary)] text-[var(--ds-text-on-primary)]'
+                                            : 'border-[var(--ds-border-strong)] bg-[var(--ds-surface-2)] group-hover:border-[var(--ds-text-secondary)]',
+                                    )}
+                                    aria-hidden="true"
+                                >
+                                    {selected && <Check stroke={1.5} className="size-3" />}
+                                </span>
+                            ) : (
+                                <span
+                                    className={cn(
+                                        'size-[18px] shrink-0 rounded-full bg-[var(--ds-surface-2)] transition-all',
+                                        selected
+                                            ? 'border-[5px] border-[var(--ds-brand)]'
+                                            : 'border border-[var(--ds-border-strong)] group-hover:border-[var(--ds-text-secondary)]',
+                                    )}
+                                    aria-hidden="true"
+                                />
+                            )}
+                        </button>
+                    );
+                })}
+
+                {q.allowCustom && (
+                    <div
+                        className={cn(
+                            'flex items-center gap-3 rounded-[var(--ds-radius-card)] border px-3 py-2 transition-colors duration-[var(--ds-dur-hover)]',
+                            customActive
+                                ? 'border-[var(--ds-border-strong)] bg-[var(--ds-surface-2)]'
+                                : 'border-[var(--ds-border)] bg-[var(--ds-surface-0)] hover:border-[var(--ds-border-strong)]',
+                        )}
+                    >
+                        <button
                             type="button"
-                            variant="outline"
-                            size="sm"
+                            onClick={openCustom}
                             disabled={busy !== null}
-                            onClick={() => setStep((s) => Math.min(questions.length - 1, s + 1))}
-                            data-testid="question-next"
+                            className="flex shrink-0 items-center gap-2 text-xs font-medium text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
                         >
-                            Suivant<ArrowRight className="size-3.5" />
-                        </Button>
-                    )}
-                    {(isLastStep || answeredCount > 0) && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            busy={busy === 'submit'}
-                            disabled={busy !== null || answeredCount === 0}
-                            onClick={submit}
-                            data-testid="question-submit"
-                        >
-                            <Send className="size-3.5" />
-                            {isMultiStep
-                                ? `Valider (${answeredCount}/${questions.length})`
-                                : 'Valider'}
-                        </Button>
-                    )}
-                </div>
+                            <Pencil stroke={1.5} className="size-3.5 text-[var(--ds-text-muted)]" />
+                            {!customActive && <span>Autre…</span>}
+                        </button>
+                        {customActive ? (
+                            <input
+                                ref={customInputRef}
+                                type="text"
+                                value={current.custom || ''}
+                                disabled={busy !== null}
+                                onChange={(e) => setCustomText(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        if (hasAnswer(answers[q.id])) advance();
+                                    }
+                                }}
+                                placeholder="Précisez votre préférence…"
+                                data-testid="question-custom-input"
+                                className="min-w-0 flex-1 bg-transparent text-sm text-[var(--ds-text-primary)] placeholder:text-[var(--ds-text-muted)] focus:outline-none"
+                            />
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={openCustom}
+                                disabled={busy !== null}
+                                className="min-w-0 flex-1 text-left text-xs text-[var(--ds-text-muted)]"
+                            >
+                                Écrire une autre réponse
+                            </button>
+                        )}
+                    </div>
+                )}
             </div>
-        </div>
+            )}
+        </DuetProposalCard>
     );
 }

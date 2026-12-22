@@ -1031,7 +1031,7 @@ export function compileVisualToDesignElements(
 
         // 2c. Atomic Badge Pill (`shape: 'pill'`) — above text so always independently clickable/movable!
         if (node.metric) {
-            const bw = Math.max(32, Math.round(36 * scale));
+            const bw = Math.min(fw / 2, Math.max(32, Math.round(36 * scale), 14 + String(node.metric).length * Math.max(7, 8 * scale)));
             const bh = Math.max(20, Math.round(22 * scale));
             out.push(createShapeElement('pill', {
                 id: makeId('shp'),

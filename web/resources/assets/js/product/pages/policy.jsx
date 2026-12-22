@@ -26,8 +26,8 @@ export function Policy() {
     const content = page?.content || '';
 
     return (
-        <div className="min-h-dvh bg-background text-label-1">
-            <header className="border-b border-hairline">
+        <div className="min-h-dvh bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
+            <header className="border-b border-[var(--ds-border-divider)]">
                 <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
                     <Link to="/" className="min-w-0"><Logo className="min-w-0" /></Link>
                     <div className="flex shrink-0 items-center gap-2">

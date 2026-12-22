@@ -26,7 +26,7 @@
   /* Textes (une seule encre à 3 niveaux + inversé) */
   --ds-text-primary: #0b0b0b;
   --ds-text-secondary: #515151;
-  --ds-text-muted: #878787;
+  --ds-text-muted: #666666;
   --ds-text-on-primary: #ffffff;
 
   /* Bordures */
@@ -50,6 +50,7 @@
   --ds-brand-emphasized: #e54e0d;
   --ds-brand-icon: #fa5d19;
   --ds-on-brand: #ffffff;
+  --ds-on-brand-text: #0b0b0b; /* Petit texte sur l'orange : 6,23 pour 1, contre 3,16 en blanc */
   --ds-accent: #1757ac;
   --ds-blue-dot: #257de0;
   --ds-yellow: #895902;
@@ -173,6 +174,7 @@
   --ds-brand-emphasized: #fb783c;
   --ds-brand-icon: #fa5d19;
   --ds-on-brand: #ffffff;
+  --ds-on-brand-text: #0b0b0b; /* Petit texte sur l'orange : 6,23 pour 1, contre 3,16 en blanc */
   --ds-accent: #6aabf1;
   --ds-yellow: #e49c06;
   --ds-yellow-bg: rgba(228, 156, 6, 0.16);

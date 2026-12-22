@@ -38,6 +38,7 @@ class Catalogue
         private Reviews $reviews,
         private XapiConnector $xapi,
         private Webinars $webinars,
+        private PathEnrollments $pathEnrollments,
         private ?Simulations $simulations = null,
         private ?CourseVersions $courseVersions = null,
         private ?RoleplayAttempts $roleplayAttempts = null,
@@ -53,7 +54,7 @@ class Catalogue
     public function all(UserEntity $user): array
     {
         $rows = $this->rows($user);
-        $waiting = $this->waiting($rows);
+        $waiting = $this->waiting($rows, $this->pathEnrollments->forLearner($user));
         $ratings = $this->reviews->ratings(array_column($rows, 'id'));
 
         return array_map(static fn(array $c): array => $c + [
@@ -117,20 +118,20 @@ class Catalogue
         }
 
         // A lesson still closed shows its title and kind only: what it holds comes once it opens.
-        $locked = $this->locked($course, $user);
+        $waitingFor = $this->waitsFor($course, $user);
+        $locked = $waitingFor === null ? $this->lockedInCourse($course, $user, null) : [];
         $view = $this->courses->view($course);
-        $lessonsById = [];
-        foreach ($this->courses->lessons($course) as $l) {
-            $lessonsById[(string) $l->getId()] = $l;
-        }
         foreach ($view['sections'] as &$section) {
             foreach ($section['lessons'] as &$lesson) {
-                if (isset($locked[$lesson['id']])) {
+                if ($waitingFor !== null || isset($locked[$lesson['id']])) {
                     $lesson = array_intersect_key($lesson, array_flip(['id', 'type', 'title', 'duration_ms'])) + ['locked' => true];
                 } elseif (($lesson['type'] ?? null) === LessonEntity::WEBINAR && is_string($lesson['webinar_id'] ?? null)) {
                     $lesson['webinar'] = $this->webinars->lmsSummary($course->getWorkspace(), $lesson['webinar_id'], $user);
-                } elseif (($lesson['type'] ?? null) === LessonEntity::SIMULATION && $this->simulations !== null && isset($lessonsById[$lesson['id']])) {
-                    $lesson['simulation'] = $this->simulations->summaryForLearner($lessonsById[$lesson['id']], $user);
+                } elseif (($lesson['type'] ?? null) === LessonEntity::SIMULATION && $this->simulations !== null) {
+                    $simulation = $this->em->find(LessonEntity::class, new Id($lesson['id']));
+                    if ($simulation instanceof LessonEntity) {
+                        $lesson['simulation'] = $this->simulations->summaryForLearner($simulation, $user);
+                    }
                 }
             }
             unset($lesson);
@@ -138,11 +139,12 @@ class Catalogue
         unset($section);
 
         return $view + [
-            'waiting_for' => $this->waitsFor($course, $user),
+            'waiting_for' => $waitingFor,
             'enrolled' => $enrollment !== null,
             'last_lesson_id' => $enrollment?->getLastLesson() === null ? null : (string) $enrollment->getLastLesson()->getId(),
             'progress' => $progress,
-            'completed' => $this->finished($course, $user),
+            'completed' => $view['lessons_count'] > 0
+                && count(array_filter($progress, static fn(array $p): bool => $p['completed'])) >= $view['lessons_count'],
             'rating' => $this->reviews->ratings([(string) $course->getId()])[(string) $course->getId()] ?? null,
             'pending_delta' => $this->courseVersions?->pendingDeltaForCourse($course, $user),
         ];
@@ -176,8 +178,14 @@ class Catalogue
      */
     public function locked(CourseEntity $course, UserEntity $user): array
     {
+        return $this->lockedInCourse($course, $user, $this->waitsFor($course, $user));
+    }
+
+    /** @return array<string,true> */
+    private function lockedInCourse(CourseEntity $course, UserEntity $user, ?string $waitingFor): array
+    {
         // A course waiting in an ordered path is closed whole, whatever the way in.
-        if ($this->waitsFor($course, $user) !== null) {
+        if ($waitingFor !== null) {
             return array_fill_keys(array_map(static fn(LessonEntity $l): string => (string) $l->getId(), $this->courses->lessons($course)), true);
         }
         if (!$course->isProgressive()) {
@@ -209,32 +217,7 @@ class Catalogue
      */
     public function record(CourseEntity $course, LessonEntity $lesson, UserEntity $user, ?int $positionMs, bool $done): void
     {
-        $enrollment = $this->enrollment($course, $user);
-        if ($enrollment === null) {
-            // Concurrent-safe enrollment creation (prevents HTTP 500 Duplicate entry 1062 on parallel opens).
-            $this->em->getConnection()->executeStatement(
-                'INSERT IGNORE INTO enrollment (id, workspace_id, course_id, user_id, started_at) VALUES (?, ?, ?, ?, ?)',
-                [
-                    (new Id())->getValue()->getBytes(),
-                    $course->getWorkspace()->getId()->getValue()->getBytes(),
-                    $course->getId()->getValue()->getBytes(),
-                    $user->getId()->getValue()->getBytes(),
-                    (new DateTimeImmutable())->format('Y-m-d H:i:s'),
-                ],
-                [
-                    ParameterType::BINARY,
-                    ParameterType::BINARY,
-                    ParameterType::BINARY,
-                    ParameterType::BINARY,
-                    ParameterType::STRING,
-                ],
-            );
-            $enrollment = $this->enrollment($course, $user);
-            if ($enrollment === null) {
-                $enrollment = new EnrollmentEntity($course, $user);
-                $this->em->persist($enrollment);
-            }
-        }
+        $enrollment = $this->begin($course, $user);
         $wasCourseCompleted = $enrollment->getCompletedAt() !== null;
         $enrollment->open($lesson);
 
@@ -290,6 +273,10 @@ class Catalogue
 
         $enrollment->complete($this->finished($course, $user) ? ($enrollment->getCompletedAt() ?? new DateTimeImmutable()) : null);
         $this->em->flush();
+
+        if ($progress->getCompletedAt() !== null && $completedNow) {
+            $this->pathEnrollments->record($course, $user);
+        }
 
         if ($wasNewProgress) {
             $this->xapi->recordLessonExperienced($course, $lesson, $user);
@@ -392,16 +379,16 @@ class Catalogue
     }
 
     /**
-     * ponytail: every progress of the person, kept for this course; a query by course if one learns hundreds of courses.
-     *
      * @return list<LessonProgressEntity>
      */
     private function progressIn(CourseEntity $course, UserEntity $user): array
     {
-        return array_values(array_filter(
-            $this->em->getRepository(LessonProgressEntity::class)->findBy(['user' => $user]),
-            static fn(LessonProgressEntity $p): bool => $p->getLesson()->getSection()->getCourse() === $course,
-        ));
+        return $this->em->createQueryBuilder()->select('p')
+            ->from(LessonProgressEntity::class, 'p')->join('p.lesson', 'l')->join('l.section', 's')
+            ->where('p.user = :learner AND s.course = :course')
+            ->setParameter('learner', $user->getId()->getValue()->getBytes(), ParameterType::BINARY)
+            ->setParameter('course', $course->getId()->getValue()->getBytes(), ParameterType::BINARY)
+            ->getQuery()->getResult();
     }
 
     /**
@@ -414,10 +401,36 @@ class Catalogue
         if ($this->waitsFor($course, $user) !== null) {
             throw new LessonLocked(LessonLocked::COURSE);
         }
-        if ($this->enrollment($course, $user) === null) {
-            $this->em->persist(new EnrollmentEntity($course, $user));
-            $this->em->flush();
+        $this->begin($course, $user);
+    }
+
+    private function begin(CourseEntity $course, UserEntity $user): EnrollmentEntity
+    {
+        $existing = $this->enrollment($course, $user);
+        if ($existing !== null) {
+            return $existing;
         }
+
+        // Explicit enrollment and the first progress event can arrive together.
+        // The course and all related path editions belong to one commitment.
+        return $this->em->getConnection()->transactional(function (\Doctrine\DBAL\Connection $db) use ($course, $user): EnrollmentEntity {
+            $this->pathEnrollments->start($course, $user);
+            $db->executeStatement(
+                'INSERT INTO enrollment (id, workspace_id, course_id, user_id, started_at)
+                 VALUES (UUID_TO_BIN(?), UUID_TO_BIN(?), UUID_TO_BIN(?), UUID_TO_BIN(?), UTC_TIMESTAMP())
+                 ON DUPLICATE KEY UPDATE started_at=started_at',
+                [(string) new Id(), (string) $course->getWorkspace()->getId(), (string) $course->getId(), (string) $user->getId()],
+            );
+
+            // The INSERT may have waited on another tab's commit. Read the
+            // current row even if this transaction's snapshot predates it.
+            return $this->em->createQueryBuilder()->select('e')->from(EnrollmentEntity::class, 'e')
+                ->where('e.course = :course AND e.user = :learner')
+                ->setParameter('course', $course->getId()->getValue()->getBytes(), ParameterType::BINARY)
+                ->setParameter('learner', $user->getId()->getValue()->getBytes(), ParameterType::BINARY)
+                ->getQuery()->setLockMode(\Doctrine\DBAL\LockMode::PESSIMISTIC_READ)
+                ->getOneOrNullResult() ?? throw new \RuntimeException('Enrollment could not be read.');
+        });
     }
 
     public function readable(CourseEntity $course, UserEntity $user): bool
@@ -528,43 +541,52 @@ class Catalogue
      */
     public function waitsFor(CourseEntity $course, UserEntity $user): ?string
     {
+        $pinned = $this->pathEnrollments->forLearner($user, $course->getWorkspace());
         $inPath = $this->em->getRepository(LearningPathItemEntity::class)->count(['course' => $course]) > 0;
 
-        // ponytail: the whole catalogue of the person, for one course in a path; a query per path if catalogues grow large.
-        return $inPath ? ($this->waiting($this->rows($user))[(string) $course->getId()] ?? null) : null;
+        return $inPath || $pinned ? ($this->waiting($this->rows($user), $pinned)[(string) $course->getId()] ?? null) : null;
     }
 
     /**
-     * The courses still closed by an ordered path, with the title of the one each waits for.
-     * Only the courses this person may read count: one they cannot read is passed over.
+     * The same prerequisites apply in the path, catalogue, direct enrollment and lesson routes.
+     * Never reveal a withdrawn title or silently waive an outstanding frozen requirement.
      *
      * @param list<array<string,mixed>> $rows
+     * @param array<string,array<string,mixed>> $pinned
      * @return array<string,string>
      */
-    private function waiting(array $rows): array
+    private function waiting(array $rows, array $pinned): array
     {
-        /** @var list<LearningPathItemEntity> $items */
-        $items = $this->em->createQueryBuilder()->select('i')->from(LearningPathItemEntity::class, 'i')->join('i.path', 'p')
+        $byId = array_column($rows, null, 'id');
+        $waiting = [];
+        $ordered = [];
+        foreach ($pinned as $id => $path) {
+            if ($path['ordered']) {
+                $ordered[$id] = $path['courses'];
+            }
+        }
+        $items = $this->em->createQueryBuilder()->select('i', 'p')->from(LearningPathItemEntity::class, 'i')->join('i.path', 'p')
             ->where('p.status = :published')->andWhere('p.ordered = :ordered')
             ->setParameter('published', LearningPathEntity::PUBLISHED)->setParameter('ordered', true)
             ->orderBy('p.id.value')->addOrderBy('i.position')->getQuery()->getResult();
-        $byId = array_column($rows, null, 'id');
-        $waiting = [];
-        $path = null;
-        $before = null;
         foreach ($items as $item) {
-            if ($item->getPath() !== $path) {
-                $path = $item->getPath();
-                $before = null;
+            $id = (string) $item->getPath()->getId();
+            $cid = (string) $item->getCourse()->getId();
+            if (!isset($pinned[$id]) && isset($byId[$cid])) {
+                $ordered[$id][] = $byId[$cid];
             }
-            $row = $byId[(string) $item->getCourse()->getId()] ?? null;
-            if ($row === null) {
-                continue;
+        }
+        foreach ($ordered as $items) {
+            $firstRequired = null;
+            foreach ($items as $item) {
+                $row = $byId[$item['id']] ?? null;
+                if ($firstRequired !== null && $row !== null && !$row['enrolled']) {
+                    $waiting[$item['id']] ??= $firstRequired;
+                }
+                if (!$item['completed']) {
+                    $firstRequired ??= $row === null ? 'Formation indisponible' : (string) $item['title'];
+                }
             }
-            if ($before !== null && !$before['completed'] && !$row['enrolled']) {
-                $waiting[$row['id']] ??= (string) $before['title'];
-            }
-            $before = $row;
         }
 
         return $waiting;

@@ -44,6 +44,7 @@ class FilmJobs
     public const MAKE = 'make';
     /** Films of one company asked and not finished, at most: each one costs. */
     public const MAX_ACTIVE = 3;
+    public const CANCELLED = 'Annulé par son créateur.';
     public const MAX_PLAN_BYTES = 40_000;
     /** The captures, photos and clips of its creator a film may be given (a hybrid film). */
     public const MAX_MEDIA = 60;
@@ -65,6 +66,7 @@ class FilmJobs
         private CreditMeter $meter,
         private WorkspaceScope $scope,
     ) {
+        $this->store = $store->forFilmStudio();
     }
 
     /** The films of this company asked and not finished: in the queue, being made, or waiting for their creator. */
@@ -119,8 +121,10 @@ class FilmJobs
             $narration = $asset->getNarration();
             $film = $narration['film'];
             $stage = (string) $film['stage'];
-            // When this try started, for the time the creator sees pass; what the try before said is gone.
-            $narration['film'] = ['started_at' => time(), 'progress' => null] + $film;
+            // Freeze the swatches agreed at the scenario stage through validation and retouches.
+            $film['palette'] ??= FilmColorExports::palette($asset->getWorkspace());
+            // When the studio started, for the time the creator sees pass; what a try before said is gone, not the time.
+            $narration['film'] = ['started_at' => is_int($film['started_at'] ?? null) ? $film['started_at'] : time(), 'progress' => null] + $film;
             $asset->narrate($narration);
             $this->em->flush();
             $version = (int) ($film['plan']['version'] ?? 0) + 1;
@@ -149,6 +153,7 @@ class FilmJobs
                 'resume' => is_string($film['session'] ?? null) ? $film['session'] : null,
                 'brief' => $this->brief($asset),
                 'logo_url' => $this->logos->workerUrl($asset->getWorkspace(), self::LINK_SECONDS, inside: false),
+                'probe_url' => $this->store->putUrl($asset->prefix() . 'studio-probe', 300, public: true),
                 'upload_url' => $this->store->putUrl($asset->sourceKey(), self::LINK_SECONDS, public: true),
                 'download_upload_url' => $this->store->putUrl($asset->prefix() . 'hls/' . self::DOWNLOAD, self::LINK_SECONDS, public: true),
             ];
@@ -231,7 +236,17 @@ class FilmJobs
             $lines[] = "- Format : {$film['format']}.";
         }
         $accent = $asset->getWorkspace()->getAppearance()['accent'] ?? null;
-        if (is_string($accent) && preg_match('/\A#[0-9a-f]{6}\z/i', $accent) === 1) {
+        if (!empty($film['palette'])) {
+            $lines[] = '- Charte du film en sRGB, valeurs exactes par rôle : ' . json_encode($film['palette'], JSON_THROW_ON_ERROR) . '.'
+                . ' Utilise ces couleurs dès les images du scénario puis dans le film. Pour les graphismes, applique background au fond,'
+                . ' primary aux formes principales, secondary aux traits ou titres, text au texte si défini et accent aux repères importants.'
+                . ' Conserve des aplats francs, sans filtre ni teinte par-dessus. Ne crée ni nuancier ni barre de contrôle.'
+                . ' Si le brief veut toutes les couleurs en continu, conserve un élément utile et visible de chaque rôle sur chaque image,'
+                . ' y compris la première et la dernière. Anime à partir de cette composition, sans fondu initial ni final.'
+                . ' Dans ce cas, vérifie sur le vrai rendu à 0 %, 10 %, 50 %, 90 % et sur la dernière image que chaque aplat reste présent.'
+                . ' Garde les messages essentiels à distance du bas de l’écran pour les sous-titres et les contrôles du lecteur.'
+                . ' Respecte une palette différente explicitement demandée par le créateur et préserve ses médias.';
+        } elseif (!is_array($film['palette'] ?? null) && is_string($accent) && preg_match('/\A#[0-9a-f]{6}\z/i', $accent) === 1) {
             $lines[] = "- Couleur de la marque : {$accent}, à employer si le style le permet.";
         }
         if ($asset->getWorkspace()->getLogoKey() !== null) {
@@ -281,6 +296,8 @@ class FilmJobs
             'session' => is_string($said['session'] ?? null) && preg_match('/\A[0-9a-f-]{36}\z/i', $said['session']) === 1 ? $said['session'] : ($narration['film']['session'] ?? null),
             'job' => (string) ($narration['film']['job'] ?? $asset->getId()),
             'progress' => null,
+            'started_at' => null,
+            'reached' => null,
         ] + $narration['film'];
         $asset->narrate($narration);
         $asset->resetTries();
@@ -382,7 +399,7 @@ class FilmJobs
             throw new InvalidArgumentException('This film has no scenario waiting for its creator.');
         }
         $narration = $asset->getNarration() ?? [];
-        $narration['film'] = ['stage' => $stage, 'mode' => $mode, 'progress' => null, 'started_at' => null]
+        $narration['film'] = ['stage' => $stage, 'mode' => $mode, 'progress' => null, 'started_at' => null, 'reached' => null]
             + ($changes === null ? [] : ['changes' => $changes]) + $narration['film'];
         $asset->narrate($narration);
         $asset->resetTries();
@@ -395,7 +412,7 @@ class FilmJobs
         if (!$asset->isFilm() || $asset->getStatus() !== MediaAssetEntity::UPLOADING) {
             throw new InvalidArgumentException('This film is not being made.');
         }
-        $this->media->fail($asset, 'Annulé par son créateur.');
+        $this->media->fail($asset, self::CANCELLED);
     }
 
     /**
@@ -417,6 +434,9 @@ class FilmJobs
         if (!in_array($step, self::STEPS, true)) {
             throw new InvalidArgumentException('A step of the studio: ' . implode(', ', self::STEPS) . '.');
         }
+        // The furthest step reached: the creator never sees the film go backwards when a picture is drawn again.
+        $before = array_search($narration['film']['reached'] ?? null, self::STEPS, true);
+        $narration['film']['reached'] = self::STEPS[max((int) $before, (int) array_search($step, self::STEPS, true))];
         $narration['film']['progress'] = [
             'step' => $step,
             'detail' => is_string($said['detail'] ?? null) ? mb_substr(trim(strip_tags($said['detail'])), 0, 160) : '',
@@ -551,7 +571,33 @@ class FilmJobs
             fn(): array => $this->images->generate($prompt, $aspect, null, $references, raw: true, by: $by),
         );
 
+        $this->keepDrawing($asset, $made['bytes'], $count + 1);
+
         return ['image' => base64_encode($made['bytes']), 'mime' => $made['mime']];
+    }
+
+    /** A small copy of what was just drawn, for its creator to see the film coming. Never a reason to lose the drawing. */
+    private function keepDrawing(MediaAssetEntity $asset, string $bytes, int $number): void
+    {
+        try {
+            $source = @imagecreatefromstring($bytes);
+            $small = $source === false ? false : imagescale($source, 640);
+            if ($small === false) {
+                return;
+            }
+            ob_start();
+            imagejpeg($small, null, 80);
+            $name = "drawing_{$number}.jpg";
+            $this->store->put($asset->prefix() . 'hls/' . $name, (string) ob_get_clean(), 'image/jpeg');
+            // The drawing took a while: what the studio said meanwhile is kept.
+            $this->em->refresh($asset);
+            $narration = $asset->getNarration() ?? [];
+            $narration['film']['drawings'] = array_slice([...($narration['film']['drawings'] ?? []), $name], -3);
+            $asset->narrate($narration);
+            $this->em->flush();
+        } catch (\Throwable $e) {
+            error_log('Film drawing preview: ' . $e->getMessage());
+        }
     }
 
     /**

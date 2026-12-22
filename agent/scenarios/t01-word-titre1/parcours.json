@@ -1,0 +1,32 @@
+{
+  "consigne": "Mets le titre « Rapport mensuel » en style Titre 1, puis enregistre.",
+  "etapes": [
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          640,
+          391
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          1172,
+          149
+        ]
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "003.png"
+    }
+  ]
+}

@@ -71,6 +71,12 @@ class ConversationToolbox
         }
     }
 
+    public function publicationIssue(string $name, ConversationEntity $conversation, array $input): ?string
+    {
+        $tool = $this->tools[$name] ?? null;
+        return $tool instanceof Tools\BuildPathTool ? $tool->publicationIssue($conversation, $input) : null;
+    }
+
     /** @return list<array<string,mixed>> */
     public function definitions(): array
     {

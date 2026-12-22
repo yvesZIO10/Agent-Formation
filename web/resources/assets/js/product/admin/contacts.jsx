@@ -140,7 +140,7 @@ export function ContactsInbox() {
 
                 <div className="flex flex-wrap items-center gap-2">
                     <div className="relative w-56">
-                        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-label-3" aria-hidden />
+                        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-[var(--ds-text-muted)]" aria-hidden />
                         <Input
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
@@ -174,10 +174,10 @@ export function ContactsInbox() {
             )}
 
             {data && items.length > 0 && (
-                <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
                     {/* Left: Inbox list */}
                     <Card className="h-fit max-h-[75vh] overflow-y-auto">
-                        <ul className="divide-y divide-border">
+                        <ul className="divide-y divide-[var(--ds-border)]">
                             {items.map((item) => {
                                 const isSelected = item.id === selected?.id;
                                 const st = STATUS_META[item.status] || STATUS_META.new;
@@ -187,25 +187,25 @@ export function ContactsInbox() {
                                             type="button"
                                             onClick={() => setSelectedId(item.id)}
                                             className={cn(
-                                                'grid w-full gap-1.5 px-4 py-3.5 text-left transition-colors hover:bg-fill-1',
-                                                isSelected && 'bg-primary/8',
+                                                'grid w-full grid-cols-[minmax(0,1fr)] gap-1.5 px-4 py-3.5 text-left transition-colors hover:bg-[var(--ds-fill-ghost-hover)]',
+                                                isSelected && 'bg-[var(--ds-brand)]/8',
                                             )}
                                         >
                                             <div className="flex items-center justify-between gap-2">
                                                 <span className="flex min-w-0 items-center gap-2">
-                                                    {item.status === 'new' && <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />}
-                                                    <span className="truncate text-sm font-semibold text-label-1">{item.name}</span>
+                                                    {item.status === 'new' && <span className="size-2 shrink-0 rounded-full bg-[var(--ds-brand)]" aria-hidden />}
+                                                    <span className="truncate text-sm font-semibold text-[var(--ds-text-primary)]">{item.name}</span>
                                                 </span>
-                                                <Badge variant={st.variant}>{st.label}</Badge>
+                                                <Badge variant={st.variant} className="shrink-0">{st.label}</Badge>
                                             </div>
-                                            <div className="flex items-center justify-between gap-2 text-xs text-label-2">
-                                                <span className="truncate">{item.company || item.email}</span>
-                                                <Badge variant="outline">{TOPIC_LABELS[item.topic] || item.topic}</Badge>
+                                            <div className="flex items-center justify-between gap-2 text-xs text-[var(--ds-text-secondary)]">
+                                                <span className="min-w-0 truncate">{item.company || item.email}</span>
+                                                <Badge variant="outline" className="shrink-0">{TOPIC_LABELS[item.topic] || item.topic}</Badge>
                                             </div>
                                             {item.message && (
-                                                <p className="line-clamp-2 text-xs text-label-3">{item.message}</p>
+                                                <p className="line-clamp-2 text-xs text-[var(--ds-text-muted)]">{item.message}</p>
                                             )}
-                                            <span className="text-[11px] text-label-3">{formatDate(item.created_at)}</span>
+                                            <span className="text-[12px] text-[var(--ds-text-muted)]">{formatDate(item.created_at)}</span>
                                         </button>
                                     </li>
                                 );
@@ -215,18 +215,18 @@ export function ContactsInbox() {
 
                     {/* Right: Contact detail + direct email reply + internal notes */}
                     {selected && (
-                        <div className="grid h-fit gap-4">
+                        <div className="grid h-fit grid-cols-[minmax(0,1fr)] gap-4">
                             <Card className="grid gap-5 p-5 sm:p-6">
-                                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
+                                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--ds-border-divider)] pb-4">
                                     <div>
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <h2 className="text-lg font-semibold text-label-1">{selected.name}</h2>
+                                            <h2 className="text-lg font-semibold text-[var(--ds-text-primary)]">{selected.name}</h2>
                                             <Badge variant="outline">{TOPIC_LABELS[selected.topic] || selected.topic}</Badge>
                                             <Badge variant={(STATUS_META[selected.status] || STATUS_META.new).variant}>
                                                 {(STATUS_META[selected.status] || STATUS_META.new).label}
                                             </Badge>
                                         </div>
-                                        <p className="mt-1 flex items-center gap-1.5 text-xs text-label-3">
+                                        <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--ds-text-muted)]">
                                             <Clock className="size-3.5" aria-hidden />
                                             Reçu le {formatDate(selected.created_at)}
                                             {selected.email_delivered ? ' · Notification e-mail envoyée' : ' · Sauvegardé en base'}
@@ -264,27 +264,27 @@ export function ContactsInbox() {
                                 {/* Prospect metadata grid */}
                                 <dl className="grid gap-3 text-sm sm:grid-cols-2">
                                     <div className="flex items-center gap-2.5">
-                                        <Mail className="size-4 shrink-0 text-label-3" aria-hidden />
-                                        <a href={`mailto:${selected.email}`} className="truncate font-medium text-primary hover:underline">
+                                        <Mail className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
+                                        <a href={`mailto:${selected.email}`} className="-my-1.5 truncate py-1.5 font-medium text-[var(--ds-brand)] hover:underline pointer-coarse:-my-3 pointer-coarse:py-3">
                                             {selected.email}
                                         </a>
                                     </div>
                                     {selected.company && (
                                         <div className="flex items-center gap-2.5">
-                                            <Building2 className="size-4 shrink-0 text-label-3" aria-hidden />
-                                            <span className="truncate text-label-1">{selected.company}</span>
+                                            <Building2 className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
+                                            <span className="truncate text-[var(--ds-text-primary)]">{selected.company}</span>
                                         </div>
                                     )}
                                     {selected.phone && (
                                         <div className="flex items-center gap-2.5">
-                                            <Phone className="size-4 shrink-0 text-label-3" aria-hidden />
-                                            <a href={`tel:${selected.phone}`} className="text-label-1 hover:underline">{selected.phone}</a>
+                                            <Phone className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
+                                            <a href={`tel:${selected.phone}`} className="text-[var(--ds-text-primary)] hover:underline">{selected.phone}</a>
                                             {whatsappDigits && (
                                                 <a
                                                     href={`https://wa.me/${whatsappDigits}`}
                                                     target="_blank"
                                                     rel="noreferrer"
-                                                    className="inline-flex items-center gap-1 rounded bg-fill-2 px-1.5 py-0.5 text-xs text-label-2 hover:text-label-1"
+                                                    className="inline-flex items-center gap-1 rounded bg-[var(--ds-fill-nav-active)] px-1.5 py-0.5 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
                                                 >
                                                     <MessageCircle className="size-3" aria-hidden />WhatsApp
                                                 </a>
@@ -293,34 +293,34 @@ export function ContactsInbox() {
                                     )}
                                     {selected.team_size && (
                                         <div className="flex items-center gap-2.5">
-                                            <Users className="size-4 shrink-0 text-label-3" aria-hidden />
-                                            <span className="text-label-1">Équipe : {selected.team_size}</span>
+                                            <Users className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
+                                            <span className="text-[var(--ds-text-primary)]">Équipe : {selected.team_size}</span>
                                         </div>
                                     )}
                                     {selected.software && (
                                         <div className="flex items-center gap-2.5 sm:col-span-2">
-                                            <Laptop className="size-4 shrink-0 text-label-3" aria-hidden />
-                                            <span className="text-label-1">Logiciel(s) : {selected.software}</span>
+                                            <Laptop className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
+                                            <span className="text-[var(--ds-text-primary)]">Logiciel(s) : {selected.software}</span>
                                         </div>
                                     )}
                                 </dl>
 
                                 {/* Message body */}
-                                <div className="rounded-lg border border-hairline bg-fill-1/60 p-4">
-                                    <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-label-3">Message</p>
-                                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-label-1">
+                                <div className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 p-4">
+                                    <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-[var(--ds-text-muted)]">Message</p>
+                                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--ds-text-primary)]">
                                         {selected.message || '(Aucun message complémentaire)'}
                                     </p>
                                 </div>
 
                                 {/* Previous reply if any */}
                                 {selected.last_reply_body && (
-                                    <div className="rounded-lg border border-success/30 bg-success/5 p-4">
-                                        <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-success">
+                                    <div className="rounded-lg border border-[var(--ds-green)]/30 bg-[var(--ds-green)]/5 p-4">
+                                        <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[var(--ds-green)]">
                                             <Check className="size-3.5" aria-hidden />
                                             Dernière réponse envoyée le {formatDate(selected.replied_at)} — {selected.last_reply_subject}
                                         </p>
-                                        <p className="whitespace-pre-wrap text-xs leading-relaxed text-label-2">{selected.last_reply_body}</p>
+                                        <p className="whitespace-pre-wrap text-xs leading-relaxed text-[var(--ds-text-secondary)]">{selected.last_reply_body}</p>
                                     </div>
                                 )}
                             </Card>
@@ -329,7 +329,7 @@ export function ContactsInbox() {
                             <Card className="p-5 sm:p-6">
                                 <form className="grid gap-3" onSubmit={replySubmission.submit}>
                                     <h3 className="flex items-center gap-2 text-sm font-semibold">
-                                        <Send className="size-4 text-primary" aria-hidden />
+                                        <Send className="size-4 text-[var(--ds-brand)]" aria-hidden />
                                         Répondre par e-mail à {selected.email}
                                     </h3>
                                     <div className="grid gap-1.5">

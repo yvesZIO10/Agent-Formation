@@ -1,0 +1,417 @@
+<title>Accueil Agent-Formation</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&display=swap">
+<style>
+/* Mise en page : héros cinéma (forêt MotionSites) sur ciel blanc, puis une feuille claire au rythme d'Agent-Formation —
+   une colonne de 1120 px, des sections qui alternent texte et « preuve » (conversation, chapitres, assistant). */
+:root {
+  --ground: #fbfaf9;
+  --surface: #ffffff;
+  --surface-2: #f5f5f4;
+  --ink: rgba(0, 0, 0, .9);
+  --ink-2: rgba(0, 0, 0, .6);
+  --ink-3: rgba(0, 0, 0, .45);
+  --stroke: rgba(0, 0, 0, .09);
+  --fill: rgba(0, 0, 0, .035);
+  --accent: #1d4b3e;
+  --accent-ink: #ffffff;
+  --accent-soft: #e6efea;
+  --warn: #b45309;
+  --warn-soft: #fbf0e2;
+  --ok: #16a34a;
+  /* le héros garde son ciel blanc dans les deux thèmes */
+  --hero-ink: #0f2a22;
+  --hero-ink-2: rgba(15, 42, 34, .68);
+  --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-ui: -apple-system, "Segoe UI", system-ui, Roboto, "Noto Sans", sans-serif;
+  --ease: cubic-bezier(.4, 0, .2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #181817; --surface: #121212; --surface-2: #1f1f1f;
+    --ink: rgba(255,255,255,.86); --ink-2: rgba(255,255,255,.58); --ink-3: rgba(255,255,255,.44);
+    --stroke: rgba(255,255,255,.12); --fill: rgba(255,255,255,.05);
+    --accent: #9fd0b9; --accent-ink: #0f2a22; --accent-soft: rgba(159,208,185,.12);
+    --warn: #e0b35a; --warn-soft: rgba(224,179,90,.12); --ok: #86cfa9;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #181817; --surface: #121212; --surface-2: #1f1f1f;
+  --ink: rgba(255,255,255,.86); --ink-2: rgba(255,255,255,.58); --ink-3: rgba(255,255,255,.44);
+  --stroke: rgba(255,255,255,.12); --fill: rgba(255,255,255,.05);
+  --accent: #9fd0b9; --accent-ink: #0f2a22; --accent-soft: rgba(159,208,185,.12);
+  --warn: #e0b35a; --warn-soft: rgba(224,179,90,.12); --ok: #86cfa9;
+  color-scheme: dark;
+}
+
+body { background: var(--ground); color: var(--ink); font: 16px/1.6 var(--font-ui); }
+.wrap { max-width: 1120px; margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing: -.015em; text-wrap: balance; margin: 0; }
+h2 { font-size: clamp(1.9rem, 1.2rem + 2.4vw, 2.9rem); line-height: 1.1; }
+h3 { font-size: 1.3rem; line-height: 1.25; }
+em.accent { font-style: italic; font-weight: 400; }
+p { margin: 0; }
+.lede { color: var(--ink-2); font-size: 1.08rem; max-width: 60ch; }
+.eyebrow { font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+/* Boutons */
+.btn { display: inline-flex; align-items: center; gap: .5rem; height: 46px; padding-inline: 1.35rem; border-radius: 999px; font: 600 .95rem var(--font-ui); text-decoration: none; border: 0; cursor: pointer; transition: transform .2s var(--ease), background .15s, opacity .15s; }
+.btn:hover { transform: scale(1.03); }
+.btn:active { transform: scale(.98); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-ghost { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--stroke); }
+
+/* Verre liquide (brique MotionSites) */
+.glass { position: relative; background: rgba(255,255,255,.55); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); box-shadow: inset 0 1px 1px rgba(255,255,255,.6), 0 10px 30px -12px rgba(15,42,34,.25); }
+.glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.25) 30%, transparent 50%, rgba(15,42,34,.08) 80%, rgba(255,255,255,.6));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+
+/* Barre de navigation flottante */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: #fff; }
+.nav-shell { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; padding-top: 14px; margin-bottom: -74px; }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: 880px; margin-inline: auto; padding: .55rem .55rem .55rem 1.1rem; border-radius: 22px; color: var(--hero-ink); }
+.logo { display: flex; align-items: center; gap: .55rem; font: 600 1.15rem var(--font-display); text-decoration: none; letter-spacing: -.01em; }
+.logo-mark { width: 26px; height: 26px; border-radius: 8px; background: #1d4b3e; display: grid; place-items: center; }
+.nav-links { display: flex; gap: 1.4rem; font-size: .9rem; color: var(--hero-ink-2); }
+.nav-links a { text-decoration: none; }
+.nav-links a:hover { color: var(--hero-ink); }
+.nav .btn { height: 38px; font-size: .88rem; background: #1d4b3e; color: #fff; }
+@media (max-width: 760px) { .nav-links { display: none; } }
+
+/* Héros */
+.hero { position: relative; overflow: hidden; background: #fff; color: var(--hero-ink); }
+.hero video, .hero .poster { position: absolute; inset: auto 0 0 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
+.hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 160px; background: linear-gradient(to top, var(--ground), transparent); pointer-events: none; }
+.hero-inner { position: relative; z-index: 2; display: grid; justify-items: center; text-align: center; gap: 1.4rem; padding-block: 140px 0; }
+.pill { display: inline-flex; align-items: center; gap: .5rem; padding: .38rem .9rem .38rem .45rem; border-radius: 999px; font-size: .85rem; color: var(--hero-ink-2); }
+.pill b { background: #1d4b3e; color: #fff; font-weight: 600; font-size: .72rem; padding: .18rem .55rem; border-radius: 999px; letter-spacing: .02em; }
+.hero h1 { font-size: clamp(2.5rem, 1.4rem + 4.6vw, 4.9rem); line-height: 1.02; max-width: 15ch; letter-spacing: -.025em; }
+.hero h1 em { font-style: italic; font-weight: 400; color: #1d4b3e; }
+.hero .sub { font-size: clamp(1.02rem, .95rem + .3vw, 1.18rem); color: var(--hero-ink-2); max-width: 56ch; }
+.hero .cta-row { display: flex; flex-wrap: wrap; gap: .7rem; justify-content: center; }
+.hero .btn-primary { background: #1d4b3e; color: #fff; }
+.hero .btn-ghost { background: rgba(255,255,255,.7); color: var(--hero-ink); box-shadow: inset 0 0 0 1px rgba(15,42,34,.14); }
+
+/* Carte de conversation dans le héros */
+.demo { width: min(640px, 100%); margin-top: 2.2rem; margin-bottom: 120px; border-radius: 24px; padding: 1rem; text-align: left; display: grid; gap: .7rem; font-size: .92rem; color: var(--hero-ink); }
+.demo .row { display: flex; gap: .6rem; align-items: flex-start; }
+.bubble-me { margin-left: auto; background: rgba(15,42,34,.07); padding: .6rem .9rem; border-radius: 16px 16px 4px 16px; max-width: 85%; }
+.tool { display: flex; align-items: center; gap: .45rem; font-size: .8rem; color: var(--hero-ink-2); }
+.tool svg { color: #16a34a; flex: none; }
+.note { display: flex; gap: .75rem; align-items: center; background: rgba(255,255,255,.85); border: 1px solid rgba(15,42,34,.1); border-radius: 14px; padding: .65rem .75rem; }
+.thumb { width: 92px; aspect-ratio: 16/10; border-radius: 9px; flex: none; background: linear-gradient(135deg, #1d4b3e, #3f7a66); position: relative; }
+.thumb::after { content: ""; position: absolute; inset: 50% auto auto 50%; translate: -40% -50%; border-left: 12px solid #fff; border-block: 8px solid transparent; }
+.note strong { display: block; font-weight: 600; }
+.note small { color: var(--hero-ink-2); font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { font-size: .76rem; padding: .22rem .6rem; border-radius: 999px; background: rgba(15,42,34,.06); color: var(--hero-ink-2); }
+
+/* Bandeau des logiciels */
+.strip { padding-block: 2.2rem 1rem; }
+.strip p { text-align: center; font-size: .85rem; color: var(--ink-3); margin-bottom: 1rem; }
+.marquee { overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.track { display: flex; width: max-content; gap: 2.6rem; animation: marquee 32s linear infinite; }
+.track span { font: 500 1.15rem var(--font-display); color: var(--ink-2); white-space: nowrap; }
+.track span::before { content: "◆"; font-size: .5rem; color: var(--accent); margin-right: .8rem; vertical-align: middle; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+/* Sections */
+section.block { padding-block: 5.5rem; }
+.head { display: grid; gap: .9rem; margin-bottom: 2.6rem; }
+
+/* Étapes : une vraie séquence, donc numérotée */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; align-content: start; gap: .55rem; padding-top: 1.1rem; border-top: 2px solid var(--stroke); }
+.steps li::before { content: counter(s); font: 500 1rem var(--font-display); width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.steps li:first-child { border-top-color: var(--accent); }
+.steps h3 { font-size: 1.12rem; }
+.steps p { color: var(--ink-2); font-size: .93rem; }
+@media (max-width: 900px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
+
+/* Section à deux colonnes */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 3.5rem; align-items: center; }
+.split > * { min-width: 0; }
+@media (max-width: 880px) { .split { grid-template-columns: 1fr; gap: 2.2rem; } }
+.ticks { list-style: none; padding: 0; margin: 1.6rem 0 0; display: grid; gap: .8rem; }
+.ticks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: .6rem; color: var(--ink-2); }
+.ticks li svg { color: var(--accent); margin-top: 3px; }
+.ticks b { color: var(--ink); font-weight: 600; }
+.soon { display: inline-block; font-size: .72rem; font-weight: 600; letter-spacing: .04em; padding: .15rem .55rem; border-radius: 999px; background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: .4rem; }
+
+/* Panneau : rejeu sur une nouvelle version */
+.panel { background: var(--surface); border: 1px solid var(--stroke); border-radius: 18px; padding: 1.2rem; box-shadow: 0 4px 12px rgba(0,0,0,.03), 0 5px 16px -4px rgba(0,0,0,.07); }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.panel-head strong { font-family: var(--font-display); font-weight: 500; font-size: 1.1rem; }
+.panel-head small { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.chapters { display: grid; gap: .45rem; }
+.chap { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; gap: .7rem; align-items: center; padding: .6rem .7rem; border-radius: 10px; background: var(--fill); font-size: .92rem; }
+.chap .t { font-variant-numeric: tabular-nums; color: var(--ink-3); font-size: .8rem; }
+.chap .state { font-size: .76rem; font-weight: 600; padding: .15rem .55rem; border-radius: 999px; white-space: nowrap; }
+.state.same { color: var(--ink-3); background: transparent; }
+.state.changed { color: var(--warn); background: var(--warn-soft); }
+.chap.is-changed { box-shadow: inset 3px 0 0 var(--warn); }
+.panel-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--stroke); font-size: .88rem; color: var(--ink-2); }
+.panel-foot .btn { height: 38px; font-size: .86rem; }
+
+/* Apprenants */
+.learn-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 2.6rem; }
+@media (max-width: 880px) { .learn-grid { grid-template-columns: 1fr; } }
+.learn-grid article { display: grid; gap: .5rem; align-content: start; padding: 1.3rem; border-radius: 16px; background: var(--surface); border: 1px solid var(--stroke); }
+.learn-grid article p { color: var(--ink-2); font-size: .94rem; }
+.learn-grid .big { font: 500 2.2rem/1 var(--font-display); color: var(--accent); font-variant-numeric: tabular-nums; }
+.assistant { display: grid; gap: .75rem; font-size: .93rem; }
+.assistant .q { justify-self: end; background: var(--surface-2); padding: .6rem .9rem; border-radius: 16px 16px 4px 16px; max-width: 85%; }
+.assistant .a { color: var(--ink); }
+.assistant .a ol { margin: .4rem 0 0; padding-left: 1.2rem; color: var(--ink-2); }
+.source { display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; border-radius: 12px; border: 1px solid var(--stroke); font-size: .84rem; color: var(--ink-2); }
+.source .thumb { width: 64px; }
+.source b { color: var(--ink); font-weight: 600; }
+.source .ts { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+
+/* Confiance */
+.trust { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6rem 2rem; }
+@media (max-width: 880px) { .trust { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .trust { grid-template-columns: 1fr; } }
+.trust div { display: grid; gap: .45rem; align-content: start; }
+.trust svg { color: var(--accent); }
+.trust h3 { font-size: 1.08rem; }
+.trust p { color: var(--ink-2); font-size: .92rem; }
+.band { background: var(--surface); border-block: 1px solid var(--stroke); }
+
+/* Tarifs */
+.plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 880px) { .plans { grid-template-columns: 1fr; } }
+.plan { display: grid; gap: .8rem; align-content: start; padding: 1.5rem; border-radius: 18px; border: 1px solid var(--stroke); background: var(--surface); }
+.plan.main { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.plan .price { font: 500 1.9rem/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.plan .price small { font: 400 .85rem var(--font-ui); color: var(--ink-3); }
+.plan ul { margin: 0; padding-left: 1.1rem; color: var(--ink-2); font-size: .92rem; display: grid; gap: .3rem; }
+.fine { margin-top: 1rem; font-size: .84rem; color: var(--ink-3); }
+
+/* Appel final */
+.final { position: relative; overflow: hidden; background: #fff; color: var(--hero-ink); text-align: center; }
+.final img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
+.final::before { content: ""; position: absolute; inset: 0 0 auto; height: 120px; background: linear-gradient(to bottom, var(--ground), transparent); z-index: 1; }
+.final-inner { position: relative; z-index: 2; display: grid; justify-items: center; gap: 1.2rem; padding-block: 7rem 15rem; }
+.final h2 em { font-style: italic; font-weight: 400; color: #1d4b3e; }
+.final p { color: var(--hero-ink-2); max-width: 52ch; }
+.final .btn-primary { background: #1d4b3e; color: #fff; }
+
+footer { padding-block: 2.4rem; font-size: .86rem; color: var(--ink-3); }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; align-items: center; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 1.2rem; }
+.foot a { text-decoration: none; }
+.foot a:hover { color: var(--ink); }
+
+/* Entrée en douceur au chargement, depuis un état visible */
+.rise { animation: rise .8s var(--ease) both; }
+.rise.d1 { animation-delay: .08s; } .rise.d2 { animation-delay: .16s; } .rise.d3 { animation-delay: .24s; } .rise.d4 { animation-delay: .36s; }
+@keyframes rise { from { transform: translateY(18px); opacity: .001; } }
+@media (prefers-reduced-motion: reduce) {
+  .rise, .track { animation: none; }
+  .btn:hover, .btn:active { transform: none; }
+  .hero video { display: none; }
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5v14l11-7z" fill="currentColor"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></g></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 15h9"/></g></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></g></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></g></symbol>
+</svg>
+
+<div class="nav-shell wrap">
+  <nav class="nav glass" aria-label="Navigation principale">
+    <a class="logo" href="#top">
+      <span class="logo-mark" aria-hidden="true"><svg width="14" height="14" style="color:#fff"><use href="#i-play"/></svg></span>
+      Agent-Formation
+    </a>
+    <div class="nav-links">
+      <a href="#comment">Comment ça marche</a>
+      <a href="#apprenants">Pour vos salariés</a>
+      <a href="#confiance">Sécurité</a>
+      <a href="#tarifs">Tarifs</a>
+    </div>
+    <a class="btn" href="#inscription">Créer mon espace</a>
+  </nav>
+</div>
+
+<header class="hero" id="top">
+  <img class="poster" src="assets/foret.jpg" alt="">
+  <video autoplay muted loop playsinline poster="assets/foret.jpg" aria-hidden="true">
+    <source src="assets/foret.mp4" type="video/mp4">
+  </video>
+  <div class="hero-inner wrap">
+    <span class="pill glass rise"><b>Nouveau</b> L'agent s'installe depuis le Microsoft Store</span>
+    <h1 class="rise d1">Les tutos de vos logiciels, filmés par un agent et <em>toujours à jour</em></h1>
+    <p class="sub rise d2">Décrivez la tâche en conversation. L'agent ouvre le logiciel sur un poste Windows, la réalise, la filme, ajoute la voix off et le guide écrit. Vos salariés suivent la formation, avec quiz et attestation.</p>
+    <div class="cta-row rise d3">
+      <a class="btn btn-primary" href="#inscription">Créer mon espace <svg width="18" height="18"><use href="#i-arrow"/></svg></a>
+      <a class="btn btn-ghost" href="#comment"><svg width="16" height="16"><use href="#i-play"/></svg> Voir comment ça marche</a>
+    </div>
+
+    <div class="demo glass rise d4" aria-label="Exemple de conversation avec l'agent">
+      <div class="row"><div class="bubble-me">Fais un tuto : saisir une facture fournisseur dans Sage 100, avec le fournisseur Dupont.</div></div>
+      <div class="tool"><svg width="14" height="14"><use href="#i-check"/></svg> Scénario proposé · 7 étapes, validé par vous</div>
+      <div class="tool"><svg width="14" height="14"><use href="#i-check"/></svg> Répétition sans caméra · 7 étapes sur 7 réussies</div>
+      <div class="note">
+        <span class="thumb" aria-hidden="true"></span>
+        <div><strong>La vidéo est prête</strong><small>2 min 14 · 7 chapitres · voix off · sous-titres · guide PDF</small></div>
+      </div>
+      <div class="chips"><span class="chip">Ralentis l'étape 3</span><span class="chip">Publier dans « Comptabilité »</span><span class="chip">Générer le quiz</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="strip">
+  <p>L'agent travaille dans les logiciels que vos équipes utilisent déjà, sur le bureau comme sur le web</p>
+  <div class="marquee" aria-hidden="true">
+    <div class="track">
+      <span>Sage 100</span><span>Excel</span><span>Votre ERP maison</span><span>Logiciel de paie</span><span>Odoo</span><span>Outlook</span><span>CRM interne</span><span>Application web métier</span><span>Logiciel de caisse</span><span>Word</span>
+      <span>Sage 100</span><span>Excel</span><span>Votre ERP maison</span><span>Logiciel de paie</span><span>Odoo</span><span>Outlook</span><span>CRM interne</span><span>Application web métier</span><span>Logiciel de caisse</span><span>Word</span>
+    </div>
+  </div>
+</div>
+
+<main>
+  <section class="block" id="comment">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">Comment ça marche</span>
+        <h2>Vous décidez en conversation. <em class="accent">L'agent</em> exécute devant la caméra.</h2>
+        <p class="lede">Personne ne refait la tâche devant un enregistreur. Le créateur écrit ce qu'il veut, valide le scénario, et l'agent rejoue exactement ce qui a été validé.</p>
+      </div>
+      <ol class="steps">
+        <li><h3>Demandez</h3><p>Écrivez la tâche, ou déposez une procédure existante en Word ou en PDF.</p></li>
+        <li><h3>Validez le scénario</h3><p>Étapes, écrans, données de test et texte de la voix off, avec une capture par étape. Corrigez en une phrase.</p></li>
+        <li><h3>L'agent répète puis filme</h3><p>Une répétition sans caméra, puis une prise continue avec des gestes naturels, comme un collègue qui montre.</p></li>
+        <li><h3>Le montage se fait seul</h3><p>Zooms sur les clics, voix off, sous-titres, chapitres et guide écrit pas à pas.</p></li>
+        <li><h3>Publiez et attribuez</h3><p>Rangez la vidéo dans une formation, ajoutez le quiz, choisissez les équipes et l'échéance.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block band">
+    <div class="wrap split">
+      <div>
+        <span class="eyebrow">Mise à jour</span>
+        <h2 style="margin-top:.9rem">Le logiciel change. <em class="accent">Seuls</em> les chapitres touchés sont refilmés.<span class="soon">Bientôt</span></h2>
+        <p class="lede" style="margin-top:1rem">À chaque nouvelle version, l'agent rejoue vos scénarios et compare les écrans. Il refait uniquement ce qui a bougé et vous le soumet. Vos salariés gardent l'ancienne vidéo jusqu'à votre validation.</p>
+        <ul class="ticks">
+          <li><svg width="18" height="18"><use href="#i-check"/></svg><span><b>Aucun tuto faux</b> après une mise à jour du logiciel.</span></li>
+          <li><svg width="18" height="18"><use href="#i-check"/></svg><span><b>Rien n'est publié sans vous</b> : chaque chapitre refait passe en relecture.</span></li>
+        </ul>
+      </div>
+      <div class="panel" aria-label="Exemple de rejeu sur une nouvelle version">
+        <div class="panel-head"><strong>Saisir une facture fournisseur</strong><small>Sage 100 · v12.1 → v12.2</small></div>
+        <div class="chapters">
+          <div class="chap"><span class="t">00:00</span><span>Ouvrir le journal des achats</span><span class="state same">Identique</span></div>
+          <div class="chap"><span class="t">00:18</span><span>Choisir le fournisseur Dupont</span><span class="state same">Identique</span></div>
+          <div class="chap is-changed"><span class="t">00:41</span><span>Saisir le montant et la TVA</span><span class="state changed">Écran changé</span></div>
+          <div class="chap"><span class="t">01:12</span><span>Joindre la facture scannée</span><span class="state same">Identique</span></div>
+          <div class="chap is-changed"><span class="t">01:36</span><span>Valider l'écriture</span><span class="state changed">Bouton déplacé</span></div>
+          <div class="chap"><span class="t">01:58</span><span>Vérifier dans le grand livre</span><span class="state same">Identique</span></div>
+        </div>
+        <div class="panel-foot"><span>2 chapitres sur 6 refilmés · 38 s de vidéo</span><a class="btn btn-primary" href="#comment">Relire les changements</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="apprenants">
+    <div class="wrap">
+      <div class="split">
+        <div>
+          <span class="eyebrow">Pour vos salariés</span>
+          <h2 style="margin-top:.9rem">Une question sur un logiciel ? La réponse ouvre <em class="accent">la vidéo au bon moment</em>.</h2>
+          <p class="lede" style="margin-top:1rem">L'assistant répond uniquement à partir des formations de votre entreprise et cite ses sources. Ce qu'il ne sait pas, il le dit, et la question vous remonte comme idée de nouveau tuto.</p>
+        </div>
+        <div class="panel assistant" aria-label="Exemple de réponse de l'assistant">
+          <div class="q">Comment j'annule une facture déjà validée ?</div>
+          <div class="a">On ne la supprime pas, on passe un avoir :
+            <ol><li>Ouvrez la facture dans le journal des ventes.</li><li>Cliquez sur « Générer un avoir ».</li><li>Vérifiez le montant, puis validez.</li></ol>
+          </div>
+          <div class="source"><span class="thumb" aria-hidden="true"></span><span><b>Annuler une facture</b><br>Formation Comptabilité · chapitre 3</span><span class="ts">01:42</span></div>
+        </div>
+      </div>
+      <div class="learn-grid">
+        <article><span class="big">80 %</span><h3>Des quiz qui valident</h3><p>Un quiz par tuto, réussi à 80 % par défaut. Chronomètre, nombre d'essais et déblocage progressif en option.</p></article>
+        <article><span class="big">J−3</span><h3>Des relances qui partent seules</h3><p>Attribuez une formation à une équipe avec une échéance. Les rappels partent avant la date, au rythme que vous réglez.</p></article>
+        <article><span class="big">✓</span><h3>Des attestations vérifiables</h3><p>À la fin, une attestation aux couleurs de l'entreprise, avec une page publique pour la vérifier.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block band" id="confiance">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">Sécurité</span>
+        <h2>Un agent qui pilote vos logiciels, <em class="accent">sous contrôle</em>.</h2>
+      </div>
+      <div class="trust">
+        <div><svg width="24" height="24"><use href="#i-pc"/></svg><h3>Les captures restent chez vous</h3><p>Les enregistrements bruts restent sur le poste. Seule la vidéo finale validée monte sur la plateforme.</p></div>
+        <div><svg width="24" height="24"><use href="#i-flask"/></svg><h3>Des données de test</h3><p>L'agent travaille sur une société fictive ou un compte de démonstration, jamais sur la production.</p></div>
+        <div><svg width="24" height="24"><use href="#i-hand"/></svg><h3>Un clic pour l'irréversible</h3><p>Publier, attribuer ou envoyer aux salariés demande votre confirmation. Chaque action est inscrite dans un journal signé.</p></div>
+        <div><svg width="24" height="24"><use href="#i-lock"/></svg><h3>Une lecture réservée</h3><p>Les vidéos sont diffusées en streaming chiffré, et chaque entreprise ne voit que ses propres formations.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="tarifs">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">Tarifs</span>
+        <h2>Payez au siège, <em class="accent">en francs CFA</em>.</h2>
+        <p class="lede">Un siège pour ceux qui créent, un siège à petit prix pour ceux qui apprennent. Paiement par carte ou mobile money avec Paystack.</p>
+      </div>
+      <div class="plans">
+        <div class="plan main">
+          <h3>Siège Créateur</h3>
+          <div class="price">— FCFA <small>/ mois</small></div>
+          <ul><li>La conversation avec l'agent</li><li>Des minutes de vidéo filmées chaque mois</li><li>Formations, quiz, relances et suivi</li></ul>
+          <a class="btn btn-primary" href="#inscription">Commencer</a>
+        </div>
+        <div class="plan">
+          <h3>Siège Apprenant</h3>
+          <div class="price">— FCFA <small>/ mois</small></div>
+          <ul><li>Tout le catalogue de l'entreprise</li><li>L'assistant qui répond aux questions</li><li>Les attestations</li></ul>
+          <a class="btn btn-ghost" href="#inscription">Ajouter des salariés</a>
+        </div>
+        <div class="plan">
+          <h3>Vendre vos formations</h3>
+          <div class="price">Commission <small>sur chaque vente</small></div>
+          <ul><li>Une vitrine publique avec panier et coupons</li><li>Des reversements sur votre compte</li><li>Des acheteurs sans compte entreprise</li></ul>
+          <a class="btn btn-ghost" href="#inscription">Ouvrir ma vitrine</a>
+        </div>
+      </div>
+      <p class="fine">Maquette : les prix des sièges et de la minute en plus sont en cours de fixation.</p>
+    </div>
+  </section>
+
+  <section class="final" id="inscription">
+    <img src="assets/foret.jpg" alt="">
+    <div class="final-inner wrap">
+      <h2>Votre premier tuto filmé <em>cette semaine</em></h2>
+      <p>Créez l'espace de votre entreprise, installez l'agent sur un poste Windows et demandez votre premier tuto.</p>
+      <a class="btn btn-primary" href="#top">Créer mon espace <svg width="18" height="18"><use href="#i-arrow"/></svg></a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="logo" href="#top" style="color:var(--ink)"><span class="logo-mark" aria-hidden="true"><svg width="14" height="14" style="color:#fff"><use href="#i-play"/></svg></span>Agent-Formation</a>
+    <nav aria-label="Pied de page"><a href="#comment">Comment ça marche</a><a href="#apprenants">Pour vos salariés</a><a href="#confiance">Sécurité</a><a href="#tarifs">Tarifs</a></nav>
+    <span>© 2026 Agent-Formation</span>
+  </div>
+</footer>

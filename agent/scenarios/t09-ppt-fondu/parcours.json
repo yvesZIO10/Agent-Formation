@@ -1,0 +1,32 @@
+{
+  "consigne": "Applique la transition Fondu à la première diapositive, puis enregistre.",
+  "etapes": [
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          466,
+          80
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          357,
+          150
+        ]
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "003.png"
+    }
+  ]
+}

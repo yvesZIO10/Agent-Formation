@@ -1,0 +1,43 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "<p:fade",
+      "genre": "xml",
+      "gras": false,
+      "partie": "ppt/slides/slide1.xml",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "left_click",
+      "attendu": "L'onglet Transitions est actif et le ruban affiche la galerie d'effets avec Aucune, Morphose, Fondu, Pousser.",
+      "avant": "PowerPoint est ouvert sur la diapositive 1 « Point d'équipe » et l'onglet Transitions est visible dans la barre des onglets.",
+      "cible": "Onglet « Transitions » dans la barre des onglets, entre Conception et Animations",
+      "facultative": false,
+      "source": 1,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Le bouton Fondu est surligné dans la galerie et une étoile apparaît à côté de la miniature de la diapositive 1.",
+      "avant": "L'onglet Transitions est actif et la galerie montre le bouton « Fondu » à côté de Morphose et Pousser.",
+      "cible": "Bouton « Fondu » dans la galerie de transitions, entre Morphose et Pousser",
+      "facultative": false,
+      "source": 2,
+      "valeur": ""
+    },
+    {
+      "action": "key",
+      "attendu": "Aucune boîte de dialogue n'est ouverte, Fondu reste surligné et l'étoile reste à côté de la miniature de la diapositive 1.",
+      "avant": "Le bouton Fondu est surligné dans la galerie et une étoile est visible à côté de la miniature de la diapositive 1.",
+      "cible": "",
+      "facultative": false,
+      "source": 3,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

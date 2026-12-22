@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { MediaControls } from './Controls';
-
-/** The links of the segments last five minutes: the playlists are read again before. */
-const RELOAD_MS = 4 * 60 * 1000;
+import { PlaybackError, usePlayback } from './usePlayback';
 
 /**
  * A video a creator sent for a course (lot 6), once prepared: encrypted HLS
  * read by hls.js, with the same sleek overlay controls, auto-hide bar and natural aspect ratio.
+ * A plain file is given as `src` instead; `ratio` keeps the frame of a list, the rest goes to the video.
  */
-export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
+export function VideoFile({ master, src, poster, className, startAt = 0, onTime, ratio = null, ...media }) {
     const video = useRef(null);
     const frame = useRef(null);
     const hideTimer = useRef(null);
-    const [failed, setFailed] = useState(false);
+    const { failed, retry, canRecord } = usePlayback(video, master, { startAt });
     const [playing, setPlaying] = useState(false);
     const [controlsAwake, setControlsAwake] = useState(true);
     const [menuPinned, setMenuPinned] = useState(false);
@@ -35,45 +33,11 @@ export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
         }
     }, [speed]);
 
-    useEffect(() => {
-        const element = video.current;
-        if (!element || !master) {
-            return undefined;
-        }
-        let alive = true;
-        let player = null;
-        let reload;
-        (async () => {
-            const { default: Hls } = await import('hls.js');
-            if (!alive) {
-                return;
-            }
-            if (Hls.isSupported()) {
-                player = new Hls({ enableWorker: true });
-                player.on(Hls.Events.ERROR, (_, d) => d.fatal && setFailed(true));
-                player.loadSource(master);
-                player.attachMedia(element);
-                reload = setInterval(() => player.loadSource(master), RELOAD_MS);
-            } else if (element.canPlayType('application/vnd.apple.mpegurl')) {
-                element.src = master;
-            }
-        })();
-        return () => {
-            alive = false;
-            clearInterval(reload);
-            player?.destroy();
-        };
-    }, [master]);
-
-    if (failed) {
-        return <p className="rounded-xl bg-fill-1 px-4 py-8 text-center text-sm text-muted-foreground">{__('This video cannot be played right now.')}</p>;
-    }
-
     const showOverlay = controlsAwake || !playing || menuPinned;
-    const clampedRatio = naturalRatio ? Math.min(2.35, Math.max(0.5, naturalRatio)) : 16 / 9;
+    const clampedRatio = ratio ?? (naturalRatio ? Math.min(2.35, Math.max(0.5, naturalRatio)) : 16 / 9);
 
     // eslint-disable-next-line jsx-a11y/media-has-caption -- a video sent by the creator comes without subtitles
-    return (
+    const screen = (
         <div
             ref={frame}
             data-controls={showOverlay ? 'open' : 'closed'}
@@ -81,33 +45,33 @@ export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
             onMouseEnter={wakeControls}
             onMouseLeave={() => { if (playing && !menuPinned) setControlsAwake(false); }}
             className={cn(
-                'video-stage relative w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-stroke bg-surface',
+                'video-stage relative w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)]',
                 className,
             )}
         >
             <video
                 ref={video}
                 playsInline
+                src={src}
+                preload={src ? 'metadata' : undefined}
                 poster={poster ?? undefined}
                 style={{ aspectRatio: String(clampedRatio) }}
-                className="block w-full min-w-0 cursor-pointer bg-surface object-contain"
+                className="block w-full min-w-0 cursor-pointer bg-[var(--ds-surface-1)] object-contain"
                 onClick={(e) => {
                     (e.currentTarget.paused ? e.currentTarget.play().catch(() => {}) : e.currentTarget.pause());
                     wakeControls();
                 }}
                 onDoubleClick={() => (document.fullscreenElement ? document.exitFullscreen() : frame.current?.requestFullscreen?.())?.catch?.(() => {})}
                 onPlay={() => { setPlaying(true); wakeControls(); }}
-                onPause={(e) => { setPlaying(false); setControlsAwake(true); onTime?.(e.currentTarget.currentTime * 1000, true); }}
+                onPause={(e) => { setPlaying(false); setControlsAwake(true); if (canRecord(e.currentTarget)) onTime?.(e.currentTarget.currentTime * 1000, true); }}
                 onEnded={() => { setPlaying(false); setControlsAwake(true); }}
                 onLoadedMetadata={(e) => {
                     if (e.currentTarget.videoWidth > 0 && e.currentTarget.videoHeight > 0) {
                         setNaturalRatio(e.currentTarget.videoWidth / e.currentTarget.videoHeight);
                     }
-                    if (startAt > 0) {
-                        e.currentTarget.currentTime = startAt / 1000;
-                    }
                 }}
-                onTimeUpdate={(e) => onTime?.(e.currentTarget.currentTime * 1000)}
+                onTimeUpdate={(e) => { if (canRecord(e.currentTarget)) onTime?.(e.currentTarget.currentTime * 1000); }}
+                {...media}
             />
             <MediaControls
                 media={video}
@@ -119,6 +83,7 @@ export function VideoFile({ master, poster, className, startAt = 0, onTime }) {
             />
         </div>
     );
+    return <>{screen}{failed && <PlaybackError onRetry={retry} />}</>;
 }
 
 /** An audio sent for a lesson, with our controls. */

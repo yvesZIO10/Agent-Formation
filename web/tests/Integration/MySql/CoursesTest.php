@@ -80,6 +80,8 @@ final class CoursesTest extends AgentTestCase
         // The list shows it, with what it holds.
         $listed = $this->json($this->request('GET', "$this->base/courses", $this->c->admin))['data'];
         self::assertSame([['Word pour l\'équipe projet', 'draft', 3, 9000]], array_map(static fn(array $c): array => [$c['title'], $c['status'], $c['lessons_count'], $c['duration_ms']], $listed));
+        self::assertSame($view['planned_count'], $listed[0]['planned_count']);
+        self::assertSame(parse_url($view['poster_url'], PHP_URL_PATH), parse_url($listed[0]['poster_url'], PHP_URL_PATH));
         self::assertArrayNotHasKey('sections', $listed[0]);
     }
 

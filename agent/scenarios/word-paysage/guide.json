@@ -1,0 +1,79 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "w:orient=\"landscape\"",
+      "genre": "xml",
+      "gras": false,
+      "partie": "word/document.xml",
+      "sql": ""
+    },
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "w:left=\"720\"",
+      "genre": "xml",
+      "gras": false,
+      "partie": "word/document.xml",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "left_click",
+      "attendu": "L'onglet Mise en page est actif et le ruban affiche les boutons Marges, Orientation, Taille et Colonnes.",
+      "avant": "Word est ouvert avec le document et l'onglet Mise en page est visible dans la barre des onglets.",
+      "cible": "onglet Mise en page dans la barre des onglets, entre Insertion et Références",
+      "facultative": false,
+      "source": 1,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Un menu s'ouvre sous Orientation avec les deux choix Portrait et Paysage.",
+      "avant": "L'onglet Mise en page est actif et le bouton Orientation est visible dans le ruban.",
+      "cible": "bouton Orientation du ruban, entre Marges et Taille",
+      "facultative": false,
+      "source": 2,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Le menu est fermé et la page du document est devenue plus large, occupant au moins les deux tiers de la largeur de la fenêtre.",
+      "avant": "Le menu Orientation est ouvert et propose Portrait et Paysage.",
+      "cible": "option Paysage dans le menu Orientation, sous Portrait",
+      "facultative": false,
+      "source": 3,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Un menu s'ouvre sous Marges avec les choix Normales, Étroites, Moyennes, Larges, En miroir et Marges personnalisées.",
+      "avant": "L'onglet Mise en page est actif et le bouton Marges est visible à gauche du ruban.",
+      "cible": "bouton Marges, premier bouton à gauche du ruban Mise en page",
+      "facultative": false,
+      "source": 4,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "Le menu est fermé et le texte du document commence près du bord gauche de la page, à moins d'un dixième de la largeur de la page.",
+      "avant": "Le menu Marges est ouvert avec l'option Étroites visible sous Normales.",
+      "cible": "option Étroites (Haut 1,27 cm, Bas 1,27 cm) dans le menu Marges, sous Normales",
+      "facultative": false,
+      "source": 5,
+      "valeur": ""
+    },
+    {
+      "action": "key",
+      "attendu": "Aucune boîte de dialogue n'est ouverte et le contenu du document reste intact, avec le texte Rapport mensuel en haut de la page.",
+      "avant": "Le document est affiché en page large avec le texte proche du bord gauche et aucune boîte de dialogue ouverte.",
+      "cible": "",
+      "facultative": false,
+      "source": 6,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

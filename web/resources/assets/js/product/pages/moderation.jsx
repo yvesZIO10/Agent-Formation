@@ -3,7 +3,7 @@ import { IconEyeOff as EyeOff, IconFlag as Flag, IconShieldCheck as ShieldCheck,
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
-import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools } from '../common';
+import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools, NextStep } from '../common';
 import { api, canSeeTeams, cn, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -28,7 +28,7 @@ export const when = (s) => new Date(s * 1000).toLocaleString(document.documentEl
 /** Under a message hidden by the moderation, for its author, the only one who still sees it. */
 export function HiddenNote() {
     return (
-        <p className="inline-flex items-center gap-1.5 text-xs text-warning" data-testid="hidden-note">
+        <p className="inline-flex items-center gap-1.5 text-xs text-[var(--ds-yellow)]" data-testid="hidden-note">
             <EyeOff className="size-3.5" aria-hidden />{__('Hidden by the moderation: you alone still see it.')}
         </p>
     );
@@ -56,7 +56,7 @@ export function ReportButton({
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
     if (done) {
-        return <span className="text-xs text-label-3">{doneLabel}</span>;
+        return <span className="text-xs text-[var(--ds-text-muted)]">{doneLabel}</span>;
     }
     const send = async () => {
         setBusy(true);
@@ -73,7 +73,7 @@ export function ReportButton({
     };
     return (
         <>
-            <Button variant="ghost" size="xs" className="px-2 text-label-3" onClick={() => setOpen(true)}>
+            <Button variant="ghost" size="xs" className="px-2 text-[var(--ds-text-muted)]" onClick={() => setOpen(true)}>
                 <Flag className="size-3.5" />{label}
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
@@ -83,7 +83,7 @@ export function ReportButton({
                         <Select aria-label={__('Why?')} value={reason} onValueChange={setReason} placeholder={__('Choose a reason')} options={choices.map((value) => ({ value, label: reasons()[value] }))} />
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="report-note">{__('Details')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
+                        <Label htmlFor="report-note">{__('Details')} <span className="font-normal text-[var(--ds-text-muted)]">({__('optional')})</span></Label>
                         <Textarea id="report-note" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
                     </div>
                     <div className="flex justify-end gap-2 pb-3">
@@ -103,22 +103,22 @@ export function ReportButton({
 export function Item({ item, actions, platform = false, lateDays = 7 }) {
     return (
         <Card className="grid gap-3 p-4" data-testid="moderation-item">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-label-3">
-                <span className="rounded bg-fill-2 px-1.5 font-medium text-label-2">{kinds()[item.kind]}</span>
-                {platform && item.company && <span className="font-medium text-label-1">{item.company}</span>}
-                <span className="font-medium text-label-2">{item.course.title}</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--ds-text-muted)]">
+                <span className="rounded bg-[var(--ds-fill-nav-active)] px-1.5 font-medium text-[var(--ds-text-secondary)]">{kinds()[item.kind]}</span>
+                {platform && item.company && <span className="font-medium text-[var(--ds-text-primary)]">{item.company}</span>}
+                <span className="font-medium text-[var(--ds-text-secondary)]">{item.course.title}</span>
                 <span>{item.author && `· ${item.author} `}· {when(item.created_at)}</span>
                 {platform && item.late && <Badge variant="warning">{__('Waiting for more than :n days', { n: lateDays })}</Badge>}
             </div>
             {item.title && <p className="break-words text-sm font-semibold">{item.kind === 'answer' ? __('Under « :title »', { title: item.title }) : item.title}</p>}
             {item.rating && (
                 <span className="inline-flex gap-0.5">
-                    {[1, 2, 3, 4, 5].map((i) => <Star key={i} className={cn('size-3.5', i <= item.rating ? 'fill-warning text-warning' : 'text-label-3')} aria-hidden />)}
+                    {[1, 2, 3, 4, 5].map((i) => <Star key={i} className={cn('size-3.5', i <= item.rating ? 'fill-[var(--ds-yellow)] text-[var(--ds-yellow)]' : 'text-[var(--ds-text-muted)]')} aria-hidden />)}
                 </span>
             )}
             {item.body && (
                 <div
-                    className="prose-thread max-h-48 min-w-0 overflow-y-auto scroll-rounded break-words rounded-lg bg-fill-1 px-3 py-2 text-sm"
+                    className="prose-thread max-h-48 min-w-0 overflow-y-auto scroll-rounded break-words rounded-lg bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-sm"
                     // The Markdown is sanitised by markdownToHtml, as in a text lesson.
                     // eslint-disable-next-line react/no-danger
                     dangerouslySetInnerHTML={{ __html: markdownToHtml(item.body) }}
@@ -128,16 +128,16 @@ export function Item({ item, actions, platform = false, lateDays = 7 }) {
                 <ul className="grid gap-1 text-xs">
                     {item.reports.map((r) => (
                         <li key={`${r.by}${r.at}`} className="flex flex-wrap gap-x-2">
-                            <Flag className="mt-0.5 size-3 text-destructive" aria-hidden />
+                            <Flag className="mt-0.5 size-3 text-[var(--ds-danger)]" aria-hidden />
                             <span className="font-medium">{reasons()[r.reason]}</span>
-                            <span className="text-label-3">{r.by ?? __('A visitor')} · {when(r.at)}</span>
-                            {r.note && <span className="w-full pl-5 text-label-2">« {r.note} »</span>}
+                            <span className="text-[var(--ds-text-muted)]">{r.by ?? __('A visitor')} · {when(r.at)}</span>
+                            {r.note && <span className="w-full pl-5 text-[var(--ds-text-secondary)]">« {r.note} »</span>}
                         </li>
                     ))}
                 </ul>
             )}
             {item.history.length > 0 && (
-                <ul className="grid gap-0.5 text-xs text-label-3">
+                <ul className="grid gap-0.5 text-xs text-[var(--ds-text-muted)]">
                     {item.history.map((h) => (
                         <li key={`${h.action}${h.at}`}>
                             {gesture({ ...h, kind: item.kind })}
@@ -219,7 +219,7 @@ export function ModerationPanel({ data, error, loading, reload, path, onQueueCha
             {error && <LoadError error={error} retry={reload} />}
             {queue && (
                 <div className="grid min-w-0 grid-cols-1 gap-4">
-                    <div role="tablist" aria-label={__('To moderate')} className="flex gap-1 border-b border-hairline">
+                    <div role="tablist" aria-label={__('To moderate')} className="flex gap-1 border-b border-[var(--ds-border-divider)]">
                         {tabs.map(([key, label, n]) => (
                             <button
                                 key={key}
@@ -227,16 +227,16 @@ export function ModerationPanel({ data, error, loading, reload, path, onQueueCha
                                 role="tab"
                                 aria-selected={tab === key}
                                 onClick={() => setTab(key)}
-                                className={cn('-mb-px border-b-2 px-3 pb-2 text-sm transition-colors duration-150', tab === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
+                                className={cn('hit border-b-2 px-3 pb-2 text-sm transition-colors duration-150', tab === key ? 'border-[var(--ds-brand)] font-medium text-[var(--ds-text-primary)]' : 'border-transparent text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]')}
                             >
-                                {label} <span className="tabular-nums text-label-3">{n}</span>
+                                {label} <span className="tabular-nums text-[var(--ds-text-muted)]">{n}</span>
                             </button>
                         ))}
                     </div>
                     {list.tools(all.length)}
-                    {all.length > 0 && items.length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+                    {all.length > 0 && items.length === 0 && <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">Aucun résultat pour cette recherche.</div>}
                     {all.length === 0 && (
-                        <EmptyState icon={ShieldCheck} title={tab === 'reported' ? __('Nothing to moderate') : __('Nothing hidden')}>
+                        <EmptyState icon={ShieldCheck} title={tab === 'reported' ? __('Nothing to moderate') : __('Nothing hidden')} action={<NextStep to="/app/tracking" variant="outline">Voir le suivi</NextStep>}>
                             {tab === 'reported' ? __('No message is waiting for your decision.') : __('The messages you hide come here, to be restored if needed.')}
                         </EmptyState>
                     )}

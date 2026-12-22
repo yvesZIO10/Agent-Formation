@@ -6,6 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { query } from '@anthropic-ai/claude-agent-sdk';
+import { plafondRendu } from './concurrence.mjs';
+import { coutDuPassage } from './cout.mjs';
 
 const JOB = process.env.FILM_JOB_DIR || '/job';
 const LIB = process.env.LEMO_OPUSCAR_HOME || '/opt/lemo-opuscar';
@@ -43,7 +45,11 @@ const REGLE_STYLE = !nouveauStyle ? '' : etape === 'plan'
     + 'Dans `/job/livraison.json`, ajoute `"style": {"slug": "<slug>"}`.';
 const BUT = etape === 'plan' ? `jusqu'au scénario (${JOB}/plan.json), puis arrête-toi` : `jusqu'à la livraison (${JOB}/livraison.json)`;
 const regles = fs.readFileSync(new URL('./SANS-ECRAN.md', import.meta.url), 'utf8').replace('{etape}', REGLE_ETAPE + REGLE_STYLE).replaceAll('/job', JOB)
-  .replaceAll('{workers}', String(Math.max(1, Number(process.env.FILM_MAX_WORKERS) || 2)));
+  .replaceAll('{workers}', String(plafondRendu()));
+
+// Ce que les passages d'avant ont fait payer : bilan.json, gardé à part parce qu'un passage coupé le vide.
+const fichierCompteur = path.join(JOB, '.compteur.json');
+const avant = [fichierCompteur, path.join(JOB, 'bilan.json')].map((f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }).find(Boolean);
 
 const journal = fs.createWriteStream(path.join(JOB, 'session.jsonl'));
 const arret = new AbortController();
@@ -102,7 +108,7 @@ ${brief}`
     if (m.type === 'result') {
       bilan = {
         etat: m.subtype, erreur: m.is_error, session: m.session_id, duree_ms: m.duration_ms,
-        tours: m.num_turns, cout_usd_estime: m.total_cost_usd, modeles: m.modelUsage,
+        tours: m.num_turns, cout_usd_estime: coutDuPassage(m.total_cost_usd, m.session_id, avant), cout_total_usd: m.total_cost_usd, modeles: m.modelUsage,
       };
     }
   }
@@ -112,6 +118,7 @@ ${brief}`
 if (essai) process.exit(0);
 
 fs.writeFileSync(path.join(JOB, 'bilan.json'), JSON.stringify(bilan, null, 2));
+if (bilan) fs.writeFileSync(fichierCompteur, JSON.stringify({ session: bilan.session, cout_total_usd: bilan.cout_total_usd }));
 console.log(bilan ? `bilan : ${bilan.etat}, ${Math.round(bilan.duree_ms / 60000)} min, environ ${bilan.cout_usd_estime?.toFixed(2)} $` : 'aucun bilan');
 
 // Le scénario est écrit = plan.json nomme un traitement qui existe vraiment.

@@ -19,16 +19,16 @@ function Journal({ rows }) {
         return <EmptyState icon={ShieldCheck} title={__('Nothing done yet')}>{__('Every gesture of the moderation, in every company, comes here.')}</EmptyState>;
     }
     return (
-        <Card className="divide-y divide-hairline" data-testid="moderation-journal">
+        <Card className="divide-y divide-[var(--ds-border-divider)]" data-testid="moderation-journal">
             {rows.map((h, i) => (
                 <div key={`${h.at}${i}`} className="grid gap-0.5 px-4 py-3 text-sm">
-                    <span className="flex flex-wrap gap-x-2 text-xs text-label-3">
-                        <span className="font-medium text-label-1">{h.company}</span>
-                        {h.course && <span className="text-label-2">{h.course}</span>}
+                    <span className="flex flex-wrap gap-x-2 text-xs text-[var(--ds-text-muted)]">
+                        <span className="font-medium text-[var(--ds-text-primary)]">{h.company}</span>
+                        {h.course && <span className="text-[var(--ds-text-secondary)]">{h.course}</span>}
                         <span>· {kinds()[h.kind]} · {when(h.at)}</span>
                     </span>
-                    <span>{gesture(h)}{h.platform && <span className="text-label-3"> ({h.by})</span>}</span>
-                    {h.reason && <span className="break-words text-xs text-label-2">« {h.reason} »</span>}
+                    <span>{gesture(h)}{h.platform && <span className="text-[var(--ds-text-muted)]"> ({h.by})</span>}</span>
+                    {h.reason && <span className="break-words text-xs text-[var(--ds-text-secondary)]">« {h.reason} »</span>}
                 </div>
             ))}
         </Card>
@@ -80,7 +80,7 @@ export function PlatformModeration() {
             {error && <LoadError error={error} retry={reload} />}
             {queue && (
                 <div className="grid w-full min-w-0 gap-4">
-                    <div role="tablist" aria-label={__('Moderation')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-hairline">
+                    <div role="tablist" aria-label={__('Moderation')} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-[var(--ds-border-divider)]">
                         {tabs.map(([key, label, n]) => (
                             <button
                                 key={key}
@@ -88,16 +88,16 @@ export function PlatformModeration() {
                                 role="tab"
                                 aria-selected={tab === key}
                                 onClick={() => setTab(key)}
-                                className={cn('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-sm transition-colors duration-150', tab === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
+                                className={cn('hit shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-sm transition-colors duration-150', tab === key ? 'border-[var(--ds-brand)] font-medium text-[var(--ds-text-primary)]' : 'border-transparent text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]')}
                             >
-                                {label} {n !== undefined && <span className="tabular-nums text-label-3">{n}</span>}
+                                {label} {n !== undefined && <span className="tabular-nums text-[var(--ds-text-muted)]">{n}</span>}
                             </button>
                         ))}
                     </div>
                     {tab === 'journal' && <Journal rows={queue.journal} />}
                     {tab !== 'journal' && list.tools(items.length)}
                     {empty && items.length === 0 && <EmptyState icon={ShieldCheck} title={empty[0]}>{empty[1]}</EmptyState>}
-                    {items.length > 0 && list.apply(items).length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+                    {items.length > 0 && list.apply(items).length === 0 && <div className="rounded-xl border border-dashed border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">Aucun résultat pour cette recherche.</div>}
                     {list.apply(items).map((item) => (
                         <Item
                             key={`${item.kind}:${item.id}`}

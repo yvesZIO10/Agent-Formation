@@ -1,0 +1,24 @@
+{
+  "statut": "TERMINÉ",
+  "secondes": 30.1430981,
+  "etapes_brutes": 9,
+  "etapes": 5,
+  "controle_fichier": true,
+  "criteres_refuses": [],
+  "usage": {
+    "entree": 28783,
+    "sortie": 1208,
+    "cache_lu": 17469,
+    "cache_ecrit": 17784,
+    "appels": 5
+  },
+  "usage_juge": {
+    "entree": 19524,
+    "sortie": 1086,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 6
+  },
+  "cout_usd": 0.1200952,
+  "guide": "scenarios\\t06-excel-total\\guide.json"
+}

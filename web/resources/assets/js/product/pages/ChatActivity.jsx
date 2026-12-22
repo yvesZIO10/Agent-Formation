@@ -1,19 +1,107 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { IconArrowUpRight as ArrowUpRight, IconBrain as Brain, IconCircleCheck as CheckCircle2, IconChevronRight as ChevronRight, IconCircle as Circle, IconAlertCircle as CircleAlert, IconDownload as Download, IconExternalLink as ExternalLink, IconFileDownload as FileDown, IconMovie as Film, IconWorld as Globe, IconPhoto as ImageIcon, IconLoader2 as Loader2, IconSparkles as Sparkles, IconX as X } from '@tabler/icons-react';
-import { cn } from '../lib';
+import { IconArrowUpRight as ArrowUpRight, IconBrain as Brain, IconCheck as Check, IconCircleCheck as CheckCircle2, IconChevronRight as ChevronRight, IconCircle as Circle, IconAlertCircle as CircleAlert, IconCopy as Copy, IconDownload as Download, IconExternalLink as ExternalLink, IconFileDownload as FileDown, IconFileText as FileText, IconMovie as Film, IconWorld as Globe, IconPhoto as ImageIcon, IconPlayerStop as StopIcon, IconCircleDashed as CircleDashed, IconCircleDot as CircleDot, IconLoader2 as Loader2, IconSearch as Search, IconSparkles as Sparkles, IconTerminal2 as Terminal2, IconX as X } from '@tabler/icons-react';
+import { cn, humanMemoryTitle } from '../lib';
+import { failureReason } from './approval';
+import { ClickOutsidePopover } from '../components/ui/Overlays';
+import { VideoFile } from '../media/VideoFile.jsx';
 import { badgeLink } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';
 
-/** Formats elapsed seconds like Antigravity: "12s", "1m 24s". */
+/** Formats elapsed seconds calmly like Claude Duet: "3 s", "1 min 24 s". */
 function formatElapsed(seconds) {
     const s = Math.max(0, Math.floor(seconds));
     if (s < 60) {
-        return `${s}s`;
+        return `${s} s`;
     }
     const m = Math.floor(s / 60);
     const rem = s % 60;
-    return `${m}m ${rem}s`;
+    return rem > 0 ? `${m} min ${rem} s` : `${m} min`;
+}
+
+/** Picks a crisp contextual Tabler icon for a tool category. */
+function toolCategoryIcon(name) {
+    if (!name) return Sparkles;
+    if (name === 'web_search' || name === 'web_fetch' || name === 'chrome_browser') return Globe;
+    if (name === 'memory') return Brain;
+    if (name === 'code_execution' || name === 'bash_code_execution' || name === 'text_editor_code_execution') return Terminal2;
+    if (name.startsWith('search_') || name === 'find_tutorials' || name === 'find_connected_tools' || name === 'list_app_endpoints' || name === 'list_courses') return Search;
+    if (name.includes('video') || name.includes('film') || name.includes('scene') || name.includes('voiceover') || name.includes('music') || name === 'mount_video' || name === 'start_recording') return Film;
+    if (name.includes('document') || name.includes('scenario') || name.includes('sop')) return FileText;
+    return Sparkles;
+}
+
+/** Human-readable French memory path & command label (never leaks raw "view · /memories"). */
+function formatMemoryDetail(input) {
+    const cmd = input.command || 'view';
+    const rawPath = String(input.path || '').trim();
+    const file = rawPath.replace(/^\/?memories\/?/i, '').trim();
+    const cleanName = file ? `« ${humanMemoryTitle(file)} »` : '';
+    const cmdLabels = {
+        view: cleanName ? `Lecture · ${cleanName}` : 'Notes consultées',
+        create: cleanName ? `Création · ${cleanName}` : 'Nouvelle note',
+        str_replace: cleanName ? `Mise à jour · ${cleanName}` : 'Note mise à jour',
+        insert: cleanName ? `Ajout · ${cleanName}` : 'Note complétée',
+        delete: cleanName ? `Suppression · ${cleanName}` : 'Note supprimée',
+        rename: cleanName ? `Renommage · ${cleanName}` : 'Note renommée',
+    };
+    return cmdLabels[cmd] || (cleanName ? cleanName : null);
+}
+
+/** Copy-to-clipboard miniature button for inspected tool JSON blocks (Claude Duet C3 style). */
+function CopyPayloadButton({ text }) {
+    const [copied, setCopied] = useState(false);
+    const copy = async (e) => {
+        e.stopPropagation();
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+        } catch {
+            // Clipboard unavailable.
+        }
+    };
+    return (
+        <Tooltip label={copied ? 'Copié' : 'Copier'} side="top">
+            <button
+                type="button"
+                onClick={copy}
+                aria-label={copied ? 'Copié' : 'Copier'}
+                className="inline-flex hit h-6 items-center gap-1 rounded-[var(--ds-radius-xs)] px-1.5 text-[12px] text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
+            >
+                {copied ? <Check stroke={1.5} className="size-3 text-[var(--ds-green)]" /> : <Copy stroke={1.5} className="size-3" />}
+                <span>{copied ? 'Copié' : 'Copier'}</span>
+            </button>
+        </Tooltip>
+    );
+}
+
+/** What only a technician reads: folded, shown from its start, copied whole. */
+export function TechnicalDetails({ parts, label = 'Détails techniques' }) {
+    const [open, setOpen] = useState(false);
+    const filled = parts.filter(([, text]) => text);
+    if (filled.length === 0) {
+        return null;
+    }
+    return (
+        <div className="grid justify-items-start gap-2 text-xs">
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} data-testid="technical-details" className={badgeLink}>
+                {label}
+                <ChevronRight stroke={1.5} className={cn('size-3 transition-transform duration-150', open && 'rotate-90')} aria-hidden="true" />
+            </button>
+            {open && filled.map(([name, text]) => (
+                <div key={name} className="grid w-full gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-medium text-[var(--ds-text-muted)]">{name}</span>
+                        <CopyPayloadButton text={text} />
+                    </div>
+                    <pre className="chat-scroll max-h-48 overflow-auto rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-0)] px-3 py-2 font-mono text-[12px] leading-relaxed text-[var(--ds-text-secondary)] shadow-[var(--ds-shadow-card-flat)]">
+                        {text.length > 1200 ? `${text.slice(0, 1200)}\n…` : text}
+                    </pre>
+                </div>
+            ))}
+        </div>
+    );
 }
 
 /** Human-readable detail line for an inspected tool inside the collapsible activity drawer. */
@@ -24,34 +112,43 @@ function toolDetail(call) {
         case 'web_search':
             return input.query ? `« ${input.query} »${result.count ? ` · ${result.count} résultat${result.count > 1 ? 's' : ''}` : ''}` : null;
         case 'web_fetch':
-            return input.url || result.url || null;
+            try {
+                return new URL(input.url || result.url).hostname.replace(/^www\./, '');
+            } catch {
+                return null;
+            }
         case 'code_execution':
         case 'bash_code_execution':
-            return result.stdout ? result.stdout.split('\n')[0].slice(0, 120) : (input.command ? input.command.split('\n')[0].slice(0, 100) : (input.code ? 'Exécution de calcul…' : null));
+            return null;
         case 'text_editor_code_execution':
-            return input.path ? `${input.command || 'édition'} · ${input.path}` : null;
+            return input.path ? String(input.path).split('/').pop() : null;
         case 'use_connected_tool':
-            return input.summary || (input.toolkit && input.tool ? `${input.toolkit} · ${input.tool}` : null);
+        case 'call_composio_tool':
+            return input.summary || [call.connected_action?.app, call.connected_action?.label].filter(Boolean).join(' · ') || null;
         case 'find_connected_tools':
-            return input.toolkit ? `${input.toolkit}${input.search ? ` · « ${input.search} »` : ''}` : null;
+            return input.search ? `« ${input.search} »` : null;
         case 'call_app_api':
-            if (input.summary) {
-                return input.summary;
-            }
-            return input.method && input.path ? `${input.method} ${input.path}` : null;
+            // The sentence of the server; a reading has none, its name says enough.
+            return call.api_action?.summary || input.summary || (call.api_action && call.api_action.method !== 'GET' ? call.api_action.label : null);
         case 'list_app_endpoints':
             return input.query ? `Domaine « ${input.query} »` : (result.total_endpoints ? `${result.total_endpoints} actions disponibles` : null);
         case 'memory':
-            return input.path ? `${input.command || 'lecture'} · ${input.path}` : null;
+            return formatMemoryDetail(input);
+        case 'generate_visual':
+        case 'insert_visual_diagram':
+        case 'insert_sop_visual':
+            return input.title || result.title || null;
         case 'search_knowledge_base':
+        case 'search_company_knowledge':
+        case 'search_knowledge':
             return input.query
-                ? `« ${input.query} »${result.chunks_count ? ` · ${result.chunks_count} extrait${result.chunks_count > 1 ? 's' : ''}` : ''}${result.assets_count ? ` · ${result.assets_count} asset${result.assets_count > 1 ? 's' : ''}` : ''}`
+                ? `« ${input.query} »${result.chunks_count ? ` · ${result.chunks_count} extrait${result.chunks_count > 1 ? 's' : ''}` : ''}${result.assets_count ? ` · ${result.assets_count} ressource${result.assets_count > 1 ? 's' : ''}` : ''}`
                 : null;
         case 'use_knowledge_asset':
             if (input.action === 'import_to_video') {
-                return result.imported_count ? `${result.imported_count} asset${result.imported_count > 1 ? 's' : ''} importé${result.imported_count > 1 ? 's' : ''}` : 'Importation d\'assets…';
+                return result.imported_count ? `${result.imported_count} ressource${result.imported_count > 1 ? 's' : ''} importée${result.imported_count > 1 ? 's' : ''}` : 'Importation de ressources…';
             }
-            return result.title || (input.action === 'list_assets' ? `${result.count ?? 0} asset(s)` : null);
+            return result.title || (input.action === 'list_assets' ? `${result.count ?? 0} ressource(s)` : null);
         case 'draft_2d_scene':
             return input.scene_number ? `Scène ${input.scene_number}${input.title ? ` — ${input.title}` : ''}` : null;
         case 'generate_scene_videos':
@@ -101,8 +198,8 @@ function toolThumbnail(call) {
     return null;
 }
 
-/** Compact JSON/text preview of a tool's input or result when a step row is expanded inline. */
-function formatStepPayload(obj) {
+/** A tool's input or result as text, whole: the row shows the start of it, « Copier » takes it all. */
+export function formatStepPayload(obj) {
     if (!obj || typeof obj !== 'object') {
         return null;
     }
@@ -111,45 +208,80 @@ function formatStepPayload(obj) {
         return null;
     }
     try {
-        const str = JSON.stringify(Object.fromEntries(entries), null, 2);
-        return str.length > 1200 ? `${str.slice(0, 1200)}\n…` : str;
+        return JSON.stringify(Object.fromEntries(entries), null, 2);
     } catch {
         return null;
     }
+}
+
+/** One step of the plan of the agent: to do, under way, done, failed, skipped or stopped, each with its own sign. */
+function TaskRow({ step }) {
+    const Icon = { done: CheckCircle2, failed: CircleAlert, skipped: CircleDashed, stopped: StopIcon }[step.status] || Circle;
+    const aside = { skipped: 'sautée', stopped: 'arrêtée' }[step.status];
+    return (
+        <li className="flex items-center gap-2.5 text-[13px] leading-5" data-status={step.status}>
+            <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
+                {step.status === 'in_progress'
+                    ? <CircleDot stroke={1.5} className="size-3.5 text-[var(--ds-brand)]" />
+                    : <Icon stroke={1.5} className={cn('size-3.5', step.status === 'failed' ? 'text-[var(--ds-danger)]' : 'text-[var(--ds-text-muted)]', step.status === 'pending' && 'opacity-45')} />}
+            </span>
+            <span
+                className={cn(
+                    'min-w-0 truncate',
+                    step.status === 'in_progress' ? 'font-medium text-[var(--ds-text-primary)]'
+                        : step.status === 'failed' ? 'font-medium text-[var(--ds-danger)]'
+                            : step.status === 'pending' ? 'text-[var(--ds-text-secondary)]' : 'text-[var(--ds-text-muted)]',
+                )}
+            >
+                {step.title}
+            </span>
+            {aside && <span className="shrink-0 text-xs text-[var(--ds-text-muted)]">· {aside}</span>}
+        </li>
+    );
 }
 
 /**
  * Claude-style live task progress + natural summary accordion + inline-expandable steps
  * (Thinking, tool executions, thumbnails, request/response details) matching claude.ai.
  */
-export function ActivityProgress({ message, toolLabel, pageTools, isRunning, hasPendingCard = false }) {
+export function ActivityProgress({ message, toolLabel, pageTools, isRunning, hasPendingCard = false, stopped = false }) {
     const [open, setOpen] = useState(false);
     const [thinkingOpen, setThinkingOpen] = useState(false);
     const [expandedSteps, setExpandedSteps] = useState({});
-    const [tasksOpen, setTasksOpen] = useState(true);
-    const [elapsed, setElapsed] = useState(0);
+    const [tasksOpen, setTasksOpen] = useState(false);
+    const [elapsedSec, setElapsedSec] = useState(0);
 
     const visibleCalls = (message.tool_calls || []).filter((c) => !c.confirm && c.name !== 'update_progress');
     const thinking = (message.thinking || '').trim();
     const rawSteps = Array.isArray(message.progress?.steps) ? message.progress.steps : [];
     const liveFocus = message.progress?.focus || '';
     const active = isRunning && (message.status === 'streaming' || visibleCalls.some((c) => c.status === 'running'));
-    const settled = !isRunning && !hasPendingCard && message.status !== 'failed';
+    const settled = !isRunning && !hasPendingCard;
+    // Over: a step begun is done if the answer went to its end, one never begun was skipped; stopped or failed, neither was made.
+    const cut = stopped || message.status === 'failed';
     const steps = settled
-        ? rawSteps.map((s) => (s.status === 'in_progress' || s.status === 'pending' ? { ...s, status: 'done' } : s))
+        ? rawSteps.map((s) => (['in_progress', 'pending'].includes(s.status) ? { ...s, status: cut ? 'stopped' : s.status === 'pending' ? 'skipped' : 'done' } : s))
         : rawSteps;
-    const hasDetails = thinking !== '' || visibleCalls.length > 0;
+    const seconds = message.duration_s ?? (elapsedSec || null);
+    const hasDetails = thinking !== '' || visibleCalls.length > 0 || steps.length > 0;
 
     useEffect(() => {
-        if (!active) {
+        if (!active || !message._startedAt) {
             return undefined;
         }
-        const origin = message._startedAt || (message.created_at ? new Date(message.created_at).getTime() : Date.now());
-        const tick = () => setElapsed(Math.max(0, Math.floor((Date.now() - origin) / 1000)));
-        tick();
-        const id = setInterval(tick, 1000);
-        return () => clearInterval(id);
-    }, [active, message._startedAt, message.created_at]);
+        const update = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - message._startedAt) / 1000)));
+        update();
+        const timer = setInterval(update, 1000);
+        return () => clearInterval(timer);
+    }, [active, message._startedAt]);
+
+    useEffect(() => {
+        if (active && rawSteps.length > 0) {
+            setTasksOpen(true);
+        } else if (settled) {
+            setTasksOpen(false);
+        }
+    }, [active, settled, rawSteps.length]);
 
     if (steps.length === 0 && !hasDetails && !(active && liveFocus)) {
         return null;
@@ -157,6 +289,10 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
 
     const failedCount = visibleCalls.filter((c) => c.status === 'failed').length;
     const stepThumbs = visibleCalls.map(toolThumbnail).filter(Boolean).slice(0, 3);
+    const runningCall = visibleCalls.findLast((c) => c.status === 'running') || null;
+    const ActivePhaseIcon = runningCall
+        ? toolCategoryIcon(runningCall.name)
+        : (thinking !== '' && !(message.text || '').trim() ? Brain : null);
 
     // Claude-style natural summary: "Mémoire lue, recherche web et 3 étapes supplémentaires"
     let focusLine = '';
@@ -173,24 +309,15 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
             focusLine = 'Rédaction de la réponse…';
         }
     } else {
-        const totalUnits = visibleCalls.length + (thinking !== '' ? 1 : 0);
-        if (visibleCalls.length === 0 && thinking !== '') {
-            focusLine = 'Réflexion';
-        } else if (visibleCalls.length === 1 && thinking === '') {
-            const d = toolDetail(visibleCalls[0]);
-            focusLine = d ? `${toolLabel(visibleCalls[0].name)} · ${d}` : toolLabel(visibleCalls[0].name);
-        } else if (visibleCalls.length <= 2) {
-            const names = visibleCalls.map((c) => toolLabel(c.name));
-            if (thinking !== '') {
-                names.unshift('Réflexion');
-            }
-            focusLine = names.join(', ');
-        } else {
-            const firstTwo = visibleCalls.slice(0, 2).map((c) => toolLabel(c.name));
-            const rest = totalUnits - 2;
-            focusLine = `${firstTwo.join(', ')} et ${rest} étape${rest > 1 ? 's' : ''} supplémentaire${rest > 1 ? 's' : ''}`;
+        const units = visibleCalls.length + (thinking !== '' ? 1 : 0);
+        if (units === 1) {
+            const only = visibleCalls[0];
+            focusLine = only ? [toolLabel(only.name), toolDetail(only)].filter(Boolean).join(' · ') : 'Réflexion';
+            focusLine += seconds >= 2 ? ` · ${formatElapsed(seconds)}` : '';
+        } else if (units > 1) {
+            focusLine = [seconds >= 1 && `A travaillé ${formatElapsed(seconds)}`, `${units} étapes`].filter(Boolean).join(' · ');
         }
-        if (failedCount > 0) {
+        if (failedCount > 0 && units > 0) {
             focusLine += ` · ${failedCount} échec${failedCount > 1 ? 's' : ''}`;
         }
     }
@@ -199,227 +326,297 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
     const doneTasksCount = steps.filter((s) => s.status === 'done').length;
 
     const toggleStep = (id) => setExpandedSteps((prev) => ({ ...prev, [id]: !prev[id] }));
+    const settledLabel = focusLine || (steps.length > 0 ? `${doneTasksCount} étape${doneTasksCount > 1 ? 's' : ''} sur ${steps.length}` : 'Activité');
 
     return (
-        <div className="mb-3 grid gap-2 last:mb-0" data-testid="activity-progress">
-            {steps.length > 0 && (
-                <div className="overflow-hidden rounded-xl border border-hairline bg-surface" data-testid="progress-steps">
-                    <button
-                        type="button"
-                        onClick={() => setTasksOpen((v) => !v)}
-                        aria-expanded={tasksOpen}
-                        className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-xs font-medium text-label-2 transition-colors hover:bg-fill-1/50"
-                    >
-                        <span className="flex items-center gap-2">
-                            <span>Liste des tâches</span>
-                            <span className="tabular-nums text-label-3">{doneTasksCount}/{steps.length}</span>
-                        </span>
-                        <ChevronRight className={cn('size-3.5 text-label-3 transition-transform duration-150', tasksOpen && 'rotate-90')} />
-                    </button>
-                    {tasksOpen && (
-                        <ul className="divide-y divide-hairline/70 border-t border-hairline">
-                            {steps.map((step, i) => {
-                                const isDone = step.status === 'done';
-                                const isCurrent = step.status === 'in_progress';
-                                const isFailed = step.status === 'failed';
-                                const isSkipped = step.status === 'skipped';
-                                return (
-                                    <li key={`${i}-${step.title}`} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] leading-5">
-                                        <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
-                                            {isDone ? (
-                                                <CheckCircle2 className="size-3.5 text-label-3" />
-                                            ) : isCurrent ? (
-                                                <span className="step-dots"><span /><span /><span /><span /></span>
-                                            ) : isFailed ? (
-                                                <CircleAlert className="size-3.5 text-destructive" />
-                                            ) : (
-                                                <Circle className="size-3.5 text-label-4" />
-                                            )}
-                                        </span>
-                                        <span
-                                            className={cn(
-                                                'min-w-0 truncate',
-                                                isDone && 'text-label-3',
-                                                isCurrent && 'font-medium text-label-1',
-                                                isFailed && 'font-medium text-destructive',
-                                                isSkipped && 'text-label-4 line-through',
-                                                !isDone && !isCurrent && !isFailed && !isSkipped && 'text-label-2',
-                                            )}
-                                        >
-                                            {step.title}
-                                        </span>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
-                </div>
-            )}
-
-            {(hasDetails || active) && (
-                <div className="grid gap-1.5">
-                    <div className="flex items-center gap-2">
+        <div className="mb-2 grid gap-2 last:mb-0" data-testid="activity-progress">
+            {active ? (
+                <div className="grid justify-items-start gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
                             onClick={() => hasDetails && setOpen((v) => !v)}
                             disabled={!hasDetails}
-                            className={cn(
-                                'group/focus inline-flex min-w-0 max-w-full items-center gap-1.5 py-0.5 text-left text-[13.5px] transition-colors',
-                                hasDetails ? 'cursor-pointer hover:text-label-1' : 'cursor-default',
-                            )}
                             aria-expanded={open}
                             data-testid="activity-toggle"
+                            className={cn(
+                                'inline-flex max-w-full items-center gap-2 rounded-full bg-[var(--ds-surface-2)] px-3.5 py-1.5 text-left text-[13.5px] text-[var(--ds-text-secondary)] shadow-[var(--ds-shadow-card-flat)] transition-colors duration-150',
+                                hasDetails ? 'cursor-pointer hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]' : 'cursor-default',
+                            )}
                         >
-                            <span className={cn('truncate', active ? 'focus-shimmer font-medium' : 'text-label-2 group-hover/focus:text-label-1')}>
-                                {focusLine}
-                            </span>
-                            {(active || elapsed > 0) && (
-                                <span className="shrink-0 font-mono text-xs text-label-4 tabular-nums">
-                                    {formatElapsed(elapsed)}
-                                </span>
+                            {ActivePhaseIcon ? (
+                                <ActivePhaseIcon stroke={1.5} className="size-3.5 shrink-0 text-[var(--ds-brand)] motion-reduce:animate-none" aria-hidden="true" />
+                            ) : (
+                                <span className="duet-wait-discs" aria-hidden="true"><span /><span /></span>
+                            )}
+                            <span className="truncate font-normal">{focusLine}</span>
+                            {elapsedSec >= 2 && (
+                                <span className="shrink-0 text-xs tabular-nums text-[var(--ds-text-muted)]">· {formatElapsed(elapsedSec)}</span>
                             )}
                             {hasDetails && (
-                                <ChevronRight className={cn('size-3.5 shrink-0 text-label-3 transition-transform duration-150 group-hover/focus:text-label-1', open && 'rotate-90')} />
+                                <ChevronRight stroke={1.5} className={cn('size-3.5 shrink-0 text-[var(--ds-text-muted)] transition-transform duration-150', open && 'rotate-90')} />
                             )}
                         </button>
-                        {!open && stepThumbs.length > 0 && (
-                            <span className="ml-auto flex shrink-0 items-center gap-1">
-                                {stepThumbs.map((src) => (
-                                    <img key={src} src={src} alt="" className="size-6 rounded border border-hairline object-cover" />
-                                ))}
-                            </span>
+                        {steps.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => setTasksOpen((v) => !v)}
+                                aria-expanded={tasksOpen}
+                                className="inline-flex hit h-7 items-center gap-1 rounded-full px-2.5 text-xs text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-secondary)]"
+                            >
+                                <span className="tabular-nums">{doneTasksCount}/{steps.length} étapes</span>
+                                <ChevronRight stroke={1.5} className={cn('size-3 transition-transform duration-150', tasksOpen && 'rotate-90')} />
+                            </button>
                         )}
-                        {quickLinks.map((c) => (
-                            <Link key={c.tool_use_id} to={c.result.url} className={badgeLink}>
-                                {pageTools[c.name]()}<ArrowUpRight className="size-3" aria-hidden />
-                            </Link>
-                        ))}
                     </div>
-
-                    {open && hasDetails && (
-                        <div
-                            className="motion-fade divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
-                            data-testid="activity-drawer"
-                        >
-                            {thinking !== '' && (
-                                <div>
-                                    <button
-                                        type="button"
-                                        onClick={() => setThinkingOpen((v) => !v)}
-                                        aria-expanded={thinkingOpen}
-                                        className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-[13.5px] text-label-2 transition-colors hover:bg-fill-1/50 hover:text-label-1"
-                                    >
-                                        <Brain className="size-3.5 shrink-0 text-label-3" />
-                                        <span>Réflexion</span>
-                                        <ChevronRight className={cn('size-3.5 shrink-0 text-label-3 transition-transform duration-150', thinkingOpen && 'rotate-90')} />
-                                    </button>
-                                    {thinkingOpen && (
-                                        <div className="px-3.5 pb-3 pt-0.5">
-                                            <p className="max-h-64 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-label-2">
-                                                {thinking}
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {visibleCalls.map((call) => {
-                                const detail = toolDetail(call);
-                                const thumb = toolThumbnail(call);
-                                const stdout = (call.name === 'code_execution' || call.name === 'bash_code_execution') ? call.result?.stdout : null;
-                                const reqPreview = formatStepPayload(call.input);
-                                const resPreview = stdout || formatStepPayload(call.result);
-                                const canInspect = Boolean(reqPreview || resPreview || call.status === 'failed');
-                                const isExpanded = Boolean(expandedSteps[call.tool_use_id]);
-
-                                return (
-                                    <div key={call.tool_use_id}>
-                                        <button
-                                            type="button"
-                                            disabled={!canInspect}
-                                            onClick={() => canInspect && toggleStep(call.tool_use_id)}
-                                            aria-expanded={canInspect ? isExpanded : undefined}
-                                            className={cn(
-                                                'flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-[13.5px] transition-colors',
-                                                canInspect ? 'cursor-pointer hover:bg-fill-1/50' : 'cursor-default',
-                                            )}
-                                        >
-                                            {call.status === 'running' && (
-                                                <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
-                                            )}
-                                            {call.status === 'failed' && (
-                                                <CircleAlert className="size-3.5 shrink-0 text-destructive" />
-                                            )}
-                                            <span className="shrink-0 text-label-2">{toolLabel(call.name)}</span>
-                                            {detail && (
-                                                <span className="min-w-0 truncate font-medium text-label-1">{detail}</span>
-                                            )}
-                                            {canInspect && (
-                                                <ChevronRight className={cn('size-3.5 shrink-0 text-label-3 transition-transform duration-150', isExpanded && 'rotate-90')} />
-                                            )}
-                                            {thumb && (
-                                                <img src={thumb} alt="" className="ml-auto size-6 shrink-0 rounded border border-hairline object-cover" />
-                                            )}
-                                        </button>
-                                        {isExpanded && canInspect && (
-                                            <div className="grid gap-2 px-3.5 pb-3 pt-0.5 text-xs">
-                                                {call.status === 'failed' && (
-                                                    <p className="rounded-lg bg-destructive/10 px-3 py-2 text-destructive">
-                                                        {call.result?.shown || call.result?.error || 'Échec de l’exécution.'}
-                                                    </p>
-                                                )}
-                                                {reqPreview && (
-                                                    <div className="grid gap-1">
-                                                        <span className="text-[11px] font-medium text-label-3">Requête</span>
-                                                        <pre className="chat-scroll max-h-40 overflow-auto rounded-lg bg-fill-1/70 px-3 py-2 font-mono text-[11.5px] text-label-2">{reqPreview}</pre>
-                                                    </div>
-                                                )}
-                                                {resPreview && (
-                                                    <div className="grid gap-1">
-                                                        <span className="text-[11px] font-medium text-label-3">Réponse</span>
-                                                        <pre className="chat-scroll max-h-48 overflow-auto rounded-lg bg-fill-1/70 px-3 py-2 font-mono text-[11.5px] text-label-2">{resPreview}</pre>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-                                );
-                            })}
+                    {steps.length > 0 && tasksOpen && (
+                        <div className="w-full max-w-[520px] overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] px-3.5 py-2.5 shadow-[var(--ds-shadow-card-flat)]" data-testid="progress-steps">
+                            <ul className="grid gap-1.5">
+                                {steps.map((step, i) => <TaskRow key={`${i}-${step.title}`} step={step} />)}
+                            </ul>
                         </div>
                     )}
+                </div>
+            ) : (
+                <div className="flex min-w-0 flex-wrap items-center gap-2 px-1">
+                    <button
+                        type="button"
+                        onClick={() => hasDetails && setOpen((v) => !v)}
+                        disabled={!hasDetails}
+                        className={cn(
+                            'group/focus inline-flex min-w-0 max-w-full items-center gap-1 py-0.5 text-left text-xs text-[var(--ds-text-muted)] transition-colors',
+                            hasDetails ? 'cursor-pointer hover:text-[var(--ds-text-secondary)]' : 'cursor-default',
+                        )}
+                        aria-expanded={open}
+                        data-testid="activity-toggle"
+                    >
+                        <span className="truncate">{settledLabel}</span>
+                        {hasDetails && (
+                            <ChevronRight stroke={1.5} className={cn('size-3 shrink-0 transition-transform duration-150', open && 'rotate-90')} />
+                        )}
+                    </button>
+                    {!open && stepThumbs.length > 0 && (
+                        <span className="flex shrink-0 items-center gap-1">
+                            {stepThumbs.map((src) => (
+                                <img key={src} src={src} alt="" className="size-5 rounded border border-[var(--ds-border-divider)] object-cover" />
+                            ))}
+                        </span>
+                    )}
+                    {quickLinks.map((c) => (
+                        <Link key={c.tool_use_id} to={c.result.url} className={badgeLink}>
+                            {pageTools[c.name]()}<ArrowUpRight stroke={1.5} className="size-3" aria-hidden />
+                        </Link>
+                    ))}
+                </div>
+            )}
+
+            {open && hasDetails && (
+                <div
+                    className="motion-fade divide-y divide-[var(--ds-border-divider)] overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] shadow-[var(--ds-shadow-card-flat)]"
+                    data-testid="activity-drawer"
+                >
+                    {!active && steps.length > 0 && (
+                        <div className="px-3.5 py-2.5" data-testid="progress-steps">
+                            <p className="mb-1.5 text-[12px] font-medium text-[var(--ds-text-muted)]">
+                                {doneTasksCount}/{steps.length} {steps.length > 1 ? 'étapes faites' : 'étape faite'}
+                            </p>
+                            <ul className="grid gap-1">
+                                {steps.map((step, i) => <TaskRow key={`${i}-${step.title}`} step={step} />)}
+                            </ul>
+                        </div>
+                    )}
+                    {thinking !== '' && (
+                        <div>
+                            <button
+                                type="button"
+                                onClick={() => setThinkingOpen((v) => !v)}
+                                aria-expanded={thinkingOpen}
+                                className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-[13.5px] text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
+                            >
+                                <Brain stroke={1.5} className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
+                                <span className="font-medium text-[var(--ds-text-primary)]">Réflexion</span>
+                                <ChevronRight stroke={1.5} className={cn('ml-auto size-3.5 shrink-0 text-[var(--ds-text-muted)] transition-transform duration-150', thinkingOpen && 'rotate-90')} />
+                            </button>
+                            {thinkingOpen && (
+                                <div className="px-3.5 pb-3 pt-0.5">
+                                    <p className="chat-scroll max-h-64 overflow-y-auto whitespace-pre-wrap rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-0)] px-3 py-2.5 text-[13px] leading-relaxed text-[var(--ds-text-secondary)]">
+                                        {thinking}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {visibleCalls.map((call) => {
+                        const detail = toolDetail(call);
+                        const thumb = toolThumbnail(call);
+                        const stdout = (call.name === 'code_execution' || call.name === 'bash_code_execution') ? call.result?.stdout : null;
+                        const reqPreview = formatStepPayload(call.input);
+                        const resPreview = stdout || formatStepPayload(call.result);
+                        const canInspect = Boolean(reqPreview || resPreview || call.status === 'failed');
+                        const isExpanded = Boolean(expandedSteps[call.tool_use_id]);
+                        // Nothing runs any more: a tool still marked so was stopped with the answer.
+                        const halted = call.status === 'running' && !isRunning;
+                        const CategoryIcon = toolCategoryIcon(call.name);
+
+                        return (
+                            <div key={call.tool_use_id}>
+                                <button
+                                    type="button"
+                                    disabled={!canInspect}
+                                    onClick={() => canInspect && toggleStep(call.tool_use_id)}
+                                    aria-expanded={canInspect ? isExpanded : undefined}
+                                    className={cn(
+                                        'flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-[13.5px] transition-colors',
+                                        canInspect ? 'cursor-pointer hover:bg-[var(--ds-fill-ghost-hover)]' : 'cursor-default',
+                                    )}
+                                >
+                                    {halted ? (
+                                        <StopIcon stroke={1.5} className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
+                                    ) : call.status === 'running' ? (
+                                        <Loader2 stroke={1.5} className="size-3.5 shrink-0 animate-spin text-[var(--ds-brand)]" />
+                                    ) : call.status === 'failed' ? (
+                                        <CircleAlert stroke={1.5} className="size-3.5 shrink-0 text-[var(--ds-danger)]" />
+                                    ) : (
+                                        <CategoryIcon stroke={1.5} className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
+                                    )}
+                                    <span className="shrink-0 font-medium text-[var(--ds-text-primary)]">{toolLabel(call.name)}</span>
+                                    {detail && (
+                                        <span className="min-w-0 truncate text-[13px] text-[var(--ds-text-secondary)]">{detail}</span>
+                                    )}
+                                    <span className="ml-auto flex shrink-0 items-center gap-2">
+                                        {halted && <span className="text-xs text-[var(--ds-text-muted)]">arrêtée</span>}
+                                        {thumb && (
+                                            <img src={thumb} alt="" className="size-6 shrink-0 rounded-[var(--ds-radius-xs)] border border-[var(--ds-border-tile)] object-cover" />
+                                        )}
+                                        {canInspect && (
+                                            <ChevronRight stroke={1.5} className={cn('size-3.5 shrink-0 text-[var(--ds-text-muted)] transition-transform duration-150', isExpanded && 'rotate-90')} />
+                                        )}
+                                    </span>
+                                </button>
+                                {isExpanded && canInspect && (
+                                    <div className="grid gap-2.5 px-3.5 pb-3.5 pt-0.5 text-xs">
+                                        {call.status === 'failed' && (
+                                            <p className="rounded-[var(--ds-radius-base)] bg-[var(--ds-danger-bg)] px-3 py-2 text-[var(--ds-danger)]">
+                                                {failureReason(call.result)}
+                                            </p>
+                                        )}
+                                        {detail && <p className="text-[13px] leading-relaxed text-[var(--ds-text-secondary)]">{detail}</p>}
+                                        <TechnicalDetails parts={[['Entrée', reqPreview], ['Résultat', resPreview]]} />
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
             )}
         </div>
     );
 }
 
-/** Clickable web sources strip rendered below an assistant answer when web_search / citations were used. */
+/** Claude Duet compact SourcesPopover trigger + floating structured source list (C5). */
 export function CitationsBar({ citations }) {
+    const [open, setOpen] = useState(false);
     if (!Array.isArray(citations) || citations.length === 0) {
         return null;
     }
     return (
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 first:mt-0" data-testid="citations-bar">
-            <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-label-3">
-                <Globe className="size-3.5" />
-                Sources ({citations.length})
-            </span>
-            {citations.map((src, i) => (
-                <Tooltip key={src.url} label={src.cited_text || src.title} side="top">
-                    <a
-                        href={src.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex max-w-56 items-center gap-1.5 rounded-full border border-stroke bg-surface px-2.5 py-1 text-xs text-label-2 transition-colors hover:border-separator hover:bg-fill-1 hover:text-label-1"
+            <ClickOutsidePopover
+                open={open}
+                onClose={() => setOpen(false)}
+                side="bottom"
+                align="start"
+                popover={(
+                    <div
+                        className="chat-scroll max-h-80 w-[320px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-2 shadow-[var(--ds-shadow-popover)]"
+                        data-testid="citations-popover"
                     >
-                        <span className="grid size-4 shrink-0 place-items-center rounded-full bg-fill-2 text-[10px] font-semibold text-label-2">
-                            {i + 1}
-                        </span>
-                        <span className="truncate">{src.title || src.domain}</span>
-                        <ExternalLink className="size-3 shrink-0 text-label-4" />
-                    </a>
-                </Tooltip>
-            ))}
+                        <div className="flex items-center justify-between px-2 pt-1 pb-2 text-xs font-medium text-[var(--ds-text-muted)]">
+                            <span>Sources</span>
+                            <span className="tabular-nums">{citations.length}</span>
+                        </div>
+                        <ul className="grid gap-1">
+                            {citations.map((src, i) => (
+                                <li key={`${src.url}-${i}`}>
+                                    <a
+                                        href={src.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="group/src flex items-start gap-2.5 rounded-[var(--ds-radius-base)] px-2 py-2 transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
+                                    >
+                                        <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--ds-fill-secondary)] text-[12px] font-semibold tabular-nums text-[var(--ds-text-secondary)]">
+                                            {i + 1}
+                                        </span>
+                                        <span className="grid min-w-0 flex-1 gap-0.5">
+                                            <span className="line-clamp-2 break-words text-[13px] font-medium leading-snug text-[var(--ds-text-primary)] group-hover/src:text-[var(--ds-accent)]">
+                                                {src.title || src.domain || src.url}
+                                            </span>
+                                            {src.domain && (
+                                                <span className="truncate text-[12px] text-[var(--ds-text-muted)]">
+                                                    {src.domain}
+                                                </span>
+                                            )}
+                                            {src.cited_text && (
+                                                <span className="line-clamp-2 text-[12px] leading-snug text-[var(--ds-text-secondary)]">
+                                                    {src.cited_text}
+                                                </span>
+                                            )}
+                                        </span>
+                                        <ExternalLink stroke={1.5} className="mt-1 size-3.5 shrink-0 text-[var(--ds-text-muted)] opacity-60 transition-opacity group-hover/src:opacity-100" />
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+            >
+                <button
+                    type="button"
+                    onClick={() => setOpen((v) => !v)}
+                    aria-expanded={open}
+                    data-testid="citations-trigger"
+                    className={cn(
+                        'inline-flex hit h-7 items-center gap-1.5 rounded-full bg-[var(--ds-surface-2)] px-3 text-xs font-medium text-[var(--ds-text-secondary)] shadow-[var(--ds-shadow-card-flat)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
+                        open && 'bg-[var(--ds-fill-ghost-selected)] text-[var(--ds-text-primary)]',
+                    )}
+                >
+                    <Globe stroke={1.5} className="size-3.5 text-[var(--ds-text-muted)]" />
+                    <span>Sources ({citations.length})</span>
+                    <ChevronRight stroke={1.5} className={cn('size-3 text-[var(--ds-text-muted)] transition-transform duration-150', open && 'rotate-90')} />
+                </button>
+            </ClickOutsidePopover>
+        </div>
+    );
+}
+
+const MEMORY_MUTATION_COMMANDS = new Set(['create', 'str_replace', 'insert', 'rename']);
+
+/** Claude Duet C7 MemoryPillToast: subtle clickable pill shown under an answer whenever the agent saves/updates company memory. */
+export function MemoryPillToast({ calls, onOpenMemory }) {
+    const writes = (calls || []).filter(
+        (c) => c.name === 'memory' && c.status === 'done' && MEMORY_MUTATION_COMMANDS.has(c.input?.command),
+    );
+    if (writes.length === 0) {
+        return null;
+    }
+    const latest = writes.at(-1);
+    const { command, file_text: whole, new_str: replaced, insert_text: inserted, new_path: renamed } = latest.input || {};
+    const path = String((command === 'rename' && renamed) || latest.input?.path || '');
+    const label = path
+        ? `Mémoire mise à jour · ${humanMemoryTitle(path.split('/').pop())}`
+        : 'Préférence mémorisée';
+
+    return (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 first:mt-0" data-testid="memory-pill-toast">
+            <button
+                type="button"
+                onClick={() => onOpenMemory?.({ path, added: replaced || inserted || whole || '' })}
+                className="inline-flex hit h-7 max-w-full items-center gap-1.5 rounded-full bg-[var(--ds-surface-2)] px-3 text-xs font-medium text-[var(--ds-text-secondary)] shadow-[var(--ds-shadow-card-flat)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
+            >
+                <Brain stroke={1.5} className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" aria-hidden="true" />
+                <span className="truncate">{label}</span>
+            </button>
         </div>
     );
 }
@@ -462,11 +659,11 @@ export function GeneratedMediaGallery({ calls }) {
                             key={img.name}
                             type="button"
                             onClick={() => setZoom(img)}
-                            className="group relative overflow-hidden rounded-xl border border-stroke bg-fill-1 text-left transition hover:border-separator"
+                            className="group relative overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)] text-left transition hover:border-[var(--ds-border-strong)]"
                         >
                             <img src={img.url} alt={img.name} loading="lazy" className="aspect-video w-full object-cover transition duration-300 group-hover:scale-[1.02]" />
-                            <span className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-label-2">
-                                <ImageIcon className="size-3.5 shrink-0 text-label-3" />
+                            <span className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-[var(--ds-text-secondary)]">
+                                <ImageIcon className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
                                 <span className="truncate">{img.name}</span>
                             </span>
                         </button>
@@ -476,14 +673,14 @@ export function GeneratedMediaGallery({ calls }) {
             {videos.length > 0 && (
                 <div className={cn('grid gap-2', videos.length === 1 ? 'max-w-lg grid-cols-1' : 'grid-cols-1 sm:grid-cols-2')}>
                     {videos.map((vid) => (
-                        <figure key={vid.name} className="overflow-hidden rounded-xl border border-stroke bg-surface-2">
-                            <video src={vid.url} controls muted playsInline preload="metadata" className="aspect-video w-full bg-black object-cover" />
-                            <figcaption className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-label-2">
+                        <figure key={vid.name} className="overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-2)]">
+                            <VideoFile src={vid.url} muted ratio={16 / 9} className="rounded-none border-0" />
+                            <figcaption className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-[var(--ds-text-secondary)]">
                                 <span className="inline-flex min-w-0 items-center gap-1.5">
-                                    <Film className="size-3.5 shrink-0 text-label-3" />
+                                    <Film className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
                                     <span className="truncate">{vid.name}</span>
                                 </span>
-                                {vid.duration && <span className="shrink-0 font-mono text-label-3">{vid.duration}s</span>}
+                                {vid.duration && <span className="shrink-0 font-mono text-[var(--ds-text-muted)]">{vid.duration}s</span>}
                             </figcaption>
                         </figure>
                     ))}
@@ -493,7 +690,7 @@ export function GeneratedMediaGallery({ calls }) {
                 <div
                     role="dialog"
                     aria-modal="true"
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ds-scrim)] p-4 backdrop-blur-xs"
                     onClick={() => setZoom(null)}
                 >
                     <div className="relative max-h-[90vh] max-w-5xl" onClick={(e) => e.stopPropagation()}>
@@ -501,11 +698,11 @@ export function GeneratedMediaGallery({ calls }) {
                             type="button"
                             onClick={() => setZoom(null)}
                             aria-label="Fermer"
-                            className="absolute -top-10 right-0 grid size-8 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                            className="absolute -top-10 right-0 grid hit size-8 place-items-center rounded-full bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)] hover:bg-[var(--ds-surface-3)]"
                         >
-                            <X className="size-4" />
+                            <X stroke={1.5} className="size-4" />
                         </button>
-                        <img src={zoom.url} alt={zoom.name} className="max-h-[85vh] max-w-full rounded-xl object-contain shadow-2xl" />
+                        <img src={zoom.url} alt={zoom.name} className="max-h-[85vh] max-w-full rounded-[var(--ds-radius-menu)] object-contain shadow-[var(--ds-shadow-popover)]" />
                     </div>
                 </div>
             )}
@@ -527,14 +724,14 @@ export function GeneratedSandboxFiles({ files }) {
                 const isImage = (f.mime_type || '').startsWith('image/') || /\.(png|jpe?g|webp|gif|svg)$/.test(lower);
                 if (isVideo) {
                     return (
-                        <figure key={f.file_id} className="max-w-lg overflow-hidden rounded-xl border border-stroke bg-surface-2">
-                            <video src={f.url} controls playsInline preload="metadata" className="aspect-video w-full bg-black object-contain" />
-                            <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-label-2">
+                        <figure key={f.file_id} className="max-w-lg overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-2)]">
+                            <VideoFile src={f.url} ratio={16 / 9} className="rounded-none border-0" />
+                            <figcaption className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-[var(--ds-text-secondary)]">
                                 <span className="inline-flex min-w-0 items-center gap-1.5">
-                                    <Film className="size-3.5 shrink-0 text-label-3" />
-                                    <span className="truncate font-medium text-label-1">{name}</span>
+                                    <Film className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
+                                    <span className="truncate font-medium text-[var(--ds-text-primary)]">{name}</span>
                                 </span>
-                                <a href={f.download_url} download={f.filename || undefined} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fill-1 px-2.5 py-1 text-xs font-medium text-label-1 hover:bg-fill-2">
+                                <a href={f.download_url} download={f.filename || undefined} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--ds-fill-ghost-hover)] px-2.5 py-1 text-xs font-medium text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-nav-active)]">
                                     <Download className="size-3" />Télécharger
                                 </a>
                             </figcaption>
@@ -543,11 +740,11 @@ export function GeneratedSandboxFiles({ files }) {
                 }
                 if (isImage) {
                     return (
-                        <figure key={f.file_id} className="max-w-md overflow-hidden rounded-xl border border-stroke bg-fill-1">
-                            <img src={f.url} alt={name} loading="lazy" className="max-h-80 w-full object-contain bg-surface" />
-                            <figcaption className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-label-2">
+                        <figure key={f.file_id} className="max-w-md overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]">
+                            <img src={f.url} alt={name} loading="lazy" className="max-h-80 w-full object-contain bg-[var(--ds-surface-1)]" />
+                            <figcaption className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-[var(--ds-text-secondary)]">
                                 <span className="truncate">{name}</span>
-                                <a href={f.download_url} download={f.filename || undefined} className="inline-flex shrink-0 items-center gap-1 text-primary hover:underline">
+                                <a href={f.download_url} download={f.filename || undefined} className="inline-flex shrink-0 items-center gap-1 text-[var(--ds-brand)] hover:underline">
                                     <Download className="size-3" />Télécharger
                                 </a>
                             </figcaption>
@@ -557,25 +754,27 @@ export function GeneratedSandboxFiles({ files }) {
                 return (
                     <div
                         key={f.file_id}
-                        className="flex w-full max-w-[500px] items-center gap-3.5 rounded-2xl border border-hairline bg-surface p-2.5 pr-3.5 shadow-[0_1px_2px_rgba(17,17,19,0.04)] transition-[border-color,box-shadow] duration-150 hover:border-stroke hover:shadow-[0_4px_14px_-6px_rgba(17,17,19,0.10)]"
+                        className="flex w-full max-w-[448px] items-center gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] p-3 shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                     >
-                        <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-hairline bg-surface-2/85 text-label-2">
-                            <FileDown className="size-4" />
+                        <span className="grid size-10 shrink-0 place-items-center rounded-[var(--ds-radius-tile)] bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]">
+                            <FileDown stroke={1.5} className="size-[18px]" />
                         </span>
-                        <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[14.5px] font-medium leading-snug text-label-1">{name}</span>
-                            <span className="mt-0.5 block truncate text-[12.5px] leading-snug text-label-3">
+                        <a href={f.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1">
+                            <span className="block truncate text-[14.5px] font-semibold leading-snug text-[var(--ds-text-primary)]">{name}</span>
+                            <span className="mt-0.5 block truncate text-[12.5px] leading-snug text-[var(--ds-text-muted)]">
                                 Fichier généré
                             </span>
-                        </span>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                            <a href={f.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 text-[13px] font-medium text-label-1 shadow-[0_1px_1px_rgba(17,17,19,0.03)] transition-colors hover:border-stroke hover:bg-surface-2">
-                                Ouvrir
+                        </a>
+                        <Tooltip label={`Télécharger ${name}`} side="top">
+                            <a
+                                href={f.download_url}
+                                download={f.filename || undefined}
+                                aria-label={`Télécharger ${name}`}
+                                className="grid hit size-8 shrink-0 place-items-center rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-secondary-hover)] hover:text-[var(--ds-text-primary)]"
+                            >
+                                <Download stroke={1.5} className="size-4" />
                             </a>
-                            <a href={f.download_url} download={f.filename || undefined} aria-label={`Télécharger ${name}`} className="grid size-8 place-items-center rounded-lg border border-hairline bg-surface text-label-2 shadow-[0_1px_1px_rgba(17,17,19,0.03)] transition-colors hover:border-stroke hover:bg-surface-2 hover:text-label-1">
-                                <Download className="size-3.5" />
-                            </a>
-                        </div>
+                        </Tooltip>
                     </div>
                 );
             })}
@@ -586,10 +785,10 @@ export function GeneratedSandboxFiles({ files }) {
 /** Subtle divider shown when Anthropic's server-side compaction summarized an ultra-long thread. */
 export function CompactionDivider() {
     return (
-        <div className="my-2 flex items-center gap-3 text-xs text-label-3" data-testid="compaction-divider">
-            <span className="h-px flex-1 bg-hairline" />
+        <div className="my-2 flex items-center gap-3 text-xs text-[var(--ds-text-muted)]" data-testid="compaction-divider">
+            <span className="h-px flex-1 bg-[var(--ds-border-divider)]" />
             <span className="inline-flex items-center gap-1"><Sparkles className="size-3" />Contexte synthétisé automatiquement</span>
-            <span className="h-px flex-1 bg-hairline" />
+            <span className="h-px flex-1 bg-[var(--ds-border-divider)]" />
         </div>
     );
 }

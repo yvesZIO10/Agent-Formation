@@ -144,6 +144,7 @@ final class ConversationResource
                     // Written by the platform when the agent finishes (ConversationTurns::note): no model wrote it.
                     'note' => $m->getRole() === MessageRole::ASSISTANT && $m->getModel() === null && $m->getStatus() === MessageStatus::COMPLETE,
                     'created_at' => $m->getCreatedAt()->format(DateTimeInterface::ATOM),
+                    'duration_s' => $m->getDuration(),
                 ];
             }, $visible),
         ];

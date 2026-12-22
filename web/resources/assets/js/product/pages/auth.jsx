@@ -9,7 +9,7 @@ import { Button } from '../ui/button';
 import { Alert, Card } from '../ui/misc';
 import { Checkbox } from '../ui/switch';
 
-const inlineLink = 'font-medium text-label-1 underline-offset-4 hover:underline';
+const inlineLink = 'font-medium text-[var(--ds-text-primary)] underline-offset-4 hover:underline';
 
 /** Only a path of this site: the query string comes from anywhere. */
 function safeRedirect(path) {
@@ -18,30 +18,30 @@ function safeRedirect(path) {
 
 function Page({ title, description, children, footer, audience = __('For companies and their teams.') }) {
     return (
-        <div className="grid min-h-dvh bg-surface lg:grid-cols-[1fr_minmax(26rem,32rem)]">
-            <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-hairline bg-ground p-12 text-label-1 lg:flex">
-                <Logo className="text-xl text-label-1" />
+        <div className="grid min-h-dvh bg-[var(--ds-surface-1)] lg:grid-cols-[1fr_minmax(26rem,32rem)]">
+            <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] p-12 text-[var(--ds-text-primary)] lg:flex">
+                <Logo className="text-xl text-[var(--ds-text-primary)]" />
                 <div className="grid max-w-md gap-5">
-                    <span className="inline-flex w-fit items-center gap-2 rounded-full border border-hairline bg-surface px-3 py-1 text-xs font-medium text-label-2 shadow-2xs">
-                        <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+                    <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-1 text-xs font-medium text-[var(--ds-text-secondary)] shadow-2xs">
+                        <span className="size-1.5 rounded-full bg-[var(--ds-brand)]" aria-hidden="true" />
                         DemoBox
                     </span>
-                    <p className="font-editorial text-3xl font-medium leading-[1.18] tracking-[-0.02em] text-label-1 sm:text-4xl">
+                    <p className="font-editorial text-3xl font-medium leading-[1.18] tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-4xl">
                         {__('Train your teams on your own software, with tutorials that stay up to date.')}
                     </p>
                 </div>
-                <p className="text-xs text-label-3">{audience}</p>
+                <p className="text-xs text-[var(--ds-text-muted)]">{audience}</p>
             </aside>
-            <main className="flex flex-col bg-surface px-4 py-6 sm:px-10">
+            <main className="flex flex-col bg-[var(--ds-surface-1)] px-4 py-6 sm:px-10">
                 <div className="flex items-center justify-between">
                     <Logo className="lg:invisible" />
                     <ThemeToggle />
                 </div>
                 <div className="m-auto w-full max-w-sm py-8">
-                    <h1 className="font-editorial text-2xl font-medium tracking-[-0.02em] text-label-1 sm:text-3xl">{title}</h1>
-                    {description && <p className="mt-2 text-sm text-label-2">{description}</p>}
+                    <h1 className="font-editorial text-2xl font-medium tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-3xl">{title}</h1>
+                    {description && <p className="mt-2 text-sm text-[var(--ds-text-secondary)]">{description}</p>}
                     <div className="mt-6">{children}</div>
-                    {footer && <p className="mt-6 text-center text-sm text-label-2">{footer}</p>}
+                    {footer && <p className="mt-6 text-center text-sm text-[var(--ds-text-secondary)]">{footer}</p>}
                 </div>
             </main>
         </div>
@@ -53,7 +53,7 @@ function Providers() {
         return null;
     }
     return (
-        <div className="mt-6 grid gap-2 border-t border-border pt-6">
+        <div className="mt-6 grid gap-2 border-t border-[var(--ds-border)] pt-6">
             {boot.providers.map((provider) => (
                 <Button key={provider.key} variant="outline" asChild>
                     <a href={`/oauth/start/${encodeURIComponent(provider.key)}`}>
@@ -145,7 +145,7 @@ export function Login() {
                         autoFocus
                     />
                     <Button type="submit" busy={verify.busy}>Vérifier et se connecter</Button>
-                    <div className="flex items-center justify-between gap-3 text-xs text-label-2">
+                    <div className="flex items-center justify-between gap-3 text-xs text-[var(--ds-text-secondary)]">
                         <Button
                             type="button"
                             variant="ghost"
@@ -234,7 +234,7 @@ export function Signup() {
                 {captcha.element}
                 <Button type="submit" busy={submission.busy}>{__('Create my account')}</Button>
                 {boot.policies.tos && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-[var(--ds-text-secondary)]">
                         {__('By creating an account you accept the')} <a className="underline" href="/policies/terms">{__('terms of service')}</a>.
                     </p>
                 )}

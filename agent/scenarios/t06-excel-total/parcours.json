@@ -1,0 +1,80 @@
+{
+  "consigne": "Écris « Total » en A6 et, en B6, la somme des montants avec une formule, puis enregistre.",
+  "etapes": [
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          72,
+          426
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Total\t=SOMME(B2:B5)\n"
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "003.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          72,
+          426
+        ]
+      },
+      "reference": "004.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "Total\n"
+      },
+      "reference": "005.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          153,
+          426
+        ]
+      },
+      "reference": "006.png"
+    },
+    {
+      "action": "type",
+      "entree": {
+        "text": "=SOMME(B2:B5)\n"
+      },
+      "reference": "007.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "008.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          153,
+          426
+        ]
+      },
+      "reference": "009.png"
+    }
+  ]
+}

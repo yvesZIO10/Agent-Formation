@@ -59,7 +59,21 @@ class AdjustWorkspaceCreditsRequestHandler extends WorkspaceApi implements Reque
             throw new HttpException('Un motif d’au moins 3 caractères est obligatoire.', StatusCode::UNPROCESSABLE_ENTITY);
         }
 
-        $this->credits->grant($workspace, $amount, 'admin_adjustment', mb_substr($reason, 0, 200), $admin);
+        $operation = $body['operation_id'] ?? null;
+        if (mb_strlen($reason) > 200 || ($operation !== null && (!is_string($operation) || !\Ramsey\Uuid\Uuid::isValid($operation)))) {
+            throw new HttpException('Motif trop long ou identifiant invalide.', StatusCode::UNPROCESSABLE_ENTITY);
+        }
+        $applied = $this->credits->grant(
+            $workspace,
+            $amount,
+            'admin_adjustment',
+            mb_substr($reason, 0, 64),
+            $admin,
+            ($operation ?? \Ramsey\Uuid\Uuid::uuid4()->toString()) . '/' . $reason
+        );
+        if (!$applied) {
+            return new JsonResponse(['data' => $this->credits->balance($workspace)]);
+        }
 
         $this->audit->recordBestEffort(
             'admin.workspace.credits_adjusted',
@@ -69,7 +83,7 @@ class AdjustWorkspaceCreditsRequestHandler extends WorkspaceApi implements Reque
             'workspace',
             (string) $workspace->getId()->getValue(),
             (string) $workspace->getId()->getValue(),
-            ['amount' => (string) $amount, 'reason' => mb_substr($reason, 0, 200)],
+            ['amount' => (string) $amount, 'reason' => $reason, 'operation_id' => $operation],
         );
 
         return new JsonResponse(['data' => $this->credits->balance($workspace)]);

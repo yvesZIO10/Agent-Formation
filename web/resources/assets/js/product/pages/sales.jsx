@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { IconCash as Banknote, IconPencil as Pencil, IconShoppingBag as ShoppingBag, IconDeviceMobile as Smartphone } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools } from '../common';
+import { EmptyState, Forbidden, LoadError, Loading, PageHeader, useListTools, NextStep } from '../common';
 import { api, canManage, dateOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -30,9 +30,9 @@ const payoutStates = () => ({
 function Figure({ label, value, hint, strong = false }) {
     return (
         <Card className="grid content-start gap-1 p-4">
-            <span className="text-xs text-label-2">{label}</span>
+            <span className="text-xs text-[var(--ds-text-secondary)]">{label}</span>
             <span className={strong ? 'text-xl font-semibold tabular-nums' : 'text-lg font-medium tabular-nums'}>{price(value)}</span>
-            {hint && <span className="text-xs text-label-3">{hint}</span>}
+            {hint && <span className="text-xs text-[var(--ds-text-muted)]">{hint}</span>}
         </Card>
     );
 }
@@ -63,15 +63,15 @@ function PayoutAccount({ path, account, mayEdit, onSaved }) {
         <Card className="grid gap-4 p-4 sm:p-5" data-testid="payout-account">
             <div className="grid gap-1">
                 <h2 className="font-sans text-base font-semibold">{__('Payout account')}</h2>
-                <p className="text-xs text-label-3">{__('Where the platform sends your sales. Paystack checks it and keeps it: the platform keeps its last four digits only.')}</p>
+                <p className="text-xs text-[var(--ds-text-muted)]">{__('Where the platform sends your sales. Paystack checks it and keeps it: the platform keeps its last four digits only.')}</p>
             </div>
             {account && !editing && (
                 <div className="flex flex-wrap items-center gap-3">
                     <p className="flex min-w-0 flex-1 items-center gap-3 text-sm">
-                        <Icon className="size-5 shrink-0 text-label-2" aria-hidden />
+                        <Icon className="size-5 shrink-0 text-[var(--ds-text-secondary)]" aria-hidden />
                         <span className="grid min-w-0">
                             <span className="truncate font-medium">{account.bank_name} ••••{account.last4}</span>
-                            <span className="truncate text-xs text-label-2">{account.holder}</span>
+                            <span className="truncate text-xs text-[var(--ds-text-secondary)]">{account.holder}</span>
                         </span>
                     </p>
                     {mayEdit && <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil />{__('Change')}</Button>}
@@ -79,7 +79,7 @@ function PayoutAccount({ path, account, mayEdit, onSaved }) {
             )}
             {!account && !editing && (mayEdit
                 ? <Button className="justify-self-start" onClick={() => setEditing(true)}>{__('Give the account')}</Button>
-                : <p className="text-sm text-label-2">{__('The owner of the company gives the account. Until then, the sales wait.')}</p>)}
+                : <p className="text-sm text-[var(--ds-text-secondary)]">{__('The owner of the company gives the account. Until then, the sales wait.')}</p>)}
             {editing && (
                 <div className="grid gap-4">
                     {banks.loading && !banks.data && <Loading rows={2} />}
@@ -158,13 +158,13 @@ export function Sales() {
                 {sales.payouts.length > 0 && (
                     <Card className="p-2">
                         <h2 className="px-2 py-1.5 font-sans text-base font-semibold">{__('Payouts')}</h2>
-                        <ul className="grid divide-y divide-hairline">
+                        <ul className="grid divide-y divide-[var(--ds-border-divider)]">
                             {sales.payouts.map((payout) => {
                                 const [label, variant] = payoutStates()[payout.status] ?? [payout.status, 'default'];
                                 return (
                                     <li key={payout.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-2 text-sm">
-                                        <span className="w-28 shrink-0 text-label-2">{dateOf(payout.created_at)}</span>
-                                        <span className="min-w-0 flex-1 truncate text-label-2">{payout.recipient}</span>
+                                        <span className="w-28 shrink-0 text-[var(--ds-text-secondary)]">{dateOf(payout.created_at)}</span>
+                                        <span className="min-w-0 flex-1 truncate text-[var(--ds-text-secondary)]">{payout.recipient}</span>
                                         <span className="font-medium tabular-nums">{price(payout.amount)}</span>
                                         <Badge variant={variant}>{label}</Badge>
                                     </li>
@@ -174,7 +174,7 @@ export function Sales() {
                     </Card>
                 )}
                 {sales.sales.length === 0
-                    ? <EmptyState icon={ShoppingBag} title={__('No sale yet')}>{__('The courses you put on sale are sold from the shop window of the market place.')}</EmptyState>
+                    ? <EmptyState icon={ShoppingBag} title={__('No sale yet')} action={<NextStep to="/app/courses">Choisir une formation à vendre</NextStep>}>{__('The courses you put on sale are sold from the shop window of the market place.')}</EmptyState>
                     : (
                         <div className="grid min-w-0 grid-cols-1 gap-3">
                         {list.tools(sales.sales.length)}
@@ -182,8 +182,8 @@ export function Sales() {
                             {/* On a narrow screen only, the table scrolls sideways inside its card. */}
                             <div className="min-w-0 overflow-x-auto">
                             <table className="w-full text-sm">
-                                <thead className="text-left text-xs text-label-3">
-                                    <tr className="border-b border-hairline">
+                                <thead className="text-left text-xs text-[var(--ds-text-muted)]">
+                                    <tr className="border-b border-[var(--ds-border-divider)]">
                                         <th className="whitespace-nowrap px-2.5 py-2 font-medium">{__('Date')}</th>
                                         <th className="px-2.5 py-2 font-medium">{__('Course')}</th>
                                         <th className="whitespace-nowrap px-2.5 py-2 text-right font-medium">{__('Price')}</th>
@@ -193,17 +193,17 @@ export function Sales() {
                                         <th className="whitespace-nowrap px-2.5 py-2 font-medium">{__('State')}</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-hairline">
+                                <tbody className="divide-y divide-[var(--ds-border-divider)]">
                                     {list.apply(sales.sales).map((sale, n) => {
                                         const [label, variant] = states()[sale.state] ?? [sale.state, 'default'];
                                         return (
                                             // eslint-disable-next-line react/no-array-index-key -- a sale has no id of its own here
                                             <tr key={n}>
-                                                <td className="whitespace-nowrap px-2.5 py-2 text-label-2">{dateOf(sale.paid_at)}</td>
-                                                <td className="min-w-0 px-2.5 py-2"><span className="block max-w-48 truncate">{sale.title}</span><span className="text-xs text-label-3">{sale.buyer}</span></td>
-                                                <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums">{price(sale.price)}{sale.list_price !== null && sale.list_price !== sale.price && <span className="block text-xs text-label-3 line-through">{price(sale.list_price)}</span>}</td>
-                                                <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-label-2">−{price(sale.commission)}</td>
-                                                <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-label-2">−{price(sale.fees)}</td>
+                                                <td className="whitespace-nowrap px-2.5 py-2 text-[var(--ds-text-secondary)]">{dateOf(sale.paid_at)}</td>
+                                                <td className="min-w-0 px-2.5 py-2"><span className="block max-w-48 truncate">{sale.title}</span><span className="text-xs text-[var(--ds-text-muted)]">{sale.buyer}</span></td>
+                                                <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums">{price(sale.price)}{sale.list_price !== null && sale.list_price !== sale.price && <span className="block text-xs text-[var(--ds-text-muted)] line-through">{price(sale.list_price)}</span>}</td>
+                                                <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-[var(--ds-text-secondary)]">−{price(sale.commission)}</td>
+                                                <td className="whitespace-nowrap px-2.5 py-2 text-right tabular-nums text-[var(--ds-text-secondary)]">−{price(sale.fees)}</td>
                                                 <td className="whitespace-nowrap px-2.5 py-2 text-right font-medium tabular-nums">{price(sale.net)}</td>
                                                 <td className="whitespace-nowrap px-2.5 py-2"><Badge variant={variant} className="whitespace-nowrap">{label}</Badge></td>
                                             </tr>

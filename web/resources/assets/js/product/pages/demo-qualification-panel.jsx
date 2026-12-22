@@ -3,7 +3,7 @@ import { IconCheck as Check, IconCircleCheck as CheckCircle2, IconChevronDown as
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from '../ui/button';
-import { Input, Label, Textarea } from '../ui/input';
+import { Input, Label, Slider, Textarea } from '../ui/input';
 import { Card } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
@@ -156,39 +156,39 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
 
     return (
         <div
-            className="grid gap-4 rounded-[var(--ds-radius-card)] bg-surface p-4 shadow-[var(--ds-shadow-card-flat)] sm:p-5"
+            className="grid gap-4 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-4 shadow-[var(--ds-shadow-card-flat)] sm:p-5"
             data-testid="hot-lead-threshold-gauge"
         >
             {/* Header + precision stepper */}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                    <Label htmlFor="da-threshold" className="text-sm font-medium text-label-1">
+                    <Label htmlFor="da-threshold" className="text-sm font-medium text-[var(--ds-text-primary)]">
                         {isOnboarding ? __('Fine-tune activation threshold') : __('Fine-tune hot lead threshold')}
                     </Label>
-                    <p className="mt-0.5 text-xs text-label-3">
+                    <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">
                         {isOnboarding
                             ? __('Learners scoring :score/100 or above are marked as activated and autonomous.', { score: threshold })
                             : __('Prospects scoring :score/100 or above are flagged as priority hot leads.', { score: threshold })}
                     </p>
                 </div>
 
-                <div className="inline-flex shrink-0 items-center rounded-xl border border-hairline bg-fill-1/60 p-1">
+                <div className="inline-flex shrink-0 items-center rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 p-1">
                     <button
                         type="button"
                         onClick={() => onChange(clamp(threshold - THRESHOLD_STEP))}
                         disabled={threshold <= THRESHOLD_MIN}
                         aria-label={__('Decrease threshold by 5 points')}
                         data-testid="threshold-dec-btn"
-                        className="grid size-7 place-items-center rounded-lg text-label-2 transition-all hover:bg-surface-2 hover:text-label-1 hover:shadow-[var(--ds-shadow-tile)] disabled:pointer-events-none disabled:opacity-35"
+                        className="grid hit size-7 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-all hover:bg-[var(--ds-surface-2)] hover:text-[var(--ds-text-primary)] disabled:pointer-events-none disabled:opacity-35"
                     >
                         <Minus className="size-3.5" />
                     </button>
                     <span
-                        className="min-w-[4.75rem] px-2 text-center text-sm font-semibold tabular-nums text-label-1"
+                        className="min-w-[4.75rem] px-2 text-center text-sm font-semibold tabular-nums text-[var(--ds-text-primary)]"
                         data-testid="threshold-value-readout"
                     >
-                        <span className="text-primary">{threshold}</span>
-                        <span className="text-xs font-normal text-label-3"> / 100</span>
+                        <span className="text-[var(--ds-brand)]">{threshold}</span>
+                        <span className="text-xs font-normal text-[var(--ds-text-muted)]"> / 100</span>
                     </span>
                     <button
                         type="button"
@@ -196,7 +196,7 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                         disabled={threshold >= THRESHOLD_MAX}
                         aria-label={__('Increase threshold by 5 points')}
                         data-testid="threshold-inc-btn"
-                        className="grid size-7 place-items-center rounded-lg text-label-2 transition-all hover:bg-surface-2 hover:text-label-1 hover:shadow-[var(--ds-shadow-tile)] disabled:pointer-events-none disabled:opacity-35"
+                        className="grid hit size-7 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-all hover:bg-[var(--ds-surface-2)] hover:text-[var(--ds-text-primary)] disabled:pointer-events-none disabled:opacity-35"
                     >
                         <Plus className="size-3.5" />
                     </button>
@@ -212,10 +212,10 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                         style={{ left: `${threshold}%` }}
                         className="pointer-events-none absolute -top-8 z-10 flex -translate-x-1/2 flex-col items-center transition-[left] duration-150 ease-out"
                     >
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-foreground shadow-[var(--ds-shadow-panel-sm)]">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--ds-brand)] px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-[var(--ds-on-brand)]">
                             <Flame className="size-3" />≥ {threshold}
                         </span>
-                        <span className="-mt-1 size-2 rotate-45 bg-primary" />
+                        <span className="-mt-1 size-2 rotate-45 bg-[var(--ds-brand)]" />
                     </div>
 
                     {/* Segmented 3-zone spectrum bar with clean breathing gaps */}
@@ -223,7 +223,7 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                         {coldPct > 0 && (
                             <div
                                 style={{ width: `${coldPct}%` }}
-                                className="rounded-l-full rounded-r-sm bg-fill-3 transition-[width] duration-150 ease-out"
+                                className="rounded-l-full rounded-r-sm bg-[var(--ds-border-strong)] transition-[width] duration-150 ease-out"
                             />
                         )}
                         {warmPct > 0 && (
@@ -244,9 +244,8 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                     </div>
 
                     {/* Accessible full-range overlay (keyboard, touch, pointer drag & click) */}
-                    <input
+                    <Slider
                         id="da-threshold"
-                        type="range"
                         min={0}
                         max={100}
                         step={THRESHOLD_STEP}
@@ -259,11 +258,11 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                     <span
                         aria-hidden
                         style={{ left: `${threshold}%` }}
-                        className="pointer-events-none absolute top-1/2 z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-primary bg-surface-2 shadow-[var(--ds-shadow-panel-sm)] transition-[left,transform] duration-150 ease-out group-hover:scale-110 peer-active:scale-95 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
+                        className="pointer-events-none absolute top-1/2 z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-[var(--ds-brand)] bg-[var(--ds-surface-2)] shadow-[var(--ds-shadow-panel-sm)] transition-[left,transform] duration-150 ease-out group-hover:scale-110 peer-active:scale-95 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--ds-text-primary)] peer-focus-visible:ring-offset-2"
                     >
                         <span className="flex items-center gap-0.5">
-                            <span className="h-2.5 w-0.5 rounded-full bg-primary/75" />
-                            <span className="h-2.5 w-0.5 rounded-full bg-primary/75" />
+                            <span className="h-2.5 w-0.5 rounded-full bg-[var(--ds-brand)]/75" />
+                            <span className="h-2.5 w-0.5 rounded-full bg-[var(--ds-brand)]/75" />
                         </span>
                     </span>
                 </div>
@@ -275,13 +274,13 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                             key={tick}
                             style={{ left: `${tick}%` }}
                             className={cn(
-                                'absolute top-0 flex flex-col items-center text-[11px] tabular-nums text-label-3',
+                                'absolute top-0 flex flex-col items-center text-[12px] tabular-nums text-[var(--ds-text-muted)]',
                                 tick === 0 && 'items-start',
                                 tick > 0 && tick < 100 && '-translate-x-1/2',
                                 tick === 100 && '-translate-x-full items-end',
                             )}
                         >
-                            <span className="mb-0.5 h-1.5 w-px bg-stroke" />
+                            <span className="mb-0.5 h-1.5 w-px bg-[var(--ds-border)]" />
                             {tick}
                         </span>
                     ))}
@@ -290,17 +289,17 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
 
             {/* 3-column live zone breakdown */}
             <div className={cn('grid gap-2', warmPct > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
-                <div className="rounded-xl border border-hairline bg-fill-1/40 px-3 py-2.5">
+                <div className="rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3 py-2.5">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-2">
-                            <span className="size-2 rounded-full bg-label-4" aria-hidden />
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-secondary)]">
+                            <span className="size-2 rounded-full bg-[var(--ds-text-muted)]/72" aria-hidden />
                             {isOnboarding ? __('Needs follow-up') : __('Cold')}
                         </span>
-                        <span className="text-xs font-semibold tabular-nums text-label-2">
+                        <span className="text-xs font-semibold tabular-nums text-[var(--ds-text-secondary)]">
                             0–{Math.max(0, coldPct - 1)}
                         </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-label-3">
+                    <p className="mt-1 text-[12px] text-[var(--ds-text-muted)]">
                         {isOnboarding ? __('Incomplete steps or blockers detected') : __('Low fit — no urgent follow-up')}
                     </p>
                 </div>
@@ -308,7 +307,7 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                 {warmPct > 0 && (
                     <div className="rounded-xl border border-[color-mix(in_srgb,var(--ds-yellow)_25%,transparent)] bg-[var(--ds-yellow-bg)] px-3 py-2.5">
                         <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-label-1">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-primary)]">
                                 <span className="size-2 rounded-full bg-[var(--ds-yellow)]" aria-hidden />
                                 {isOnboarding ? __('In progress') : __('Warm lead')}
                             </span>
@@ -316,23 +315,23 @@ function HotLeadThresholdGauge({ value, onChange, isOnboarding = false }) {
                                 {coldPct}–{threshold - 1}
                             </span>
                         </div>
-                        <p className="mt-1 text-[11px] text-label-3">
+                        <p className="mt-1 text-[12px] text-[var(--ds-text-muted)]">
                             {isOnboarding ? __('Good progress — minor point to reinforce') : __('Interested — nurture by email')}
                         </p>
                     </div>
                 )}
 
-                <div className="rounded-xl border border-primary/30 bg-primary/8 px-3 py-2.5">
+                <div className="rounded-xl border border-[var(--ds-brand)]/30 bg-[var(--ds-brand)]/8 px-3 py-2.5">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-label-1">
-                            <span className="size-2 rounded-full bg-primary" aria-hidden />
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ds-text-primary)]">
+                            <span className="size-2 rounded-full bg-[var(--ds-brand)]" aria-hidden />
                             {isOnboarding ? __('Activated') : __('Hot')}
                         </span>
-                        <span className="text-xs font-semibold tabular-nums text-primary">
+                        <span className="text-xs font-semibold tabular-nums text-[var(--ds-brand)]">
                             ≥ {threshold}
                         </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-primary/80">
+                    <p className="mt-1 text-[12px] text-[var(--ds-brand)]/80">
                         {isOnboarding ? __('Autonomous — ready to use the product') : __('Priority — alert team & follow up')}
                     </p>
                 </div>
@@ -399,18 +398,18 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                 <Card className="grid gap-4 p-5 sm:p-6" data-testid="webinar-floor-guardrails-card">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex items-start gap-3">
-                            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                 <Hand className="size-4" />
                             </span>
                             <div className="min-w-0">
-                                <h2 className="text-base font-semibold text-label-1">{__('Raise hand & live microphone guardrails')}</h2>
-                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Raise hand & live microphone guardrails')}</h2>
+                                <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                     {'Un seul présentateur parle en direct à tous les participants. Lever la main donne la priorité au micro, avec des garde-fous automatiques.'}
                                 </p>
                             </div>
                         </div>
                         <div className="flex items-center gap-2">
-                            <Label htmlFor="wb-hand-raise-enabled" className="text-xs font-medium text-label-2">
+                            <Label htmlFor="wb-hand-raise-enabled" className="text-xs font-medium text-[var(--ds-text-secondary)]">
                                 {floorGuardrails.hand_raise_enabled ? __('Enabled') : __('Disabled')}
                             </Label>
                             <Switch
@@ -423,7 +422,7 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                     </div>
 
                     {floorGuardrails.hand_raise_enabled && (
-                        <div className="grid gap-4 border-t border-hairline pt-4">
+                        <div className="grid gap-4 border-t border-[var(--ds-border-divider)] pt-4">
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="grid gap-1.5">
                                     <Label htmlFor="wb-approval-mode">{__('Microphone floor attribution')}</Label>
@@ -488,13 +487,13 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                             </div>
 
                             <div className="grid gap-2.5 sm:grid-cols-2">
-                                <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3.5 py-2.5">
                                     <div className="min-w-0">
-                                        <p className="flex items-center gap-1.5 text-xs font-semibold text-label-1">
-                                            <ShieldCheck className="size-3.5 text-primary" />
+                                        <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ds-text-primary)]">
+                                            <ShieldCheck className="size-3.5 text-[var(--ds-brand)]" />
                                             {__('AI anti-abuse & anti-jailbreak cutoff')}
                                         </p>
-                                        <p className="mt-0.5 text-[11px] text-label-3">
+                                        <p className="mt-0.5 text-[12px] text-[var(--ds-text-muted)]">
                                             {__('Immediately cuts and mutes disruptive speech, spam, or prompt-injection attempts.')}
                                         </p>
                                     </div>
@@ -504,10 +503,10 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                                         aria-label={__('AI anti-abuse & anti-jailbreak cutoff')}
                                     />
                                 </div>
-                                <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3.5 py-2.5">
                                     <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-label-1">{__('Room hears active speaker live')}</p>
-                                        <p className="mt-0.5 text-[11px] text-label-3">
+                                        <p className="text-xs font-semibold text-[var(--ds-text-primary)]">{__('Room hears active speaker live')}</p>
+                                        <p className="mt-0.5 text-[12px] text-[var(--ds-text-muted)]">
                                             {__('Broadcasts the raised-hand speaker’s voice to all other attendees as well as :agent.', { agent: agentName })}
                                         </p>
                                     </div>
@@ -524,12 +523,12 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
 
                 <Card className="grid gap-4 p-5 sm:p-6">
                     <div className="flex items-start gap-3">
-                        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                             <ListChecks className="size-4" />
                         </span>
                         <div className="min-w-0 flex-1">
-                            <h2 className="text-base font-semibold text-label-1">{__('Live Q&A & moderation')}</h2>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
+                            <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Live Q&A & moderation')}</h2>
+                            <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                                 {__('Attendees submit written questions and upvote (+1) the ones they want :agent to answer out loud by name.', { agent: agentName })}
                             </p>
                         </div>
@@ -552,18 +551,18 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                                     },
                                 }))}
                             />
-                            <p className="text-xs text-label-3">{__('Opened automatically after the last slide (0 disables Q&A block).')}</p>
+                            <p className="text-xs text-[var(--ds-text-muted)]">{__('Opened automatically after the last slide (0 disables Q&A block).')}</p>
                         </div>
-                        <div className="grid content-start gap-1.5 rounded-xl border border-hairline bg-fill-1/40 p-3.5 text-xs text-label-2">
-                            <p className="font-semibold text-label-1">{__('Active AI protections')}</p>
-                            <p className="flex items-center gap-1.5"><Check className="size-3.5 text-primary" />{__('Automatic anti-spam & off-topic filtering')}</p>
-                            <p className="flex items-center gap-1.5"><Check className="size-3.5 text-primary" />{__('Similar questions merged automatically (+1 vote)')}</p>
-                            <p className="flex items-center gap-1.5"><Check className="size-3.5 text-primary" />{__('Spoken answers grounded in your Knowledge Base')}</p>
+                        <div className="grid content-start gap-1.5 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5 text-xs text-[var(--ds-text-secondary)]">
+                            <p className="font-semibold text-[var(--ds-text-primary)]">{__('Active AI protections')}</p>
+                            <p className="flex items-center gap-1.5"><Check className="size-3.5 text-[var(--ds-brand)]" />{__('Automatic anti-spam & off-topic filtering')}</p>
+                            <p className="flex items-center gap-1.5"><Check className="size-3.5 text-[var(--ds-brand)]" />{__('Similar questions merged automatically (+1 vote)')}</p>
+                            <p className="flex items-center gap-1.5"><Check className="size-3.5 text-[var(--ds-brand)]" />{__('Spoken answers grounded in your Knowledge Base')}</p>
                         </div>
                     </div>
 
-                    <div className="grid gap-1.5 border-t border-hairline pt-4">
-                        <Label htmlFor="wb-qa-guidelines">{__('Q&A boundaries & follow-up instructions')} <span className="font-normal text-label-3">({__('optional')})</span></Label>
+                    <div className="grid gap-1.5 border-t border-[var(--ds-border-divider)] pt-4">
+                        <Label htmlFor="wb-qa-guidelines">{__('Q&A boundaries & follow-up instructions')} <span className="font-normal text-[var(--ds-text-muted)]">({__('optional')})</span></Label>
                         <Textarea
                             id="wb-qa-guidelines"
                             rows={3}
@@ -582,18 +581,18 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                         'flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-shadow',
                         dirty
                             ? 'sticky bottom-3 z-20 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] shadow-[var(--ds-shadow-composer)]'
-                            : 'rounded-lg border border-hairline bg-fill-1/40',
+                            : 'rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40',
                     )}
                 >
-                    <div className="flex items-center gap-2 text-xs text-label-2">
+                    <div className="flex items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                         {dirty ? (
                             <>
-                                <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
-                                <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
+                                <span className="size-2 shrink-0 rounded-full bg-[var(--ds-yellow)]" aria-hidden />
+                                <span className="font-medium text-[var(--ds-text-primary)]">{__('Unsaved changes')}</span>
                             </>
                         ) : (
                             <>
-                                <Check className="size-3.5 shrink-0 text-success" aria-hidden />
+                                <Check className="size-3.5 shrink-0 text-[var(--ds-green)]" aria-hidden />
                                 <span>{__('All changes saved')}</span>
                             </>
                         )}
@@ -693,15 +692,15 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary">1</span>
-                            <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                                <ListChecks className="size-4 text-primary" />
+                            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--ds-brand)]/12 text-xs font-semibold text-[var(--ds-brand)]">1</span>
+                            <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                                <ListChecks className="size-4 text-[var(--ds-brand)]" />
                                 {isOnboarding
                                     ? __('What should :agent check during onboarding?', { agent: agentName })
                                     : __('What should :agent ask during the demo?', { agent: agentName })}
                             </h2>
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                             {isOnboarding
                                 ? __('Define the checkpoints :agent uses to adapt the walkthrough and confirm the user is comfortable.', { agent: agentName })
                                 : __('Pick the key details to gather naturally in conversation. Start from a ready template or edit in plain words.')}
@@ -714,14 +713,14 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
 
                 {/* One-click starter packs — aligned with Step 4 CRM chips */}
                 <div className="flex flex-wrap items-center gap-1.5" data-testid="qual-starter-packs">
-                    <span className="text-xs text-label-3">{__('Starter templates:')}</span>
+                    <span className="text-xs text-[var(--ds-text-muted)]">{__('Starter templates:')}</span>
                     {starterPacks.map((pack) => (
                         <button
                             key={pack.id}
                             type="button"
                             onClick={() => applyPack(pack)}
                             data-testid={`qual-pack-${pack.id}`}
-                            className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-xs text-label-2 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-label-1"
+                            className="rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-2.5 py-1 text-xs text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-brand)]/30 hover:bg-[var(--ds-brand)]/5 hover:text-[var(--ds-text-primary)]"
                         >
                             + {pack.label}
                         </button>
@@ -730,9 +729,9 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
 
                 {/* Clean numbered list of questions */}
                 {questions.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-stroke p-6 text-center">
-                        <p className="text-sm font-medium text-label-1">{__('No qualification question yet')}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                    <div className="rounded-xl border border-[var(--ds-border)] p-6 text-center">
+                        <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('No qualification question yet')}</p>
+                        <p className="mt-1 text-xs text-[var(--ds-text-secondary)]">
                             {__('Choose a starter template above or add your first question so :agent knows what to ask prospects.', { agent: agentName })}
                         </p>
                     </div>
@@ -741,10 +740,10 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                         {questions.map((q, idx) => (
                             <div
                                 key={q.id || idx}
-                                className="grid gap-2 rounded-xl border border-hairline bg-surface p-3 transition-colors hover:border-stroke"
+                                className="grid gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-3 transition-colors hover:border-[var(--ds-border)]"
                             >
                                 <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                                    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-fill-1 text-xs font-semibold tabular-nums text-label-2">
+                                    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-[var(--ds-fill-ghost-hover)] text-xs font-semibold tabular-nums text-[var(--ds-text-secondary)]">
                                         {idx + 1}
                                     </span>
                                     <Input
@@ -758,10 +757,10 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                                             type="button"
                                             onClick={() => updateQuestion(idx, { required: !q.required })}
                                             className={cn(
-                                                'inline-flex h-9 items-center rounded-md border px-2.5 text-xs font-medium transition-colors',
+                                                'inline-flex hit h-9 items-center rounded-md border px-2.5 text-xs font-medium transition-colors',
                                                 q.required
-                                                    ? 'border-primary/30 bg-primary/8 text-primary hover:bg-primary/14'
-                                                    : 'border-hairline bg-fill-1/50 text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                                    ? 'border-[var(--ds-brand)]/30 bg-[var(--ds-brand)]/8 text-[var(--ds-brand)] hover:bg-[var(--ds-brand)]/14'
+                                                    : 'border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                             )}
                                         >
                                             {q.required ? __('Essential') : __('Bonus')}
@@ -770,7 +769,7 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                                             type="button"
                                             variant="ghost"
                                             size="icon"
-                                            className="text-destructive"
+                                            className="text-[var(--ds-danger)]"
                                             onClick={() => removeQuestion(idx)}
                                             aria-label={__('Delete')}
                                         >
@@ -781,7 +780,7 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
 
                                 {showCrmKeys && (
                                     <div className="flex items-center gap-2 pl-8">
-                                        <span className="shrink-0 text-[11px] text-label-3">{__('CRM key')} :</span>
+                                        <span className="shrink-0 text-[12px] text-[var(--ds-text-muted)]">{__('CRM key')} :</span>
                                         <Input
                                             value={q.key || ''}
                                             onChange={(e) => updateQuestion(idx, { key: e.target.value })}
@@ -798,13 +797,13 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                 {/* Deduplicated quick-add suggestions */}
                 {availableSuggestions.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs text-label-3">{__('Ideas to add:')}</span>
+                        <span className="text-xs text-[var(--ds-text-muted)]">{__('Ideas to add:')}</span>
                         {availableSuggestions.slice(0, 4).map((preset) => (
                             <button
                                 key={preset.key}
                                 type="button"
                                 onClick={() => addSuggestion(preset)}
-                                className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-xs text-label-2 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-label-1"
+                                className="rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-2.5 py-1 text-xs text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-brand)]/30 hover:bg-[var(--ds-brand)]/5 hover:text-[var(--ds-text-primary)]"
                             >
                                 + {preset.label}
                             </button>
@@ -814,13 +813,13 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
 
                 {/* Optional CRM keys toggle — only in Sales/Webinar mode */}
                 {!isOnboarding && (
-                    <div className="border-t border-hairline pt-3">
+                    <div className="border-t border-[var(--ds-border-divider)] pt-3">
                         <button
                             type="button"
                             onClick={() => setShowCrmKeys((v) => !v)}
                             aria-expanded={showCrmKeys}
                             data-testid="toggle-crm-keys-btn"
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-label-3 transition-colors hover:text-label-1"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-muted)] transition-colors hover:text-[var(--ds-text-primary)]"
                         >
                             <SlidersHorizontal className="size-3.5" />
                             {showCrmKeys ? __('Hide CRM field keys') : __('Advanced CRM options (field keys)')}
@@ -833,15 +832,15 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
             <Card className="grid gap-5 p-5 sm:p-6">
                 <div>
                     <div className="flex items-center gap-2">
-                        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary">2</span>
-                        <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                            {isOnboarding ? <GraduationCap className="size-4 text-primary" /> : <Target className="size-4 text-primary" />}
+                        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--ds-brand)]/12 text-xs font-semibold text-[var(--ds-brand)]">2</span>
+                        <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                            {isOnboarding ? <GraduationCap className="size-4 text-[var(--ds-brand)]" /> : <Target className="size-4 text-[var(--ds-brand)]" />}
                             {isOnboarding
                                 ? __('How should :agent validate mastery?', { agent: agentName })
                                 : __('How should :agent spot hot leads?', { agent: agentName })}
                         </h2>
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                         {isOnboarding
                             ? __('After each session, the AI scores comprehension and completed steps out of 100 to flag autonomous learners and blockers.')
                             : __('After each call, the AI scores the prospect out of 100 so you immediately know who to call back first.')}
@@ -849,10 +848,10 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                 </div>
 
                 {isOnboarding && (
-                    <div className="flex items-start justify-between gap-4 rounded-xl border border-hairline bg-fill-1/40 p-3.5">
+                    <div className="flex items-start justify-between gap-4 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5">
                         <div className="grid gap-0.5">
-                            <p className="text-sm font-medium text-label-1">{__('Automatically complete E-learning lesson')}</p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Automatically complete E-learning lesson')}</p>
+                            <p className="text-xs text-[var(--ds-text-secondary)]">
                                 {__('When an employee finishes this session from a course or path, the lesson is marked complete automatically (unlocking the next lesson and certificate).')}
                             </p>
                         </div>
@@ -882,16 +881,16 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                                 className={cn(
                                     'flex items-start gap-2.5 rounded-xl border p-3.5 text-left transition-all',
                                     active
-                                        ? 'border-primary bg-primary/8 ring-1 ring-primary/25'
-                                        : 'border-hairline bg-surface hover:border-stroke hover:bg-fill-1/40',
+                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/8 ring-1 ring-[var(--ds-brand)]/25'
+                                        : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)]/40',
                                 )}
                             >
-                                <span className={cn('mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg', active ? 'bg-primary text-primary-foreground' : 'bg-fill-1 text-label-2')}>
+                                <span className={cn('mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg', active ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]')}>
                                     {isOnboarding ? <CheckCircle2 className="size-3.5" /> : <Flame className="size-3.5" />}
                                 </span>
                                 <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-label-1">{p.label}</p>
-                                    <p className="mt-0.5 text-[11px] leading-snug text-label-3">{p.desc}</p>
+                                    <p className="text-xs font-semibold text-[var(--ds-text-primary)]">{p.label}</p>
+                                    <p className="mt-0.5 text-[12px] leading-snug text-[var(--ds-text-muted)]">{p.desc}</p>
                                 </div>
                             </button>
                         );
@@ -904,7 +903,7 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                 {/* Optional plain-language validation / ICP criteria */}
                 <div className="grid gap-1.5">
                     <Label htmlFor="da-icp">
-                        {isOnboarding ? __('Validation criteria') : __('Who is your ideal customer?')} <span className="font-normal text-label-3">({__('optional')})</span>
+                        {isOnboarding ? __('Validation criteria') : __('Who is your ideal customer?')} <span className="font-normal text-[var(--ds-text-muted)]">({__('optional')})</span>
                     </Label>
                     <Textarea
                         id="da-icp"
@@ -916,7 +915,7 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                             : __('e.g. Company with 10+ employees looking to automate workflows within 3 months. Students or personal projects are not priority.')}
                         maxLength={600}
                     />
-                    <p className="text-xs text-label-3">
+                    <p className="text-xs text-[var(--ds-text-muted)]">
                         {isOnboarding
                             ? __('Write in plain words what successful onboarding looks like — the AI uses this to adjust the /100 score.')
                             : __('Write in plain words what makes a great prospect for you — the AI uses this to adjust the /100 score.')}
@@ -924,14 +923,14 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                 </div>
 
                 {/* Collapsible scoring formula explanation */}
-                <div className="border-t border-hairline pt-3">
+                <div className="border-t border-[var(--ds-border-divider)] pt-3">
                     <button
                         type="button"
                         onClick={() => setShowScoringDetails((v) => !v)}
                         aria-expanded={showScoringDetails}
-                        className="flex items-center gap-1.5 text-xs font-medium text-label-2 hover:text-label-1"
+                        className="flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
                     >
-                        {showScoringDetails ? <ChevronDown className="size-3.5 text-label-3" /> : <ChevronRight className="size-3.5 text-label-3" />}
+                        {showScoringDetails ? <ChevronDown className="size-3.5 text-[var(--ds-text-muted)]" /> : <ChevronRight className="size-3.5 text-[var(--ds-text-muted)]" />}
                         {__('How is the /100 score calculated?')}
                     </button>
                     {showScoringDetails && (
@@ -947,12 +946,12 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                                 [__('Urgency'), __('25 pts'), __('Project timeline and priority level')],
                                 [__('Buying intent'), __('25 pts'), __('Questions asked, engagement and requested next steps')],
                             ]).map(([title, pts, desc]) => (
-                                <div key={title} className="rounded-lg border border-hairline bg-surface p-3">
+                                <div key={title} className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-3">
                                     <div className="flex items-center justify-between gap-2">
-                                        <p className="text-xs font-semibold text-label-1">{title}</p>
-                                        <span className="text-[11px] font-medium text-primary">{pts}</span>
+                                        <p className="text-xs font-semibold text-[var(--ds-text-primary)]">{title}</p>
+                                        <span className="text-[12px] font-medium text-[var(--ds-brand)]">{pts}</span>
                                     </div>
-                                    <p className="mt-1 text-xs text-label-3">{desc}</p>
+                                    <p className="mt-1 text-xs text-[var(--ds-text-muted)]">{desc}</p>
                                 </div>
                             ))}
                         </div>
@@ -960,16 +959,16 @@ export function DemoQualificationPanel({ webinar, meta, savedMeta, setMeta, savi
                 </div>
 
                 {/* Unified save bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-                    <div className="flex items-center gap-2 text-xs text-label-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-border-divider)] pt-4">
+                    <div className="flex items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                         {dirty ? (
                             <>
-                                <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
-                                <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
+                                <span className="size-2 shrink-0 rounded-full bg-[var(--ds-yellow)]" aria-hidden />
+                                <span className="font-medium text-[var(--ds-text-primary)]">{__('Unsaved changes')}</span>
                             </>
                         ) : (
                             <>
-                                <Check className="size-3.5 shrink-0 text-success" aria-hidden />
+                                <Check className="size-3.5 shrink-0 text-[var(--ds-green)]" aria-hidden />
                                 <span>{__('All changes saved')}</span>
                             </>
                         )}

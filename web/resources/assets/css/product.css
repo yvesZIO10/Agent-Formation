@@ -16,34 +16,8 @@
 
 @custom-variant dark (&:is([data-theme="dark"] *, [data-mode="dark"] *));
 
-/* Legacy semantic aliases bridged 1:1 onto Suite Design System --ds-* tokens (zero raw values). */
-:root,
-[data-theme="light"] {
-  --ground: var(--ds-surface-0);
-  --surface: var(--ds-surface-1);
-  --surface-2: var(--ds-surface-2);
-  --surface-hover: var(--ds-fill-ghost-hover);
-  --label-1: var(--ds-text-primary);
-  --label-2: var(--ds-text-secondary);
-  --label-3: var(--ds-text-muted);
-  --label-4: color-mix(in srgb, var(--ds-text-muted) 72%, transparent);
-  --fill-1: var(--ds-fill-ghost-hover);
-  --fill-1-hover: var(--ds-fill-secondary-hover);
-  --fill-2: var(--ds-fill-nav-active);
-  --fill-2-hover: var(--ds-fill-ghost-selected);
-  --fill-3: var(--ds-border-strong);
-  --fill-4: color-mix(in srgb, var(--ds-text-primary) 26%, transparent);
-  --hairline: var(--ds-border-divider);
-  --stroke: var(--ds-border);
-  --separator: var(--ds-border-strong);
-  --accent: var(--ds-brand);
-  --on-accent: var(--ds-on-brand);
-  --danger: var(--ds-danger);
-  --success: var(--ds-green);
-  --warning: var(--ds-yellow);
-  --shadow-float: var(--ds-shadow-popover);
-}
-
+/* Colours are written with their token, `text-[var(--ds-text-primary)]`: the old short names are gone
+   (scripts/check-ui-primitives.mjs refuses them). */
 @theme inline {
   --font-sans: var(--ds-font-ui);
   --font-serif: var(--ds-font-serif);
@@ -51,96 +25,12 @@
   --font-editorial: var(--ds-font-serif);
   --font-mono: var(--ds-font-mono);
 
-  /* Suite Design System tokens exposed directly to Tailwind utilities */
-  --color-ds-surface-0: var(--ds-surface-0);
-  --color-ds-surface-1: var(--ds-surface-1);
-  --color-ds-surface-2: var(--ds-surface-2);
-  --color-ds-surface-3: var(--ds-surface-3);
-  --color-ds-popover: var(--ds-surface-popover);
-  --color-ds-sidebar: var(--ds-surface-sidebar);
-  --color-ds-hero: var(--ds-surface-hero);
-  --color-ds-bubble-user: var(--ds-surface-bubble-user);
-  --color-ds-bubble-assistant: var(--ds-surface-bubble-assistant);
-  --color-ds-text: var(--ds-text-primary);
-  --color-ds-text-secondary: var(--ds-text-secondary);
-  --color-ds-text-muted: var(--ds-text-muted);
-  --color-ds-on-primary: var(--ds-text-on-primary);
-  --color-ds-border: var(--ds-border);
-  --color-ds-border-strong: var(--ds-border-strong);
-  --color-ds-fill-primary: var(--ds-fill-primary);
-  --color-ds-fill-primary-hover: var(--ds-fill-primary-hover);
-  --color-ds-fill-secondary: var(--ds-fill-secondary);
-  --color-ds-fill-secondary-hover: var(--ds-fill-secondary-hover);
-  --color-ds-ghost-hover: var(--ds-fill-ghost-hover);
-  --color-ds-ghost-selected: var(--ds-fill-ghost-selected);
-  --color-ds-nav-active: var(--ds-fill-nav-active);
-  --color-ds-brand: var(--ds-brand);
-  --color-ds-brand-emphasized: var(--ds-brand-emphasized);
-  --color-ds-on-brand: var(--ds-on-brand);
-  --color-ds-link: var(--ds-accent);
-  --color-ds-blue-dot: var(--ds-blue-dot);
-
-  /* Semantic names (bridged onto --ds-*) */
-  --color-background: var(--ds-surface-0);
-  --color-foreground: var(--ds-text-primary);
-  --color-card: var(--ds-surface-1);
-  --color-card-foreground: var(--ds-text-primary);
-  --color-popover: var(--ds-surface-popover);
-  --color-popover-foreground: var(--ds-text-primary);
-  --color-primary: var(--ds-brand);
-  --color-primary-foreground: var(--ds-on-brand);
-  --color-brand: var(--ds-brand);
-  --color-brand-emphasized: var(--ds-brand-emphasized);
-  --color-brand-foreground: var(--ds-on-brand);
-  --color-secondary: var(--ds-fill-secondary);
-  --color-secondary-foreground: var(--ds-text-primary);
-  --color-muted: var(--ds-surface-0);
-  --color-muted-foreground: var(--ds-text-secondary);
-  --color-accent: var(--ds-fill-ghost-hover);
-  --color-accent-foreground: var(--ds-text-primary);
-  --color-destructive: var(--ds-danger);
-  --color-success: var(--ds-green);
-  --color-warning: var(--ds-yellow);
-  --color-border: var(--ds-border);
-  --color-input: var(--ds-border-strong);
-  --color-ring: var(--ds-text-primary);
-  --color-sidebar: var(--ds-surface-sidebar);
-
-  /* Aliases kept for existing component classes, 100% backed by --ds-* */
-  --color-ground: var(--ds-surface-0);
-  --color-surface: var(--ds-surface-1);
-  --color-surface-2: var(--ds-surface-2);
-  --color-surface-hover: var(--ds-fill-ghost-hover);
-  --color-bubble: var(--ds-surface-bubble-user);
-  --color-label-1: var(--ds-text-primary);
-  --color-label-2: var(--ds-text-secondary);
-  --color-label-3: var(--ds-text-muted);
-  --color-label-4: color-mix(in srgb, var(--ds-text-muted) 72%, transparent);
-  --color-fill-1: var(--ds-fill-ghost-hover);
-  --color-fill-1-hover: var(--ds-fill-secondary-hover);
-  --color-fill-2: var(--ds-fill-nav-active);
-  --color-fill-2-hover: var(--ds-fill-ghost-selected);
-  --color-fill-3: var(--ds-border-strong);
-  --color-fill-4: color-mix(in srgb, var(--ds-text-primary) 26%, transparent);
-  --color-hairline: var(--ds-border-divider);
-  --color-stroke: var(--ds-border);
-  --color-separator: var(--ds-border-strong);
-
   /* Radii aligned to Suite Design System */
   --radius-sm: var(--ds-radius-xs);
   --radius-md: var(--ds-radius-base);
   --radius-lg: var(--ds-radius-card);
   --radius-xl: var(--ds-radius-menu);
   --radius-2xl: var(--ds-radius-bubble);
-
-  /* Elevations */
-  --shadow-float: var(--ds-shadow-popover);
-  --shadow-card-flat: var(--ds-shadow-card-flat);
-  --shadow-tile: var(--ds-shadow-tile);
-  --shadow-panel-sm: var(--ds-shadow-panel-sm);
-  --shadow-composer: var(--ds-shadow-composer);
-  --shadow-composer-focus: var(--ds-shadow-composer-focus);
-  --shadow-popover: var(--ds-shadow-popover);
 
   /* Typography scale */
   --text-message: 15px;
@@ -228,11 +118,59 @@ html.theme-switching *::after {
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes agy-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 @keyframes agy-dot-pulse { 0%, 100% { opacity: 0.25; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes duet-disc-a { 0%, 100% { transform: translateX(0) scale(0.92); opacity: 0.55; } 50% { transform: translateX(2px) scale(1); opacity: 1; } }
+@keyframes duet-disc-b { 0%, 100% { transform: translateX(0) scale(1); opacity: 1; } 50% { transform: translateX(-2px) scale(0.92); opacity: 0.55; } }
 
 .motion-menu[data-state="open"] { animation: menu-in var(--ds-dur-pop) var(--ds-ease-pop); }
 .motion-menu[data-state="closed"] { animation: menu-out 100ms ease-in; }
 .motion-message { animation: message-in var(--ds-dur-rise) var(--ds-ease-rise); }
 .motion-fade { animation: fade-in var(--ds-dur-hover) ease; }
+
+/* The cross of a notification stays inside it. */
+.ds-toaster [data-sonner-toast][data-styled='true'] { padding-right: 44px; }
+.ds-toaster [data-sonner-toast][data-styled='true'] [data-close-button] {
+  left: auto;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--ds-radius-base);
+  background: transparent !important; /* The library paints it black in the dark theme. */
+  color: var(--ds-text-secondary) !important;
+}
+.ds-toaster [data-sonner-toast][data-styled='true'] [data-close-button]:hover { background: var(--ds-fill-ghost-hover) !important; color: var(--ds-text-primary); }
+
+/* Claude Duet 2-disc working pill indicator & streaming bottom landing fade */
+.duet-wait-discs {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 15px;
+  height: 10px;
+  flex-shrink: 0;
+}
+.duet-wait-discs span {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+}
+.duet-wait-discs span:first-child {
+  left: 0;
+  background: var(--ds-brand);
+  animation: duet-disc-a 1.3s ease-in-out infinite;
+}
+.duet-wait-discs span:last-child {
+  right: 0;
+  background: var(--ds-brand-emphasized);
+  animation: duet-disc-b 1.3s ease-in-out infinite;
+}
+.duet-streaming-fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25lh), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.25lh), transparent 100%);
+}
 
 /* Live focus shimmer + 4-dot active step icon */
 .focus-shimmer {
@@ -255,8 +193,9 @@ html.theme-switching *::after {
 .ds-doc-card .ds-back-sheet { transition: transform 180ms ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
-  .motion-menu[data-state], .motion-message, .motion-fade, .focus-shimmer, .step-dots span { animation: none; }
+  .motion-menu[data-state], .motion-message, .motion-fade, .focus-shimmer, .step-dots span, .duet-wait-discs span { animation: none; }
   .focus-shimmer { color: var(--ds-text-primary); background: none; -webkit-background-clip: initial; }
+  .duet-streaming-fade { -webkit-mask-image: none; mask-image: none; }
   .course-card, .course-card *, .ds-doc-card, .ds-doc-card * { transition-duration: 0.01ms !important; transform: none !important; }
 }
 
@@ -299,9 +238,11 @@ html.theme-switching *::after {
 .prose-thread h2 { font-size: 17px; line-height: 24px; font-weight: 600; margin: 14px 0 6px; }
 .prose-thread h3 { font-size: 15px; line-height: 22px; font-weight: 600; margin: 12px 0 6px; }
 .prose-thread ul, .prose-thread ol { margin: 0 0 12px; padding-left: 1.5em; }
+.prose-thread ul + p, .prose-thread ol + p { margin-top: 12px; }
+.prose-thread ul:last-child, .prose-thread ol:last-child { margin-bottom: 0; }
 .prose-thread ul { list-style: disc; }
 .prose-thread ol { list-style: decimal; }
-.prose-thread li { margin: 4px 0; }
+.prose-thread li { margin: 3px 0; }
 .prose-thread strong { font-weight: 600; }
 .prose-thread a {
   color: var(--ds-accent);
@@ -319,12 +260,14 @@ html.theme-switching *::after {
 .prose-thread pre code { background: none; padding: 0; font-size: 13px; line-height: 20px; display: block; white-space: pre; }
 .prose-thread blockquote { border-left: 3px solid var(--ds-border-strong); padding-left: 12px; color: var(--ds-text-secondary); margin: 0 0 12px; }
 
-/* Rich code blocks with language header & Copy button */
-.prose-thread .code-block { margin: 12px 0; border-radius: var(--ds-radius-card); box-shadow: var(--ds-shadow-card-flat); background: var(--ds-surface-0); overflow: hidden; }
-.prose-thread .code-block .code-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--ds-border-divider); background: var(--ds-fill-ghost-hover); font-size: 12px; color: var(--ds-text-muted); }
+/* Rich code blocks with language header, Fullscreen & Copy buttons (Claude Duet SmartCodeBlock) */
+.prose-thread .code-block { margin: 12px 0; border-radius: var(--ds-radius-card); box-shadow: var(--ds-shadow-card-flat); background: var(--ds-surface-2); overflow: hidden; }
+.prose-thread .code-block .code-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--ds-border-tile); background: var(--ds-surface-0); font-size: 12px; color: var(--ds-text-muted); }
 .prose-thread .code-block .code-lang { font-family: var(--ds-font-mono); text-transform: lowercase; font-weight: 500; }
-.prose-thread .code-block .code-copy { font-size: 12px; color: var(--ds-text-secondary); padding: 2px 8px; border-radius: var(--ds-radius-xs); transition: background-color var(--ds-dur-hover), color var(--ds-dur-hover); }
-.prose-thread .code-block .code-copy:hover { background: var(--ds-fill-ghost-selected); color: var(--ds-text-primary); }
+.prose-thread .code-block .code-copy,
+.prose-thread .code-block .code-expand { font-size: 12px; color: var(--ds-text-secondary); padding: 2px 8px; border-radius: var(--ds-radius-xs); transition: background-color var(--ds-dur-hover), color var(--ds-dur-hover); }
+.prose-thread .code-block .code-copy:hover,
+.prose-thread .code-block .code-expand:hover { background: var(--ds-fill-ghost-selected); color: var(--ds-text-primary); }
 .prose-thread .code-block pre { margin: 0; border-radius: 0; background: transparent; padding: 14px 16px; box-shadow: none; }
 
 /* Tables, read or edited */
@@ -335,17 +278,34 @@ html.theme-switching *::after {
   transition: background-color 0.2s;
 }
 .canvas-doc .comment-mark:hover, .canvas-doc .comment-mark-flash { background: color-mix(in oklab, var(--ds-brand) 34%, transparent); }
+.prose-thread .table-wrap { margin: 12px 0 16px; }
+.prose-thread .table-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.prose-thread .table-label { font-size: 12px; font-weight: 500; color: var(--ds-text-muted); }
+.prose-thread .table-copy { font-size: 12px; color: var(--ds-text-secondary); padding: 2px 8px; border-radius: var(--ds-radius-xs); transition: background-color var(--ds-dur-hover), color var(--ds-dur-hover); }
+.prose-thread .table-copy:hover { background: var(--ds-fill-ghost-hover); color: var(--ds-text-primary); }
 .prose-thread .table-scroll, .canvas-doc .tableWrapper { max-width: 100%; overflow-x: auto; margin: 12px 0 16px; }
-.prose-thread table, .canvas-doc table {
+.prose-thread .table-wrap .table-scroll { margin: 0; }
+.prose-thread table {
+  width: 100%; margin: 12px 0 16px; border: 0;
+  border-collapse: collapse;
+  font-size: 14px; line-height: 20px; overflow-wrap: normal; word-break: normal; font-variant-numeric: tabular-nums;
+}
+.canvas-doc table {
   width: 100%; margin: 12px 0 16px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-card);
   border-collapse: separate; border-spacing: 0;
   font-size: 14px; line-height: 20px; overflow-wrap: normal; word-break: normal; font-variant-numeric: tabular-nums;
 }
 .prose-thread .table-scroll table, .canvas-doc .tableWrapper table { margin: 0; }
 .prose-thread th, .prose-thread td, .canvas-doc th, .canvas-doc td {
-  border: 0; border-bottom: 1px solid var(--ds-border-divider); padding: 10px 14px; text-align: left; vertical-align: top; min-width: 64px;
+  border: 0; border-bottom: 1px solid var(--ds-border-divider); padding: 10px 12px; text-align: left; vertical-align: top; min-width: 64px;
 }
-.prose-thread th, .canvas-doc th {
+.prose-thread th:first-child, .prose-thread td:first-child { padding-left: 2px; }
+.prose-thread th:last-child, .prose-thread td:last-child { padding-right: 2px; }
+.prose-thread th {
+  background: transparent; color: var(--ds-text-primary); font-size: 13px; font-weight: 600; line-height: 18px;
+  padding-top: 6px; padding-bottom: 8px; vertical-align: bottom; white-space: nowrap;
+}
+.canvas-doc th {
   background: var(--ds-fill-ghost-hover); color: var(--ds-text-secondary); font-size: 12.5px; font-weight: 500; line-height: 18px;
   padding-top: 8px; padding-bottom: 8px; vertical-align: bottom; white-space: nowrap;
 }
@@ -354,6 +314,14 @@ html.theme-switching *::after {
 .prose-thread tr:last-child > td, .canvas-doc tr:last-child > td { border-bottom: 0; }
 .prose-thread tbody tr:hover > td { background: var(--ds-fill-ghost-hover); }
 .prose-thread td.cell-tight { white-space: nowrap; }
+.canvas-doc th:first-child, .canvas-doc td:first-child { padding-left: 12px; }
+.canvas-doc th:last-child, .canvas-doc td:last-child { padding-right: 12px; }
+.prose-thread .table-scroll[data-more] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.prose-thread .task-item { list-style: none; margin-left: -1.5em; display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; }
+.prose-thread .task-item > * { grid-column: 2; }
+.prose-thread .task-item > .task-box { grid-column: 1; width: 16px; height: 16px; margin-top: 3px; border: 1.5px solid var(--ds-border-strong); border-radius: var(--ds-radius-xs); }
+.prose-thread .task-box[data-done="1"] { border-color: var(--ds-fill-primary); background: var(--ds-fill-primary); }
+.prose-thread .task-box[data-done="1"]::after { content: ''; display: block; width: 4px; height: 8px; margin: 1px 0 0 4.5px; border: solid var(--ds-text-on-primary); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .canvas-doc th p, .canvas-doc td p { margin: 0; }
 .canvas-doc .selectedCell { background: color-mix(in srgb, var(--ds-brand) 12%, transparent); }
 
@@ -368,6 +336,7 @@ html.theme-switching *::after {
 .prose-thread .mermaid-block .code-copy:hover { background: var(--ds-fill-ghost-selected); color: var(--ds-text-primary); }
 .prose-thread .mermaid-canvas { padding: 16px; overflow-x: auto; display: flex; justify-content: center; }
 .prose-thread .mermaid-canvas svg { max-width: 100%; height: auto; }
+.prose-thread .mermaid-canvas, .prose-thread .visual-canvas { cursor: zoom-in; }
 .prose-thread .mermaid-source { margin: 0; font-size: 12.5px; color: var(--ds-text-secondary); background: transparent; padding: 0; }
 
 /* Responsive 16:9 Video Embeds */
@@ -621,6 +590,10 @@ html.app-shell-locked body {
 .video-stage[data-controls="open"] video::-webkit-media-text-track-container {
   transform: translateY(-60px);
 }
+/* The time under the mouse takes the place of the words: they go up. */
+.video-stage:has([data-scrub-tip]) video::-webkit-media-text-track-container {
+  transform: translateY(-88px);
+}
 .video-stage video::cue {
   font-family: var(--ds-font-ui);
   font-weight: 500;
@@ -633,14 +606,14 @@ html.app-shell-locked body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--ds-surface-0);
+  background: rgb(0 0 0); /* A film on the whole screen: black around it, in both themes. */
 }
 .video-stage:fullscreen video {
   width: 100%;
   height: 100%;
   max-height: 100vh;
   aspect-ratio: auto !important;
-  background: var(--ds-surface-0);
+  background: rgb(0 0 0);
   object-fit: contain;
 }
 
@@ -744,4 +717,43 @@ html.app-shell-locked body {
   .slides-print-page { width: 1280px; height: 720px; overflow: hidden; break-after: page; background: var(--ds-surface-2); color: var(--ds-text-primary); }
   .slides-print-page:last-child { break-after: auto; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* A slider: the range field of the browser with our track and our handle (ui/input.jsx, Slider). */
+.ds-slider { appearance: none; height: 20px; margin: 0; background: transparent; cursor: pointer; --ds-slider-line: linear-gradient(to right, var(--ds-fill-primary) var(--ds-slider-at, 0%), var(--ds-border-strong) var(--ds-slider-at, 0%)); }
+.ds-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 9999px; background: var(--ds-slider-line); }
+.ds-slider::-moz-range-track { height: 4px; border-radius: 9999px; background: var(--ds-slider-line); }
+.ds-slider::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 9999px; background: var(--ds-fill-primary); border: 2px solid var(--ds-surface-1); }
+.ds-slider::-moz-range-thumb { width: 12px; height: 12px; border-radius: 9999px; background: var(--ds-fill-primary); border: 2px solid var(--ds-surface-1); }
+.ds-slider:focus-visible { outline: 2px solid var(--ds-brand); outline-offset: 2px; border-radius: 6px; }
+.ds-slider:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* A row that slides sideways fades on the side where something is still hidden, and only there:
+   without anything to slide, the scroll timeline is off and no mask is set. */
+@property --fade-left { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-right { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes edge-fade {
+  0% { --fade-left: 0px; --fade-right: 32px; }
+  12% { --fade-left: 32px; }
+  88% { --fade-right: 32px; }
+  100% { --fade-left: 32px; --fade-right: 0px; }
+}
+@keyframes edge-mask {
+  from, to { mask-image: linear-gradient(to right, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent); }
+}
+@supports (animation-timeline: scroll(self inline)) {
+  .no-scrollbar.overflow-x-auto { animation: edge-fade 1s linear both, edge-mask 1s linear both; animation-timeline: scroll(self inline); }
+}
+
+/* What is inside a grid never pushes its column wider than the screen: it wraps, slides or is shortened. */
+@layer base { main .grid > * { min-width: 0; } }
+
+/* A small control keeps its look and takes a larger press: 32 px with a mouse, 44 px with a finger.
+   The zone sits behind the content of the control, so what is inside it still answers first. */
+@layer components {
+  .hit { position: relative; isolation: isolate; }
+  .hit::after { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; width: max(100%, 32px); height: max(100%, 32px); transform: translate(-50%, -50%); }
+  /* A row that slides sideways never slides up and down because of the zone. */
+  .no-scrollbar.overflow-x-auto { overflow-y: hidden; }
+  @media (pointer: coarse) { .hit::after { width: max(100%, 44px); height: max(100%, 44px); } }
 }

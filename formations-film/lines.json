@@ -1,0 +1,67 @@
+[
+ {
+  "id": "l01",
+  "text": "Vos tutos sont là, quelque part. Mais qui a vraiment été formé ?",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Vos tutos sont là, quelque part. Mais qui a vraiment été formé ?"
+ },
+ {
+  "id": "l02",
+  "text": "Ici, chacun trouve sa place dans une formation : des modules, des leçons, des quiz.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Ici, chacun trouve sa place dans une formation : des modules, des leçons, des quiz."
+ },
+ {
+  "id": "l03",
+  "text": "Vous l'assignez à une équipe, avec une échéance, et des relances.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Vous l'assignez à une équipe, avec une échéance, et des relances."
+ },
+ {
+  "id": "l04",
+  "text": "Et vous voyez qui a commencé, qui a fini, et qui est en retard.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Et vous voyez qui a commencé, qui a fini, et qui est en retard."
+ },
+ {
+  "id": "l05",
+  "text": "Le quiz est réussi ? L'attestation arrive, vérifiable en ligne par n'importe qui.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Le quiz est réussi ? L'attestation arrive, vérifiable en ligne par n'importe qui."
+ },
+ {
+  "id": "l06",
+  "text": "Et quand votre logiciel change, seuls les chapitres touchés sont filmés à nouveau.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Et quand votre logiciel change, seuls les chapitres touchés sont filmés à nouveau."
+ },
+ {
+  "id": "l07",
+  "text": "Ils attendent votre accord avant de remplacer l'ancienne vidéo.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Ils attendent votre accord avant de remplacer l'ancienne vidéo."
+ },
+ {
+  "id": "l08",
+  "text": "Formations.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+0%",
+  "sub": "",
+  "asr": "Formations."
+ },
+ {
+  "id": "l09",
+  "text": "Vos tutos deviennent des formations, toujours à jour.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+2%",
+  "sub": "",
+  "asr": "Vos tutos deviennent des formations, toujours à jour."
+ }
+]

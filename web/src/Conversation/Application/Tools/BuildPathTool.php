@@ -38,6 +38,13 @@ final class BuildPathTool extends TrainingTool implements ConfirmedWhen
         return ($input['publish'] ?? false) === true;
     }
 
+    public function publicationIssue(ConversationEntity $conversation, array $input): ?string
+    {
+        return ($input['publish'] ?? false) === true
+            ? $this->paths->publicationIssue($conversation->getWorkspace(), is_array($input['courses'] ?? null) ? $input['courses'] : [])
+            : null;
+    }
+
     public function definition(): array
     {
         return [

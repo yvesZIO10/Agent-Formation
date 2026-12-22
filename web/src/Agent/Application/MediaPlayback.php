@@ -10,6 +10,7 @@ use Agent\Infrastructure\MediaStore;
 use Conversation\Domain\Entities\ConversationEntity;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use Shared\Domain\ProviderNames;
 use Shared\Infrastructure\Crypto\EncrypterInterface;
 use Shared\Infrastructure\Pdf\PdfText;
 use Shared\Infrastructure\Pdf\StudioPdfRenderer;
@@ -55,10 +56,16 @@ class MediaPlayback
         $topRendition = is_array($output['renditions'][0] ?? null) ? $output['renditions'][0] : [];
         $width = (int) ($comp['width'] ?? ($topRendition['width'] ?? self::filmSize($asset)[0]));
         $height = (int) ($comp['height'] ?? ($topRendition['height'] ?? self::filmSize($asset)[1]));
-        $rawFrames = $asset->getNarration()['preview']['images']['frames'] ?? [];
+        $rawImages = is_array($asset->getNarration()['preview']['images'] ?? null) ? $asset->getNarration()['preview']['images'] : [];
+        $rawFrames = $rawImages['frames'] ?? [];
         $frames = is_array($rawFrames) ? array_values(array_filter($rawFrames, 'is_string')) : [];
+        $hasTitlePreview = is_string($rawImages['title'] ?? null) && $rawImages['title'] !== '';
+        $hasCaptionPreview = is_string($rawImages['caption'] ?? null) && $rawImages['caption'] !== '';
+        $totalPreviews = $asset->is2d() && $frames !== []
+            ? count($frames)
+            : count($frames) + ($hasTitlePreview ? 1 : 0) + ($hasCaptionPreview ? 1 : 0);
         $posterName = $ready && is_string($output['poster'] ?? null) ? $output['poster'] : null;
-        $previewName = $frames[0] ?? (is_string($asset->getNarration()['preview']['images']['title'] ?? null) ? $asset->getNarration()['preview']['images']['title'] : null);
+        $previewName = $frames[0] ?? ($hasTitlePreview ? $rawImages['title'] : null);
 
         return [
             'id' => (string) $asset->getId(),
@@ -68,18 +75,29 @@ class MediaPlayback
             'review_status' => $asset->getReviewStatus(),
             'is_2d' => $asset->is2d(),
             'is_film' => $asset->isFilm(),
+            // Made with the colours of the company.
+            'on_brand' => !empty($asset->getNarration()['film']['palette']),
             'is_ingested' => $asset->isIngested(),
             // Where a film not finished is: its scenario being written, waiting for its creator, or being made.
             'film_stage' => $asset->getStatus() === MediaAssetEntity::UPLOADING ? FilmJobs::stage($asset) : null,
+            'progress' => $this->progress($asset),
             'width' => $width > 0 ? $width : 1920,
             'height' => $height > 0 ? $height : 1080,
             'duration_ms' => $asset->getDurationMs(),
             'retouch' => $asset->getRetouch(),
-            'failure_reason' => $asset->getFailureReason(),
+            'failure_reason' => self::reason($asset),
             'montage' => $asset->getMontage(),
+            'render' => $asset->getRender(),
+            'guide_ready' => isset($asset->getPresentation()['documents']['guide_pdf']),
+            'slides_ready' => isset($asset->getPresentation()['documents']['slides_pdf']),
             'poster_url' => $posterName !== null ? $this->store->getUrl($asset->prefix() . 'hls/' . $posterName, self::LINK_SECONDS) : null,
             'preview_url' => $previewName !== null ? $this->store->getUrl($asset->prefix() . 'hls/' . $previewName, self::LINK_SECONDS) : null,
-            'preview_count' => count($frames),
+            'preview_count' => $totalPreviews,
+            'preview_breakdown' => [
+                'effects_frames' => count($frames),
+                'title_screen' => $hasTitlePreview,
+                'subtitles' => $hasCaptionPreview,
+            ],
         ];
     }
 
@@ -114,10 +132,13 @@ class MediaPlayback
             'review_status' => $asset->getReviewStatus(),
             'is_2d' => $asset->is2d(),
             'is_film' => $asset->isFilm(),
+            // Made with the colours of the company.
+            'on_brand' => !empty($asset->getNarration()['film']['palette']),
             'is_ingested' => $asset->isIngested(),
             'audio_mode' => Narrations::audioMode($asset),
             'montage_version' => (int) ($output['montage'] ?? 0),
             'film' => $this->film($asset),
+            'progress' => $this->progress($asset),
             // The style this film was the demo of, once made: its creator keeps it, or not.
             'film_style' => $this->madeStyle($asset),
             'width' => $width > 0 ? $width : 1920,
@@ -125,13 +146,13 @@ class MediaPlayback
             'fps' => $fps > 0 ? $fps : null,
             'duration_ms' => $asset->getDurationMs(),
             'music' => $music,
-            'failure_reason' => $asset->getFailureReason(),
+            'failure_reason' => self::reason($asset),
             'poster_url' => $image($output['poster'] ?? null),
             'master_url' => $ready ? "{$base}/hls/master" : null,
             'download_url' => $ready && is_string($output['mp4'] ?? null) ? "{$base}/download" : null,
             'render_qa' => is_array($asset->getNarration()['render_qa'] ?? null) ? $asset->getNarration()['render_qa'] : null,
             // Burned into the image by the montage, they are not drawn a second time by the player (23/11).
-            'subtitles_url' => $ready && ($output['burned'] ?? false) !== true ? "{$base}/subtitles" : null,
+            'subtitles_url' => $ready && ($output['burned'] ?? false) !== true && (!self::usesSourceAudio($asset) || $this->spoken($asset) !== []) ? "{$base}/subtitles" : null,
             'captions' => Captions::of($asset) + ['size_px' => Captions::SIZES[Captions::of($asset)['size']]],
             // The preview of a retouch or 2D lesson, before its montage/render.
             'retouch' => [
@@ -162,6 +183,7 @@ class MediaPlayback
                 ),
                 'chosen' => (object) ($asset->getPresentation()['chosen'] ?? []),
                 'render' => $asset->getRender(),
+                'version' => $asset->getPresentation()['version'] ?? null,
                 'exports' => [
                     'guide' => $ready ? "{$base}/guide" : null,
                     'slides' => isset($asset->getPresentation()['documents']['slides_pdf']) ? "{$base}/slides" : null,
@@ -171,6 +193,12 @@ class MediaPlayback
                 'preview' => "{$base}/preview",
             ],
         ];
+    }
+
+    /** Why it failed, without the name of a supplier. */
+    private static function reason(MediaAssetEntity $asset): ?string
+    {
+        return $asset->getFailureReason() === null ? null : ProviderNames::hide($asset->getFailureReason());
     }
 
     /** @return array{slug:string,name:string,kept:bool}|null */
@@ -194,6 +222,54 @@ class MediaPlayback
         $format = $asset->getNarration()['film']['format'] ?? null;
 
         return is_string($format) && preg_match('/\A(\d{3,4})×(\d{3,4})\z/u', $format, $m) === 1 ? [(int) $m[1], (int) $m[2]] : [1920, 1080];
+    }
+
+    /**
+     * Where the work on this video is, the same for the thread and the canvas: only what is known. Null when nothing
+     * is under way. `since` is when it was asked, `now` the clock of the server, for the time that passes.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function progress(MediaAssetEntity $asset): ?array
+    {
+        $status = $asset->getStatus();
+        $studio2d = $asset->is2d() && !$asset->isFilm();
+        $film = $this->film($asset);
+        $phase = match (true) {
+            $status === MediaAssetEntity::FAILED => $asset->getFailureReason() === FilmJobs::CANCELLED ? 'cancelled' : 'failed',
+            $film !== null => 'film',
+            $status === MediaAssetEntity::UPLOADING => $studio2d ? null : 'sending',
+            $status === MediaAssetEntity::PROCESSING => $studio2d ? 'render' : 'preparing',
+            $asset->getMontage() === MediaAssetEntity::MONTAGE_PENDING => $studio2d ? 'render' : 'montage',
+            $asset->getMontage() === MediaAssetEntity::MONTAGE_FAILED => 'montage_failed',
+            $asset->getRender() === MediaAssetEntity::RENDER_PENDING && $asset->isIngested() => 'documents',
+            default => null,
+        };
+        if ($phase === null) {
+            return null;
+        }
+
+        return [
+            'phase' => $phase,
+            'waiting' => $film !== null ? $film['stage'] !== FilmJobs::REVIEW && !$film['working'] : $phase !== 'sending' && $asset->getAttempts() === 0,
+            'since' => $film !== null ? $film['started_at'] : $asset->getWorkingSince()?->getTimestamp(),
+            'now' => time(),
+            'reason' => in_array($phase, ['failed', 'montage_failed'], true) ? self::reason($asset) : null,
+            'is_film' => $asset->isFilm(),
+            'film' => $film === null ? null : [
+                'stage' => $film['stage'],
+                'ahead' => $film['ahead'],
+                'new_style' => $film['new_style'],
+                'reached' => $asset->getNarration()['film']['reached'] ?? null,
+                'step' => $film['progress']['step'] ?? null,
+                'detail' => $film['progress']['detail'] ?? '',
+                // What the film looks like so far: its latest drawings, or the pictures of its scenario.
+                'pictures' => array_map(
+                    fn(string $name): string => $this->store->getUrl($asset->prefix() . 'hls/' . $name, self::LINK_SECONDS),
+                    array_values(array_filter($asset->getNarration()['film']['drawings'] ?? [], 'is_string')),
+                ) ?: ($film['plan']['images'] ?? []),
+            ],
+        ];
     }
 
     /**
@@ -249,8 +325,14 @@ class MediaPlayback
     {
         $request = $asset->getTrainingRequest();
         $title = trim((string) $request->getTitle()) ?: $this->conversationTitle($request);
+
+        return self::formatTutorialTitle($title, $request->getPrompt());
+    }
+
+    public static function formatTutorialTitle(string $title, string $prompt): string
+    {
         if ($title === '') {
-            $title = trim(strtok($request->getPrompt(), "\n") ?: '');
+            $title = trim(strtok($prompt, "\n") ?: '');
         }
 
         return mb_strlen($title) > 120 ? rtrim(mb_substr($title, 0, 119)) . '…' : $title;
@@ -330,6 +412,7 @@ class MediaPlayback
             'conclusion' => PdfText::cleanPlain(Narrations::said($asset, 'conclusion', (string) ($scenario['conclusion'] ?? ''))),
             'theme' => $theme,
             'steps' => $docSteps,
+            'reminder' => GuidePages::reminder($asset, $scenario),
         ];
 
         return $this->studioPdf->renderGuide($doc, $fallbackSteps, $logo);
@@ -427,16 +510,18 @@ class MediaPlayback
         return $this->encrypter->decrypt((string) $asset->getHlsKey(), MediaJobs::keyContext($asset));
     }
 
-    /**
-     * WebVTT. With the voice-over (lot 5): what the voice says, sentence by
-     * sentence, each one given its share of the track's length. Before it:
-     * one cue per chapter, the comment of the step, or the step itself.
-     */
+    private static function usesSourceAudio(MediaAssetEntity $asset): bool
+    {
+        return $asset->isIngested() && isset($asset->getNarration()['video_vision'])
+            && Narrations::audioMode($asset) === Narrations::AUDIO_KEEP_ORIGINAL;
+    }
+
+    /** WebVTT timed to studio speech, the original source or the placed narration tracks. */
     public function subtitles(MediaAssetEntity $asset): string
     {
         $spans = $this->spoken($asset);
         // A film of the studio has one chapter and no step to read: its subtitles are its own, or none.
-        if ($spans === [] && !$asset->isFilm()) {
+        if ($spans === [] && !$asset->isFilm() && !self::usesSourceAudio($asset)) {
             foreach ($this->chapters($asset) as $c) {
                 $spans[] = [$c['start_ms'], $c['end_ms'], $c['comment'] !== '' ? $c['comment'] : $c['title']];
             }
@@ -467,6 +552,27 @@ class MediaPlayback
     private function spoken(MediaAssetEntity $asset): array
     {
         $narration = $asset->getNarration() ?? [];
+        if (self::usesSourceAudio($asset)) {
+            $vision = $narration['video_vision'];
+            $duration = (int) $asset->getDurationMs();
+            // Timings belong to the source. Never substitute suggested narration or reuse after cuts.
+            if (abs($duration - (int) ($vision['source_duration_ms'] ?? 0)) > 100) {
+                return [];
+            }
+            $spans = [];
+            $last = 0;
+            foreach ($vision['source_captions'] ?? [] as $cue) {
+                $start = max($last, (int) ($cue['start_ms'] ?? 0));
+                $end = min($duration, (int) ($cue['end_ms'] ?? 0));
+                $text = trim(strip_tags((string) ($cue['text'] ?? '')));
+                if ($end > $start && $text !== '') {
+                    $spans[] = [$start, $end, $text];
+                    $last = $end;
+                }
+            }
+
+            return $spans;
+        }
         if ($asset->isFilm()) {
             return is_array($narration['film']['cues'] ?? null) ? $narration['film']['cues'] : [];
         }

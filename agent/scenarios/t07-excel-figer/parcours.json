@@ -1,0 +1,42 @@
+{
+  "consigne": "Fige la première ligne, puis enregistre.",
+  "etapes": [
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          740,
+          80
+        ]
+      },
+      "reference": "001.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          957,
+          150
+        ]
+      },
+      "reference": "002.png"
+    },
+    {
+      "action": "left_click",
+      "entree": {
+        "coordinate": [
+          1085,
+          288
+        ]
+      },
+      "reference": "003.png"
+    },
+    {
+      "action": "key",
+      "entree": {
+        "text": "ctrl+s"
+      },
+      "reference": "004.png"
+    }
+  ]
+}

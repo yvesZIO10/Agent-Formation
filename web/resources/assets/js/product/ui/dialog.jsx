@@ -1,13 +1,26 @@
+import { useRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { IconX } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
-import { cn } from '../lib';
+import { cn, giveFocusBack } from '../lib';
 
 export { ModalShell } from '../components/ui/Overlays';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
+
+/** Opened by a shortcut, a dialog has no button to give the cursor back to: it returns where it was. */
+function useFocusReturn() {
+    const before = useRef(null);
+    return {
+        onOpenAutoFocus: () => { before.current = document.activeElement; },
+        onCloseAutoFocus: (event) => {
+            event.preventDefault();
+            giveFocusBack(before.current);
+        },
+    };
+}
 
 const Overlay = () => (
     <DialogPrimitive.Overlay
@@ -32,10 +45,12 @@ function Close({ flush = false, className }) {
 }
 
 export function DialogContent({ className, headerClassName, closeClassName, flush = false, title, description, children }) {
+    const focus = useFocusReturn();
     return (
         <DialogPrimitive.Portal>
             <Overlay />
             <DialogPrimitive.Content
+                {...focus}
                 onPointerDownOutside={(event) => {
                     if (event.target?.closest?.('[data-testid="slash-menu"]') || event.target?.closest?.('[data-context-menu-tree="true"]')) {
                         event.preventDefault();
@@ -68,16 +83,18 @@ export function DialogContent({ className, headerClassName, closeClassName, flus
 }
 
 export function SheetContent({ side = 'left', className, title, children }) {
+    const focus = useFocusReturn();
     return (
         <DialogPrimitive.Portal>
             <Overlay />
             <DialogPrimitive.Content
+                {...focus}
                 aria-describedby={undefined}
                 className={cn(
-                    'subtle-scroll fixed inset-y-0 z-50 flex w-full flex-col overflow-y-auto overscroll-contain bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]',
-                    side === 'left'
-                        ? 'left-0 max-w-72 border-r border-[var(--ds-border)]'
-                        : 'right-0 max-w-md border-l border-[var(--ds-border)]',
+                    'subtle-scroll fixed z-50 flex w-full flex-col overflow-y-auto overscroll-contain bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]',
+                    side === 'left' && 'inset-y-0 left-0 max-w-72 border-r border-[var(--ds-border)]',
+                    side === 'right' && 'inset-y-0 right-0 max-w-md border-l border-[var(--ds-border)]',
+                    side === 'bottom' && 'motion-fade inset-x-0 bottom-0 max-h-[70dvh] rounded-t-[var(--ds-radius-menu)] p-2 pb-4',
                     className,
                 )}
             >
@@ -86,5 +103,28 @@ export function SheetContent({ side = 'left', className, title, children }) {
                 <Close className="right-4 top-4" />
             </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
+    );
+}
+
+/** An image over the whole page: Esc, the cross or a click beside it closes it. */
+export function ImageView({ src, alt = '', onClose }) {
+    const focus = useFocusReturn();
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogPrimitive.Portal>
+                <Overlay />
+                <DialogPrimitive.Content
+                    {...focus}
+                    aria-describedby={undefined}
+                    data-testid="image-view"
+                    className="fixed inset-0 z-50 grid place-items-center p-4 pt-14 focus:outline-none sm:p-14"
+                    onClick={(event) => event.target === event.currentTarget && onClose()}
+                >
+                    <DialogPrimitive.Title className="sr-only">{alt || 'Image'}</DialogPrimitive.Title>
+                    <img src={src} alt={alt} className="max-h-full max-w-full rounded-[var(--ds-radius-menu)] object-contain" />
+                    <Close className="right-4 top-4 bg-[var(--ds-surface-popover)]" />
+                </DialogPrimitive.Content>
+            </DialogPrimitive.Portal>
+        </Dialog>
     );
 }

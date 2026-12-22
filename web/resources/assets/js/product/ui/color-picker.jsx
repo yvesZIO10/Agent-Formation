@@ -59,16 +59,16 @@ export function ColorPicker({ value, onChange, placeholder, clearable = false, c
                 type="button"
                 aria-label={label}
                 className={cn(
-                    'flex h-9 items-center gap-2 rounded-md border border-separator bg-surface pl-1.5 pr-3 text-sm transition-colors hover:border-fill-4 focus:outline-none focus-visible:border-label-3 data-[state=open]:border-label-3',
+                    'hit flex h-9 items-center gap-2 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] pl-1.5 pr-3 text-sm transition-colors hover:border-[var(--ds-text-primary)]/26 focus:outline-none focus-visible:border-[var(--ds-text-muted)] data-[state=open]:border-[var(--ds-text-muted)]',
                     className,
                 )}
             >
                 <span
-                    className={cn('size-6 shrink-0 rounded-sm ring-1 ring-inset ring-black/10', !valid && 'bg-[repeating-conic-gradient(var(--fill-2)_0_25%,transparent_0_50%)] bg-[length:8px_8px]')}
+                    className={cn('size-6 shrink-0 rounded-sm ring-1 ring-inset ring-black/10', !valid && 'bg-[repeating-conic-gradient(var(--ds-fill-nav-active)_0_25%,transparent_0_50%)] bg-[length:8px_8px]')}
                     style={valid ? { background: value } : undefined}
                     aria-hidden
                 />
-                <span className={cn('font-mono uppercase', !valid && 'normal-case font-sans text-label-4')}>{valid ? value : (placeholder ?? __('Choose a colour'))}</span>
+                <span className={cn('font-mono uppercase', !valid && 'normal-case font-sans text-[var(--ds-text-muted)]/72')}>{valid ? value : (placeholder ?? __('Choose a colour'))}</span>
             </PopoverTrigger>
             <PopoverContent className="w-64">
                 <Palette value={valid ? value : (HEX.test(placeholder || '') ? placeholder : '#fa5d19')} onChange={onChange} onClear={clearable && valid ? () => onChange('') : null} />
@@ -110,7 +110,7 @@ function Palette({ value, onChange, onClear }) {
             set({ ...hsv, h: (hsv.h + d + 360) % 360 });
         }
     };
-    const thumb = 'pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.3)]';
+    const thumb = 'pointer-events-none absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white ring-1 ring-black/30';
 
     return (
         <div className="grid gap-3" data-testid="palette">
@@ -121,7 +121,7 @@ function Palette({ value, onChange, onClear }) {
                 aria-label={__('Shade')}
                 aria-valuetext={value}
                 onKeyDown={squareKeys}
-                className="relative h-36 cursor-crosshair touch-none rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="relative h-36 cursor-crosshair touch-none rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)]"
                 style={{ background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))` }}
             >
                 <span className={thumb} style={{ left: `${hsv.s * 100}%`, top: `${(1 - hsv.v) * 100}%`, background: value }} />
@@ -135,7 +135,7 @@ function Palette({ value, onChange, onClear }) {
                 aria-valuemax={360}
                 aria-valuenow={Math.round(hsv.h)}
                 onKeyDown={barKeys}
-                className="relative h-3 cursor-pointer touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="relative h-3 cursor-pointer touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)]"
                 style={{ background: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)' }}
             >
                 <span className={thumb} style={{ left: `${(hsv.h / 360) * 100}%`, top: '50%', background: `hsl(${hsv.h} 100% 50%)` }} />
@@ -148,7 +148,7 @@ function Palette({ value, onChange, onClear }) {
                         aria-label={hex}
                         aria-pressed={hex === value.toLowerCase()}
                         onClick={() => onChange(hex)}
-                        className={cn('h-7 rounded-sm ring-1 ring-inset ring-black/10 transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', hex === value.toLowerCase() && 'outline-2 outline-offset-2 outline-primary')}
+                        className={cn('hit h-7 rounded-sm ring-1 ring-inset ring-black/10 transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)]', hex === value.toLowerCase() && 'outline-2 outline-offset-2 outline-[var(--ds-brand)]')}
                         style={{ background: hex }}
                     />
                 ))}
@@ -166,7 +166,7 @@ function Palette({ value, onChange, onClear }) {
                             onChange(next.toLowerCase());
                         }
                     }}
-                    className={cn('h-8 min-w-0 flex-1 rounded-md border bg-surface px-2 font-mono text-sm uppercase focus:outline-none', HEX.test(typed) ? 'border-separator focus:border-label-3' : 'border-destructive')}
+                    className={cn('h-8 min-w-0 flex-1 rounded-md border bg-[var(--ds-surface-1)] px-2 font-mono text-sm uppercase focus:outline-none', HEX.test(typed) ? 'border-[var(--ds-border-strong)] focus:border-[var(--ds-text-muted)]' : 'border-[var(--ds-danger)]')}
                 />
                 {onClear && <button type="button" className={badgeLink} onClick={onClear}>{__('Clear')}</button>}
             </div>

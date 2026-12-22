@@ -118,8 +118,8 @@ const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 36
                         {showGroup && (
                             <div
                                 className={cn(
-                                    'px-2 pb-1 text-[11px] font-medium text-label-3',
-                                    index > 0 ? 'mt-1.5 border-t border-hairline pt-2' : 'pt-0.5',
+                                    'px-2 pb-1 text-[12px] font-medium text-[var(--ds-text-muted)]',
+                                    index > 0 ? 'mt-1.5 border-t border-[var(--ds-border-divider)] pt-2' : 'pt-0.5',
                                 )}
                             >
                                 {item.group}
@@ -140,9 +140,9 @@ const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 36
                                 }}
                                 className={cn(
                                     'flex w-full items-center gap-2.5 rounded-lg px-2 text-left transition-colors',
-                                    item.description ? 'py-1.5' : 'h-9',
+                                    item.description ? 'py-1.5' : 'hit h-9',
                                     item.onDelete && 'pr-8',
-                                    index === active && 'bg-fill-1',
+                                    index === active && 'bg-[var(--ds-fill-ghost-hover)]',
                                 )}
                             >
                                 <span
@@ -150,25 +150,25 @@ const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 36
                                         'grid shrink-0 place-items-center rounded-md',
                                         item.description ? 'size-7' : 'size-5',
                                         item.accent
-                                            ? 'bg-primary/10 text-primary'
+                                            ? 'bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]'
                                             : item.description
-                                                ? 'bg-fill-1 text-label-2'
-                                                : 'text-label-2',
+                                                ? 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]'
+                                                : 'text-[var(--ds-text-secondary)]',
                                     )}
                                 >
                                     <Icon className="size-4" aria-hidden />
                                 </span>
                                 <span className="grid min-w-0 flex-1">
                                     <span className="flex min-w-0 items-center gap-1.5">
-                                        <span className="truncate text-sm font-medium text-label-1">{item.label}</span>
+                                        <span className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{item.label}</span>
                                         {item.badge && (
-                                            <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                            <span className="shrink-0 rounded-full bg-[var(--ds-brand)]/10 px-1.5 py-0.5 text-[12px] font-semibold text-[var(--ds-brand)]">
                                                 {item.badge}
                                             </span>
                                         )}
                                     </span>
                                     {item.description && (
-                                        <span className="truncate text-[11.5px] text-label-3">{item.description}</span>
+                                        <span className="truncate text-[12px] text-[var(--ds-text-muted)]">{item.description}</span>
                                     )}
                                 </span>
                             </button>
@@ -181,7 +181,7 @@ const SlashList = forwardRef(function SlashList({ items, command, maxHeight = 36
                                         e.stopPropagation();
                                         item.onDelete(e);
                                     }}
-                                    className="absolute right-1.5 grid size-6 place-items-center rounded-md text-label-3 opacity-0 transition-opacity hover:bg-fill-2 hover:text-destructive group-hover/item:opacity-100"
+                                    className="absolute right-1.5 grid hit size-6 place-items-center rounded-md text-[var(--ds-text-muted)] opacity-0 transition-opacity hover:bg-[var(--ds-fill-nav-active)] hover:text-[var(--ds-danger)] group-hover/item:opacity-100"
                                 >
                                     <Trash2 className="size-3.5" />
                                 </button>
@@ -299,7 +299,7 @@ function MarkButton({ editor, mark, icon: Icon, label, onClick }) {
                 aria-pressed={editor.isActive(mark)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={onClick}
-                className={cn('grid size-8 place-items-center rounded-md text-label-2 hover:bg-fill-1 hover:text-label-1', editor.isActive(mark) && 'bg-fill-2 text-label-1')}
+                className={cn('grid hit size-8 place-items-center rounded-md text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]', editor.isActive(mark) && 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]')}
             >
                 <Icon className="size-4" />
             </button>
@@ -365,13 +365,13 @@ function AiPanel({ editor, ai, setAi, assist }) {
         setAi(null);
     };
 
-    const item = 'flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 hover:bg-fill-1 [&_svg]:size-4 [&_svg]:text-label-2';
+    const item = 'flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)] [&_svg]:size-4 [&_svg]:text-[var(--ds-text-secondary)]';
     return (
         <div className="chat-scroll max-h-[min(420px,calc(100vh-24px))] w-[min(420px,calc(100vw-24px))] overflow-y-auto rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1.5 shadow-[var(--ds-shadow-popover)]" data-testid="ai-panel">
             {ai.phase === 'menu' ? (
                 <>
                     <form
-                        className="flex items-center gap-2 border-b border-hairline px-2 pb-1"
+                        className="flex items-center gap-2 border-b border-[var(--ds-border-divider)] px-2 pb-1"
                         onSubmit={(e) => {
                             e.preventDefault();
                             if (instruction.trim()) {
@@ -379,7 +379,7 @@ function AiPanel({ editor, ai, setAi, assist }) {
                             }
                         }}
                     >
-                        <Sparkles className="size-4 shrink-0 text-primary" />
+                        <Sparkles className="size-4 shrink-0 text-[var(--ds-brand)]" />
                         <input
                             autoFocus
                             value={instruction}
@@ -387,9 +387,9 @@ function AiPanel({ editor, ai, setAi, assist }) {
                             onKeyDown={(e) => e.key === 'Escape' && close()}
                             placeholder={__('Ask the AI anything…')}
                             maxLength={1000}
-                            className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-label-3"
+                            className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--ds-text-muted)]"
                         />
-                        <button type="submit" disabled={!instruction.trim()} aria-label={__('Send')} className="grid size-7 place-items-center rounded-full bg-label-1 text-surface disabled:opacity-40">
+                        <button type="submit" disabled={!instruction.trim()} aria-label={__('Send')} className="grid hit size-7 place-items-center rounded-full bg-[var(--ds-text-primary)] text-[var(--ds-surface-1)] disabled:opacity-40">
                             <ArrowUp className="size-4" />
                         </button>
                     </form>
@@ -405,12 +405,12 @@ function AiPanel({ editor, ai, setAi, assist }) {
                 </>
             ) : (
                 <div className="grid gap-2 p-2">
-                    <div className="scroll-rounded max-h-64 overflow-y-auto rounded-md bg-fill-1 px-3 text-sm [--scroll-corner:0.5rem]" aria-live="polite">
+                    <div className="scroll-rounded max-h-64 overflow-y-auto rounded-md bg-[var(--ds-fill-ghost-hover)] px-3 text-sm [--scroll-corner:0.5rem]" aria-live="polite">
                         {ai.phase === 'error'
-                            ? <p className="text-destructive">{ai.error || __('The AI could not answer.')}</p>
+                            ? <p className="text-[var(--ds-danger)]">{ai.error || __('The AI could not answer.')}</p>
                             : ai.result
                                 ? <div className="prose-thread" dangerouslySetInnerHTML={{ __html: markdownToHtml(ai.result) }} />
-                                : <Loader2 className="size-4 animate-spin text-label-3" aria-label={__('The AI is writing…')} />}
+                                : <Loader2 className="size-4 animate-spin text-[var(--ds-text-muted)]" aria-label={__('The AI is writing…')} />}
                     </div>
                     <div className="flex flex-wrap justify-end gap-1.5">
                         <Button size="sm" variant="ghost" onClick={close}><X />{__('Discard')}</Button>
@@ -491,7 +491,7 @@ function LinkPanel({ editor, draft, onClose }) {
             data-testid="link-panel"
         >
             <form className="flex items-center gap-1" onSubmit={apply}>
-                <Link className="ml-1.5 size-4 shrink-0 text-label-3" aria-hidden />
+                <Link className="ml-1.5 hit size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                 <input
                     ref={inputRef}
                     type="text"
@@ -510,14 +510,14 @@ function LinkPanel({ editor, draft, onClose }) {
                     aria-label={__('Address of the link')}
                     aria-invalid={invalid || undefined}
                     data-testid="link-panel-input"
-                    className="h-8 min-w-0 flex-1 bg-transparent px-1.5 text-sm text-label-1 outline-none placeholder:text-label-3"
+                    className="h-8 min-w-0 flex-1 bg-transparent px-1.5 text-sm text-[var(--ds-text-primary)] outline-none placeholder:text-[var(--ds-text-muted)]"
                 />
                 <Tooltip label={__('Apply')} side="top">
                     <button
                         type="submit"
                         aria-label={__('Apply')}
                         data-testid="link-panel-apply"
-                        className="grid size-7 shrink-0 place-items-center rounded-lg bg-label-1 text-surface transition-opacity hover:opacity-90"
+                        className="grid hit size-7 shrink-0 place-items-center rounded-lg bg-[var(--ds-text-primary)] text-[var(--ds-surface-1)] transition-opacity hover:opacity-90"
                     >
                         <Check className="size-3.5" />
                     </button>
@@ -529,7 +529,7 @@ function LinkPanel({ editor, draft, onClose }) {
                             target="_blank"
                             rel="noreferrer"
                             aria-label={__('Open')}
-                            className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                            className="grid hit size-7 shrink-0 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                         >
                             <ArrowUpRight className="size-4" />
                         </a>
@@ -542,7 +542,7 @@ function LinkPanel({ editor, draft, onClose }) {
                             onClick={remove}
                             aria-label={__('Remove')}
                             data-testid="link-panel-remove"
-                            className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-destructive"
+                            className="grid hit size-7 shrink-0 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-danger)]"
                         >
                             <Unlink className="size-3.5" />
                         </button>
@@ -554,14 +554,14 @@ function LinkPanel({ editor, draft, onClose }) {
                         onClick={() => onClose(true)}
                         aria-label={__('Cancel')}
                         data-testid="link-panel-cancel"
-                        className="grid size-7 shrink-0 place-items-center rounded-lg text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                        className="grid hit size-7 shrink-0 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                     >
                         <X className="size-3.5" />
                     </button>
                 </Tooltip>
             </form>
             {invalid && (
-                <p className="px-2 pb-0.5 text-xs text-destructive">
+                <p className="px-2 pb-0.5 text-xs text-[var(--ds-danger)]">
                     Utilisez une adresse commençant par https://, mailto: ou /.
                 </p>
             )}
@@ -804,10 +804,10 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
                     <div ref={barRef} className="flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-0.5 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1 shadow-[var(--ds-shadow-popover)]">
                         {assist && (
                             <>
-                                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={askAi} className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-label-1 hover:bg-fill-1" data-testid="ask-ai">
-                                    <Sparkles className="size-4 text-primary" />{__('Ask the AI')}
+                                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={askAi} className="flex hit h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]" data-testid="ask-ai">
+                                    <Sparkles className="size-4 text-[var(--ds-brand)]" />{__('Ask the AI')}
                                 </button>
-                                <span className="mx-0.5 h-5 w-px bg-hairline" />
+                                <span className="mx-0.5 h-5 w-px bg-[var(--ds-border-divider)]" />
                             </>
                         )}
                         {onGenerateVisual && (
@@ -832,13 +832,13 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
                                         <span>{__('Visual')}</span>
                                     </button>
                                 </Tooltip>
-                                <span className="mx-0.5 h-5 w-px bg-hairline" />
+                                <span className="mx-0.5 h-5 w-px bg-[var(--ds-border-divider)]" />
                             </>
                         )}
                         {marks.map((m) => <MarkButton key={m.mark} editor={editor} mark={m.mark} icon={m.icon} label={m.label} onClick={m.run} />)}
                         {!hideTurnInto && (
                             <>
-                                <span className="mx-0.5 h-5 w-px bg-hairline" />
+                                <span className="mx-0.5 h-5 w-px bg-[var(--ds-border-divider)]" />
                                 <button
                                     ref={turnTriggerRef}
                                     type="button"
@@ -846,7 +846,7 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
                                     data-testid="bubble-turn-into"
                                     onMouseDown={(e) => e.preventDefault()}
                                     onClick={() => setTurning((t) => !t)}
-                                    className={cn('flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-sm text-label-2 hover:bg-fill-1 hover:text-label-1', turning && 'bg-fill-1 text-label-1')}
+                                    className={cn('flex hit h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-sm text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]', turning && 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-primary)]')}
                                 >
                                     {__('Turn into')}<ChevronDown className="size-3.5" />
                                 </button>
@@ -854,7 +854,7 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
                         )}
                         {onComment && (
                             <>
-                                <span className="mx-0.5 h-5 w-px bg-hairline" />
+                                <span className="mx-0.5 h-5 w-px bg-[var(--ds-border-divider)]" />
                                 <Tooltip label={__('Comment')} side="top">
                                     <button
                                         type="button"
@@ -876,7 +876,7 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
                                             editor.commands.blur();
                                             onComment({ quote, top });
                                         }}
-                                        className="grid size-8 place-items-center rounded-md text-label-2 hover:bg-fill-1 hover:text-label-1"
+                                        className="grid hit size-8 place-items-center rounded-md text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         <MessageSquarePlus className="size-4" />
                                     </button>
@@ -927,9 +927,9 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
                                 b.apply(editor.chain().focus()).run();
                                 setTurning(false);
                             }}
-                            className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 hover:bg-fill-1"
+                            className="flex hit h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]"
                         >
-                            <b.icon className="size-4 shrink-0 text-label-2" />
+                            <b.icon className="size-4 shrink-0 text-[var(--ds-text-secondary)]" />
                             <span className="truncate">{b.label}</span>
                         </button>
                     ))}
@@ -1048,7 +1048,7 @@ export function BlockHandle({ editor, onGenerateVisual = null }) {
                                     onGenerateVisual({ text, insertPos });
                                 }
                             }}
-                            className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--ds-brand)] text-[var(--ds-on-brand)] shadow-[var(--ds-shadow-tile)] transition-transform hover:scale-105 hover:bg-[var(--ds-brand-emphasized)]"
+                            className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--ds-brand)] text-[var(--ds-on-brand)] shadow-[var(--ds-shadow-card-flat)] transition-transform hover:scale-105 hover:bg-[var(--ds-brand-emphasized)]"
                         >
                             <Zap className="size-3 fill-current" />
                         </button>
@@ -1067,7 +1067,7 @@ export function BlockHandle({ editor, onGenerateVisual = null }) {
                 }}
             >
                 <DropdownMenuTrigger
-                    className="grid h-7 w-[22px] shrink-0 cursor-grab place-items-center rounded text-label-3 hover:bg-fill-1 hover:text-label-1"
+                    className="grid h-7 w-[22px] shrink-0 cursor-grab place-items-center rounded text-[var(--ds-text-muted)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                     aria-label={__('Block actions')}
                     data-testid="block-handle"
                 >
@@ -1181,14 +1181,14 @@ const MentionList = forwardRef(function MentionList({ items, command, maxHeight 
                         command(item);
                     }}
                     className={cn(
-                        'flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-label-1 transition-colors',
-                        index === active && 'bg-fill-1',
+                        'flex hit h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-[var(--ds-text-primary)] transition-colors',
+                        index === active && 'bg-[var(--ds-fill-ghost-hover)]',
                     )}
                 >
                     {item.kind === 'create' ? (
-                        <Plus className="size-4 shrink-0 text-primary" />
+                        <Plus className="size-4 shrink-0 text-[var(--ds-brand)]" />
                     ) : item.kind === 'team' ? (
-                        <UsersRound className="size-4 shrink-0 text-label-2" />
+                        <UsersRound className="size-4 shrink-0 text-[var(--ds-text-secondary)]" />
                     ) : (
                         <span className={cn('size-2.5 shrink-0 rounded-full', MENTION_DOT[item.color] || 'bg-[var(--ds-brand)]')} />
                     )}
@@ -1196,7 +1196,7 @@ const MentionList = forwardRef(function MentionList({ items, command, maxHeight 
                         {item.kind === 'create' ? __('Create role @:name', { name: item.name }) : `@${item.name}`}
                     </span>
                     {item.subtitle && (
-                        <span className="shrink-0 text-[11px] text-label-3">{item.subtitle}</span>
+                        <span className="shrink-0 text-[12px] text-[var(--ds-text-muted)]">{item.subtitle}</span>
                     )}
                 </button>
             ))}

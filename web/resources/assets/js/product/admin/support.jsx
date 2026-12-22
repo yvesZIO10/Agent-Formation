@@ -20,7 +20,7 @@ const ALL = 'all';
 /** Tabs under a line, as in the tracking: on a phone they scroll, the page keeps its width. */
 function Tabs({ label, tabs, value, onChange }) {
     return (
-        <div role="tablist" aria-label={label} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-hairline">
+        <div role="tablist" aria-label={label} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-[var(--ds-border-divider)]">
             {tabs.map(([key, text, n]) => (
                 <button
                     key={key}
@@ -31,9 +31,9 @@ function Tabs({ label, tabs, value, onChange }) {
                         onChange(key);
                         e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' });
                     }}
-                    className={cn('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-sm transition-colors duration-150', value === key ? 'border-primary font-medium text-label-1' : 'border-transparent text-label-2 hover:text-label-1')}
+                    className={cn('hit shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-sm transition-colors duration-150', value === key ? 'border-[var(--ds-brand)] font-medium text-[var(--ds-text-primary)]' : 'border-transparent text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]')}
                 >
-                    {text} {n !== undefined && <span className="tabular-nums text-label-3">{n}</span>}
+                    {text} {n !== undefined && <span className="tabular-nums text-[var(--ds-text-muted)]">{n}</span>}
                 </button>
             ))}
         </div>
@@ -47,12 +47,12 @@ function Courses({ courses }) {
     const labels = courseStatusLabels();
     return (
         <Card>
-            <ul className="divide-y divide-border" data-testid="support-courses">
+            <ul className="divide-y divide-[var(--ds-border)]" data-testid="support-courses">
                 {courses.map((course) => (
                     <li key={course.id} className="flex flex-col gap-1.5 p-4 sm:flex-row sm:items-center sm:gap-3">
                         <span className="grid min-w-0 flex-1 gap-0.5">
                             <span className="truncate text-sm font-medium">{course.title}</span>
-                            <span className="truncate text-xs text-label-2">{[course.software?.name, contents(course)].filter(Boolean).join(' · ')}</span>
+                            <span className="truncate text-xs text-[var(--ds-text-secondary)]">{[course.software?.name, contents(course)].filter(Boolean).join(' · ')}</span>
                         </span>
                         <Badge variant={courseStatusVariant[course.status]} className="self-start sm:self-center">{labels[course.status]}</Badge>
                     </li>
@@ -72,12 +72,12 @@ function Teams({ teams }) {
                 <Card key={team.id} className="p-4">
                     <p className="mb-2 flex items-baseline justify-between gap-2">
                         <span className="truncate font-medium">{team.name}</span>
-                        <span className="shrink-0 text-xs text-label-3">{team.members.length === 1 ? __('1 member') : __(':count members', { count: team.members.length })}</span>
+                        <span className="shrink-0 text-xs text-[var(--ds-text-muted)]">{team.members.length === 1 ? __('1 member') : __(':count members', { count: team.members.length })}</span>
                     </p>
                     {team.members.length === 0
-                        ? <p className="text-sm text-label-2">{__('Nobody in this team')}</p>
+                        ? <p className="text-sm text-[var(--ds-text-secondary)]">{__('Nobody in this team')}</p>
                         : (
-                            <ul className="divide-y divide-border">
+                            <ul className="divide-y divide-[var(--ds-border)]">
                                 {team.members.map((m) => (
                                     <li key={m.id} className="flex items-center gap-2 py-2 text-sm">
                                         <span className="min-w-0 flex-1 truncate">{m.name}</span>
@@ -131,7 +131,7 @@ export function SupportScreen() {
                 <Card className="grid max-w-xl gap-4 p-5 sm:p-6">
                     <div className="grid gap-1">
                         <h2 className="font-semibold">{__('Why do you open this company?')}</h2>
-                        <p className="text-sm text-label-2">{__('You read its courses, its teams and its tracking, without changing anything. The opening is written to the audit journal, and the company sees when and why, signed « the platform ».')}</p>
+                        <p className="text-sm text-[var(--ds-text-secondary)]">{__('You read its courses, its teams and its tracking, without changing anything. The opening is written to the audit journal, and the company sees when and why, signed « the platform ».')}</p>
                     </div>
                     <Select
                         aria-label={__('Reason')}
@@ -200,7 +200,7 @@ function Actor({ actor }) {
     if (!actor.name) {
         return <span>{actors()[actor.type] ?? actor.type}</span>;
     }
-    return <span>{actor.name}{actor.type === 'admin' && <span className="text-label-3"> ({__('super-admin')})</span>}</span>;
+    return <span>{actor.name}{actor.type === 'admin' && <span className="text-[var(--ds-text-muted)]"> ({__('super-admin')})</span>}</span>;
 }
 
 function Entry({ entry, onCompany }) {
@@ -208,16 +208,16 @@ function Entry({ entry, onCompany }) {
     return (
         <li className="grid gap-1 px-4 py-3 text-sm">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="min-w-0 break-all font-mono text-xs text-label-1">{entry.type}</span>
+                <span className="min-w-0 break-all font-mono text-xs text-[var(--ds-text-primary)]">{entry.type}</span>
                 {entry.outcome !== 'success' && <Badge variant={entry.outcome === 'failure' || entry.outcome === 'denied' ? 'destructive' : 'warning'}>{entry.outcome}</Badge>}
-                <span className="ml-auto shrink-0 text-xs tabular-nums text-label-3">{instantOf(entry.at)}</span>
+                <span className="ml-auto shrink-0 text-xs tabular-nums text-[var(--ds-text-muted)]">{instantOf(entry.at)}</span>
             </span>
-            <span className="flex flex-wrap gap-x-1.5 text-label-2">
+            <span className="flex flex-wrap gap-x-1.5 text-[var(--ds-text-secondary)]">
                 <Actor actor={entry.actor} />
                 {entry.company && (
                     <>
                         <span aria-hidden>·</span>
-                        <button type="button" className="font-medium text-label-1 hover:underline" onClick={() => onCompany(entry.company.id)}>{entry.company.name}</button>
+                        <button type="button" className="hit font-medium text-[var(--ds-text-primary)] hover:underline" onClick={() => onCompany(entry.company.id)}>{entry.company.name}</button>
                     </>
                 )}
                 {entry.subject.name && ![entry.company?.name, entry.actor.name].includes(entry.subject.name) && <><span aria-hidden>·</span><span>{entry.subject.name}</span></>}
@@ -225,7 +225,7 @@ function Entry({ entry, onCompany }) {
             {facts.length > 0 && (
                 <span className="flex flex-wrap gap-1">
                     {facts.map(([key, value]) => (
-                        <span key={key} className="max-w-full break-all rounded bg-fill-1 px-1.5 py-0.5 font-mono text-xs text-label-2">{key}: {String(value)}</span>
+                        <span key={key} className="max-w-full break-all rounded bg-[var(--ds-fill-ghost-hover)] px-1.5 py-0.5 font-mono text-xs text-[var(--ds-text-secondary)]">{key}: {String(value)}</span>
                     ))}
                 </span>
             )}
@@ -354,9 +354,9 @@ export function AuditJournal() {
                     <DatePicker className="w-full sm:w-44" aria-label={__('From')} placeholder={__('From')} value={from} max={to || undefined} onChange={(v) => set('from', v)} />
                     <DatePicker className="w-full sm:w-44" aria-label={__('Until')} placeholder={__('Until')} value={to} min={from || undefined} onChange={(v) => set('to', v)} />
                     {workspace && (
-                        <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-fill-2 py-1 pl-3 pr-1 text-sm">
+                        <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--ds-fill-nav-active)] py-1 pl-3 pr-1 text-sm">
                             <span className="truncate">{company.data?.name ?? __('Company')}</span>
-                            <button type="button" aria-label={__('Every company')} className="rounded-full p-1 hover:bg-fill-3" onClick={() => set('workspace', null)}><X className="size-3.5" /></button>
+                            <button type="button" aria-label={__('Every company')} className="rounded-full p-1 hover:bg-[var(--ds-border-strong)]" onClick={() => set('workspace', null)}><X className="size-3.5" /></button>
                         </span>
                     )}
                 </div>
@@ -366,7 +366,7 @@ export function AuditJournal() {
                     ? <EmptyState icon={ScrollText} title={__('No entry')}>{__('Nothing in the journal matches these filters.')}</EmptyState>
                     : (
                         <Card>
-                            <ul className="divide-y divide-border" data-testid="audit-journal">
+                            <ul className="divide-y divide-[var(--ds-border)]" data-testid="audit-journal">
                                 {rows.map((entry) => <Entry key={entry.id} entry={entry} onCompany={(id) => set('workspace', id)} />)}
                             </ul>
                         </Card>

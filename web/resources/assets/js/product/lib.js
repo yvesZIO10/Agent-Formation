@@ -292,6 +292,9 @@ export function humanError(error) {
     }
 
     // The validator speaks English: what it says is told again per field.
+    if (/only allows letters, numbers/.test(error.message || '')) {
+        return 'Un nom ne contient que des lettres, des chiffres, des espaces, des tirets et des apostrophes.';
+    }
     if (error.param === 'email') {
         return __('This is not a valid e-mail address.');
     }
@@ -312,15 +315,19 @@ export function humanError(error) {
 /** Loads on mount and when the key changes. */
 export function useResource(load, key = '') {
     const [state, setState] = useState({ loading: true, data: null, error: null });
+    const sequence = useRef(0);
     const latest = useRef(load);
     latest.current = load;
 
     const reload = useCallback(async () => {
+        const ticket = ++sequence.current;
         try {
             const data = await latest.current();
+            if (ticket !== sequence.current) return null;
             setState({ loading: false, data, error: null });
             return data;
         } catch (error) {
+            if (ticket !== sequence.current) return null;
             if (error.status === 401) {
                 window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
                 return null;
@@ -434,3 +441,86 @@ export const canManage = (role) => role === 'owner' || role === 'admin';
 export const canSeeTeams = (role) => canManage(role) || role === 'creator';
 /** Who follows learning: who builds the courses, or a member marked lead of a team (lot 6, palier 7, PR 4). */
 export const canFollow = (role, leads) => canSeeTeams(role) || (leads?.length ?? 0) > 0;
+
+/** Turns a raw memory filename (`progress_atlas_c1.md`) into a calm, scannable human label. */
+export function humanMemoryTitle(name) {
+    if (!name || typeof name !== 'string') return 'Note';
+    const stem = name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    if (!stem) return name;
+    return stem.charAt(0).toUpperCase() + stem.slice(1);
+}
+
+/** A narrow window, where the canvas would cover the whole thread. */
+export const onPhone = () => window.matchMedia('(max-width: 767px)').matches;
+
+/** The cursor back in the message field of the page, if it has one. On a phone it would open the keyboard: only a person does. */
+export const focusComposer = () => window.requestAnimationFrame(() => {
+    if (!onPhone()) {
+        document.querySelector('textarea[data-composer]:not(:disabled)')?.focus({ preventScroll: true });
+    }
+});
+
+/** Something closed: the cursor returns where it was, else to the message field. */
+export const giveFocusBack = (before) => {
+    if (before && before !== document.body && before.isConnected && before.getClientRects().length > 0) {
+        before.focus({ preventScroll: true });
+    } else {
+        focusComposer();
+    }
+};
+
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+const MAC_KEYS = { Ctrl: '⌘', Maj: '⇧', Alt: '⌥' };
+/** The keys of a shortcut, as this computer names them. */
+export const keysOf = (...keys) => (isMac ? keys.map((key) => MAC_KEYS[key] || key) : keys);
+
+/** What is being written in a thread, kept on this device until it is sent. */
+const DRAFT_KEY = (id) => `chat-draft:${id}`;
+export const readDraft = (id) => {
+    try {
+        return localStorage.getItem(DRAFT_KEY(id)) || '';
+    } catch {
+        return '';
+    }
+};
+export const saveDraft = (id, value) => {
+    try {
+        if (value) {
+            localStorage.setItem(DRAFT_KEY(id), value);
+        } else {
+            localStorage.removeItem(DRAFT_KEY(id));
+        }
+    } catch {
+        // Storage unavailable.
+    }
+};
+
+/** The request of someone without a plan yet, kept on this device until the plan is paid, then sent (one per thread). */
+const PLAN_REQUEST = 'chat-plan:';
+export function readPlanRequest(id) {
+    try {
+        return JSON.parse(localStorage.getItem(PLAN_REQUEST + id)) || null;
+    } catch {
+        return null;
+    }
+}
+export function savePlanRequest(id, request) {
+    try {
+        if (request) {
+            localStorage.setItem(PLAN_REQUEST + id, JSON.stringify(request));
+        } else {
+            localStorage.removeItem(PLAN_REQUEST + id);
+        }
+    } catch { /* Storage unavailable: the request stays in the page. */ }
+}
+/** The thread where a request waits for the plan of this company. */
+export function threadWaitingForPlan(workspaceId) {
+    try {
+        return Object.keys(localStorage)
+            .filter((key) => key.startsWith(PLAN_REQUEST))
+            .map((key) => key.slice(PLAN_REQUEST.length))
+            .find((id) => readPlanRequest(id)?.workspace === workspaceId) || null;
+    } catch {
+        return null;
+    }
+}

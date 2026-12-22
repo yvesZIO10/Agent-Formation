@@ -36,13 +36,13 @@ function Setup() {
             <ul className="grid gap-4">
                 {steps.map(({ key, icon: Icon, title, text, href, action }) => (
                     <li key={key} className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-fill-2 [&_svg]:size-4"><Icon aria-hidden /></span>
+                        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[var(--ds-fill-nav-active)] [&_svg]:size-4"><Icon aria-hidden /></span>
                         <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium">{title}</p>
-                            <p className="text-sm text-muted-foreground">{text}</p>
+                            <p className="text-sm text-[var(--ds-text-secondary)]">{text}</p>
                         </div>
                         {data.setup[key]
-                            ? <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-success"><CircleCheck className="size-4" aria-hidden />{__('Done')}</span>
+                            ? <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-[var(--ds-green)]"><CircleCheck className="size-4" aria-hidden />{__('Done')}</span>
                             : <Button asChild variant="outline" size="sm" className="shrink-0"><a href={href}>{action}</a></Button>}
                     </li>
                 ))}
@@ -57,7 +57,7 @@ function Stat({ icon: Icon, label, path, to }) {
     const { data } = useResource(() => adminApi('GET', path));
     return (
         <Link to={to} className="rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] p-4 transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]" style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}>
-            <span className="flex items-center gap-2 text-sm text-muted-foreground [&_svg]:size-4"><Icon aria-hidden />{label}</span>
+            <span className="flex items-center gap-2 text-sm text-[var(--ds-text-secondary)] [&_svg]:size-4"><Icon aria-hidden />{label}</span>
             {data ? <span className="mt-2 block font-sans text-2xl font-semibold tracking-[-0.015em] text-[var(--ds-text-primary)] tabular-nums">{formatCount(data.count)}</span> : <Skeleton className="mt-2 h-8 w-16" />}
         </Link>
     );
@@ -73,9 +73,9 @@ function Recent({ title, path, to, row }) {
                 <Link to={to} className={cn(badgeLink, 'shrink-0')}>{__('See all')}<ArrowRight className="size-3" aria-hidden /></Link>
             </div>
             {!data && <div className="grid gap-2 p-4">{[1, 2, 3].map((n) => <Skeleton key={n} className="h-10" />)}</div>}
-            {data && data.data.length === 0 && <p className="px-4 pb-4 text-sm text-muted-foreground">{__('Nothing yet.')}</p>}
+            {data && data.data.length === 0 && <p className="px-4 pb-4 text-sm text-[var(--ds-text-secondary)]">{__('Nothing yet.')}</p>}
             {data && data.data.length > 0 && (
-                <ul className="divide-y divide-border">
+                <ul className="divide-y divide-[var(--ds-border)]">
                     {data.data.map((item) => <li key={item.id} className="flex min-w-0 items-center gap-2 px-4 py-3 text-sm sm:gap-3">{row(item)}</li>)}
                 </ul>
             )}
@@ -87,9 +87,9 @@ function Recent({ title, path, to, row }) {
 function Figure({ label, value, hint }) {
     return (
         <Card className="grid min-w-0 content-start gap-1 p-4">
-            <span className="text-sm text-muted-foreground">{label}</span>
+            <span className="text-sm text-[var(--ds-text-secondary)]">{label}</span>
             <span className="break-words font-sans text-2xl font-semibold tracking-[-0.015em] text-[var(--ds-text-primary)] tabular-nums">{value}</span>
-            {hint && <span className="text-xs text-label-3">{hint}</span>}
+            {hint && <span className="text-xs text-[var(--ds-text-muted)]">{hint}</span>}
         </Card>
     );
 }
@@ -145,11 +145,11 @@ function Learning() {
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm" data-testid="companies-figures">
-                        <thead className="text-xs text-label-3">
-                            <tr className="border-b border-hairline">
+                        <thead className="text-xs text-[var(--ds-text-muted)]">
+                            <tr className="border-b border-[var(--ds-border-divider)]">
                                 {columns().map(([key, label, numeric]) => (
                                     <th key={key} className={cn('px-3 py-2 font-medium', numeric ? 'text-right' : 'text-left')} aria-sort={sort[0] === key ? (sort[1] === 'asc' ? 'ascending' : 'descending') : undefined}>
-                                        <button type="button" onClick={() => sortBy(key)} className={cn('inline-flex items-center gap-1 hover:text-label-1', sort[0] === key && 'text-label-1')}>
+                                        <button type="button" onClick={() => sortBy(key)} className={cn('hit inline-flex items-center gap-1 hover:text-[var(--ds-text-primary)]', sort[0] === key && 'text-[var(--ds-text-primary)]')}>
                                             {label}
                                             {sort[0] === key && (sort[1] === 'asc' ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />)}
                                         </button>
@@ -157,10 +157,10 @@ function Learning() {
                                 ))}
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-hairline">
+                        <tbody className="divide-y divide-[var(--ds-border-divider)]">
                             {companies.map((c) => (
                                 <tr key={c.id}>
-                                    <td className="px-3 py-2"><Link to={`/admin/workspaces/${c.id}`} className="block max-w-56 truncate font-medium hover:underline">{c.name}</Link></td>
+                                    <td className="px-3 py-2"><Link to={`/admin/workspaces/${c.id}`} className="-my-1.5 block max-w-56 truncate py-1.5 font-medium hover:underline pointer-coarse:-my-3 pointer-coarse:py-3">{c.name}</Link></td>
                                     <td className="px-3 py-2 text-right tabular-nums">{formatCount(c.members)}</td>
                                     <td className="px-3 py-2 text-right tabular-nums">{formatCount(c.courses)}</td>
                                     <td className="px-3 py-2 text-right tabular-nums">{formatCount(c.active)}</td>
@@ -172,7 +172,7 @@ function Learning() {
                             ))}
                         </tbody>
                     </table>
-                    {companies.length === 0 && <p className="px-4 py-6 text-center text-sm text-muted-foreground">{__('No company found.')}</p>}
+                    {companies.length === 0 && <p className="px-4 py-6 text-center text-sm text-[var(--ds-text-secondary)]">{__('No company found.')}</p>}
                 </div>
             </Card>
         </section>
@@ -192,15 +192,15 @@ export function Dashboard() {
                 <Stat icon={Receipt} label={__('Completed orders')} path="/orders/count?status=completed" to="/admin/orders?status=completed" />
             </div>
             <Learning />
-            <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+            <div className="grid min-w-0 gap-4 xl:grid-cols-3">
                 <Recent
                     title={__('New users')}
                     path="/users"
                     to="/admin/users"
                     row={(u) => (
                         <>
-                            <Link to={`/admin/users/${u.id}`} className="min-w-0 flex-1 truncate hover:underline">{u.first_name} {u.last_name}</Link>
-                            <span className="shrink-0 text-muted-foreground">{dateOf(u.created_at)}</span>
+                            <Link to={`/admin/users/${u.id}`} className="-my-1.5 min-w-0 flex-1 truncate py-1.5 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3">{u.first_name} {u.last_name}</Link>
+                            <span className="shrink-0 text-[var(--ds-text-secondary)]">{dateOf(u.created_at)}</span>
                         </>
                     )}
                 />
@@ -210,7 +210,7 @@ export function Dashboard() {
                     to="/admin/subscriptions"
                     row={(s) => (
                         <>
-                            <Link to={`/admin/subscriptions/${s.id}`} className="min-w-0 flex-1 truncate hover:underline">{s.workspace?.name || s.plan.title}</Link>
+                            <Link to={`/admin/subscriptions/${s.id}`} className="-my-1.5 min-w-0 flex-1 truncate py-1.5 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3">{s.workspace?.name || s.plan.title}</Link>
                             <Badge variant={statusVariant(s.status)} className="shrink-0">{subscriptionStatusLabels()[s.status] || s.status}</Badge>
                         </>
                     )}
@@ -221,8 +221,10 @@ export function Dashboard() {
                     to="/admin/orders"
                     row={(o) => (
                         <>
-                            <Link to={`/admin/orders/${o.id}`} className="min-w-0 flex-1 truncate hover:underline">{o.workspace?.name || o.plan?.title || '—'}</Link>
-                            <span className="shrink-0 tabular-nums">{price(o.total, o.currency?.code)}</span>
+                            <div className="min-w-0 flex-1">
+                                <Link to={`/admin/orders/${o.id}`} className="-my-1.5 block truncate py-1.5 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3">{o.workspace?.name || o.plan?.title || '—'}</Link>
+                                <p className="text-xs text-[var(--ds-text-secondary)] tabular-nums">{price(o.total, o.currency?.code)}</p>
+                            </div>
                             <Badge variant={statusVariant(o.status)} className="shrink-0">{orderStatusLabels()[o.status] || o.status}</Badge>
                         </>
                     )}

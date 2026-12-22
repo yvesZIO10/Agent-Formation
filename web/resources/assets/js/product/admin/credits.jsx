@@ -31,7 +31,7 @@ function MarginMeaning({ margin }) {
     if (empty(margin) || !Number.isFinite(Number(margin))) return null;
     const times = priced(1, Number(margin));
     return (
-        <p className="text-xs text-label-2">
+        <p className="text-xs text-[var(--ds-text-secondary)]">
             {__('The client pays :n × the cost; you keep :k % of the price.', { n: number(times, 2), k: number((1 - 1 / times) * 100, 1) })}
         </p>
     );
@@ -86,18 +86,18 @@ function Settings({ settings, reload, onDraft }) {
                 <div className="grid content-start gap-1.5">
                     <Label htmlFor="per-usd">{__('Credits per dollar')}</Label>
                     <NumberInput id="per-usd" min={0} step="any" value={form.per_usd} onChange={(e) => edit('per_usd', e.target.value)} required />
-                    <p className="text-xs text-label-3">{__('A dollar of price gives this many credits.')}</p>
+                    <p className="text-xs text-[var(--ds-text-muted)]">{__('A dollar of price gives this many credits.')}</p>
                 </div>
                 <div className="grid content-start gap-1.5">
                     <Label htmlFor="margin">{__('Default margin (%)')}</Label>
                     <NumberInput id="margin" min={0} step="any" value={form.default_margin} onChange={(e) => edit('default_margin', e.target.value)} required />
                     <MarginMeaning margin={form.default_margin} />
-                    <p className="text-xs text-label-3">{__('For every line without its own margin.')}</p>
+                    <p className="text-xs text-[var(--ds-text-muted)]">{__('For every line without its own margin.')}</p>
                 </div>
                 <div className="grid content-start gap-1.5">
                     <Label htmlFor="fcfa">{__('Francs per dollar')}</Label>
                     <NumberInput id="fcfa" min={0} step="any" value={form.fcfa_per_usd} onChange={(e) => edit('fcfa_per_usd', e.target.value)} required />
-                    <p className="text-xs text-label-3">
+                    <p className="text-xs text-[var(--ds-text-muted)]">
                         {Number.isFinite(perFranc) && perFranc > 0 ? __('That is :n credits per franc of price.', { n: number(perFranc, 4) }) : __('To read the plans in credits.')}
                     </p>
                 </div>
@@ -117,7 +117,7 @@ function Calculator({ settings }) {
     return (
         <Card className="p-5">
             <h2 className="mb-1 font-medium">{__('Calculator')}</h2>
-            <p className="mb-4 text-sm text-label-3">{__('Price = cost × (1 + m / (1 − m)) under 100 % of margin, cost × (1 + m) from 100 %. Credits = price × credits per dollar.')}</p>
+            <p className="mb-4 text-sm text-[var(--ds-text-muted)]">{__('Price = cost × (1 + m / (1 − m)) under 100 % of margin, cost × (1 + m) from 100 %. Credits = price × credits per dollar.')}</p>
             <div className="grid gap-4 sm:grid-cols-4">
                 <div className="grid content-start gap-1.5">
                     <Label htmlFor="calc-cost">{__('Cost ($)')}</Label>
@@ -199,7 +199,7 @@ function ModelDialog({ model, settings, onClose, reload }) {
             <DialogContent title={model.name} description={`${model.id} · ${unitOf(first)}`}>
                 <form className="grid gap-4" onSubmit={save}>
                     <div className="grid gap-2">
-                        <div className="grid grid-cols-[1fr_8rem_6rem] gap-3 text-xs text-label-3">
+                        <div className="grid grid-cols-[1fr_8rem_6rem] gap-3 text-xs text-[var(--ds-text-muted)]">
                             <span />
                             <span>{__('Cost ($)')}</span>
                             <span className="text-right">{__('Credits')}</span>
@@ -216,7 +216,7 @@ function ModelDialog({ model, settings, onClose, reload }) {
                                 </div>
                             );
                         })}
-                        <p className="text-xs text-label-3">
+                        <p className="text-xs text-[var(--ds-text-muted)]">
                             {__('Costs :unit.', { unit: unitOf(first) })} {__('Empty, a line follows its automatic cost, shown in grey.')}
                         </p>
                     </div>
@@ -224,13 +224,13 @@ function ModelDialog({ model, settings, onClose, reload }) {
                         <Label htmlFor="model-margin">{__('Margin (%)')}</Label>
                         <NumberInput id="model-margin" min={0} step="any" value={margin} placeholder={String(settings.default_margin)} onChange={(e) => setMargin(e.target.value)} />
                         <MarginMeaning margin={empty(margin) ? settings.default_margin : margin} />
-                        <p className="text-xs text-label-3">{__('For every line of this model. Empty, the default margin.')}</p>
+                        <p className="text-xs text-[var(--ds-text-muted)]">{__('For every line of this model. Empty, the default margin.')}</p>
                     </div>
                     <label className="flex cursor-pointer items-center gap-3 text-sm">
                         <Switch checked={frozen} onCheckedChange={setFrozen} disabled={!freezable && !frozen} />
                         <span>
                             {__('Frozen')}
-                            <span className="block text-xs text-label-3">{__('The price in credits stays as it is, whatever the cost becomes.')}</span>
+                            <span className="block text-xs text-[var(--ds-text-muted)]">{__('The price in credits stays as it is, whatever the cost becomes.')}</span>
                         </span>
                     </label>
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -251,13 +251,13 @@ function Lines({ lines, settings, reload }) {
     return (
         <Card className="p-5">
             <h2 className="mb-1 font-medium">{__('Costs')}</h2>
-            <p className="mb-4 text-sm text-label-3">{__('Every paid service, its real cost and its price in credits. The catalog of OpenRouter is read again every day.')}</p>
+            <p className="mb-4 text-sm text-[var(--ds-text-muted)]">{__('Every paid service, its real cost and its price in credits. The catalog of OpenRouter is read again every day.')}</p>
             {Object.entries(groups).map(([group, title]) => {
                 const rows = models.filter((model) => model.group === group);
                 return rows.length === 0 ? null : (
                     <section key={group} className="mb-5 last:mb-0">
-                        <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-label-3">{title}</h3>
-                        <ul className="divide-y divide-stroke rounded-lg border border-stroke">
+                        <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-[var(--ds-text-muted)]">{title}</h3>
+                        <ul className="divide-y divide-[var(--ds-border)] rounded-lg border border-[var(--ds-border)]">
                             {rows.map((model) => {
                                 const first = model.variants[0];
                                 const badges = [...new Map(model.variants.map((line) => [line.source, sourceBadge(line)])).values()];
@@ -267,22 +267,22 @@ function Lines({ lines, settings, reload }) {
                                     <li key={model.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
                                         <div className="min-w-[min(100%,14rem)] flex-1">
                                             <div className="font-medium">{model.name}</div>
-                                            <div className="text-xs text-label-3">
+                                            <div className="text-xs text-[var(--ds-text-muted)]">
                                                 {unitOf(first)}
                                                 {read && ` · ${__('read on :date', { date: read })}`}
                                             </div>
                                         </div>
                                         <span className="flex flex-wrap gap-1">{badges.map(([source, variant]) => <Badge key={source} variant={variant}>{source}</Badge>)}</span>
-                                        <span className="w-16 text-right tabular-nums text-label-2">
+                                        <span className="w-16 text-right tabular-nums text-[var(--ds-text-secondary)]">
                                             {margins.length > 1 ? __('mixed') : margins[0] === null ? `${number(settings.default_margin)} %` : <strong>{number(margins[0])} %</strong>}
                                         </span>
                                         <dl className="grid w-72 grid-cols-[1fr_auto_auto] gap-x-3 gap-y-0.5 tabular-nums">
                                             {model.variants.map((line) => (
                                                 <div key={line.key} className="contents">
-                                                    <dt className="truncate text-label-3">{line.variant || __('Cost')}</dt>
-                                                    <dd className="text-right text-label-2">{dollars(line.cost_usd)}</dd>
+                                                    <dt className="truncate text-[var(--ds-text-muted)]">{line.variant || __('Cost')}</dt>
+                                                    <dd className="text-right text-[var(--ds-text-secondary)]">{dollars(line.cost_usd)}</dd>
                                                     <dd className="flex items-center justify-end gap-1 font-medium">
-                                                        {line.frozen && <Lock className="size-3.5 text-label-3" aria-label={__('Frozen')} />}
+                                                        {line.frozen && <Lock className="size-3.5 text-[var(--ds-text-muted)]" aria-label={__('Frozen')} />}
                                                         {number(line.credits, 4)}
                                                     </dd>
                                                 </div>
@@ -314,7 +314,7 @@ export const seatMax = (seatPrice, cycle, settings) => (!settings?.per_usd || !s
 const marginsOf = (used, defaultMargin) => {
     const extra = 100 - used;
     const real = defaultMargin === null || defaultMargin === undefined ? null : 100 - used / priced(1, defaultMargin);
-    const tone = (n) => (n === null ? 'text-label-3' : n < 0 ? 'text-destructive' : n < 20 ? 'text-warning' : 'text-success');
+    const tone = (n) => (n === null ? 'text-[var(--ds-text-muted)]' : n < 0 ? 'text-[var(--ds-danger)]' : n < 20 ? 'text-[var(--ds-yellow)]' : 'text-[var(--ds-green)]');
     return { extra, real, extraTone: tone(extra), realTone: tone(real) };
 };
 
@@ -327,13 +327,13 @@ export function SeatGauge({ credits, max, defaultMargin }) {
     const { extra, real, extraTone, realTone } = marginsOf(used, defaultMargin);
     return (
         <div className="grid gap-1">
-            <Progress value={used} className="bg-stroke" aria-label={__('Credits given out of the max')} />
+            <Progress value={used} className="bg-[var(--ds-border)]" aria-label={__('Credits given out of the max')} />
             <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs tabular-nums">
                 <span className="flex gap-3">
                     <span className={cn('font-medium', extraTone)}>{__('Extra margin :n %', { n: number(extra, 0) })}</span>
                     {real !== null && <span className={cn('font-medium', realTone)} aria-label={realHint()}>{__('Real margin :n %', { n: number(real, 0) })}</span>}
                 </span>
-                <span className="text-label-3">{number(credits, 0)} {__('/ :max credits at most', { max: number(max, 0) })}</span>
+                <span className="text-[var(--ds-text-muted)]">{number(credits, 0)} {__('/ :max credits at most', { max: number(max, 0) })}</span>
             </div>
         </div>
     );
@@ -347,17 +347,17 @@ export function Seat({ label, seatPrice, per, credits, max, defaultMargin }) {
     const tone = used > 100 ? 'destructive' : used >= 80 ? 'warning' : 'success';
 
     return (
-        <div className="grid gap-2 rounded-md bg-fill-1 p-3">
+        <div className="grid gap-2 rounded-md bg-[var(--ds-fill-ghost-hover)] p-3">
             <div className="flex items-center justify-between gap-2">
                 <span className="whitespace-nowrap text-sm font-medium">{label}</span>
                 {!free && real !== null && <span className={cn('shrink-0 text-sm font-semibold tabular-nums', realTone)} aria-label={realHint()}>{__('Real margin :n %', { n: number(real, 0) })}</span>}
             </div>
-            <div className="text-xs text-label-3">{free ? __('Not charged') : `${price(seatPrice)} ${per}`}</div>
+            <div className="text-xs text-[var(--ds-text-muted)]">{free ? __('Not charged') : `${price(seatPrice)} ${per}`}</div>
             <div className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
-                <span className={cn('text-xl font-semibold', tone === 'destructive' && !free && 'text-destructive')}>{number(credits, 0)}</span>
-                <span className="whitespace-nowrap text-sm text-label-2">{free ? __('credits') : __('/ :max credits at most', { max: number(max, 0) })}</span>
+                <span className={cn('text-xl font-semibold', tone === 'destructive' && !free && 'text-[var(--ds-danger)]')}>{number(credits, 0)}</span>
+                <span className="whitespace-nowrap text-sm text-[var(--ds-text-secondary)]">{free ? __('credits') : __('/ :max credits at most', { max: number(max, 0) })}</span>
             </div>
-            {!free && <Progress value={used} className="bg-stroke" aria-label={__('Credits given out of the max')} />}
+            {!free && <Progress value={used} className="bg-[var(--ds-border)]" aria-label={__('Credits given out of the max')} />}
             {!free && <span className={cn('text-xs font-medium tabular-nums', extraTone)}>{__('Extra margin :n %', { n: number(extra, 0) })}</span>}
         </div>
     );
@@ -369,12 +369,12 @@ function Plans({ plans, settings }) {
     return (
         <Card className="p-5">
             <h2 className="mb-1 font-medium">{__('Plans in credits')}</h2>
-            <p className="mb-4 max-w-3xl text-sm text-label-3">{__('For each seat, the credits it gives against the most its price could give at your rates. The bar fills as you give more: what stays empty is your margin on the subscription.')}</p>
+            <p className="mb-4 max-w-3xl text-sm text-[var(--ds-text-muted)]">{__('For each seat, the credits it gives against the most its price could give at your rates. The bar fills as you give more: what stays empty is your margin on the subscription.')}</p>
             <div className="grid gap-3">
                 {plans.map((plan) => {
                     const per = plan.cycle === 'yearly' ? __('per year') : plan.cycle === 'one-time' ? __('once') : __('per month');
                     return (
-                        <div key={plan.id} className={cn('grid content-start gap-3 rounded-lg border border-stroke p-4', plan.status === 0 && 'opacity-60')}>
+                        <div key={plan.id} className={cn('grid content-start gap-3 rounded-lg border border-[var(--ds-border)] p-4', plan.status === 0 && 'opacity-60')}>
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-medium">{plan.title}</span>
                                 {plan.cycle !== 'one-time' && plan.tier && (
@@ -427,30 +427,30 @@ function Journal({ entries, lines }) {
     return (
         <Card className="p-5">
             <h2 className="mb-4 font-medium">{__('Journal of changes')}</h2>
-            {rows.length === 0 ? <p className="text-sm text-label-3">{__('No change yet.')}</p> : (
-                <div className="max-h-96 overflow-auto subtle-scroll scroll-rounded rounded-lg border border-stroke">
+            {rows.length === 0 ? <p className="text-sm text-[var(--ds-text-muted)]">{__('No change yet.')}</p> : (
+                <div className="max-h-96 overflow-auto subtle-scroll scroll-rounded rounded-lg border border-[var(--ds-border)]">
                     <table className="w-full text-left text-sm">
-                        <thead className="sticky top-0 bg-surface text-xs text-label-3">
-                            <tr className="border-b border-stroke">
+                        <thead className="sticky top-0 bg-[var(--ds-surface-1)] text-xs text-[var(--ds-text-muted)]">
+                            <tr className="border-b border-[var(--ds-border)]">
                                 <th className="px-3 py-2 font-medium">{__('Date')}</th>
                                 <th className="px-3 py-2 font-medium">{__('Line')}</th>
                                 <th className="px-3 py-2 font-medium">{__('What changed')}</th>
                                 <th className="px-3 py-2 font-medium">{__('By')}</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-stroke">
+                        <tbody className="divide-y divide-[var(--ds-border)]">
                             {rows.map((row, i) => (
                                 <tr key={i} className="align-top">
-                                    <td className="whitespace-nowrap px-3 py-2 tabular-nums text-label-3">{new Date(`${row.created_at.replace(' ', 'T')}Z`).toLocaleString(lang(), { dateStyle: 'short', timeStyle: 'short' })}</td>
+                                    <td className="whitespace-nowrap px-3 py-2 tabular-nums text-[var(--ds-text-muted)]">{new Date(`${row.created_at.replace(' ', 'T')}Z`).toLocaleString(lang(), { dateStyle: 'short', timeStyle: 'short' })}</td>
                                     <td className="px-3 py-2">
                                         <div className="font-medium">{row.name}</div>
-                                        {row.variants.length > 0 && <div className="text-xs text-label-3">{row.variants.join(', ')}</div>}
+                                        {row.variants.length > 0 && <div className="text-xs text-[var(--ds-text-muted)]">{row.variants.join(', ')}</div>}
                                     </td>
                                     <td className="px-3 py-2">
-                                        <span className="text-label-3">{fields[row.field] || row.field}</span>{' '}
+                                        <span className="text-[var(--ds-text-muted)]">{fields[row.field] || row.field}</span>{' '}
                                         <span className="tabular-nums">{value(row.field, row.before_value)} → <strong>{value(row.field, row.after_value)}</strong></span>
                                     </td>
-                                    <td className="whitespace-nowrap px-3 py-2 text-label-3">{row.user || '—'}</td>
+                                    <td className="whitespace-nowrap px-3 py-2 text-[var(--ds-text-muted)]">{row.user || '—'}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -515,30 +515,30 @@ function Profitability({ rows }) {
         <div className="grid min-w-0 gap-4">
             <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Card className="min-w-0 p-4">
-                    <div className="text-xs text-label-3">{__('Net revenue (30d)')}</div>
+                    <div className="text-xs text-[var(--ds-text-muted)]">{__('Net revenue (30d)')}</div>
                     <div className="mt-1 text-xl font-semibold tabular-nums">{price(Math.round(totalRevenue))}</div>
-                    <div className="mt-0.5 text-xs text-label-3">{__('After coupons & Paystack fees')}</div>
+                    <div className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__('After coupons & Paystack fees')}</div>
                 </Card>
                 <Card className="min-w-0 p-4">
-                    <div className="text-xs text-label-3">{__('Estimated platform cost')}</div>
+                    <div className="text-xs text-[var(--ds-text-muted)]">{__('Estimated platform cost')}</div>
                     <div className="mt-1 text-xl font-semibold tabular-nums">{hasCosts ? price(Math.round(totalCost)) : '—'}</div>
-                    <div className="mt-0.5 text-xs text-label-3">{__('From credits spent over 30 days')}</div>
+                    <div className="mt-0.5 text-xs text-[var(--ds-text-muted)]">{__('From credits spent over 30 days')}</div>
                 </Card>
                 <Card className="min-w-0 p-4">
-                    <div className="text-xs text-label-3">{__('Global net margin')}</div>
-                    <div className={cn('mt-1 text-xl font-semibold tabular-nums', totalMargin !== null && totalMargin < 0 && 'text-destructive')}>
+                    <div className="text-xs text-[var(--ds-text-muted)]">{__('Global net margin')}</div>
+                    <div className={cn('mt-1 text-xl font-semibold tabular-nums', totalMargin !== null && totalMargin < 0 && 'text-[var(--ds-danger)]')}>
                         {totalMargin === null ? '—' : price(Math.round(totalMargin))}
                     </div>
-                    <div className="mt-0.5 text-xs text-label-3 tabular-nums">
+                    <div className="mt-0.5 text-xs text-[var(--ds-text-muted)] tabular-nums">
                         {globalMarginPct !== null ? `${number(globalMarginPct, 1)}\u00A0%` : __('Set credit rates to compute')}
                     </div>
                 </Card>
                 <Card className="min-w-0 p-4">
-                    <div className="text-xs text-label-3">{__('Companies to watch')}</div>
-                    <div className={cn('mt-1 text-xl font-semibold tabular-nums', lossCount > 0 ? 'text-destructive' : thinCount > 0 ? 'text-warning' : 'text-success')}>
+                    <div className="text-xs text-[var(--ds-text-muted)]">{__('Companies to watch')}</div>
+                    <div className={cn('mt-1 text-xl font-semibold tabular-nums', lossCount > 0 ? 'text-[var(--ds-danger)]' : thinCount > 0 ? 'text-[var(--ds-yellow)]' : 'text-[var(--ds-green)]')}>
                         {watchCount}
                     </div>
-                    <div className="mt-0.5 text-xs text-label-3">
+                    <div className="mt-0.5 text-xs text-[var(--ds-text-muted)]">
                         {__(':loss at a loss · :thin thin margin', { loss: lossCount, thin: thinCount })}
                     </div>
                 </Card>
@@ -548,7 +548,7 @@ function Profitability({ rows }) {
                 <div className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                         <h2 className="font-medium">{__('Profitability by company (last 30 days)')}</h2>
-                        <p className="mt-1 max-w-3xl text-sm text-label-3">
+                        <p className="mt-1 max-w-3xl text-sm text-[var(--ds-text-muted)]">
                             {__('Estimated net revenue (coupons applied, Paystack fees deducted, yearly plans prorated over 12.17 thirty-day periods) compared against the platform cost of credits spent.')}
                         </p>
                     </div>
@@ -573,12 +573,12 @@ function Profitability({ rows }) {
                     </div>
                 </div>
                 {visible.length === 0 ? (
-                    <p className="text-sm text-label-3">{list.length === 0 ? __('No active company.') : __('No company matches this filter.')}</p>
+                    <p className="text-sm text-[var(--ds-text-muted)]">{list.length === 0 ? __('No active company.') : __('No company matches this filter.')}</p>
                 ) : (
-                    <div className="max-h-[32rem] overflow-x-auto overflow-y-auto scroll-rounded rounded-lg border border-stroke">
+                    <div className="max-h-[32rem] overflow-x-auto overflow-y-auto scroll-rounded rounded-lg border border-[var(--ds-border)]">
                         <table className="w-full text-left text-sm">
-                            <thead className="sticky top-0 bg-surface text-xs text-label-3">
-                                <tr className="border-b border-stroke">
+                            <thead className="sticky top-0 bg-[var(--ds-surface-1)] text-xs text-[var(--ds-text-muted)]">
+                                <tr className="border-b border-[var(--ds-border)]">
                                     <th className="px-3 py-2 font-medium">{__('Company')}</th>
                                     <th className="px-3 py-2 font-medium">{__('Plan tier')}</th>
                                     <th className="px-3 py-2 text-right font-medium">{__('Net revenue')}</th>
@@ -588,14 +588,14 @@ function Profitability({ rows }) {
                                     <th className="px-3 py-2 font-medium">{__('Health')}</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-stroke">
+                            <tbody className="divide-y divide-[var(--ds-border)]">
                                 {visible.map((row) => {
                                     const [label, variant] = healthBadge(row.health);
                                     return (
                                         <tr key={row.workspace_id}>
                                             <td className="px-3 py-2 font-medium">
                                                 <div>{row.name}</div>
-                                                {row.plan_title && <div className="text-xs text-label-3">{row.plan_title}</div>}
+                                                {row.plan_title && <div className="text-xs text-[var(--ds-text-muted)]">{row.plan_title}</div>}
                                             </td>
                                             <td className="whitespace-nowrap px-3 py-2">
                                                 <Badge variant={planTierVariant(row.tier)}>{tiers[row.tier] || row.tier}</Badge>
@@ -606,15 +606,15 @@ function Profitability({ rows }) {
                                             <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                                                 {number(row.credits_spent, 2)}
                                             </td>
-                                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-label-2">
+                                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-[var(--ds-text-secondary)]">
                                                 {row.cost_fcfa === null ? '—' : price(Math.round(row.cost_fcfa))}
                                             </td>
-                                            <td className={cn('whitespace-nowrap px-3 py-2 text-right tabular-nums font-medium', row.health === 'loss' && 'text-destructive')}>
+                                            <td className={cn('whitespace-nowrap px-3 py-2 text-right tabular-nums font-medium', row.health === 'loss' && 'text-[var(--ds-danger)]')}>
                                                 {row.net_margin_fcfa === null ? '—' : (
                                                     <>
                                                         {price(Math.round(row.net_margin_fcfa))}
                                                         {row.margin_pct !== null && (
-                                                            <span className="ml-1 text-xs text-label-3">({number(row.margin_pct, 1)}{'\u00A0'}%)</span>
+                                                            <span className="ml-1 text-xs text-[var(--ds-text-muted)]">({number(row.margin_pct, 1)}{'\u00A0'}%)</span>
                                                         )}
                                                     </>
                                                 )}
@@ -641,7 +641,7 @@ export function CreditsScreen() {
 
     return (
         <>
-            <p className="mb-4 text-sm text-label-3">{__('What each service costs the platform, the margin you take, and its price in credits for the companies.')}</p>
+            <p className="mb-4 text-sm text-[var(--ds-text-muted)]">{__('What each service costs the platform, the margin you take, and its price in credits for the companies.')}</p>
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && (
@@ -664,7 +664,7 @@ export function ProfitabilityScreen() {
 
     return (
         <div className="min-w-0">
-            <p className="mb-4 text-sm text-label-3">{__('Real 30-day profitability per company, net of coupons, Paystack fees and platform credit costs.')}</p>
+            <p className="mb-4 text-sm text-[var(--ds-text-muted)]">{__('Real 30-day profitability per company, net of coupons, Paystack fees and platform credit costs.')}</p>
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && (

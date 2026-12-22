@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { IconArrowsUpDown as ArrowUpDown, IconBook2 as BookOpenText, IconCheck as Check, IconChevronDown as ChevronDown, IconChevronRight as ChevronRight, IconClipboardList as ClipboardList, IconPresentation as Presentation, IconDatabase as Database, IconDownload as Download, IconExternalLink as ExternalLink, IconEye as Eye, IconEyeOff as EyeOff, IconFileText as FileText, IconFileUpload as FileUp, IconMovie as Film, IconFolder as Folder, IconFolderOpen as FolderOpen, IconFolderPlus as FolderPlus, IconWorld as Globe, IconPhoto as ImageIcon, IconLayoutGrid as LayoutGrid, IconLayout as LayoutTemplate, IconList as List, IconLoader2 as Loader2, IconDots as MoreHorizontal, IconMusic as Music, IconPencil as Pencil, IconPin as Pin, IconPlus as Plus, IconRefresh as RefreshCw, IconSearch as Search, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconTag as Tag, IconTrash as Trash2, IconTypography as Type, IconUpload as Upload, IconUser as UserRound, IconUsers as Users, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { ConfirmDialog, LoadError, Loading } from '../common';
+import { AudioFile, VideoFile } from '../media/VideoFile.jsx';
+import { ConfirmDialog, EmptyState, LoadError, Loading, NextStep } from '../common';
 import { api, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
 import { useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -35,7 +36,7 @@ function formatDate(sqlDate) {
 }
 
 const KIND_META = {
-    sop: { label: 'Process SOP', icon: ClipboardList, tone: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' },
+    sop: { label: 'Procédure', icon: ClipboardList, tone: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' },
     presentation: { label: 'Présentation', icon: Presentation, tone: 'bg-[var(--ds-tint-violet-bg)] text-[var(--ds-tint-violet-fg)]' },
     document: { label: 'Document', icon: FileText, tone: 'bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]' },
     text: { label: 'Texte', icon: Type, tone: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' },
@@ -46,7 +47,7 @@ const KIND_META = {
 };
 
 const STATUS_BADGE = {
-    indexed: { label: 'Indexé RAG', variant: 'success', dot: 'bg-[var(--ds-green)]' },
+    indexed: { label: 'Lu par l’agent', variant: 'success', dot: 'bg-[var(--ds-green)]' },
     ready: { label: 'Prêt', variant: 'default', dot: 'bg-[var(--ds-text-muted)]' },
     pending: { label: 'En attente', variant: 'warning', dot: 'bg-[var(--ds-yellow)]' },
     failed: { label: 'Erreur', variant: 'destructive', dot: 'bg-[var(--ds-danger)]' },
@@ -66,6 +67,14 @@ function decodeHtmlEntities(str) {
 }
 
 /** A presentation is a document of the SOP editor read as slides: its own badge, tab and colour. */
+function knowledgeStatus(item) {
+    if (item.kind === 'sop' && !item.published_version) {
+        return { ...STATUS_BADGE.ready, label: __('Draft') };
+    }
+    if (item.rag_status === 'indexed' && !(item.chunk_count > 0)) return STATUS_BADGE.ready;
+    return STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
+}
+
 function kindKey(item) {
     return item?.kind === 'sop' && item.sop_meta?.layout === 'slides' ? 'presentation' : item?.kind;
 }
@@ -109,10 +118,10 @@ function KbPaperMiniature({ item }) {
                 className="pointer-events-none absolute inset-x-7 top-4 bottom-[-14px] origin-bottom-left rotate-[-2deg] rounded-t-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)]/70"
             />
             {/* Front live document miniature sheet (pure paper, zero vertical bounce, 36px bottom fade) */}
-            <div className="relative mx-5 mt-4 flex h-[calc(100%-8px)] flex-col overflow-hidden rounded-t-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-4 pb-4 pt-3.5 shadow-[var(--ds-shadow-tile)]">
+            <div className="relative mx-5 mt-4 flex h-[calc(100%-8px)] flex-col overflow-hidden rounded-t-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-4 pb-4 pt-3.5">
                 <p
                     style={{ fontFamily: 'var(--font-editorial)' }}
-                    className="mb-1.5 line-clamp-1 text-[12.5px] font-semibold leading-snug text-label-1"
+                    className="mb-1.5 line-clamp-1 text-[12.5px] font-semibold leading-snug text-[var(--ds-text-primary)]"
                 >
                     {decodeHtmlEntities(item.title)}
                 </p>
@@ -121,16 +130,16 @@ function KbPaperMiniature({ item }) {
                     <div className="grid gap-1 overflow-hidden">
                         {lines.slice(0, 5).map((ln, idx) => (
                             ln.type === 'h' ? (
-                                <p key={idx} className="mt-0.5 truncate text-[10px] font-semibold leading-[1.35] text-label-1/90">
+                                <p key={idx} className="mt-0.5 truncate text-[12px] font-semibold leading-[1.35] text-[var(--ds-text-primary)]/90">
                                     {decodeHtmlEntities(ln.text)}
                                 </p>
                             ) : ln.type === 'li' ? (
-                                <p key={idx} className="flex items-start gap-1.5 truncate text-[9.5px] leading-[1.4] text-label-2">
-                                    <span className="mt-[4px] size-1 shrink-0 rounded-full bg-label-3/70" aria-hidden />
+                                <p key={idx} className="flex items-start gap-1.5 truncate text-[12px] leading-[1.4] text-[var(--ds-text-secondary)]">
+                                    <span className="mt-[4px] size-1 shrink-0 rounded-full bg-[var(--ds-text-muted)]/70" aria-hidden />
                                     <span className="truncate">{decodeHtmlEntities(ln.text)}</span>
                                 </p>
                             ) : (
-                                <p key={idx} className="truncate text-[9.5px] leading-[1.4] text-label-2/90">
+                                <p key={idx} className="truncate text-[12px] leading-[1.4] text-[var(--ds-text-secondary)]/90">
                                     {decodeHtmlEntities(ln.text)}
                                 </p>
                             )
@@ -138,14 +147,14 @@ function KbPaperMiniature({ item }) {
                     </div>
                 ) : (
                     <div className="mt-1 grid gap-1.5">
-                        <div className="flex items-center gap-1.5 text-[10px] font-medium text-label-2">
-                            <Icon className="size-3 shrink-0 text-label-3" aria-hidden />
+                        <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--ds-text-secondary)]">
+                            <Icon className="size-3 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                             <span className="truncate">
                                 {host || item.original_name || meta.label}
                             </span>
                         </div>
-                        <span className="h-1.5 w-4/5 rounded-full bg-fill-2" />
-                        <span className="h-1.5 w-3/5 rounded-full bg-fill-2/70" />
+                        <span className="h-1.5 w-4/5 rounded-full bg-[var(--ds-fill-nav-active)]" />
+                        <span className="h-1.5 w-3/5 rounded-full bg-[var(--ds-fill-nav-active)]/70" />
                     </div>
                 )}
 
@@ -331,10 +340,10 @@ function CreateTextDialog({ open, onOpenChange, base, folders, defaultFolderId, 
                         <Label htmlFor="kb-text-desc">{__('Short summary (optional)')}</Label>
                         <Input id="kb-text-desc" value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} placeholder={__('Helps the AI decide when to consult this document')} />
                     </div>
-                    <label className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/50 px-3.5 py-2.5 text-sm">
+                    <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 px-3.5 py-2.5 text-sm">
                         <span className="grid gap-0.5">
-                            <span className="font-medium text-label-1">{__('Pin as priority context')}</span>
-                            <span className="text-xs text-label-3">{__('Highlighted automatically in every creation conversation.')}</span>
+                            <span className="font-medium text-[var(--ds-text-primary)]">{__('Pin as priority context')}</span>
+                            <span className="text-xs text-[var(--ds-text-muted)]">{__('Highlighted automatically in every creation conversation.')}</span>
                         </span>
                         <Switch checked={pinned} onCheckedChange={setPinned} />
                     </label>
@@ -420,15 +429,15 @@ function UploadFilesDialog({ open, onOpenChange, base, folders, defaultFolderId,
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.current?.click(); } }}
                         className={cn(
                             'grid cursor-pointer place-items-center gap-2 rounded-2xl border-2 border-dashed p-7 text-center transition-colors duration-150',
-                            dragging ? 'border-primary bg-primary/5' : 'border-stroke bg-fill-1/40 hover:border-separator hover:bg-fill-1/80',
+                            dragging ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/5' : 'border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 hover:border-[var(--ds-border-strong)] hover:bg-[var(--ds-fill-ghost-hover)]/80',
                         )}
                     >
-                        <span className="grid size-11 place-items-center rounded-xl bg-surface text-primary shadow-xs ring-1 ring-stroke">
+                        <span className="grid size-11 place-items-center rounded-xl bg-[var(--ds-surface-1)] text-[var(--ds-brand)] ring-1 ring-[var(--ds-border)]">
                             <Upload className="size-5" aria-hidden />
                         </span>
                         <div className="grid gap-0.5">
-                            <p className="text-sm font-medium text-label-1">{__('Drop your files or assets here, or click to browse')}</p>
-                            <p className="text-xs text-label-3">PDF, DOCX, MD, TXT, CSV, JSON · PNG, JPG, WebP, SVG · MP3, WAV, MP4 (max 25 Mo/fichier)</p>
+                            <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Drop your files or assets here, or click to browse')}</p>
+                            <p className="text-xs text-[var(--ds-text-muted)]">PDF, DOCX, MD, TXT, CSV, JSON · PNG, JPG, WebP, SVG · MP3, WAV, MP4 (max 25 Mo/fichier)</p>
                         </div>
                         <input
                             ref={fileInput}
@@ -441,16 +450,16 @@ function UploadFilesDialog({ open, onOpenChange, base, folders, defaultFolderId,
                     </div>
 
                     {files.length > 0 && (
-                        <ul className="chat-scroll grid max-h-40 min-w-0 gap-1.5 overflow-y-auto rounded-xl border border-hairline bg-fill-1/30 p-2">
+                        <ul className="chat-scroll grid max-h-40 min-w-0 gap-1.5 overflow-y-auto rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/30 p-2">
                             {files.map((f, idx) => (
-                                <li key={`${f.name}-${idx}`} className="flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-lg bg-surface px-2.5 py-1.5 text-xs ring-1 ring-hairline">
-                                    <span className="min-w-0 flex-1 truncate font-medium text-label-1">{f.name}</span>
-                                    <span className="shrink-0 whitespace-nowrap tabular-nums text-label-3">{formatBytes(f.size)}</span>
+                                <li key={`${f.name}-${idx}`} className="flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-lg bg-[var(--ds-surface-1)] px-2.5 py-1.5 text-xs ring-1 ring-[var(--ds-border-divider)]">
+                                    <span className="min-w-0 flex-1 truncate font-medium text-[var(--ds-text-primary)]">{f.name}</span>
+                                    <span className="shrink-0 whitespace-nowrap tabular-nums text-[var(--ds-text-muted)]">{formatBytes(f.size)}</span>
                                     <button
                                         type="button"
                                         onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
                                         aria-label={__('Remove')}
-                                        className="grid size-5 shrink-0 place-items-center rounded text-label-3 hover:bg-fill-2 hover:text-label-1"
+                                        className="grid hit size-5 shrink-0 place-items-center rounded text-[var(--ds-text-muted)] hover:bg-[var(--ds-fill-nav-active)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         <X className="size-3.5" />
                                     </button>
@@ -613,36 +622,36 @@ function RagPlaygroundDialog({ open, onOpenChange, base, onOpenItem }) {
 
                 {result && (
                     <div className="chat-scroll mt-2 grid max-h-[55vh] gap-4 overflow-y-auto pr-1">
-                        <div className="flex items-center justify-between text-xs text-label-3">
+                        <div className="flex items-center justify-between text-xs text-[var(--ds-text-muted)]">
                             <span>
                                 {result.chunks.length} extrait(s) · {result.assets.length} asset(s)
                             </span>
                             <Badge variant="outline">
-                                {result.mode === 'hybrid' ? 'RAG hybride (vecteurs + mots-clés)' : result.mode === 'sparse' ? 'Qdrant mots-clés' : 'Recherche lexicale'}
+                                {result.mode === 'hybrid' ? 'Par le sens et par les mots' : result.mode === 'sparse' ? 'Qdrant mots-clés' : 'Recherche lexicale'}
                             </Badge>
                         </div>
 
                         {result.assets.length > 0 && (
                             <div className="grid min-w-0 gap-2">
-                                <p className="text-xs font-semibold text-label-2">{__('Matching company assets')}</p>
+                                <p className="text-xs font-semibold text-[var(--ds-text-secondary)]">{__('Matching company assets')}</p>
                                 <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                                     {result.assets.map((asset) => (
                                         <button
                                             key={asset.id}
                                             type="button"
                                             onClick={() => { onOpenChange(false); onOpenItem(asset.id); }}
-                                            className="flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-stroke bg-surface p-2 text-left transition-colors hover:border-primary/40 hover:bg-fill-1"
+                                            className="flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-2 text-left transition-colors hover:border-[var(--ds-brand)]/40 hover:bg-[var(--ds-fill-ghost-hover)]"
                                         >
                                             {asset.kind === 'image' && asset.file_url ? (
-                                                <img src={asset.file_url} alt="" className="size-11 shrink-0 rounded-lg border border-hairline bg-fill-1 object-cover" />
+                                                <img src={asset.file_url} alt="" className="size-11 shrink-0 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] object-cover" />
                                             ) : (
-                                                <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2">
+                                                <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]">
                                                     {asset.kind === 'video' ? <Film className="size-4" /> : <Music className="size-4" />}
                                                 </span>
                                             )}
                                             <span className="grid min-w-0 flex-1 gap-0.5 overflow-hidden">
-                                                <span className="truncate text-xs font-medium text-label-1">{asset.title}</span>
-                                                <span className="truncate text-[11px] text-label-3">
+                                                <span className="truncate text-xs font-medium text-[var(--ds-text-primary)]">{asset.title}</span>
+                                                <span className="truncate text-[12px] text-[var(--ds-text-muted)]">
                                                     {[asset.width && asset.height ? `${asset.width}×${asset.height}` : null, asset.tags?.join(', ')].filter(Boolean).join(' · ')}
                                                 </span>
                                             </span>
@@ -654,26 +663,26 @@ function RagPlaygroundDialog({ open, onOpenChange, base, onOpenItem }) {
 
                         {result.chunks.length > 0 ? (
                             <div className="grid min-w-0 gap-2">
-                                <p className="text-xs font-semibold text-label-2">{__('Retrieved RAG passages')}</p>
+                                <p className="text-xs font-semibold text-[var(--ds-text-secondary)]">{__('Retrieved RAG passages')}</p>
                                 {result.chunks.map((chunk) => (
                                     <button
                                         key={chunk.chunk_id}
                                         type="button"
                                         onClick={() => { onOpenChange(false); onOpenItem(chunk.item_id); }}
-                                        className="grid min-w-0 w-full gap-1.5 overflow-hidden rounded-xl border border-stroke bg-surface p-3 text-left transition-colors hover:border-primary/40 hover:bg-fill-1/60"
+                                        className="grid min-w-0 w-full gap-1.5 overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3 text-left transition-colors hover:border-[var(--ds-brand)]/40 hover:bg-[var(--ds-fill-ghost-hover)]/60"
                                     >
                                         <div className="flex min-w-0 items-center justify-between gap-2">
-                                            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-label-1">{chunk.label}</span>
-                                            <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-primary">
+                                            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[var(--ds-text-primary)]">{chunk.label}</span>
+                                            <span className="shrink-0 rounded-full bg-[var(--ds-brand)]/10 px-2 py-0.5 text-[12px] font-medium tabular-nums text-[var(--ds-brand)]">
                                                 {Math.round(Math.min(1, chunk.score) * 100)}%
                                             </span>
                                         </div>
-                                        <p className="line-clamp-4 break-words whitespace-pre-line text-xs leading-5 text-label-2">{chunk.excerpt}</p>
+                                        <p className="line-clamp-4 break-words whitespace-pre-line text-xs leading-5 text-[var(--ds-text-secondary)]">{chunk.excerpt}</p>
                                     </button>
                                 ))}
                             </div>
                         ) : (
-                            <p className="py-6 text-center text-sm text-label-3">{__('No relevant passage found for this query.')}</p>
+                            <p className="py-6 text-center text-sm text-[var(--ds-text-muted)]">{__('No relevant passage found for this query.')}</p>
                         )}
                     </div>
                 )}
@@ -772,7 +781,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
     };
 
     const kind = item ? (KIND_META[kindKey(item)] || KIND_META.document) : null;
-    const statusInfo = item ? (STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready) : null;
+    const statusInfo = item ? (knowledgeStatus(item)) : null;
     const sourceHost = item?.source_url ? (() => {
         try { return new URL(item.source_url).hostname.replace(/^www\./, ''); } catch { return item.source_url; }
     })() : null;
@@ -782,18 +791,18 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
             <SheetContent
                 side="right"
                 title={item?.title || __('Details')}
-                className="w-full max-w-xl overflow-hidden border-l border-stroke bg-surface"
+                className="w-full max-w-xl overflow-hidden border-l border-[var(--ds-border)] bg-[var(--ds-surface-1)]"
             >
-                <div className="min-w-0 shrink-0 border-b border-hairline bg-surface">
+                <div className="min-w-0 shrink-0 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]">
                     <div className="min-w-0 px-6 pt-5 pb-3 pr-14">
-                        <h2 className="truncate text-[16px] font-semibold tracking-tight text-label-1">
+                        <h2 className="truncate text-[16px] font-semibold tracking-tight text-[var(--ds-text-primary)]">
                             {item?.title || __('Details')}
                         </h2>
                         {item && (
-                            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-label-3">
+                            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-[var(--ds-text-muted)]">
                                 {!readOnly && statusInfo && (
                                     <>
-                                        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-label-2">
+                                        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-[var(--ds-text-secondary)]">
                                             <span className={cn('size-1.5 rounded-full', statusInfo.dot)} aria-hidden />
                                             {statusInfo.label}
                                         </span>
@@ -810,7 +819,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                                             href={item.source_url}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex min-w-0 items-center gap-1 text-label-2 transition-colors hover:text-primary"
+                                            className="inline-flex min-w-0 items-center gap-1 text-[var(--ds-text-secondary)] transition-colors hover:text-[var(--ds-brand)]"
                                         >
                                             <span className="truncate">{sourceHost}</span>
                                             <ExternalLink className="size-3 shrink-0" aria-hidden />
@@ -826,7 +835,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                                 <div className="-mb-2.5 flex min-w-0 shrink-0 items-center gap-1">
                                     {[
                                         ['details', __('Settings')],
-                                        ['chunks', `RAG (${item.chunks?.length || 0})`],
+                                        ['chunks', `Extraits (${item.chunks?.length || 0})`],
                                     ].map(([key, label]) => (
                                         <button
                                             key={key}
@@ -835,8 +844,8 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                                             className={cn(
                                                 'relative whitespace-nowrap px-2 py-2 text-xs font-medium transition-colors',
                                                 tab === key
-                                                    ? 'text-label-1 after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary'
-                                                    : 'text-label-3 hover:text-label-1',
+                                                    ? 'text-[var(--ds-text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[var(--ds-brand)]'
+                                                    : 'text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
                                             )}
                                         >
                                             {label}
@@ -865,7 +874,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                                         </Button>
                                     ) : (
                                         <Tooltip label={__('Download')} side="bottom">
-                                            <Button asChild size="icon-sm" variant="ghost" className="text-label-2 hover:text-label-1">
+                                            <Button asChild size="icon-sm" variant="ghost" className="text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]">
                                                 <a href={`${item.file_url}?download=1`} download={item.original_name || true} aria-label={__('Download')}>
                                                     <Download className="size-4" />
                                                 </a>
@@ -895,7 +904,7 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                 {item && (
                     <div className="grid min-w-0 gap-5 pb-4">
                         {!readOnly && item.rag_error && (
-                            <p className="rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                            <p className="rounded-xl border border-[var(--ds-danger)]/25 bg-[var(--ds-danger)]/5 px-3 py-2 text-xs text-[var(--ds-danger)]">
                                 {item.rag_error}
                             </p>
                         )}
@@ -903,23 +912,23 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                         {/* Live visual / media preview */}
                         {item.kind === 'image' && item.file_url && (
                             <div
-                                className="flex max-h-64 items-center justify-center overflow-hidden rounded-2xl border border-stroke p-4"
+                                className="flex max-h-64 items-center justify-center overflow-hidden rounded-2xl border border-[var(--ds-border)] p-4"
                                 style={{
-                                    backgroundImage: 'repeating-conic-gradient(var(--fill-1) 0% 25%, transparent 0% 50%)',
+                                    backgroundImage: 'repeating-conic-gradient(var(--ds-fill-ghost-hover) 0% 25%, transparent 0% 50%)',
                                     backgroundSize: '16px 16px',
                                 }}
                             >
-                                <img src={item.file_url} alt={item.title} className="max-h-56 max-w-full rounded-lg object-contain shadow-xs" />
+                                <img src={item.file_url} alt={item.title} className="max-h-56 max-w-full rounded-lg object-contain" />
                             </div>
                         )}
                         {item.kind === 'audio' && item.file_url && (
-                            <div className="rounded-xl border border-stroke bg-fill-1/50 p-3">
-                                <audio controls src={item.file_url} className="w-full" />
+                            <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/50 p-3">
+                                <AudioFile src={item.file_url} />
                             </div>
                         )}
                         {item.kind === 'video' && item.file_url && (
-                            <div className="overflow-hidden rounded-xl border border-stroke bg-[var(--ds-surface-0)]">
-                                <video controls src={item.file_url} className="max-h-64 w-full" />
+                            <div className="overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-0)]">
+                                <VideoFile src={item.file_url} ratio={16 / 9} className="rounded-none border-0" />
                             </div>
                         )}
 
@@ -943,14 +952,14 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                                 )}
                                 {item.description && (
                                     <div className="grid gap-1">
-                                        <p className="text-xs font-medium text-label-3">{__('Description')}</p>
-                                        <p className="whitespace-pre-line text-sm leading-6 text-label-2">{item.description}</p>
+                                        <p className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Description')}</p>
+                                        <p className="whitespace-pre-line text-sm leading-6 text-[var(--ds-text-secondary)]">{item.description}</p>
                                     </div>
                                 )}
                                 {item.extracted_text ? (
                                     <div className="grid min-w-0 gap-1.5">
-                                        <p className="text-xs font-medium text-label-3">{__('Content')}</p>
-                                        <pre className="chat-scroll max-h-[55vh] overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-hairline bg-fill-1/50 p-3.5 font-sans text-xs leading-5 text-label-2">
+                                        <p className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Content')}</p>
+                                        <pre className="chat-scroll max-h-[55vh] overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 p-3.5 font-sans text-xs leading-5 text-[var(--ds-text-secondary)]">
                                             {item.extracted_text.slice(0, 12000)}
                                             {item.extracted_text.length > 12000 ? '\n…' : ''}
                                         </pre>
@@ -992,25 +1001,25 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                                         </div>
 
                                         <div className="grid gap-2">
-                                            <label className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3 py-2 text-xs">
+                                            <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3 py-2 text-xs">
                                                 <span className="grid gap-0.5">
-                                                    <span className="font-medium text-label-1">{__('Active for AI creations')}</span>
-                                                    <span className="text-label-3">{__('Disable to keep stored without feeding the AI.')}</span>
+                                                    <span className="font-medium text-[var(--ds-text-primary)]">{__('Active for AI creations')}</span>
+                                                    <span className="text-[var(--ds-text-muted)]">{__('Disable to keep stored without feeding the AI.')}</span>
                                                 </span>
                                                 <Switch checked={active} onCheckedChange={setActive} />
                                             </label>
-                                            <label className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3 py-2 text-xs">
+                                            <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3 py-2 text-xs">
                                                 <span className="grid gap-0.5">
-                                                    <span className="font-medium text-label-1">{__('Pin as priority context')}</span>
-                                                    <span className="text-label-3">{__('Always surfaced first to the Creator AI.')}</span>
+                                                    <span className="font-medium text-[var(--ds-text-primary)]">{__('Pin as priority context')}</span>
+                                                    <span className="text-[var(--ds-text-muted)]">{__('Always surfaced first to the Creator AI.')}</span>
                                                 </span>
                                                 <Switch checked={pinned} onCheckedChange={setPinned} />
                                             </label>
                                             {item.kind !== 'sop' && (
-                                                <label className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3 py-2 text-xs">
+                                                <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3 py-2 text-xs">
                                                     <span className="grid gap-0.5">
-                                                        <span className="font-medium text-label-1">{__('Visible to collaborators')}</span>
-                                                        <span className="text-label-3">{__('Private by default (AI only). Enable to share in the learners’ Knowledge Base.')}</span>
+                                                        <span className="font-medium text-[var(--ds-text-primary)]">{__('Visible to collaborators')}</span>
+                                                        <span className="text-[var(--ds-text-muted)]">{__('Private by default (AI only). Enable to share in the learners’ Knowledge Base.')}</span>
                                                     </span>
                                                     <Switch checked={learnerVisible} onCheckedChange={setLearnerVisible} />
                                                 </label>
@@ -1031,16 +1040,16 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                                         ) : item.extracted_text ? (
                                             <div className="grid min-w-0 gap-1.5">
                                                 <Label>{__('Extracted text preview')}</Label>
-                                                <pre className="chat-scroll max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-hairline bg-fill-1/50 p-3 font-sans text-xs leading-5 text-label-2">
+                                                <pre className="chat-scroll max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 p-3 font-sans text-xs leading-5 text-[var(--ds-text-secondary)]">
                                                     {item.extracted_text.slice(0, 6000)}
                                                     {item.extracted_text.length > 6000 ? '\n…' : ''}
                                                 </pre>
                                             </div>
                                         ) : null}
 
-                                        <div className="flex items-center justify-between gap-2 border-t border-hairline pt-4">
+                                        <div className="flex items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] pt-4">
                                             <ConfirmDialog
-                                                trigger={<Button type="button" variant="outline" size="sm" className="text-destructive"><Trash2 />{__('Delete')}</Button>}
+                                                trigger={<Button type="button" variant="outline" size="sm" className="text-[var(--ds-danger)]"><Trash2 />{__('Delete')}</Button>}
                                                 title={__('Delete « :name »?', { name: item.title })}
                                                 description={__('This removes the item, its stored asset, and its RAG vectors permanently.')}
                                                 confirm={__('Delete')}
@@ -1054,18 +1063,18 @@ function ItemInspector({ itemId, base, folders, onClose, onChanged, onUseInChat,
                                 ) : (
                                     <div className="grid min-w-0 gap-2.5">
                                         {(item.chunks || []).length === 0 ? (
-                                            <p className="py-8 text-center text-xs text-label-3">{__('No RAG chunk generated for this item yet.')}</p>
+                                            <p className="py-8 text-center text-xs text-[var(--ds-text-muted)]">{__('No RAG chunk generated for this item yet.')}</p>
                                         ) : item.chunks.map((chunk) => (
-                                            <div key={chunk.id} className="grid min-w-0 gap-1 overflow-hidden rounded-xl border border-hairline bg-fill-1/40 p-3">
-                                                <div className="flex min-w-0 items-center justify-between gap-2 text-[11px]">
-                                                    <span className="min-w-0 flex-1 truncate font-semibold text-label-1">
+                                            <div key={chunk.id} className="grid min-w-0 gap-1 overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3">
+                                                <div className="flex min-w-0 items-center justify-between gap-2 text-[12px]">
+                                                    <span className="min-w-0 flex-1 truncate font-semibold text-[var(--ds-text-primary)]">
                                                         #{chunk.position + 1} · {chunk.label}
                                                     </span>
                                                     <Badge variant={chunk.indexed ? 'success' : 'outline'} className="shrink-0 whitespace-nowrap">
                                                         {chunk.indexed ? 'Qdrant' : 'Local'}
                                                     </Badge>
                                                 </div>
-                                                <p className="break-words whitespace-pre-line text-xs leading-5 text-label-2">{chunk.body}</p>
+                                                <p className="break-words whitespace-pre-line text-xs leading-5 text-[var(--ds-text-secondary)]">{chunk.body}</p>
                                             </div>
                                         ))}
                                     </div>
@@ -1107,6 +1116,13 @@ export function KnowledgeBase() {
     const [folderDialog, setFolderDialog] = useState(null); // null | { editing: folder | null }
     const [ragOpen, setRagOpen] = useState(false);
     const [inspectId, setInspectId] = useState(null);
+    // From the search of the application: the page opens on the document chosen there.
+    const { state: asked, key: visit } = useLocation();
+    useEffect(() => {
+        if (asked?.open) {
+            setInspectId(asked.open);
+        }
+    }, [visit]); // eslint-disable-line react-hooks/exhaustive-deps
     const [syncing, setSyncing] = useState(false);
     const [pageDrag, setPageDrag] = useState(false);
 
@@ -1305,7 +1321,7 @@ export function KnowledgeBase() {
     const sortLabels = { recent: __('Most recent'), title: __('Title'), size: __('Size'), kind: __('Type') };
     const kindLabels = {
         '': __('All types'),
-        sop: __('Process SOP'),
+        sop: 'Procédures',
         presentation: __('Presentations'),
         knowledge: __('Documents, URLs & Texts'),
         assets: __('Visual & media assets'),
@@ -1331,7 +1347,7 @@ export function KnowledgeBase() {
         },
         {
             id: 'sop',
-            label: __('Process SOP'),
+            label: 'Procédure',
             icon: ClipboardList,
             tileBg: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)] hover:bg-[var(--ds-tint-orange-tile)]',
             onClick: handleCreateSop,
@@ -1610,14 +1626,14 @@ export function KnowledgeBase() {
                 <div
                     onDragLeave={() => setPageDrag(false)}
                     onDrop={handleDirectDrop}
-                    className="fixed inset-4 z-50 grid place-items-center rounded-3xl border-2 border-dashed border-primary bg-surface/90 backdrop-blur-sm"
+                    className="fixed inset-4 z-50 grid place-items-center rounded-3xl border-2 border-dashed border-[var(--ds-brand)] bg-[var(--ds-surface-1)]/90 backdrop-blur-sm"
                 >
                     <div className="grid place-items-center gap-2 text-center">
-                        <span className="grid size-14 place-items-center rounded-2xl bg-primary/12 text-primary">
+                        <span className="grid size-14 place-items-center rounded-2xl bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]">
                             <Upload className="size-7" />
                         </span>
-                        <p className="text-base font-semibold text-label-1">{__('Drop to add to Knowledge Base')}</p>
-                        <p className="text-xs text-label-2">{__('Documents are auto-indexed for RAG; images & media become reusable creation assets.')}</p>
+                        <p className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Drop to add to Knowledge Base')}</p>
+                        <p className="text-xs text-[var(--ds-text-secondary)]">{__('Documents are auto-indexed for RAG; images & media become reusable creation assets.')}</p>
                     </div>
                 </div>
             )}
@@ -1626,7 +1642,7 @@ export function KnowledgeBase() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
-                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
                 >
                     {__('Knowledge Base')}
                 </h1>
@@ -1636,18 +1652,18 @@ export function KnowledgeBase() {
                         side="bottom"
                     >
                         <div
-                            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs text-label-3"
+                            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs text-[var(--ds-text-muted)]"
                             data-testid="kb-rag-storage"
                         >
                             <span
                                 className={cn(
                                     'size-1.5 shrink-0 rounded-full',
-                                    stats.vector_reachable ? 'bg-success' : 'bg-warning',
+                                    stats.vector_reachable ? 'bg-[var(--ds-green)]' : 'bg-[var(--ds-yellow)]',
                                 )}
                                 aria-hidden
                             />
-                            <span className="font-medium tabular-nums text-label-2">{formatBytes(stats.used_bytes)}</span>
-                            <span className="tabular-nums text-label-3">/ {formatBytes(stats.quota_bytes)}</span>
+                            <span className="font-medium tabular-nums text-[var(--ds-text-secondary)]">{formatBytes(stats.used_bytes)}</span>
+                            <span className="tabular-nums text-[var(--ds-text-muted)]">/ {formatBytes(stats.quota_bytes)}</span>
                         </div>
                     </Tooltip>
                 )}
@@ -1660,12 +1676,12 @@ export function KnowledgeBase() {
                     className="ds-header-feather pointer-events-none absolute inset-x-0 top-0"
                     style={{ height: 'var(--ds-header-feather-h)' }}
                 />
-                <div className="relative flex h-12 items-center justify-between gap-2 px-1">
-                    <div className="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label={__('Knowledge Base')}>
+                <div className="relative flex min-h-12 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 py-2">
+                    <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={__('Knowledge Base')}>
                         {[
                             { id: '', label: __('All') },
                             { id: 'knowledge', label: __('Documents') },
-                            { id: 'sop', label: __('Process SOP') },
+                            { id: 'sop', label: 'Procédures' },
                             { id: 'presentation', label: __('Presentations') },
                             { id: 'assets', label: __('Media') },
                         ].map((t) => {
@@ -1679,10 +1695,10 @@ export function KnowledgeBase() {
                                     onClick={() => setKind(t.id)}
                                     data-testid={`kb-tab-${t.id || 'all'}`}
                                     className={cn(
-                                        'h-8 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors',
+                                        'hit h-8 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors',
                                         active
-                                            ? 'bg-fill-2 text-label-1'
-                                            : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                                            ? 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]'
+                                            : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                                     )}
                                 >
                                     {t.label}
@@ -1747,7 +1763,7 @@ export function KnowledgeBase() {
                                     label={__('Filter and sort')}
                                     tooltip="bottom"
                                     data-testid="kb-filter-trigger"
-                                    className={cn(hasPopoverFilter && 'bg-fill-2 text-primary')}
+                                    className={cn(hasPopoverFilter && 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-brand)]')}
                                 >
                                     <SlidersHorizontal />
                                 </IconButton>
@@ -1756,7 +1772,7 @@ export function KnowledgeBase() {
                                 <DropdownMenuLabel>{__('Sort by')}</DropdownMenuLabel>
                                 {Object.entries(sortLabels).map(([key, label]) => (
                                     <DropdownMenuItem key={key} onSelect={() => setSort(key)}>
-                                        <Check className={cn('size-3.5', sort === key ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                        <Check className={cn('size-3.5', sort === key ? 'opacity-100 text-[var(--ds-brand)]' : 'opacity-0')} />
                                         <span>{label}</span>
                                     </DropdownMenuItem>
                                 ))}
@@ -1764,7 +1780,7 @@ export function KnowledgeBase() {
                                 <DropdownMenuLabel>{__('Type')}</DropdownMenuLabel>
                                 {Object.entries(kindLabels).map(([key, label]) => (
                                     <DropdownMenuItem key={key || 'all'} onSelect={() => setKind(key)}>
-                                        <Check className={cn('size-3.5', kind === key ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                        <Check className={cn('size-3.5', kind === key ? 'opacity-100 text-[var(--ds-brand)]' : 'opacity-0')} />
                                         <span>{label}</span>
                                     </DropdownMenuItem>
                                 ))}
@@ -1773,12 +1789,12 @@ export function KnowledgeBase() {
                                         <DropdownMenuSeparator />
                                         <DropdownMenuLabel>{__('RAG status')}</DropdownMenuLabel>
                                         <DropdownMenuItem onSelect={() => setStatusFilter('')}>
-                                            <Check className={cn('size-3.5', !statusFilter ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                            <Check className={cn('size-3.5', !statusFilter ? 'opacity-100 text-[var(--ds-brand)]' : 'opacity-0')} />
                                             <span>{__('All statuses')}</span>
                                         </DropdownMenuItem>
                                         {Object.entries(STATUS_BADGE).map(([key, meta]) => (
                                             <DropdownMenuItem key={key} onSelect={() => setStatusFilter(key)}>
-                                                <Check className={cn('size-3.5', statusFilter === key ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                                <Check className={cn('size-3.5', statusFilter === key ? 'opacity-100 text-[var(--ds-brand)]' : 'opacity-0')} />
                                                 <span>{meta.label}</span>
                                             </DropdownMenuItem>
                                         ))}
@@ -1789,12 +1805,12 @@ export function KnowledgeBase() {
                                         <DropdownMenuSeparator />
                                         <DropdownMenuLabel>{__('Creator')}</DropdownMenuLabel>
                                         <DropdownMenuItem onSelect={() => setCreatorId('')}>
-                                            <Check className={cn('size-3.5', !creatorId ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                            <Check className={cn('size-3.5', !creatorId ? 'opacity-100 text-[var(--ds-brand)]' : 'opacity-0')} />
                                             <span>{__('Everyone')}</span>
                                         </DropdownMenuItem>
                                         {creators.map((c) => (
                                             <DropdownMenuItem key={c.id} onSelect={() => setCreatorId(c.id)}>
-                                                <Check className={cn('size-3.5', creatorId === c.id ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                                <Check className={cn('size-3.5', creatorId === c.id ? 'opacity-100 text-[var(--ds-brand)]' : 'opacity-0')} />
                                                 <span className="truncate">{c.name}</span>
                                             </DropdownMenuItem>
                                         ))}
@@ -1805,12 +1821,12 @@ export function KnowledgeBase() {
                                         <DropdownMenuSeparator />
                                         <DropdownMenuLabel>{__('Tags')}</DropdownMenuLabel>
                                         <DropdownMenuItem onSelect={() => setTagFilter('')}>
-                                            <Check className={cn('size-3.5', !tagFilter ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                            <Check className={cn('size-3.5', !tagFilter ? 'opacity-100 text-[var(--ds-brand)]' : 'opacity-0')} />
                                             <span>{__('All tags')}</span>
                                         </DropdownMenuItem>
                                         {tags.slice(0, 15).map((t) => (
                                             <DropdownMenuItem key={t} onSelect={() => setTagFilter(t)}>
-                                                <Check className={cn('size-3.5', tagFilter === t ? 'opacity-100 text-primary' : 'opacity-0')} />
+                                                <Check className={cn('size-3.5', tagFilter === t ? 'opacity-100 text-[var(--ds-brand)]' : 'opacity-0')} />
                                                 <span className="truncate">{t}</span>
                                             </DropdownMenuItem>
                                         ))}
@@ -1852,15 +1868,9 @@ export function KnowledgeBase() {
                         {isCreator && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <IconButton
-                                    size="xs"
-                                    label={__('Add')}
-                                    tooltip="bottom"
-                                    data-testid="kb-add-menu"
-                                    className="ml-0.5 bg-label-1 text-surface hover:bg-label-1/90 hover:text-surface"
-                                >
-                                    {creatingSop ? <Loader2 className="animate-spin" /> : <Plus />}
-                                </IconButton>
+                                <Button size="sm" data-testid="kb-add-menu" className="ml-1">
+                                    {creatingSop ? <Loader2 className="animate-spin" /> : <Plus />}{__('Add')}
+                                </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-auto min-w-[14rem]">
                                 <DropdownMenuSub>
@@ -1933,7 +1943,7 @@ export function KnowledgeBase() {
             {/* Claude Artifacts Pastel Creation Strip (creators only) */}
             {isCreator && (
             <section className="grid gap-2.5" aria-label={__('Add to Knowledge Base')}>
-                <p className="text-xs font-medium text-label-3">{__('Add to Knowledge Base')}</p>
+                <p className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Add to Knowledge Base')}</p>
                 <div className="no-scrollbar flex items-start gap-2.5 overflow-x-auto pb-1">
                     {creationTiles.map((t) => {
                         const Icon = t.icon;
@@ -1941,7 +1951,7 @@ export function KnowledgeBase() {
                             <>
                                 <span
                                     className={cn(
-                                        'relative grid h-[84px] w-full place-items-center overflow-hidden rounded-xl transition-all duration-150 group-hover:scale-[1.015] group-active:scale-[0.98] group-focus-visible:ring-2 group-focus-visible:ring-primary',
+                                        'relative grid h-[84px] w-full place-items-center overflow-hidden rounded-xl transition-all duration-150 group-hover:scale-[1.015] group-active:scale-[0.98] group-focus-visible:ring-2 group-focus-visible:ring-[var(--ds-brand)]',
                                         t.tileBg,
                                     )}
                                 >
@@ -1957,9 +1967,9 @@ export function KnowledgeBase() {
                                         ? <Loader2 className="relative size-6 animate-spin" />
                                         : <Icon className="relative size-6 " aria-hidden />}
                                 </span>
-                                <span className="flex items-center justify-between gap-1 px-0.5 text-[13px] font-medium leading-snug text-label-1">
+                                <span className="flex items-center justify-between gap-1 px-0.5 text-[13px] font-medium leading-snug text-[var(--ds-text-primary)]">
                                     <span className="truncate">{t.label}</span>
-                                    {t.id === 'sop' && <ChevronDown className="size-3.5 shrink-0 text-label-3 transition-transform group-data-[state=open]:rotate-180" aria-hidden />}
+                                    {t.id === 'sop' && <ChevronDown className="size-3.5 shrink-0 text-[var(--ds-text-muted)] transition-transform group-data-[state=open]:rotate-180" aria-hidden />}
                                 </span>
                             </>
                         );
@@ -2032,17 +2042,17 @@ export function KnowledgeBase() {
 
             {/* Folder Breadcrumb Trail */}
             {breadcrumbs.length > 0 && (
-                <nav className="flex flex-wrap items-center gap-1 text-xs text-label-2" aria-label={__('Folder navigation')}>
-                    <button type="button" onClick={() => setFolderId(null)} className="rounded-md px-1.5 py-0.5 font-medium hover:bg-fill-1 hover:text-label-1">
+                <nav className="flex flex-wrap items-center gap-1 text-xs text-[var(--ds-text-secondary)]" aria-label={__('Folder navigation')}>
+                    <button type="button" onClick={() => setFolderId(null)} className="rounded-md px-1.5 py-0.5 font-medium hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                         {__('Knowledge Base')}
                     </button>
                     {breadcrumbs.map((f, idx) => (
                         <span key={f.id} className="inline-flex items-center gap-1">
-                            <ChevronRight className="size-3.5 text-label-3" aria-hidden />
+                            <ChevronRight className="size-3.5 text-[var(--ds-text-muted)]" aria-hidden />
                             <button
                                 type="button"
                                 onClick={() => setFolderId(f.id)}
-                                className={cn('rounded-md px-1.5 py-0.5', idx === breadcrumbs.length - 1 ? 'font-semibold text-label-1' : 'hover:bg-fill-1 hover:text-label-1')}
+                                className={cn('rounded-md px-1.5 py-0.5', idx === breadcrumbs.length - 1 ? 'font-semibold text-[var(--ds-text-primary)]' : 'hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]')}
                             >
                                 {f.name}
                             </button>
@@ -2058,19 +2068,19 @@ export function KnowledgeBase() {
                         <div
                             key={folder.id}
                             onContextMenu={isCreator ? (e) => setCtxMenu({ type: 'folder', folder, anchor: createContextAnchor(e) }) : undefined}
-                            className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-hairline bg-surface px-3.5 py-2.5 transition-colors hover:border-stroke hover:bg-fill-1/50"
+                            className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3.5 py-2.5 transition-colors hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)]/50"
                         >
                             <button
                                 type="button"
                                 onClick={() => setFolderId(folder.id)}
                                 className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden text-left"
                             >
-                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2 group-hover:text-label-1">
+                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)] group-hover:text-[var(--ds-text-primary)]">
                                     <Folder className="size-4" aria-hidden />
                                 </span>
                                 <span className="grid min-w-0 flex-1 overflow-hidden">
-                                    <span className="truncate text-[13.5px] font-medium text-label-1">{folder.name}</span>
-                                    <span className="truncate text-[11.5px] text-label-3">
+                                    <span className="truncate text-[13.5px] font-medium text-[var(--ds-text-primary)]">{folder.name}</span>
+                                    <span className="truncate text-[12px] text-[var(--ds-text-muted)]">
                                         {folder.items_count === 1 ? '1 élément' : `${folder.items_count} éléments`}
                                     </span>
                                 </span>
@@ -2087,7 +2097,7 @@ export function KnowledgeBase() {
                                             <Pencil /><span>{__('Rename')}</span>
                                         </DropdownMenuItem>
                                         <DropdownMenuSeparator />
-                                        <DropdownMenuItem className="whitespace-nowrap text-destructive focus:text-destructive" onSelect={() => deleteFolderQuick(folder)}>
+                                        <DropdownMenuItem className="whitespace-nowrap text-[var(--ds-danger)] focus:text-[var(--ds-danger)]" onSelect={() => deleteFolderQuick(folder)}>
                                             <Trash2 /><span>{__('Delete')}</span>
                                         </DropdownMenuItem>
                                     </DropdownMenuContent>
@@ -2103,25 +2113,20 @@ export function KnowledgeBase() {
             {error && <LoadError error={error} retry={reload} />}
 
             {data && items.length === 0 && visibleFolders.length === 0 && (
-                <div
-                    className="grid place-items-center gap-3 rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center"
-                    data-testid="kb-empty"
-                >
-                    <FolderOpen className="size-7 text-label-3" aria-hidden />
-                    <div className="grid gap-1">
-                        <h2 className="text-sm font-medium text-label-1">
-                            {hasFilters
-                                ? __('No document matches your filters')
-                                : (isCreator ? __('No documents found') : __('No shared documents yet'))}
-                        </h2>
-                        <p className="max-w-md text-xs leading-5 text-label-3">
-                            {hasFilters
-                                ? __('Try another keyword or clear your active filters.')
-                                : (isCreator
-                                    ? __('Upload PDFs, Word docs, web pages, notes, or your company logos & visuals to power every AI creation.')
-                                    : __('Documents, SOP procedures, presentations, and resources shared by your company will appear here.'))}
-                        </p>
-                    </div>
+                <div data-testid="kb-empty">
+                    <EmptyState
+                        icon={FolderOpen}
+                        title={hasFilters ? __('No document matches your filters') : (isCreator ? __('No documents found') : __('No shared documents yet'))}
+                        action={hasFilters ? null : (isCreator
+                            ? <Button onClick={() => setFilesOpen(true)}>{__('Add Files')}</Button>
+                            : <NextStep to="/app/assistant" variant="outline">Poser une question à l’assistant</NextStep>)}
+                    >
+                        {hasFilters
+                            ? __('Try another keyword or clear your active filters.')
+                            : (isCreator
+                                ? __('Upload PDFs, Word docs, web pages, notes, or your company logos & visuals to power every AI creation.')
+                                : __('Documents, SOP procedures, presentations, and resources shared by your company will appear here.'))}
+                    </EmptyState>
                 </div>
             )}
 
@@ -2130,12 +2135,8 @@ export function KnowledgeBase() {
                     {items.map((item) => {
                         const resolvedKind = kindKey(item);
                         const meta = KIND_META[resolvedKind] || KIND_META.document;
-                        const st = STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
-                        const typeLabel = resolvedKind === 'presentation'
-                            ? meta.label
-                            : item.kind === 'sop'
-                                ? (item.published_version > 0 ? `SOP v${item.published_version}` : __('Draft'))
-                                : meta.label;
+                        const st = knowledgeStatus(item);
+                        const typeLabel = item.kind === 'sop' && item.published_version > 0 ? meta.label + ' v' + item.published_version : meta.label;
                         const subtitleParts = [
                             typeLabel,
                             isCreator ? (item.active ? st.label : __('Inactive')) : null,
@@ -2160,11 +2161,11 @@ export function KnowledgeBase() {
                                         type="button"
                                         onClick={() => openItem(item)}
                                         className={cn(
-                                            'block aspect-[16/10] w-full overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] text-left shadow-[var(--ds-shadow-tile)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                                            'block aspect-[16/10] w-full overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-brand)]',
                                             kbCoverWash(item),
                                         )}
                                         style={item.kind === 'image' ? {
-                                            backgroundImage: 'repeating-conic-gradient(var(--fill-1) 0% 25%, transparent 0% 50%)',
+                                            backgroundImage: 'repeating-conic-gradient(var(--ds-fill-ghost-hover) 0% 25%, transparent 0% 50%)',
                                             backgroundSize: '14px 14px',
                                         } : undefined}
                                     >
@@ -2174,7 +2175,7 @@ export function KnowledgeBase() {
                                                     src={item.file_url}
                                                     alt={item.title}
                                                     loading="lazy"
-                                                    className="max-h-full max-w-full rounded-lg object-contain shadow-[var(--ds-shadow-tile)]"
+                                                    className="max-h-full max-w-full rounded-lg object-contain"
                                                 />
                                             </span>
                                         ) : (
@@ -2185,14 +2186,14 @@ export function KnowledgeBase() {
                                     {isCreator && item.pinned && (
                                         <span
                                             aria-label={__('Pinned')}
-                                            className="pointer-events-none absolute left-2 top-2 grid size-6 place-items-center rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] text-primary shadow-[var(--ds-shadow-card-flat)] backdrop-blur-sm"
+                                            className="pointer-events-none absolute left-2 top-2 grid size-6 place-items-center rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] text-[var(--ds-brand)] shadow-[var(--ds-shadow-card-flat)] backdrop-blur-sm"
                                         >
                                             <Pin className="size-3" />
                                         </span>
                                     )}
 
                                     {canCollaborateEdit && (
-                                        <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-2 py-0.5 text-[11px] font-medium text-primary shadow-[var(--ds-shadow-card-flat)] backdrop-blur-sm">
+                                        <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-2 py-0.5 text-[12px] font-medium text-[var(--ds-brand)] shadow-[var(--ds-shadow-card-flat)] backdrop-blur-sm">
                                             <Pencil className="size-2.5" aria-hidden />
                                             {__('Can edit')}
                                         </span>
@@ -2210,12 +2211,12 @@ export function KnowledgeBase() {
                                         onClick={() => openItem(item)}
                                         className="grid min-w-0 flex-1 gap-0.5 text-left focus-visible:outline-none"
                                     >
-                                        <span className="ds-fade-right block w-0 min-w-full overflow-hidden whitespace-nowrap text-[14px] font-normal leading-5 text-label-1">
+                                        <span className="ds-fade-right block w-0 min-w-full overflow-hidden whitespace-nowrap text-[14px] font-normal leading-5 text-[var(--ds-text-primary)]">
                                             {decodeHtmlEntities(item.title)}
                                         </span>
-                                        <span className="flex items-center gap-1.5 truncate text-[13px] text-label-2">
+                                        <span className="flex items-center gap-1.5 truncate text-[13px] text-[var(--ds-text-secondary)]">
                                             {isCreator && item.active && item.rag_status === 'indexed' && (
-                                                <span className="size-1.5 shrink-0 rounded-full bg-success" aria-hidden />
+                                                <span className="size-1.5 shrink-0 rounded-full bg-[var(--ds-green)]" aria-hidden />
                                             )}
                                             <span className="truncate">{subtitleParts.join(' · ')}</span>
                                         </span>
@@ -2228,25 +2229,21 @@ export function KnowledgeBase() {
             )}
 
             {data && items.length > 0 && viewMode === 'list' && (
-                <div className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface" data-testid="kb-list">
-                    <ul className="divide-y divide-hairline">
+                <div className="min-w-0 overflow-hidden rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]" data-testid="kb-list">
+                    <ul className="divide-y divide-[var(--ds-border-divider)]">
                         {items.map((item) => {
                             const resolvedKind = kindKey(item);
                             const meta = KIND_META[resolvedKind] || KIND_META.document;
                             const Icon = meta.icon;
-                            const st = STATUS_BADGE[item.rag_status] || STATUS_BADGE.ready;
-                            const typeLabel = resolvedKind === 'presentation'
-                                ? meta.label
-                                : item.kind === 'sop'
-                                    ? (item.published_version > 0 ? `SOP v${item.published_version}` : __('Draft'))
-                                    : meta.label;
+                            const st = knowledgeStatus(item);
+                            const typeLabel = item.kind === 'sop' && item.published_version > 0 ? meta.label + ' v' + item.published_version : meta.label;
                             const canCollaborateEdit = !isCreator && item.kind === 'sop' && item.my_access === 'edit';
                             return (
                                 <li
                                     key={item.id}
                                     onContextMenu={(e) => setCtxMenu({ type: 'item', item, anchor: createContextAnchor(e) })}
                                     className={cn(
-                                        'group flex min-h-[54px] min-w-0 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-fill-1/60',
+                                        'group flex min-h-[54px] min-w-0 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--ds-fill-ghost-hover)]/60',
                                         isCreator && !item.active && 'opacity-60',
                                     )}
                                 >
@@ -2257,9 +2254,9 @@ export function KnowledgeBase() {
                                     >
                                         {item.kind === 'image' && item.file_url ? (
                                             <span
-                                                className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-hairline"
+                                                className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-[var(--ds-border-divider)]"
                                                 style={{
-                                                    backgroundImage: 'repeating-conic-gradient(var(--fill-1) 0% 25%, transparent 0% 50%)',
+                                                    backgroundImage: 'repeating-conic-gradient(var(--ds-fill-ghost-hover) 0% 25%, transparent 0% 50%)',
                                                     backgroundSize: '8px 8px',
                                                 }}
                                             >
@@ -2273,18 +2270,18 @@ export function KnowledgeBase() {
 
                                         <span className="grid min-w-0 flex-1 gap-0.5 overflow-hidden">
                                             <span className="flex min-w-0 items-center gap-1.5">
-                                                {isCreator && item.pinned && <Pin className="size-3 shrink-0 text-primary" aria-hidden />}
-                                                <span className="min-w-0 truncate text-[13.5px] font-medium text-label-1 group-hover:text-primary">
+                                                {isCreator && item.pinned && <Pin className="size-3 shrink-0 text-[var(--ds-brand)]" aria-hidden />}
+                                                <span className="min-w-0 truncate text-[13.5px] font-medium text-[var(--ds-text-primary)] group-hover:text-[var(--ds-brand)]">
                                                     {decodeHtmlEntities(item.title)}
                                                 </span>
                                                 {canCollaborateEdit && (
-                                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-medium text-primary">
+                                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--ds-brand)]/10 px-1.5 py-0.5 text-[12px] font-medium text-[var(--ds-brand)]">
                                                         <Pencil className="size-2.5" aria-hidden />
                                                         {__('Can edit')}
                                                     </span>
                                                 )}
                                             </span>
-                                            <span className="flex min-w-0 items-center gap-1.5 truncate text-[12px] text-label-3">
+                                            <span className="flex min-w-0 items-center gap-1.5 truncate text-[12px] text-[var(--ds-text-muted)]">
                                                 <span className="shrink-0">{typeLabel}</span>
                                                 {isCreator && <span className="shrink-0">· {st.label}</span>}
                                                 {item.folder_name && <span className="max-w-[14rem] truncate">· {item.folder_name}</span>}
@@ -2294,7 +2291,7 @@ export function KnowledgeBase() {
                                     </button>
 
                                     <div className="flex shrink-0 items-center gap-2.5">
-                                        <span className="hidden whitespace-nowrap text-xs tabular-nums text-label-3 md:inline">{formatBytes(item.size_bytes)}</span>
+                                        <span className="hidden whitespace-nowrap text-xs tabular-nums text-[var(--ds-text-muted)] md:inline">{formatBytes(item.size_bytes)}</span>
                                         {isCreator && (
                                             <Tooltip label={item.active ? __('Active in AI creations') : __('Excluded from AI creations')} side="top">
                                                 <span>

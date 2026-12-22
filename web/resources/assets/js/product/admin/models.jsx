@@ -154,7 +154,7 @@ function ModelDialog({ model, plans, onClose, reload }) {
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
                         {model.provider === 'openrouter' && (
                             <ConfirmDialog
-                                trigger={<Button type="button" variant="ghost" className="text-destructive">{__('Remove')}</Button>}
+                                trigger={<Button type="button" variant="ghost" className="text-[var(--ds-danger)]">{__('Remove')}</Button>}
                                 title={__('Remove :name?', { name: model.label })}
                                 description={__('Remove this model? The plans that offer it stop offering it.')}
                                 confirm={__('Remove')}
@@ -216,7 +216,7 @@ function Added({ models, plans, reload, onOpenCatalog }) {
     return (
         <>
             <Card>
-                <ul className="divide-y divide-border">
+                <ul className="divide-y divide-[var(--ds-border)]">
                     {models.map((model) => (
                         <li key={model.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                             <div className="min-w-0 flex-1">
@@ -227,7 +227,7 @@ function Added({ models, plans, reload, onOpenCatalog }) {
                                     {model.facts?.zdr && <Badge variant="success">{__('Zero retention')}</Badge>}
                                     {model.type === 'llm' && !model.can_converse && <Badge variant="warning">{__('Not for the conversation')}</Badge>}
                                 </p>
-                                <p className="mt-0.5 break-words text-xs text-muted-foreground">
+                                <p className="mt-0.5 break-words text-xs text-[var(--ds-text-secondary)]">
                                     {model.key}
                                     {model.efforts.length > 0 && <> · {__('Efforts')} : {ordered(model.efforts).map((e) => effortLabels()[e]).join(', ')}</>}
                                     {' · '}{__('Plans')} : {planNames(model)}
@@ -313,7 +313,7 @@ function Catalog({ reload }) {
                 <Button type="button" variant="outline" busy={refreshing} onClick={refresh}><RefreshCw />{__('Read again from OpenRouter')}</Button>
             </form>
             {data && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-[var(--ds-text-secondary)]">
                     {__(':count models', { count: data.total })}
                     {data.fetched_at && <> · {__('catalog read on')} {dateTimeOf(data.fetched_at)}</>}
                 </p>
@@ -323,7 +323,7 @@ function Catalog({ reload }) {
             {data && data.data.length === 0 && <EmptyState title={__('No model matches.')} />}
             {data && data.data.length > 0 && (
                 <Card className={cn(catalog.loading && 'opacity-60')}>
-                    <ul className="divide-y divide-border">
+                    <ul className="divide-y divide-[var(--ds-border)]">
                         {data.data.map((entry) => (
                             <li key={entry.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                                 <div className="min-w-0 flex-1">
@@ -333,14 +333,14 @@ function Catalog({ reload }) {
                                         {entry.zdr && <Badge variant="success">{__('Zero retention')}</Badge>}
                                         {entry.type === 'llm' && entry.tools && entry.messages_api && <Badge variant="outline">{__('Conversation')}</Badge>}
                                     </p>
-                                    <p className="mt-0.5 break-words text-xs text-muted-foreground">
+                                    <p className="mt-0.5 break-words text-xs text-[var(--ds-text-secondary)]">
                                         {entry.id} · {(entry.context || 0).toLocaleString(document.documentElement.lang)} {__('tokens')}
                                         {' · '}{__('in')} {perMillion(entry.prices?.prompt)} · {__('out')} {perMillion(entry.prices?.completion)} {__('per million tokens')}
                                         {entry.reasoning?.supported_efforts && <> · {__('Efforts')} : {ordered(entry.reasoning.supported_efforts).map((e) => effortLabels()[e]).join(', ')}</>}
                                     </p>
                                 </div>
                                 {entry.added || added[entry.id]
-                                    ? <span className="text-sm text-muted-foreground">{__('Added')}</span>
+                                    ? <span className="text-sm text-[var(--ds-text-secondary)]">{__('Added')}</span>
                                     : <Button size="sm" onClick={() => add(entry)}><Plus />{__('Add')}</Button>}
                             </li>
                         ))}
@@ -350,7 +350,7 @@ function Catalog({ reload }) {
             {data && data.total > PAGE && (
                 <div className="flex justify-between">
                     <Button variant="outline" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>{__('Previous')}</Button>
-                    <span className="self-center text-sm text-muted-foreground">{offset + 1}–{Math.min(offset + PAGE, data.total)}</span>
+                    <span className="self-center text-sm text-[var(--ds-text-secondary)]">{offset + 1}–{Math.min(offset + PAGE, data.total)}</span>
                     <Button variant="outline" disabled={offset + PAGE >= data.total} onClick={() => setOffset(offset + PAGE)}>{__('Next')}</Button>
                 </div>
             )}
@@ -383,7 +383,7 @@ export function Models() {
                         aria-selected={tab === key}
                         onClick={() => setTab(key)}
                         className={cn(
-                            'h-8 flex-1 shrink-0 whitespace-nowrap rounded-[var(--ds-radius-xs)] px-3 text-sm transition-colors duration-150',
+                            'hit h-8 flex-1 shrink-0 whitespace-nowrap rounded-[var(--ds-radius-xs)] px-3 text-sm transition-colors duration-150',
                             tab === key
                                 ? 'bg-[var(--ds-surface-2)] font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
                                 : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',

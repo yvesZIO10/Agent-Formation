@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { followDeck, SpokenAnswers } from './presentation.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -151,6 +152,9 @@ function createRoom(roomKey, webinarId, isDryRun) {
         reconnectTimer: null,
         emptyTimer: null,
         aiSpeaking: false,
+        voiceReady: false,
+        answers: new SpokenAnswers(),
+        followPage: null,
         aiQuietTimer: null,
         pendingCalls: [],
         runningTools: false,
@@ -732,6 +736,7 @@ function handleHostDcEvent(room, rawData) {
 
     switch (evt.type) {
         case 'session.started': {
+            room.voiceReady = true;
             room.liveStatus = 'live';
             room.liveError = null;
             room.reconnectAttempts = 0;
@@ -756,6 +761,17 @@ function handleHostDcEvent(room, rawData) {
             const delta = String(evt.delta || '');
             if (!delta) break;
             room.saidAssistant += delta;
+            room.answers.hear(delta);
+            if (room.stage.activeStage === 'pdf_deck' && !room.stage.concluded && !room.stage.ctaVisible) {
+                const page = room.followPage?.(delta, room.stage.currentPage);
+                if (page) {
+                    applyStageCommand(room, { action: 'go_to_page', page, total_pages: room.roomMeta.deckPagesCount });
+                    callPlatform('POST', '/api/internal/webinar-relay/turn', {
+                        webinar_id: room.webinarId, room_key: room.roomKey, is_dry_run: room.isDryRun,
+                        kind: 'slide_change', content: 'Page ' + page, slide_position: page,
+                    }, 8000).catch(() => {});
+                }
+            }
             const liveText = room.saidAssistant.trim().replace(/^[.,;:!?…]+\s*/, '');
             if (liveText) {
                 broadcastJson(room, { type: 'transcript_delta', role: 'assistant', author_name: room.roomMeta.agentName || 'Clara', text: liveText });
@@ -883,6 +899,7 @@ function stopVoiceMeter(room) {
 }
 
 async function teardownHost(room) {
+    room.voiceReady = false;
     stopVoiceMeter(room);
     clearTimeout(room.reconnectTimer);
     room.reconnectTimer = null;
@@ -992,6 +1009,13 @@ setInterval(() => {
     const now = Date.now();
     for (const room of rooms.values()) {
         const sp = room.activeSpeaker;
+        const canSpeak = room.voiceReady && room.clients.size > 0 && !room.stage.concluded
+            && !sp && !room.handQueue.length && now >= room.postTurnHoldUntil && !room.runningTools;
+        room.answers.tick(now, canSpeak,
+            content => sendDcToHost(room, { type: 'session.commentary.append', delegation_id: null, content }),
+            (q, spoken) => broadcastJson(room, {
+                type: 'qa_answering_live', question_id: q.id, author_name: q.author, spoken,
+            }));
         if (sp) {
             if (now >= sp.expiresAt) {
                 endActiveSpeaker(room, 'timeout');
@@ -1102,24 +1126,11 @@ const server = http.createServer(async (req, res) => {
         const qId = String(body.question_id || '');
         const author = String(body.author_name || 'un participant').trim();
         const question = String(body.question || '').trim();
-        const kbHint = String(body.kb_excerpt || '').trim();
-        if (!question) {
-            return writeJson(res, 422, { error: 'Question vide.' });
+        const answer = String(body.answer || '').trim();
+        if (!question || !qId || !answer) {
+            return writeJson(res, 422, { error: 'Question ou réponse manquante.' });
         }
-
-        const commentary = `[Question Q&A écrite de ${author}] « ${question} ».${kbHint ? ` Contexte base de connaissances : ${kbHint.slice(0, 700)}.` : ''} Réponds-lui en direct à voix haute en l’appelant par son prénom (${author}), de façon claire et concise (2 à 4 phrases), puis reprends le webinaire.`;
-        const sent = sendDcToHost(room, {
-            type: 'session.commentary.append',
-            delegation_id: null,
-            content: commentary,
-        });
-        broadcastJson(room, {
-            type: 'qa_answering_live',
-            question_id: qId,
-            author_name: author,
-            question,
-            live_injected: sent,
-        });
+        const sent = room.clients.size > 0 && !room.stage.concluded && room.answers.add(qId, author, answer);
         return writeJson(res, 200, { injected: sent, online_count: room.clients.size });
     }
 
@@ -1201,6 +1212,7 @@ function attachHostWs(room, ws) {
                 room.hostSessionCount += 1;
                 console.log(`[webinar-relay] single GPT-Live session #${room.hostSessionCount} opened (room=${room.roomKey}, session=${room.hostSessionId || 'n/a'}, listeners=${room.clients.size})`);
                 if (resp.room_config) {
+                    room.followPage = followDeck(resp.room_config.printed_pages || []);
                     room.guardrails = sanitizeGuardrails(resp.room_config.floor_guardrails);
                     room.roomMeta = {
                         agentName: String(resp.room_config.agent_name || 'Clara'),
@@ -1244,6 +1256,7 @@ function attachHostWs(room, ws) {
     ws.on('close', () => {
         if (room.hostWs === ws) {
             room.hostWs = null;
+            room.voiceReady = false;
         }
     });
 }

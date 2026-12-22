@@ -1,0 +1,24 @@
+{
+  "statut": "TERMINÉ",
+  "secondes": 23.4352056,
+  "etapes_brutes": 4,
+  "etapes": 4,
+  "controle_fichier": true,
+  "criteres_refuses": [],
+  "usage": {
+    "entree": 31869,
+    "sortie": 2058,
+    "cache_lu": 30105,
+    "cache_ecrit": 20164,
+    "appels": 7
+  },
+  "usage_juge": {
+    "entree": 32775,
+    "sortie": 1716,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 10
+  },
+  "cout_usd": 0.14488450000000003,
+  "guide": "scenarios\\t07-excel-figer\\guide.json"
+}

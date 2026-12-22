@@ -57,6 +57,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             'execution_target' => 'nullable|string|in:workstation,cloud',
             'aspect_ratio' => 'nullable|string|in:16:9,1:1,9:16',
             'target_duration_s' => 'nullable|integer|min:5|max:600',
+            'course_from_video' => 'nullable|string|uuid',
             'files' => 'nullable|array|max:10',
             'files.*' => 'string|uuid',
         ]);
@@ -80,7 +81,11 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             }
         }
         $files = $this->files($conversation, (array) ($request->getParsedBody()->files ?? []));
-        if ($text === '' && $files === []) {
+        $videoJob = $body->course_from_video ?? null;
+        if ($videoJob !== null && ($text !== '' || $files !== [])) {
+            throw new ValidationException('Envoyez le message ou les fichiers séparément.', 'course_from_video');
+        }
+        if ($videoJob === null && $text === '' && $files === []) {
             throw new ValidationException('Écrivez un message ou joignez au moins un fichier.', 'text');
         }
 
@@ -91,6 +96,18 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             throw $this->busy();
         }
         $user = $this->user($request);
+        if ($videoJob !== null) {
+            try {
+                $message = $this->turns->proposeVideoCourse($conversation, $user, $videoJob);
+                if ($message === null) {
+                    throw new ValidationException('Ce tutoriel ne peut plus être assemblé depuis cette conversation. Actualisez la page.', 'course_from_video');
+                }
+
+                return new JsonResponse(['message_id' => (string) $message->getId(), 'after' => $since], StatusCode::ACCEPTED);
+            } finally {
+                $this->turns->release($conversation);
+            }
+        }
         try {
             if ($model !== null) {
                 $conversation->useModel((string) $model);

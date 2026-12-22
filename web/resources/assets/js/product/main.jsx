@@ -1,5 +1,6 @@
 import { Component, lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import './ui/unsaved-guard'; // Before the router: it holds the Back button.
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { __, isLocaleScopeLoaded, loadLocaleCatalog } from '../base/translate';
@@ -141,6 +142,7 @@ const Billing = page(() => import('./pages/billing'), 'Billing');
 const Plans = page(() => import('./pages/billing'), 'Plans');
 const Receipt = page(() => import('./pages/billing'), 'Receipt');
 const Workstations = page(() => import('./pages/workstations'), 'Workstations');
+const Work = page(() => import('./pages/work'), 'Work');
 const Library = page(() => import('./pages/library'), 'Library');
 const KnowledgeBase = page(() => import('./pages/knowledge'), 'KnowledgeBase');
 const BrandKitPage = page(() => import('./pages/brand-kit'), 'BrandKitPage');
@@ -294,6 +296,7 @@ function App() {
                     <Route path="sops" element={<Navigate to="/app/knowledge" replace />} />
                     <Route path="sops/:id" element={<PlanFeatureGate feature="knowledge_base" title={__('Knowledge Base & SOPs')}><SopStudioPage /></PlanFeatureGate>} />
                     <Route path="live-agents" element={<PlanFeatureGate feature="live_agents" title={__('Live agents & webinars')} description={__('Launch real-time AI demo agents and interactive webinars for your teams.')}><LearnerLiveAgentsPage /></PlanFeatureGate>} />
+                    <Route path="work" element={<Work />} />
                     <Route path="library" element={<Library />} />
                     <Route path="courses" element={<PlanFeatureGate feature="courses" title={__('Courses & quizzes')} description={__('Build structured courses, quizzes, certificates and learner tracking.')}><Courses /></PlanFeatureGate>} />
                     <Route path="courses/:id" element={<PlanFeatureGate feature="courses" title={__('Courses & quizzes')}><Course /></PlanFeatureGate>} />
@@ -388,6 +391,10 @@ function App() {
             <TooltipHost />
             <Toaster
                 position="bottom-center"
+                // Above the composer of the page, when there is one: the message to send again stays in sight.
+                offset={{ bottom: 'calc(var(--composer-h, 0px) + 20px)' }}
+                mobileOffset={{ bottom: 'calc(var(--composer-h, 0px) + 12px)' }}
+                className="ds-toaster"
                 theme={theme}
                 closeButton
                 containerAriaLabel={__('Notifications')}

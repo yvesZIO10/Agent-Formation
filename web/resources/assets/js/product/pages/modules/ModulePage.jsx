@@ -40,11 +40,11 @@ export function EpisodeStage({ page }) {
     const beats = [__('You ask'), page.work, __('You get')];
 
     return (
-        <DottedFrameCard padding="sm" innerClassName="overflow-hidden bg-ground dark:bg-surface">
-            <div className="flex items-center border-b border-hairline pr-2 dark:border-white/[0.08]">
+        <DottedFrameCard padding="sm" innerClassName="overflow-hidden bg-[var(--ds-surface-0)] dark:bg-[var(--ds-surface-1)]">
+            <div className="flex items-center border-b border-[var(--ds-border-divider)] pr-2 dark:border-white/[0.08]">
                 <ol aria-hidden="true" className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.1em]">
                     {beats.map((b, i) => (
-                        <li key={b} className={cn('inline-flex items-center gap-2 transition-colors duration-300', i === beat ? 'text-label-1' : 'text-label-3')}>
+                        <li key={b} className={cn('inline-flex items-center gap-2 transition-colors duration-300', i === beat ? 'text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)]')}>
                             <span className={i <= beat ? 'text-[var(--ds-brand)]' : undefined}>0{i + 1}</span>
                             {b}
                         </li>
@@ -57,7 +57,7 @@ export function EpisodeStage({ page }) {
     );
 }
 
-const sectionTitle = 'font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl';
+const sectionTitle = 'font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-5xl';
 const wrap = 'mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-20';
 
 /**
@@ -91,7 +91,7 @@ export function ModulePage({ notFound }) {
     return (
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
             {/* the promise, and the module told by its episode */}
-            <section className="bg-ground text-label-1" data-testid="module-hero">
+            <section className="bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]" data-testid="module-hero">
                 <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-12">
                     <div className="flex flex-col gap-6 lg:col-span-5">
                         <BracketBadge>{page.name}</BracketBadge>
@@ -99,7 +99,7 @@ export function ModulePage({ notFound }) {
                             {page.title[0]}{' '}
                             <span className="italic text-[var(--ds-brand)]">{page.title[1]}</span>
                         </h1>
-                        <p className="text-base leading-7 text-label-2">{page.sub}</p>
+                        <p className="text-base leading-7 text-[var(--ds-text-secondary)]">{page.sub}</p>
                         {cta && <div><CtaButton cta={cta} /></div>}
                     </div>
                     <div className="lg:col-span-7">
@@ -111,15 +111,15 @@ export function ModulePage({ notFound }) {
             <HatchDivider />
 
             {/* the problem, then the way it works */}
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'grid gap-12 lg:grid-cols-12')}>
                     <div className="flex flex-col gap-5 lg:col-span-5">
                         <BracketBadge>{__('Today')}</BracketBadge>
                         <h2 className={sectionTitle}>{__('What it costs you today.')}</h2>
                         <ul className="grid gap-3">
                             {page.problem.map((line) => (
-                                <li key={line} className="flex items-start gap-3 text-sm leading-6 text-label-2 sm:text-base">
-                                    <X className="mt-1 size-4 shrink-0 text-label-3" aria-hidden />{line}
+                                <li key={line} className="flex items-start gap-3 text-sm leading-6 text-[var(--ds-text-secondary)] sm:text-base">
+                                    <X className="mt-1 size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />{line}
                                 </li>
                             ))}
                         </ul>
@@ -128,11 +128,11 @@ export function ModulePage({ notFound }) {
                         <BracketBadge>{__('How it works')}</BracketBadge>
                         <ol className="grid gap-3">
                             {page.steps.map(({ title, text }, i) => (
-                                <li key={title} className="flex gap-4 rounded-2xl border border-hairline bg-surface p-5 dark:border-white/[0.1]">
+                                <li key={title} className="flex gap-4 rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-5 dark:border-white/[0.1]">
                                     <span className="font-mono text-sm text-[var(--ds-brand)]">0{i + 1}</span>
                                     <div className="grid gap-1">
                                         <h3 className="text-base font-semibold tracking-tight">{title}</h3>
-                                        <p className="text-sm leading-6 text-label-2">{text}</p>
+                                        <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{text}</p>
                                     </div>
                                 </li>
                             ))}
@@ -144,13 +144,13 @@ export function ModulePage({ notFound }) {
             <HatchDivider />
 
             {/* what you get, and the features of the pages that gather them */}
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'grid gap-10')}>
                     <div className="flex flex-col gap-5">
                         <BracketBadge>{__('You get')}</BracketBadge>
                         <ul className="flex flex-wrap gap-2">
                             {page.gives.map((give) => (
-                                <li key={give} className="inline-flex items-center gap-2 rounded-full border border-hairline bg-ground px-3.5 py-1.5 text-sm text-label-1 dark:border-white/[0.1]">
+                                <li key={give} className="inline-flex items-center gap-2 rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] px-3.5 py-1.5 text-sm text-[var(--ds-text-primary)] dark:border-white/[0.1]">
                                     <Check className="size-3.5 text-[var(--ds-brand)]" aria-hidden />{give}
                                 </li>
                             ))}
@@ -165,11 +165,11 @@ export function ModulePage({ notFound }) {
                                         key={title}
                                         className={cn(
                                             'flex flex-col gap-2 rounded-2xl border p-5',
-                                            lead ? 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/[0.05] sm:col-span-2' : 'border-hairline bg-surface dark:border-white/[0.1]',
+                                            lead ? 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/[0.05] sm:col-span-2' : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] dark:border-white/[0.1]',
                                         )}
                                     >
                                         <h3 className="text-base font-semibold tracking-tight">{title}</h3>
-                                        <p className="text-sm leading-6 text-label-2">{text}</p>
+                                        <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{text}</p>
                                     </article>
                                 ))}
                             </div>
@@ -181,18 +181,18 @@ export function ModulePage({ notFound }) {
             <HatchDivider />
 
             {/* the other pages, and the filmed tutorial that the landing page tells */}
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'flex flex-col gap-5')}>
                     <BracketBadge>{__('And also')}</BracketBadge>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <a href="/" className="group flex flex-col gap-1 rounded-2xl border border-hairline p-5 transition-colors hover:border-[var(--ds-brand)]/50 dark:border-white/[0.1]">
+                        <a href="/" className="group flex flex-col gap-1 rounded-2xl border border-[var(--ds-border-divider)] p-5 transition-colors hover:border-[var(--ds-brand)]/50 dark:border-white/[0.1]">
                             <span className="inline-flex items-center gap-2 font-semibold">{__('Filmed tutorials')}<ArrowRight className="size-4 text-[var(--ds-brand)] transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
-                            <span className="text-sm leading-6 text-label-2">{__('The agent opens your software, performs the task and films it.')}</span>
+                            <span className="text-sm leading-6 text-[var(--ds-text-secondary)]">{__('The agent opens your software, performs the task and films it.')}</span>
                         </a>
                         {others.map((p) => (
-                            <a key={p.slug} href={modulePath(p.slug)} className="group flex flex-col gap-1 rounded-2xl border border-hairline p-5 transition-colors hover:border-[var(--ds-brand)]/50 dark:border-white/[0.1]">
+                            <a key={p.slug} href={modulePath(p.slug)} className="group flex flex-col gap-1 rounded-2xl border border-[var(--ds-border-divider)] p-5 transition-colors hover:border-[var(--ds-brand)]/50 dark:border-white/[0.1]">
                                 <span className="inline-flex items-center gap-2 font-semibold">{p.name}<ArrowRight className="size-4 text-[var(--ds-brand)] transition-transform group-hover:translate-x-0.5" aria-hidden /></span>
-                                <span className="text-sm leading-6 text-label-2">{p.menu}</span>
+                                <span className="text-sm leading-6 text-[var(--ds-text-secondary)]">{p.menu}</span>
                             </a>
                         ))}
                     </div>

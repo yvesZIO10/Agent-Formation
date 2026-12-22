@@ -18,18 +18,18 @@ export function PlanUpgradeWall({ title, description, feature }) {
         <div className="mx-auto flex min-h-[55vh] max-w-xl items-center justify-center py-10" data-testid={`plan-upgrade-wall-${feature || 'module'}`}>
             <Card className="w-full p-7 sm:p-8">
                 <div className="flex items-start gap-4">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-hairline bg-fill-1 text-label-2">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]">
                         <Lock className="size-5" aria-hidden />
                     </span>
                     <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="outline">{__('Not included in your plan')}</Badge>
-                            {planTitle && <span className="text-xs text-label-3">{planTitle}</span>}
+                            {planTitle && <span className="text-xs text-[var(--ds-text-muted)]">{planTitle}</span>}
                         </div>
-                        <h1 className="mt-2.5 text-xl font-semibold tracking-tight text-label-1">
+                        <h1 className="mt-2.5 text-xl font-semibold tracking-tight text-[var(--ds-text-primary)]">
                             {title || __('Upgrade your plan to unlock this module')}
                         </h1>
-                        <p className="mt-2 text-sm leading-relaxed text-label-2">
+                        <p className="mt-2 text-sm leading-relaxed text-[var(--ds-text-secondary)]">
                             {description || __('This module is not enabled on your company’s current subscription plan.')}
                         </p>
                         <div className="mt-5 flex flex-wrap items-center gap-2.5">
@@ -46,7 +46,7 @@ export function PlanUpgradeWall({ title, description, feature }) {
                                     </Button>
                                 </>
                             ) : (
-                                <p className="rounded-lg border border-hairline bg-fill-1/60 px-3 py-2 text-xs text-label-2">
+                                <p className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 px-3 py-2 text-xs text-[var(--ds-text-secondary)]">
                                     {__('Ask your company owner to enable this module by upgrading the subscription.')}
                                 </p>
                             )}

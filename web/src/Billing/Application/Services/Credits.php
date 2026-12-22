@@ -373,7 +373,7 @@ class Credits
         ), 6);
 
         $ledgerRows = $this->db()->fetchAllAssociative(
-            'SELECT e.id, e.kind, e.amount, e.reference, e.user_id, e.created_at, u.first_name, u.last_name, u.email'
+            'SELECT e.id, e.kind, e.amount, e.adjustment_receipt, e.reference, e.user_id, e.created_at, u.first_name, u.last_name, u.email'
                 . ' FROM credit_entry e LEFT JOIN user u ON u.id = e.user_id'
                 . ' WHERE e.workspace_id = ? ORDER BY e.created_at DESC, e.id DESC LIMIT 30',
             [$wsBytes],
@@ -384,6 +384,7 @@ class Credits
         foreach ($ledgerRows as $row) {
             $uid = $row['user_id'] === null ? null : \Ramsey\Uuid\Uuid::fromBytes($row['user_id'])->toString();
             $ledger[] = [
+                'receipt' => $row['adjustment_receipt'] === null ? null : json_decode($row['adjustment_receipt'], true, 512, JSON_THROW_ON_ERROR),
                 'id' => \Ramsey\Uuid\Uuid::fromBytes($row['id'])->toString(),
                 'kind' => (string) $row['kind'],
                 'amount' => round((float) $row['amount'], 6),
@@ -782,15 +783,43 @@ class Credits
     }
 
     /** Adds credits that do not expire: a pack, any amount bought, minutes converted, a restitution. */
-    public function grant(WorkspaceEntity $workspace, float $credits, string $kind, ?string $reference = null, ?UserEntity $user = null): void
+    public function grant(WorkspaceEntity $workspace, float $credits, string $kind, ?string $reference = null, ?UserEntity $user = null, ?string $operation = null): bool
     {
         $this->positive($credits);
-        $this->locked($workspace, function (array $row) use ($workspace, $credits, $kind, $reference, $user): array {
+        $applied = false;
+        $this->locked($workspace, function (array $row) use ($workspace, $credits, $kind, $reference, $user, $operation, &$applied): array {
+            $entry = null;
+            if ($operation !== null) {
+                // The workspace lock serializes duplicate submissions, including concurrent retries.
+                $entry = \Ramsey\Uuid\Uuid::uuid5($workspace->getId()->getValue(), json_encode([
+                    $kind, $user?->getId()->getValue()->toString(), $this->decimal($credits), $operation,
+                ], JSON_THROW_ON_ERROR))->getBytes();
+                if ($this->db()->fetchOne('SELECT 1 FROM credit_entry WHERE id = ? FOR UPDATE', [$entry], [ParameterType::BINARY])) {
+                    return $row;
+                }
+            }
+            $applied = true;
             $row['credits'] = (float) $row['credits'] + $credits;
-            $this->journal($workspace, $user, $kind, $credits, $reference);
+            $this->journal($workspace, $user, $kind, $credits, $reference, $entry);
+            if ($kind === 'admin_adjustment' && $entry !== null) {
+                [$operationId, $reason] = array_pad(explode('/', $operation, 2), 2, $reference);
+                $receipt = [
+                    'operation' => $operationId,
+                    'reason' => $reason,
+                    'before' => $this->decimal((float) $row['credits'] - $credits),
+                    'after' => $this->decimal((float) $row['credits']),
+                ];
+                $this->db()->executeStatement(
+                    'UPDATE credit_entry SET adjustment_receipt = ? WHERE id = ?',
+                    [json_encode($receipt, JSON_THROW_ON_ERROR), $entry],
+                    [ParameterType::STRING, ParameterType::BINARY]
+                );
+            }
 
             return $row;
         });
+
+        return $applied;
     }
 
     /**
@@ -877,12 +906,12 @@ class Credits
             + ($subscription->seatsOf(false) ?? 0) * $plan->getLearnerCredits());
     }
 
-    private function journal(WorkspaceEntity $workspace, ?UserEntity $user, string $kind, float $amount, ?string $reference): void
+    private function journal(WorkspaceEntity $workspace, ?UserEntity $user, string $kind, float $amount, ?string $reference, ?string $entry = null): void
     {
         $this->db()->executeStatement(
             'INSERT INTO credit_entry (id, workspace_id, user_id, kind, reference, amount, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [
-                (new Id())->getValue()->getBytes(),
+                $entry ?? (new Id())->getValue()->getBytes(),
                 $this->bytes($workspace->getId()),
                 $user === null ? null : $this->bytes($user->getId()),
                 $kind,

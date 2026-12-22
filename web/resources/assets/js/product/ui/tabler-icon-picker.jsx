@@ -3,6 +3,7 @@ import { IconCheck as Check, IconPalette as Palette, IconSearch as Search, IconS
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
 import { Button } from './button';
+import { ColorPicker } from './color-picker';
 import { Dialog, DialogContent } from './dialog';
 import { Input, Label, SearchField } from './input';
 
@@ -137,7 +138,7 @@ export function PlanIcon({ icon, className = 'size-5', boxed = false }) {
     const tint = parsed.stroke && parsed.stroke.startsWith('#') ? `${parsed.stroke}14` : undefined;
     return (
         <span
-            className="grid size-9 shrink-0 place-items-center rounded-lg border border-hairline"
+            className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--ds-border-divider)]"
             style={tint ? { backgroundColor: tint } : undefined}
         >
             {svgEl}
@@ -260,19 +261,19 @@ export function TablerIconPicker({ value, onChange, label, error }) {
                     type="button"
                     onClick={() => setOpen(true)}
                     data-testid="plan-icon-picker-trigger"
-                    className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md border border-separator bg-surface px-3 text-left text-sm transition-colors hover:bg-fill-1/60 focus:outline-none focus-visible:border-label-3"
+                    className="flex hit h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md border border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)] px-3 text-left text-sm transition-colors hover:bg-[var(--ds-fill-ghost-hover)]/60 focus:outline-none focus-visible:border-[var(--ds-text-muted)]"
                 >
                     {value && parsed.isSvg ? (
                         <PlanIcon icon={value} className="size-4 shrink-0" />
                     ) : (
-                        <Sparkles className="size-4 shrink-0 text-label-3" aria-hidden />
+                        <Sparkles className="size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                     )}
-                    <span className={cn('min-w-0 flex-1 truncate', value ? 'text-label-1' : 'text-label-3')}>
+                    <span className={cn('min-w-0 flex-1 truncate', value ? 'text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)]')}>
                         {parsed.name || (value ? __('Custom SVG') : __('Choose a Tabler icon…'))}
                     </span>
                     {value && (
                         <span
-                            className="size-3.5 shrink-0 rounded-full border border-hairline"
+                            className="size-3.5 shrink-0 rounded-full border border-[var(--ds-border-divider)]"
                             style={{ backgroundColor: normalizeHex(color) || DEFAULT_COLOR }}
                             aria-hidden
                         />
@@ -290,10 +291,10 @@ export function TablerIconPicker({ value, onChange, label, error }) {
                     </Button>
                 )}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-[var(--ds-text-secondary)]">
                 {__('Browse all 5,000+ Tabler icons and choose a color.')}
             </p>
-            {error && <p className="text-xs text-destructive">{error}</p>}
+            {error && <p className="text-xs text-[var(--ds-danger)]">{error}</p>}
 
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent
@@ -303,23 +304,23 @@ export function TablerIconPicker({ value, onChange, label, error }) {
                 >
                     <div className="grid gap-4">
                         {/* Color selector + live preview */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-fill-1/40 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3">
                             <div className="flex items-center gap-3">
                                 <div
-                                    className="grid size-10 shrink-0 place-items-center rounded-lg border border-hairline bg-surface"
+                                    className="grid size-10 shrink-0 place-items-center rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]"
                                     style={{ backgroundColor: `${normalizeHex(color) || DEFAULT_COLOR}14` }}
                                 >
                                     {value && parsed.isSvg ? (
                                         <PlanIcon icon={value} className="size-5" />
                                     ) : (
-                                        <Palette className="size-5 text-label-3" aria-hidden />
+                                        <Palette className="size-5 text-[var(--ds-text-muted)]" aria-hidden />
                                     )}
                                 </div>
                                 <div className="min-w-0">
-                                    <p className="text-xs font-medium text-label-1">
+                                    <p className="text-xs font-medium text-[var(--ds-text-primary)]">
                                         {parsed.name ? parsed.name : __('No icon selected')}
                                     </p>
-                                    <p className="text-[11px] text-label-3">{__('Icon color')}</p>
+                                    <p className="text-[12px] text-[var(--ds-text-muted)]">{__('Icon color')}</p>
                                 </div>
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -332,8 +333,8 @@ export function TablerIconPicker({ value, onChange, label, error }) {
                                             onClick={() => applyColor(swatch)}
                                             aria-label={swatch}
                                             className={cn(
-                                                'grid size-6 place-items-center rounded-full border transition-transform hover:scale-110',
-                                                active ? 'border-label-1 ring-2 ring-label-1/20' : 'border-black/10',
+                                                'grid hit size-6 place-items-center rounded-full border transition-transform hover:scale-110',
+                                                active ? 'border-[var(--ds-text-primary)] ring-2 ring-[var(--ds-text-primary)]/20' : 'border-black/10',
                                             )}
                                             style={{ backgroundColor: swatch }}
                                         >
@@ -341,18 +342,7 @@ export function TablerIconPicker({ value, onChange, label, error }) {
                                         </button>
                                     );
                                 })}
-                                <label className="relative ml-1 flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-separator bg-surface px-2 text-xs">
-                                    <input
-                                        type="color"
-                                        value={normalizeHex(color) || DEFAULT_COLOR}
-                                        onChange={(e) => applyColor(e.target.value)}
-                                        className="size-4 cursor-pointer border-0 bg-transparent p-0"
-                                        aria-label={__('Custom color')}
-                                    />
-                                    <span className="font-mono text-[11px] uppercase text-label-2">
-                                        {normalizeHex(color) || DEFAULT_COLOR}
-                                    </span>
-                                </label>
+                                <ColorPicker value={normalizeHex(color) || DEFAULT_COLOR} onChange={applyColor} className="ml-1 w-36" aria-label={__('Custom color')} />
                             </div>
                         </div>
 
@@ -368,7 +358,7 @@ export function TablerIconPicker({ value, onChange, label, error }) {
                                 />
                             </div>
                             {nodesMap && (
-                                <span className="shrink-0 text-xs tabular-nums text-label-3">
+                                <span className="shrink-0 text-xs tabular-nums text-[var(--ds-text-muted)]">
                                     {filteredNames.length.toLocaleString(document.documentElement.lang)}
                                 </span>
                             )}
@@ -376,16 +366,16 @@ export function TablerIconPicker({ value, onChange, label, error }) {
 
                         {/* Icons grid */}
                         {loading || !nodesMap ? (
-                            <div className="flex h-64 items-center justify-center text-sm text-label-3">
+                            <div className="flex h-64 items-center justify-center text-sm text-[var(--ds-text-muted)]">
                                 <Search className="mr-2 size-4 animate-pulse" aria-hidden />
                                 {__('Loading Tabler icons…')}
                             </div>
                         ) : visibleNames.length === 0 ? (
-                            <div className="flex h-48 items-center justify-center text-sm text-label-3">
+                            <div className="flex h-48 items-center justify-center text-sm text-[var(--ds-text-muted)]">
                                 {__('No icon matches your search.')}
                             </div>
                         ) : (
-                            <div className="chat-scroll max-h-72 overflow-y-auto rounded-lg border border-hairline p-2">
+                            <div className="chat-scroll max-h-72 overflow-y-auto rounded-lg border border-[var(--ds-border-divider)] p-2">
                                 <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
                                     {visibleNames.map((name) => {
                                         const active = parsed.name === name;
@@ -398,8 +388,8 @@ export function TablerIconPicker({ value, onChange, label, error }) {
                                                 className={cn(
                                                     'flex flex-col items-center justify-center gap-1 rounded-md border p-2 transition-colors',
                                                     active
-                                                        ? 'border-primary bg-primary/10'
-                                                        : 'border-transparent hover:border-hairline hover:bg-fill-1',
+                                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10'
+                                                        : 'border-transparent hover:border-[var(--ds-border-divider)] hover:bg-[var(--ds-fill-ghost-hover)]',
                                                 )}
                                             >
                                                 <TablerNodePreview
@@ -407,7 +397,7 @@ export function TablerIconPicker({ value, onChange, label, error }) {
                                                     color={normalizeHex(color) || DEFAULT_COLOR}
                                                     className="size-5"
                                                 />
-                                                <span className="w-full truncate text-center text-[10px] text-label-3">
+                                                <span className="w-full truncate text-center text-[12px] text-[var(--ds-text-muted)]">
                                                     {name}
                                                 </span>
                                             </button>
@@ -434,7 +424,7 @@ export function TablerIconPicker({ value, onChange, label, error }) {
                             <button
                                 type="button"
                                 onClick={() => setShowCustomSvg((v) => !v)}
-                                className="text-xs text-label-3 underline-offset-2 hover:text-label-1 hover:underline"
+                                className="text-xs text-[var(--ds-text-muted)] underline-offset-2 hover:text-[var(--ds-text-primary)] hover:underline"
                             >
                                 {showCustomSvg ? __('Hide custom SVG code') : __('Paste custom SVG code')}
                             </button>

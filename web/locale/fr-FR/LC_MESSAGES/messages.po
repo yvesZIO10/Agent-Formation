@@ -2845,7 +2845,7 @@ msgid "Create new coupon"
 msgstr "Créer un nouveau coupon"
 
 msgid "There are no coupons yet."
-msgstr "Aucun coupon pour l'instant."
+msgstr "Aucun coupon pour le moment."
 
 msgid "There are no coupons matching your search."
 msgstr "Aucun coupon ne correspond à votre recherche."
@@ -3436,7 +3436,7 @@ msgid "Superiority"
 msgstr "Rang"
 
 msgid "There are no plans yet."
-msgstr "Aucun forfait pour l'instant."
+msgstr "Aucun forfait pour le moment."
 
 msgid "TThere are no plans matching your search."
 msgstr "Il n'y a pas de forfaits correspondant à votre recherche."
@@ -3982,7 +3982,7 @@ msgid "Unverified"
 msgstr "Non vérifié"
 
 msgid "There are no users yet."
-msgstr "Aucun utilisateur pour l'instant."
+msgstr "Aucun utilisateur pour le moment."
 
 msgid "There are no users matching your search."
 msgstr "Aucun utilisateur ne correspond à votre recherche."
@@ -7444,7 +7444,7 @@ msgid "Too hard"
 msgstr "Trop dur"
 
 msgid "No completed sessions yet."
-msgstr "Aucune séance terminée pour l’instant."
+msgstr "Aucune séance terminée pour le moment."
 
 msgid "New program"
 msgstr "Nouveau programme"
@@ -10909,7 +10909,7 @@ msgid "Manage billing"
 msgstr "Gérer la facturation"
 
 msgid "Choose a plan"
-msgstr "Choisir un plan"
+msgstr "Choisir un forfait"
 
 msgid "Explore our options to find one that suits your needs."
 msgstr "Explorez nos options pour en trouver une qui correspond à vos besoins."
@@ -11841,7 +11841,7 @@ msgstr ""
 msgid "Tout"
 msgstr ""
 
-msgid "Rien de publié pour l’instant. Depuis le Studio, « Publier » sur une création la fait apparaître ici."
+msgid "Rien de publié pour le moment. Depuis le Studio, « Publier » sur une création la fait apparaître ici."
 msgstr ""
 
 msgid "Ouvrir dans le Studio"
@@ -11929,7 +11929,7 @@ msgid "Chargement…"
 msgstr "Chargement…"
 
 msgid "You don’t have any styles yet. Create one from an image."
-msgstr "Aucun style à vous pour l’instant. Créez-en un à partir d’une image."
+msgstr "Aucun style à vous pour le moment. Créez-en un à partir d’une image."
 
 msgid "No styles match."
 msgstr "Aucun style ne correspond."
@@ -13245,7 +13245,7 @@ msgstr ""
 msgid "Ce que les assistants peuvent exécuter aujourd’hui, et la raison quand un modèle ne le peut pas."
 msgstr ""
 
-msgid "Rien n’est exécutable pour l’instant. Les assistants de cette plateforme répondent en mode traditionnel."
+msgid "Rien n’est exécutable pour le moment. Les assistants de cette plateforme répondent en mode traditionnel."
 msgstr ""
 
 msgid "aucun outil"
@@ -13575,8 +13575,8 @@ msgstr "Les documents joints à une demande se lisent sous cette demande, dans l
 msgid "Répéter cette demande"
 msgstr "Répéter cette demande"
 
-msgid "Aucun automatisme pour l’instant. Une demande terminée peut se relancer seule, à date ou quand un dossier change."
-msgstr "Aucun automatisme pour l’instant. Une demande terminée peut se relancer seule, à date ou quand un dossier change."
+msgid "Aucun automatisme pour le moment. Une demande terminée peut se relancer seule, à date ou quand un dossier change."
+msgstr "Aucun automatisme pour le moment. Une demande terminée peut se relancer seule, à date ou quand un dossier change."
 
 msgid "Gérer les automatismes"
 msgstr "Gérer les automatismes"
@@ -16465,7 +16465,7 @@ msgid "New runs aren’t open for this workspace yet. You can view existing trac
 msgstr "Les nouveaux départs ne sont pas encore ouverts pour cet espace. Vous pouvez consulter le suivi existant."
 
 msgid "No routines yet"
-msgstr "Aucun automatisme pour l’instant"
+msgstr "Aucun automatisme pour le moment"
 
 msgid "Créez un automatisme pour qu’une demande se relance sans vous. Vos demandes du chat, elles, restent dans leurs conversations."
 msgstr "Créez un automatisme pour qu’une demande se relance sans vous. Vos demandes du chat, elles, restent dans leurs conversations."
@@ -17661,8 +17661,8 @@ msgstr "Confiez un travail à un agent et suivez son résultat. Les automatismes
 msgid "Missions récentes"
 msgstr "Missions récentes"
 
-msgid "Aucune mission pour l’instant"
-msgstr "Aucune mission pour l’instant"
+msgid "Aucune mission pour le moment"
+msgstr "Aucune mission pour le moment"
 
 msgid "Confiez un premier travail à un agent pour suivre sa progression ici."
 msgstr "Confiez un premier travail à un agent pour suivre sa progression ici."
@@ -18319,7 +18319,7 @@ msgid "Extend by one year"
 msgstr "Prolonger d’un an"
 
 msgid "No runs yet. “Run now” starts one right away."
-msgstr "Aucune exécution pour l’instant. « Lancer maintenant » en démarre une tout de suite."
+msgstr "Aucune exécution pour le moment. « Lancer maintenant » en démarre une tout de suite."
 
 msgid "Open the run from :date"
 msgstr "Ouvrir l’exécution du :date"
@@ -24862,7 +24862,7 @@ msgid "Only you and your own missions use them."
 msgstr "Vous seul et vos propres missions les utilisez."
 
 msgid "No connection yet."
-msgstr "Aucune connexion pour l’instant."
+msgstr "Aucune connexion pour le moment."
 
 msgid "Last try"
 msgstr "Dernier essai"
@@ -25243,7 +25243,7 @@ msgid "Your connectors"
 msgstr "Vos connecteurs"
 
 msgid "No connector yet. Connect an app below, or add your own MCP server."
-msgstr "Aucun connecteur pour l’instant. Connectez une application ci-dessous, ou ajoutez votre propre serveur MCP."
+msgstr "Aucun connecteur pour le moment. Connectez une application ci-dessous, ou ajoutez votre propre serveur MCP."
 
 msgid "MCP server offered by the platform"
 msgstr "Serveur MCP proposé par la plateforme"
@@ -26248,7 +26248,7 @@ msgid "Only these workspaces can start Agents. A stopped workspace keeps its pla
 msgstr "Seuls ces espaces peuvent lancer des Agents. Un espace arrêté garde sa place mais ne peut plus en lancer."
 
 msgid "No workspace yet: no one can start an Agent."
-msgstr "Aucun espace pour l’instant : personne ne peut lancer d’Agent."
+msgstr "Aucun espace pour le moment : personne ne peut lancer d’Agent."
 
 msgid "Saved. The change applies to the next Agent job."
 msgstr "Enregistré. Le changement s’applique au prochain travail d’Agent."
@@ -26377,7 +26377,7 @@ msgid "This tool or environment is not in the model’s tested profile: test the
 msgstr "Cet outil ou cet environnement ne fait pas partie du profil testé du modèle : testez d’abord à nouveau le modèle."
 
 msgid "No skill yet: add one in Agents › Skills, from its ZIP."
-msgstr "Aucune compétence pour l’instant : ajoutez-en une dans Agents › Compétences, à partir de son ZIP."
+msgstr "Aucune compétence pour le moment : ajoutez-en une dans Agents › Compétences, à partir de son ZIP."
 
 msgid "A Claude Agent reads its skills with the engine’s tools: keep them selected in Tools."
 msgstr "Un Agent Claude lit ses compétences avec les outils du moteur : gardez-les cochés dans Outils."
@@ -26395,7 +26395,7 @@ msgid "I’ve prepared this for %s: check the estimate below, then start it with
 msgstr "J’ai préparé ce travail pour %s : vérifiez l’estimation ci-dessous, puis lancez-le avec « Lancer »."
 
 msgid "I couldn’t hand this to the Agent right now. Please try again, or ask me directly."
-msgstr "Je n’ai pas pu confier votre demande à l’Agent pour l’instant. Réessayez, ou posez-moi directement la question."
+msgstr "Je n’ai pas pu confier votre demande à l’Agent pour le moment. Réessayez, ou posez-moi directement la question."
 
 msgid "Approve this action?"
 msgstr "Autoriser cette action ?"
@@ -27091,7 +27091,7 @@ msgid "Skills of this specialist"
 msgstr "Compétences de ce spécialiste"
 
 msgid "No skill yet: publish one in Agents › Skills."
-msgstr "Aucune compétence pour l’instant : publiez-en une dans Agents › Compétences."
+msgstr "Aucune compétence pour le moment : publiez-en une dans Agents › Compétences."
 
 msgid "an older or removed version"
 msgstr "une version ancienne ou retirée"
@@ -27601,7 +27601,7 @@ msgid "Music or sound"
 msgstr "Musique ou son"
 
 msgid "Nothing of this kind in this work yet: create it with AI."
-msgstr "Rien de ce genre dans ce travail pour l’instant : créez-le avec l’IA."
+msgstr "Rien de ce genre dans ce travail pour le moment : créez-le avec l’IA."
 
 msgid "The new take will replace the shot it was made for."
 msgstr "La nouvelle prise remplacera le plan pour lequel elle est faite."
@@ -28795,7 +28795,7 @@ msgid "What this button asks the chat, e.g. Summarise this page in three points"
 msgstr "Ce que ce bouton demande au chat, par exemple : résume cette page en trois points"
 
 msgid "No routines yet."
-msgstr "Aucune routine pour l'instant."
+msgstr "Aucune routine pour le moment."
 
 msgid "Most recent"
 msgstr "Plus récent"
@@ -29125,7 +29125,7 @@ msgid "Where should these documents go in Avatawork?"
 msgstr "Où ranger ces documents dans Avatawork ?"
 
 msgid "No Avatawork folder yet."
-msgstr "Aucun dossier Avatawork pour l’instant."
+msgstr "Aucun dossier Avatawork pour le moment."
 
 msgid "Create a folder"
 msgstr "Créer un dossier"
@@ -29242,7 +29242,7 @@ msgid "This file can’t be retried right now."
 msgstr "Ce fichier ne peut pas être réessayé pour le moment."
 
 msgid "No document ready yet"
-msgstr "Aucun document prêt pour l’instant"
+msgstr "Aucun document prêt pour le moment"
 
 msgid "1 document ready"
 msgstr "1 document prêt"
@@ -29590,7 +29590,7 @@ msgid "My creations"
 msgstr "Mes créations"
 
 msgid "No image or video in this workspace yet."
-msgstr "Aucune image ni vidéo dans cet espace pour l’instant."
+msgstr "Aucune image ni vidéo dans cet espace pour le moment."
 
 msgid "This creation could not be added. Try again in a moment."
 msgstr "Cette création n’a pas pu être ajoutée. Réessayez dans un instant."
@@ -30085,7 +30085,7 @@ msgid "Listed tools"
 msgstr "Outils listés"
 
 msgid "None yet."
-msgstr "Aucun pour l'instant."
+msgstr "Aucun pour le moment."
 
 msgid "Shown on the connector's page before a member connects, and read from the server. A server that lists its tools only after sign-in, or with a header each member enters, keeps the catalogue's list."
 msgstr "Affiché sur la page du connecteur avant qu'un membre ne se connecte, et lu depuis le serveur. Un serveur qui liste ses outils uniquement après connexion, ou avec un en-tête que chaque membre saisit, conserve la liste du catalogue."
@@ -30355,7 +30355,7 @@ msgid "MCP servers"
 msgstr "Serveurs MCP"
 
 msgid "No app connected yet. Connect one below."
-msgstr "Aucune app connectée pour l’instant. Connectez-en une ci-dessous."
+msgstr "Aucune app connectée pour le moment. Connectez-en une ci-dessous."
 
 msgid "Add an MCP server"
 msgstr "Ajouter un serveur MCP"
@@ -30700,7 +30700,7 @@ msgid "Delete document"
 msgstr "Supprimer le document"
 
 msgid "No film yet"
-msgstr "Aucun film pour l’instant"
+msgstr "Aucun film pour le moment"
 
 msgid "Films rendered from a montage show up here."
 msgstr "Les films rendus depuis un montage apparaissent ici."
@@ -30961,7 +30961,7 @@ msgid "What this person does. The Agents they launch read it."
 msgstr "Ce que fait cette personne. Les Agents qu’elle lance le lisent."
 
 msgid "No position yet."
-msgstr "Aucun poste pour l’instant."
+msgstr "Aucun poste pour le moment."
 
 msgid ":count member(s)"
 msgstr ":count membre(s)"
@@ -30988,7 +30988,7 @@ msgid "Add a position above first."
 msgstr "Ajoutez d’abord un poste plus haut."
 
 msgid "No member yet."
-msgstr "Aucun membre pour l’instant."
+msgstr "Aucun membre pour le moment."
 
 msgid "No position"
 msgstr "Aucun poste"
@@ -31390,7 +31390,7 @@ msgid "Choose…"
 msgstr "Choisir…"
 
 msgid "No position yet. Positions are set in Settings › Agents."
-msgstr "Aucun poste pour l’instant. Les postes se règlent dans Réglages › Agents."
+msgstr "Aucun poste pour le moment. Les postes se règlent dans Réglages › Agents."
 
 msgid "Due in (days, 0 = no date)"
 msgstr "Échéance (en jours, 0 = sans date)"
@@ -31552,7 +31552,7 @@ msgid "Process"
 msgstr "Processus"
 
 msgid "No process yet."
-msgstr "Aucun processus pour l’instant."
+msgstr "Aucun processus pour le moment."
 
 msgid "Draw one in Processes."
 msgstr "Dessinez-en un dans Processus."
@@ -31852,7 +31852,7 @@ msgid "Choose a project"
 msgstr "Choisir un projet"
 
 msgid "Nobody yet"
-msgstr "Personne pour l’instant"
+msgstr "Personne pour le moment"
 
 msgid "Play this moment"
 msgstr "Écouter ce moment"
@@ -33277,7 +33277,7 @@ msgid "2D animated video"
 msgstr "Vidéo animée 2D"
 
 msgid "SOP procedure"
-msgstr "Procédure SOP"
+msgstr "Procédure"
 
 msgid "Live AI agent"
 msgstr "Agent IA Live"
@@ -33310,22 +33310,22 @@ msgid "Custom instructions applied to every chat in this folder"
 msgstr "Instructions appliquées automatiquement à chaque conversation de ce dossier"
 
 msgid "Ex. Always speak to beginners, keep videos under 90s, cite our internal SOPs first…"
-msgstr "Ex. Toujours s'adresser à des débutants, garder des vidéos sous 90 s, citer nos SOP internes en priorité…"
+msgstr "Ex. Toujours s'adresser à des débutants, garder des vidéos sous 90 s, citer nos procédures internes en priorité…"
 
 msgid "Folder context updated."
 msgstr "Contexte du dossier mis à jour."
 
 msgid "Attach Knowledge Base documents or SOPs: every conversation in this folder will automatically receive them as reference context."
-msgstr "Associez des documents ou SOP de la Base de connaissances : chaque conversation de ce dossier les recevra automatiquement en contexte."
+msgstr "Associez des documents ou procédures de la Base de connaissances : chaque conversation de ce dossier les recevra automatiquement en contexte."
 
 msgid "Filter documents and SOPs…"
-msgstr "Filtrer les documents et SOP…"
+msgstr "Filtrer les documents et procédures…"
 
 msgid "No Knowledge Base document found."
 msgstr "Aucun document trouvé dans la Base de connaissances."
 
 msgid "SOP"
-msgstr "SOP"
+msgstr "Procédure"
 
 msgid "No document selected"
 msgstr "Aucun document sélectionné"
@@ -33343,10 +33343,10 @@ msgid "Back to chat"
 msgstr "Retour au chat"
 
 msgid "Help me organize and produce the full training plan for \":name\": propose the right mix of tutorials, SOPs, 2D videos or courses, then let us execute step by step."
-msgstr "Aide-moi à organiser et produire le plan complet pour « :name » : propose la meilleure combinaison de tutos, SOP, vidéos 2D ou formations, puis avançons étape par étape."
+msgstr "Aide-moi à organiser et produire le plan complet pour « :name » : propose la meilleure combinaison de tutos, procédures, vidéos 2D ou formations, puis avançons étape par étape."
 
 msgid "New session in :name"
-msgstr "Nouvelle session dans :name"
+msgstr "Nouvelle conversation dans :name"
 
 msgid "Reset mode"
 msgstr "Réinitialiser le mode"
@@ -33364,16 +33364,16 @@ msgid "Instructions active"
 msgstr "Instructions actives"
 
 msgid "No session in this folder yet."
-msgstr "Aucune session dans ce dossier pour l'instant."
+msgstr "Aucune conversation dans ce dossier pour le moment."
 
 msgid "Write your request above to start a conversation directly in this folder."
 msgstr "Écrivez votre demande ci-dessus pour démarrer une conversation directement dans ce dossier."
 
 msgid "Orchestrate this folder"
-msgstr "Orchestrer ce dossier"
+msgstr "Organiser ce dossier"
 
 msgid "Let the agent break your goal into tutorials, SOPs, 2D videos or courses inside this folder."
-msgstr "Laissez l'agent découper votre objectif en tutos, SOP, vidéos 2D ou formations directement dans ce dossier."
+msgstr "Laissez l'agent découper votre objectif en tutos, procédures, vidéos 2D ou formations directement dans ce dossier."
 
 msgid "Delete this folder? Its conversations will be kept outside of it."
 msgstr "Supprimer ce dossier ? Ses conversations seront conservées en dehors."
@@ -33409,7 +33409,7 @@ msgid "Add from Knowledge Base"
 msgstr "Ajouter depuis la base de connaissances"
 
 msgid "SOPs, internal documents, files…"
-msgstr "SOP, documents internes, fichiers…"
+msgstr "Procédures, documents internes, fichiers…"
 
 msgid "Brand Kit"
 msgstr "Brand Kit"
@@ -35611,7 +35611,7 @@ msgid "Install the agent, pair a workstation, film a first tutorial, publish a c
 msgstr "Installer l'agent, appairer un poste, filmer un premier tuto, publier une formation et inviter vos équipes : l'aide de DemoBox, étape par étape."
 
 msgid "Nothing here yet."
-msgstr "Rien ici pour l'instant."
+msgstr "Rien ici pour le moment."
 
 msgid "Step by step, from the first workstation to your teams' certificates."
 msgstr "Étape par étape, du premier poste aux attestations de vos équipes."
@@ -35647,7 +35647,7 @@ msgid "%d min"
 msgstr "%d min"
 
 msgid "No session is scheduled right now. Write to us and we will show you DemoBox."
-msgstr "Aucune session n'est prévue pour l'instant. Écrivez-nous et nous vous montrerons DemoBox."
+msgstr "Aucune session n'est prévue pour le moment. Écrivez-nous et nous vous montrerons DemoBox."
 
 msgid "Show in the webinar list of the site"
 msgstr "Afficher dans la liste des webinaires du site"
@@ -35824,7 +35824,7 @@ msgid "The credits spent since the credits of the plan came back, by person and 
 msgstr "Les crédits dépensés depuis le retour des crédits du forfait, par personne et par usage."
 
 msgid "Nothing spent yet in these 30 days."
-msgstr "Rien de dépensé pour l’instant sur ces 30 jours."
+msgstr "Rien de dépensé pour le moment sur ces 30 jours."
 
 msgid "Agents Live, storage and platform"
 msgstr "Agents Live, stockage et plateforme"
@@ -36925,7 +36925,7 @@ msgid "Requested permissions"
 msgstr "Permissions demandées"
 
 msgid "Search verified company knowledge, SOPs, courses, tutorials and value reports."
-msgstr "Rechercher dans la base de connaissances vérifiée, les SOP, formations, tutoriels et rapports de valeur."
+msgstr "Rechercher dans la base de connaissances vérifiée, les procédures, formations, tutoriels et rapports de valeur."
 
 msgid "Submit draft tutorial requests awaiting human validation."
 msgstr "Soumettre des brouillons de demandes de tutoriel en attente de validation humaine."
@@ -37057,7 +37057,7 @@ msgid "e.g. crm.company.com or *.salesforce.com"
 msgstr "ex. crm.entreprise.com ou *.salesforce.com"
 
 msgid "No domain authorized yet. Add at least one business tool domain so the browser extension can guide your teams."
-msgstr "Aucun domaine autorisé pour l’instant. Ajoutez au moins un outil métier pour que l’extension puisse guider vos équipes."
+msgstr "Aucun domaine autorisé pour le moment. Ajoutez au moins un outil métier pour que l’extension puisse guider vos équipes."
 
 msgid "Remove :domain"
 msgstr "Retirer :domain"
@@ -37231,7 +37231,7 @@ msgid "AI Oral Roleplay is included in the Pro and Enterprise plans. Custom comp
 msgstr "Les mises en situation orales IA sont incluses dans les forfaits Pro et Entreprise. Les grilles de conformité personnalisées sont réservées au forfait Entreprise."
 
 msgid "Pre-fill from a company procedure (SOP)"
-msgstr "Pré-remplir depuis une procédure d’entreprise (SOP)"
+msgstr "Pré-remplir depuis une procédure d’entreprise"
 
 msgid "Enter the title or identifier of a verified procedure to automatically build a draft persona and weighted rubric."
 msgstr "Saisissez le titre ou l’identifiant d’une procédure vérifiée pour générer automatiquement un personnage et une grille pondérée."
@@ -38230,7 +38230,7 @@ msgid ":n to produce"
 msgstr ":n à produire"
 
 msgid ":n URL(s) & RAG index"
-msgstr ":n URL et index RAG"
+msgstr ":n adresses web lues par l'agent"
 
 msgid ":n used"
 msgstr ":n utilisé(s)"
@@ -38254,7 +38254,7 @@ msgid ":name is speaking (:sec s)"
 msgstr ":name a la parole (:sec s)"
 
 msgid ":name just updated this SOP. Choose how to sync:"
-msgstr ":name vient de modifier ce SOP. Choisissez comment synchroniser :"
+msgstr ":name vient de modifier cette procédure. Choisissez comment synchroniser :"
 
 msgid ":name leads the team"
 msgstr ":name est responsable de l’équipe"
@@ -38941,7 +38941,7 @@ msgid "Add a note or pricing sheet"
 msgstr "Ajouter une note ou grille tarifaire"
 
 msgid "Add a process"
-msgstr "Ajouter un process"
+msgstr "Ajouter une procédure"
 
 msgid "Add a question"
 msgstr "Ajouter une question"
@@ -38998,7 +38998,7 @@ msgid "Add poll"
 msgstr "Ajouter un sondage"
 
 msgid "Add Process (SOP)"
-msgstr "Ajouter un process"
+msgstr "Ajouter une procédure"
 
 msgid "Add product knowledge"
 msgstr "Ajouter des connaissances produit"
@@ -39346,7 +39346,7 @@ msgid "All webinars"
 msgstr "Tous les webinaires"
 
 msgid "Allow company learners to view and query this published SOP"
-msgstr "Autoriser les apprenants de l'entreprise à consulter et interroger ce SOP publié"
+msgstr "Autoriser les apprenants de l'entreprise à consulter et interroger cette procédure publiée"
 
 msgid "Allow live tool"
 msgstr "Autoriser un outil en direct"
@@ -39358,7 +39358,7 @@ msgid "Allow REST API keys for users"
 msgstr "Autoriser les clés API REST pour les utilisateurs"
 
 msgid "Allows employees to read this SOP and ask their AI assistant about it."
-msgstr "Permet aux employés de lire ce SOP et d'interroger leur assistant IA dessus."
+msgstr "Permet aux employés de lire cette procédure et d'interroger leur assistant dessus."
 
 msgid "Already registered?"
 msgstr "Déjà inscrit ?"
@@ -39505,7 +39505,7 @@ msgid "Answered live from KB"
 msgstr "Répondues en direct depuis la KB"
 
 msgid "Answers come from your company courses and internal SOPs."
-msgstr "Réponses basées sur vos formations et vos process internes (SOP)."
+msgstr "Réponses basées sur vos formations et vos procédures internes."
 
 msgid "Answers come from your company courses only."
 msgstr "Réponses basées uniquement sur les formations de votre entreprise."
@@ -39640,7 +39640,7 @@ msgid "Ask about your software: the assistant answers from the courses of your c
 msgstr "Posez vos questions sur vos logiciels : l’assistant répond à partir des formations de votre entreprise, et vous mène au bon moment de la vidéo."
 
 msgid "Ask AI about this process"
-msgstr "Interroger l'IA sur ce process"
+msgstr "Interroger l'IA sur cette procédure"
 
 msgid "Ask an administrator of your company if you need access."
 msgstr "Demandez à un administrateur de votre entreprise si vous avez besoin d'y accéder."
@@ -39907,7 +39907,7 @@ msgid "Avg. watch time"
 msgstr "Durée moyenne"
 
 msgid "Avg. watch time: :min min"
-msgstr "Visionnage moy. : :min min"
+msgstr "Durée moyenne regardée : :min min"
 
 msgid "B2B SaaS"
 msgstr "SaaS B2B"
@@ -40129,7 +40129,7 @@ msgid "Business roles"
 msgstr "Rôles métier"
 
 msgid "Business roles can be mentioned with @ in SOP documents and granted collaborative access."
-msgstr "Les rôles métier peuvent être mentionnés avec @ dans les SOP et recevoir des accès collaboratifs."
+msgstr "Les rôles métier peuvent être mentionnés avec @ dans les procédures et recevoir des accès collaboratifs."
 
 msgid "Button attribute copied."
 msgstr "Attribut de bouton copié."
@@ -40861,7 +40861,7 @@ msgid "Continue with :name"
 msgstr "Continuer avec :name"
 
 msgid "Control who in your organization can read, co-edit live, or publish this SOP."
-msgstr "Définissez qui dans l’organisation peut lire, co-éditer en direct ou publier ce SOP."
+msgstr "Définissez qui dans l’organisation peut lire, co-éditer en direct ou publier cette procédure."
 
 msgid "Conversation exported as Markdown."
 msgstr "Conversation exportée en Markdown."
@@ -40989,6 +40989,9 @@ msgstr "Terminée"
 msgid "Course content"
 msgstr "Contenu de la formation"
 
+msgid "This video is already in this course."
+msgstr "Cette vidéo figure déjà dans cette formation."
+
 msgid "Course created with this video!"
 msgstr "Formation créée avec cette vidéo !"
 
@@ -41032,7 +41035,7 @@ msgid "Courses & paths"
 msgstr "Formations et parcours"
 
 msgid "Courses & SOPs"
-msgstr "Formations & SOP"
+msgstr "Formations et procédures"
 
 msgid "Courses built by companies on their own tools. Try free preview lessons before buying, and earn a verifiable certificate."
 msgstr "Des formations conçues par des entreprises sur leurs propres outils. Essayez gratuitement des leçons avant d’acheter et obtenez une attestation vérifiable."
@@ -41092,7 +41095,7 @@ msgid "Create a new section"
 msgstr "Créer une nouvelle section"
 
 msgid "Create a SOP process"
-msgstr "Créer un process SOP"
+msgstr "Créer une procédure"
 
 msgid "Create a subscription"
 msgstr "Créer un abonnement"
@@ -41107,7 +41110,7 @@ msgid "Create Folder"
 msgstr "Créer un dossier"
 
 msgid "Create from this process"
-msgstr "Créer à partir de ce process"
+msgstr "Créer à partir de cette procédure"
 
 msgid "Create my account"
 msgstr "Créer mon compte"
@@ -41119,7 +41122,7 @@ msgid "Create role @:name"
 msgstr "Créer le rôle @:name"
 
 msgid "Create roles like @DAF, @Accounting or @IT to mention them in SOPs and control collaborative editing access."
-msgstr "Créez des rôles comme @DAF, @Comptable ou @IT pour les mentionner dans vos SOP et gérer les accès collaboratifs."
+msgstr "Créez des rôles comme @DAF, @Comptable ou @IT pour les mentionner dans vos procédures et gérer les accès collaboratifs."
 
 msgid "Create something new"
 msgstr "Créer quelque chose de nouveau"
@@ -41158,7 +41161,7 @@ msgid "Create your first live AI agent: sales demo, employee/SaaS onboarding or 
 msgstr "Créez votre premier agent IA Live : démo commerciale, onboarding employés/SaaS ou webinaire automatisé."
 
 msgid "Create your first process or wait for procedures shared with your team or @role."
-msgstr "Créez votre premier process ou retrouvez ici ceux partagés avec votre équipe ou votre @rôle."
+msgstr "Créez votre première procédure ou retrouvez ici celles partagées avec votre équipe ou votre @rôle."
 
 msgid "Create your teams"
 msgstr "Créez vos équipes"
@@ -41365,7 +41368,7 @@ msgid "Delete my account"
 msgstr "Supprimer mon compte"
 
 msgid "Delete SOP"
-msgstr "Supprimer le SOP"
+msgstr "Supprimer la procédure"
 
 msgid "Delete the company"
 msgstr "Supprimer l'entreprise"
@@ -41500,7 +41503,7 @@ msgid "Describe a procedure or a full training plan in the chat. The desktop age
 msgstr "Décrivez une procédure ou un programme complet dans le chat. L’agent réalise et filme les étapes sur vos propres logiciels PC ou web, puis synchronise voix off, sous-titres, guides écrits et quiz."
 
 msgid "Describe a step, rule, tool or ask the AI to refine the SOP…"
-msgstr "Décrivez une étape, une règle, un outil ou demandez à peaufiner le SOP…"
+msgstr "Décrivez une étape, une règle, un outil ou demandez à peaufiner la procédure…"
 
 msgid "Describe a tutorial or course to produce..."
 msgstr "Décrivez un tutoriel ou un parcours à produire..."
@@ -41641,7 +41644,7 @@ msgid "Document written"
 msgstr "Document écrit"
 
 msgid "Documents are auto-indexed for RAG; images & media become reusable creation assets."
-msgstr "Les documents sont indexés automatiquement en RAG ; les images et médias deviennent des assets réutilisables."
+msgstr "L'agent lit vos documents pour vous répondre ; les images et médias se réutilisent dans vos créations."
 
 msgid "Documents, URLs & Texts"
 msgstr "Documents, URLs & textes"
@@ -41968,7 +41971,7 @@ msgid "Entire organization"
 msgstr "Toute l’organisation"
 
 msgid "Entire SOP refined live"
-msgstr "Document SOP peaufiné en direct"
+msgstr "Procédure peaufinée en direct"
 
 msgid "ERP"
 msgstr "ERP"
@@ -42205,7 +42208,7 @@ msgid "Export CSV"
 msgstr "Exporter CSV"
 
 msgid "Export SOP as PDF"
-msgstr "Exporter le SOP en PDF"
+msgstr "Exporter la procédure en PDF"
 
 msgid "Export to an external LMS (SCORM 1.2)"
 msgstr "Exporter vers un LMS externe (SCORM 1.2)"
@@ -42271,7 +42274,7 @@ msgid "Fields: {prénom}, {formation}, {échéance}."
 msgstr "Champs : {prénom}, {formation}, {échéance}."
 
 msgid "File imported into SOP."
-msgstr "Fichier importé dans le SOP."
+msgstr "Fichier importé dans la procédure."
 
 msgid "Files (PDF, DOCX, MD…)"
 msgstr "Fichiers (PDF, DOCX, MD…)"
@@ -42325,7 +42328,7 @@ msgid "Filter courses"
 msgstr "Filtrer les formations"
 
 msgid "Filter SOPs"
-msgstr "Filtrer les SOP"
+msgstr "Filtrer les procédures"
 
 msgid "Filter sources…"
 msgstr "Filtrer les sources…"
@@ -42394,7 +42397,7 @@ msgid "Floating launcher"
 msgstr "Bouton flottant"
 
 msgid "Flowchart"
-msgstr "Schéma de flux"
+msgstr "Schéma des étapes"
 
 msgid "Focus on what matters."
 msgstr "Concentrez-vous sur l’essentiel."
@@ -42574,13 +42577,13 @@ msgid "GB"
 msgstr "Go"
 
 msgid "Generate a clear visual Mermaid diagram automatically from the steps and validation rules of your SOP."
-msgstr "Générez automatiquement un diagramme visuel clair à partir des étapes et règles de validation de votre SOP."
+msgstr "Générez automatiquement un diagramme visuel clair à partir des étapes et règles de validation de votre procédure."
 
 msgid "Generate API key"
 msgstr "Générer une clé API"
 
 msgid "Generate flowchart with AI"
-msgstr "Générer le schéma du flux avec l’IA"
+msgstr "Générer le schéma avec l’IA"
 
 msgid "Gesture"
 msgstr "Geste"
@@ -42823,7 +42826,7 @@ msgid "High-level order the agent follows orally during the call, even without o
 msgstr "Grandes étapes suivies à l'oral par l'agent pendant l'appel, même sans diapositive à l'écran."
 
 msgid "Highlight any sentence in the SOP and click Comment to discuss with your team."
-msgstr "Surlignez une phrase dans le SOP et cliquez sur Commentaire pour échanger avec votre équipe."
+msgstr "Surlignez une phrase dans la procédure et cliquez sur Commentaire pour échanger avec votre équipe."
 
 msgid "Highlight text in the document and click Comment to start a discussion."
 msgstr "Surlignez un passage du document et cliquez sur Commentaire pour démarrer un échange."
@@ -43153,7 +43156,7 @@ msgid "Internal employee tool"
 msgstr "Outil interne employés"
 
 msgid "Internal processes (SOP)"
-msgstr "Process internes (SOP)"
+msgstr "Procédures internes"
 
 msgid "Internal team training"
 msgstr "Formation interne des équipes"
@@ -43720,7 +43723,7 @@ msgid "Live session expired."
 msgstr "La session vocale en direct a expiré."
 
 msgid "Live SOP Interviewer"
-msgstr "Interviewer SOP en direct"
+msgstr "Interview en direct"
 
 msgid "Live tools allowed during the call"
 msgstr "Outils autorisés pendant l’appel (en direct)"
@@ -43975,7 +43978,7 @@ msgid "Members and pending invitations, the owner aside. Empty for unlimited."
 msgstr "Membres et invitations en attente, hors propriétaire. Vide pour illimité."
 
 msgid "Members holding these @roles can co-edit this SOP directly."
-msgstr "Les membres rattachés à ces @rôles pourront co-éditer ce SOP en direct."
+msgstr "Les membres rattachés à ces @rôles pourront co-éditer cette procédure en direct."
 
 msgid "Members lose collaborative access granted via this role. Existing @mentions in documents stay as plain text."
 msgstr "Les membres perdent les accès collaboratifs liés à ce rôle. Les mentions @ déjà écrites dans les documents restent en texte."
@@ -44275,7 +44278,7 @@ msgid "New slide"
 msgstr "Nouvelle diapositive"
 
 msgid "New SOP process"
-msgstr "Nouveau process SOP"
+msgstr "Nouvelle procédure"
 
 msgid "New sub-category of :name"
 msgstr "Nouvelle sous-catégorie de :name"
@@ -44323,13 +44326,13 @@ msgid "Night"
 msgstr "Nuit"
 
 msgid "No active document in this scope yet"
-msgstr "Aucun document actif dans ce périmètre pour l’instant"
+msgstr "Aucun document actif dans ce périmètre pour le moment"
 
 msgid "No agent in this mode yet"
 msgstr "Aucun agent dans ce mode pour le moment"
 
 msgid "No announcement yet"
-msgstr "Aucune annonce pour l'instant"
+msgstr "Aucune annonce pour le moment"
 
 msgid "No answer"
 msgstr "Pas de réponse"
@@ -44356,7 +44359,7 @@ msgid "No automation yet — click a quick recipe above to set up your first CRM
 msgstr "Aucune automatisation pour le moment — cliquez sur un modèle rapide ci-dessus pour démarrer en quelques secondes."
 
 msgid "No business roles yet"
-msgstr "Aucun rôle métier pour l’instant"
+msgstr "Aucun rôle métier pour le moment"
 
 msgid "No call since the start. See docker compose logs media-worker."
 msgstr "Aucun appel depuis le démarrage. Voyez docker compose logs media-worker."
@@ -44371,7 +44374,7 @@ msgid "No certificate matches your search."
 msgstr "Aucune attestation ne correspond à votre recherche."
 
 msgid "No certificate yet"
-msgstr "Aucune attestation pour l'instant"
+msgstr "Aucune attestation pour le moment"
 
 msgid "No change yet."
 msgstr "Aucun changement pour le moment."
@@ -44392,10 +44395,10 @@ msgid "No cost is known for this line: type the one of the provider."
 msgstr "Aucun coût n’est connu pour cette ligne : tapez celui du fournisseur."
 
 msgid "No course completed yet."
-msgstr "Aucune formation terminée pour l’instant."
+msgstr "Aucune formation terminée pour le moment."
 
 msgid "No course followed yet"
-msgstr "Aucune formation suivie pour l’instant"
+msgstr "Aucune formation suivie pour le moment"
 
 msgid "No course found"
 msgstr "Aucune formation trouvée"
@@ -44410,7 +44413,7 @@ msgid "No course matches."
 msgstr "Aucune formation ne correspond."
 
 msgid "No course on sale yet"
-msgstr "Aucune formation en vente pour l’instant"
+msgstr "Aucune formation en vente pour le moment"
 
 msgid "No course reported"
 msgstr "Aucune formation signalée"
@@ -44419,10 +44422,10 @@ msgid "No course yet"
 msgstr "Aucune formation pour le moment"
 
 msgid "No course yet. A path is published with one course at least."
-msgstr "Aucune formation pour l’instant. Un parcours se publie avec une formation au moins."
+msgstr "Aucune formation pour le moment. Un parcours se publie avec une formation au moins."
 
 msgid "No demo agent yet"
-msgstr "Aucun agent de démo pour l’instant"
+msgstr "Aucun agent de démo pour le moment"
 
 msgid "No document matches your filters"
 msgstr "Aucun document ne correspond à vos filtres"
@@ -44443,7 +44446,7 @@ msgid "No floating widget: the demo only opens when visitors click your own butt
 msgstr "Aucun bouton flottant : la démo s’ouvre uniquement au clic sur vos propres boutons."
 
 msgid "No flowchart yet for this process"
-msgstr "Aucun schéma du flux pour ce process"
+msgstr "Aucun schéma pour cette procédure"
 
 msgid "No folder yet — create one"
 msgstr "Aucun dossier — créez-en un"
@@ -44500,10 +44503,10 @@ msgid "No note matches."
 msgstr "Aucune note ne correspond."
 
 msgid "No note on this course yet."
-msgstr "Aucune note sur cette formation pour l’instant."
+msgstr "Aucune note sur cette formation pour le moment."
 
 msgid "No note on this lesson yet."
-msgstr "Aucune note sur cette leçon pour l’instant."
+msgstr "Aucune note sur cette leçon pour le moment."
 
 msgid "No on-screen step yet"
 msgstr "Aucune étape à l'écran pour le moment"
@@ -44512,13 +44515,13 @@ msgid "No open comments yet"
 msgstr "Aucun commentaire ouvert"
 
 msgid "No path followed yet"
-msgstr "Aucun parcours suivi pour l’instant"
+msgstr "Aucun parcours suivi pour le moment"
 
 msgid "No path yet"
-msgstr "Aucun parcours pour l’instant"
+msgstr "Aucun parcours pour le moment"
 
 msgid "No payout yet"
-msgstr "Aucun reversement pour l’instant"
+msgstr "Aucun reversement pour le moment"
 
 msgid "No PDF deck attached yet"
 msgstr "Aucun document PDF associé"
@@ -44533,13 +44536,13 @@ msgid "No plan is available for the moment"
 msgstr "Aucun plan n'est disponible pour le moment"
 
 msgid "No process matches your filters"
-msgstr "Aucun process ne correspond à vos filtres"
+msgstr "Aucune procédure ne correspond à vos filtres"
 
 msgid "No published versions yet. Click Publish to create v1 and index this SOP in RAG."
-msgstr "Aucune version publiée pour l'instant. Cliquez sur Publier pour créer la v1 et l'indexer en RAG."
+msgstr "Aucune version publiée pour le moment. Cliquez sur Publier pour créer la v1 : l'agent s'en servira dans ses réponses."
 
 msgid "No purchase yet"
-msgstr "Aucun achat pour l’instant"
+msgstr "Aucun achat pour le moment"
 
 msgid "No qualification question yet"
 msgstr "Aucune question de qualification pour le moment"
@@ -44560,16 +44563,16 @@ msgid "No question on this lesson yet."
 msgstr "Pas encore de question sur cette leçon."
 
 msgid "No question yet. A quiz is published with one question at least."
-msgstr "Aucune question pour l’instant. Un quiz se publie avec une question au moins."
+msgstr "Aucune question pour le moment. Un quiz se publie avec une question au moins."
 
 msgid "No RAG chunk generated for this item yet."
-msgstr "Aucun fragment RAG généré pour cet élément pour l'instant."
+msgstr "L'agent n'a encore rien lu dans cet élément."
 
 msgid "No ready video in your library yet."
 msgstr "Aucune vidéo prête dans votre bibliothèque pour le moment."
 
 msgid "No receipt yet"
-msgstr "Aucun reçu pour l'instant"
+msgstr "Aucun reçu pour le moment"
 
 msgid "No refund to decide"
 msgstr "Aucun remboursement à décider"
@@ -44593,25 +44596,25 @@ msgid "No reminder sent"
 msgstr "Aucune relance envoyée"
 
 msgid "No reminder sent yet."
-msgstr "Aucune relance envoyée pour l'instant."
+msgstr "Aucune relance envoyée pour le moment."
 
 msgid "No resolved comments"
 msgstr "Aucun commentaire résolu"
 
 msgid "No review yet."
-msgstr "Aucun avis pour l'instant."
+msgstr "Aucun avis pour le moment."
 
 msgid "No sale yet"
-msgstr "Aucune vente pour l’instant"
+msgstr "Aucune vente pour le moment"
 
 msgid "No shared SOP processes yet"
-msgstr "Aucun process SOP partagé pour le moment"
+msgstr "Aucune procédure partagée pour le moment"
 
 msgid "No slide configured."
 msgstr "Aucune diapositive configurée."
 
 msgid "No slide yet. Add your first scene above or ask the agent to draft the full webinar."
-msgstr "Aucune scène pour l'instant. Ajoutez votre première scène ci-dessus ou demandez à l'agent de rédiger le webinaire complet."
+msgstr "Aucune scène pour le moment. Ajoutez votre première scène ci-dessus ou demandez à l'agent de rédiger le webinaire complet."
 
 msgid "No smart link configured yet. Add your booking calendar, free trial or pricing page."
 msgstr "Aucun lien intelligent configuré. Ajoutez votre lien de prise de rendez-vous, d’essai gratuit ou de tarifs."
@@ -44620,13 +44623,13 @@ msgid "No software"
 msgstr "Aucun logiciel"
 
 msgid "No software tracked yet. File a tutorial first."
-msgstr "Aucun logiciel suivi pour l'instant. Classez d'abord un tuto."
+msgstr "Aucun logiciel suivi pour le moment. Classez d'abord un tuto."
 
 msgid "No speech detected. Speak clearly into your microphone and try again."
 msgstr "Aucune voix détectée. Parlez près du micro et réessayez."
 
 msgid "No spoken or written exchange recorded for this lead yet."
-msgstr "Aucun échange oral ou écrit enregistré pour ce lead pour l’instant."
+msgstr "Aucun échange oral ou écrit enregistré pour ce lead pour le moment."
 
 msgid "No subscription"
 msgstr "Sans abonnement"
@@ -44638,7 +44641,7 @@ msgid "No suggestion matches your search."
 msgstr "Aucune suggestion ne correspond à votre recherche."
 
 msgid "No team yet"
-msgstr "Aucune équipe pour l'instant"
+msgstr "Aucune équipe pour le moment"
 
 msgid "No tools returned by Composio."
 msgstr "Aucun outil renvoyé par Composio."
@@ -44680,7 +44683,7 @@ msgid "Nobody in this team"
 msgstr "Personne dans cette équipe"
 
 msgid "Nobody in this team yet."
-msgstr "Personne dans cette équipe pour l'instant."
+msgstr "Personne dans cette équipe pour le moment."
 
 msgid "Nobody redoes the task in front of a recorder. You write what you want, you validate the scenario, and the agent replays exactly what was validated."
 msgstr "Personne ne refait la tâche devant un enregistreur. Vous écrivez ce que vous voulez, vous validez le scénario, et l'agent rejoue exactement ce qui a été validé."
@@ -44722,13 +44725,13 @@ msgid "Note / Pricing"
 msgstr "Note / Tarifs"
 
 msgid "Nothing assigned yet"
-msgstr "Rien d’attribué pour l’instant"
+msgstr "Rien d’attribué pour le moment"
 
 msgid "Nothing begun nor assigned yet."
-msgstr "Rien de commencé ni d’attribué pour l’instant."
+msgstr "Rien de commencé ni d’attribué pour le moment."
 
 msgid "Nothing done yet"
-msgstr "Rien de fait pour l’instant"
+msgstr "Rien de fait pour le moment"
 
 msgid "Nothing hidden"
 msgstr "Rien de masqué"
@@ -44749,7 +44752,7 @@ msgid "Nothing matches"
 msgstr "Aucun résultat"
 
 msgid "Nothing on sale yet"
-msgstr "Rien en vente pour l'instant"
+msgstr "Rien en vente pour le moment"
 
 msgid "Nothing to answer"
 msgstr "Rien à traiter"
@@ -44758,10 +44761,10 @@ msgid "Nothing to check"
 msgstr "Rien à valider"
 
 msgid "Nothing to do for now. The courses assigned to you will appear here."
-msgstr "Rien à faire pour l’instant. Les formations qui vous seront attribuées apparaîtront ici."
+msgstr "Rien à faire pour le moment. Les formations qui vous seront attribuées apparaîtront ici."
 
 msgid "Nothing to follow yet"
-msgstr "Rien à suivre pour l’instant"
+msgstr "Rien à suivre pour le moment"
 
 msgid "Nothing to moderate"
 msgstr "Rien à modérer"
@@ -45220,10 +45223,10 @@ msgid "Opens once the lesson before is finished."
 msgstr "S’ouvre une fois la leçon précédente terminée."
 
 msgid "Operational flowchart"
-msgstr "Schéma du flux opérationnel"
+msgstr "Schéma des étapes"
 
 msgid "Operational SOP"
-msgstr "SOP Opérationnel"
+msgstr "Procédure opérationnelle"
 
 msgid "Option 1 · Share the direct link (no code)"
 msgstr "Option 1 · Partager le lien direct (sans code)"
@@ -45514,7 +45517,7 @@ msgid "PDF, DOCX, logos, visuals"
 msgstr "PDF, DOCX, logos, visuels"
 
 msgid "PDF, Word, Markdown, plain text or screenshot to pre-fill this SOP."
-msgstr "PDF, Word, Markdown, texte ou capture pour pré-remplir ce SOP."
+msgstr "PDF, Word, Markdown, texte ou capture pour pré-remplir cette procédure."
 
 msgid "Pending: :n"
 msgstr "En attente : :n"
@@ -45562,7 +45565,7 @@ msgid "Phone number at sign-up"
 msgstr "Téléphone à l'inscription"
 
 msgid "Pick a card above to create your first process, or wait for procedures shared with your team."
-msgstr "Choisissez une carte ci-dessus pour créer votre premier process, ou attendez ceux partagés avec votre équipe."
+msgstr "Choisissez une carte ci-dessus pour créer votre première procédure, ou attendez celles partagées avec votre équipe."
 
 msgid "Pick the key details to gather naturally in conversation. Start from a ready template or edit in plain words."
 msgstr "Choisissez les infos clés à recueillir naturellement dans la conversation. Partez d’un modèle prêt à l’emploi ou rédigez simplement vos questions."
@@ -45856,25 +45859,25 @@ msgid "Private files are reached through links that expire."
 msgstr "Les fichiers privés passent par des liens qui expirent."
 
 msgid "Process flowchart"
-msgstr "Schéma de flux"
+msgstr "Schéma des étapes"
 
 msgid "Process metadata"
-msgstr "Métadonnées du process"
+msgstr "Informations de la procédure"
 
 msgid "Process SOP"
-msgstr "Process SOP"
+msgstr "Procédure"
 
 msgid "Process SOP created. Opening studio…"
-msgstr "Process SOP créé. Ouverture du studio…"
+msgstr "Procédure créée. Ouverture du studio…"
 
 msgid "Process title"
-msgstr "Titre du process"
+msgstr "Titre de la procédure"
 
 msgid "Produce"
 msgstr "Produire"
 
 msgid "Produce from SOP"
-msgstr "Produire depuis ce SOP"
+msgstr "Produire depuis cette procédure"
 
 msgid "Produce the planned lesson \":lesson\" for the course \":course\" (section: :section:brief), then place it directly into its slot (course_id: :cid, lesson_id: :lid) using manage_course_lessons."
 msgstr "Produis la leçon « :lesson » pour la formation « :course » (section : :section:brief), puis place-la directement dans son emplacement (course_id : :cid, lesson_id : :lid) avec manage_course_lessons."
@@ -45970,7 +45973,7 @@ msgid "Publish :name?"
 msgstr "Publier « :name » ?"
 
 msgid "Publish & index RAG"
-msgstr "Publier et indexer en RAG"
+msgstr "Publier"
 
 msgid "Publish and assign"
 msgstr "Publiez et attribuez"
@@ -46033,7 +46036,7 @@ msgid "Published procedures shared with learners will appear here automatically.
 msgstr "Les procédures publiées et partagées aux apprenants apparaîtront automatiquement ici."
 
 msgid "Publishing saves an immutable v:n snapshot and immediately indexes this version in the Knowledge Base RAG (previous versions stay in history without polluting AI answers)."
-msgstr "La publication enregistre une version v:n immuable et l'indexe immédiatement dans le RAG (les versions précédentes restent dans l'historique sans polluer les réponses IA)."
+msgstr "La publication enregistre une version v:n immuable et l'agent s'en sert aussitôt dans ses réponses. Les versions précédentes restent dans l'historique."
 
 msgid "Publishing, assigning or sending to your teams asks for your click on a confirmation card. A written « yes » is not enough."
 msgstr "Publier, attribuer ou envoyer à vos équipes demande votre clic sur une carte de confirmation. Un « oui » écrit ne suffit pas."
@@ -46159,13 +46162,13 @@ msgid "Quizzes"
 msgstr "Quiz"
 
 msgid "RAG chunks"
-msgstr "Fragments RAG"
+msgstr "Extraits lus par l'agent"
 
 msgid "RAG status"
-msgstr "Statut RAG"
+msgstr "Lecture par l'agent"
 
 msgid "RAG Storage:"
-msgstr "Stockage RAG :"
+msgstr "Lecture par l'agent :"
 
 msgid "Raise hand"
 msgstr "Lever la main"
@@ -46315,7 +46318,7 @@ msgid "Refine with AI"
 msgstr "Affiner avec l’IA"
 
 msgid "Refresh RAG vectors"
-msgstr "Actualiser l'index RAG"
+msgstr "Relire les documents"
 
 msgid "Refresh replay"
 msgstr "Mettre à jour le replay"
@@ -46618,7 +46621,7 @@ msgid "Retention by slide"
 msgstr "Rétention par slide"
 
 msgid "Retrieved RAG passages"
-msgstr "Extraits RAG retrouvés"
+msgstr "Extraits retrouvés"
 
 msgid "Retry failed (:count)"
 msgstr "Relancer les échecs (:count)"
@@ -46963,7 +46966,7 @@ msgid "Screen changed"
 msgstr "Écran modifié"
 
 msgid "Screenshot added to Knowledge Base and inserted into SOP."
-msgstr "Capture ajoutée à la Base de connaissances et insérée dans le SOP."
+msgstr "Capture ajoutée à la Base de connaissances et insérée dans la procédure."
 
 msgid "Script to paste before </body>"
 msgstr "Script à coller avant </body>"
@@ -47038,7 +47041,7 @@ msgid "Search open courses"
 msgstr "Rechercher une formation ouverte"
 
 msgid "Search processes…"
-msgstr "Rechercher un process…"
+msgstr "Rechercher une procédure…"
 
 msgid "Search scope"
 msgstr "Périmètre de recherche"
@@ -47137,7 +47140,7 @@ msgid "Select one video above to play on stage during this step."
 msgstr "Sélectionnez une vidéo ci-dessus pour la diffuser à l'écran lors de cette étape."
 
 msgid "Select text in the SOP to quote a passage."
-msgstr "Sélectionnez du texte dans le SOP pour citer un passage."
+msgstr "Sélectionnez du texte dans la procédure pour citer un passage."
 
 msgid "Select…"
 msgstr "Sélectionner…"
@@ -47533,16 +47536,16 @@ msgid "Something went wrong on our side. Try again in a moment."
 msgstr "Un problème est survenu de notre côté. Réessayez dans un instant."
 
 msgid "SOP deleted."
-msgstr "Process SOP supprimé."
+msgstr "Procédure supprimée."
 
 msgid "SOP Document"
-msgstr "Document SOP"
+msgstr "Document de la procédure"
 
 msgid "SOP metadata updated live"
-msgstr "Métadonnées SOP mises à jour en direct"
+msgstr "Informations de la procédure mises à jour en direct"
 
 msgid "SOP Version History"
-msgstr "Historique des versions SOP"
+msgstr "Historique des versions"
 
 msgid "Sort"
 msgstr "Trier"
@@ -47557,7 +47560,7 @@ msgid "Speak naturally or type a question below. Every exchange appears here in 
 msgstr "Parlez naturellement ou tapez une question ci-dessous. Chaque échange s’affiche ici en temps réel."
 
 msgid "Speak or type — the SOP updates live"
-msgstr "Parlez ou écrivez — le SOP se remplit en direct"
+msgstr "Parlez ou écrivez : la procédure se remplit en direct"
 
 msgid "Speaking"
 msgstr "Parle"
@@ -47923,10 +47926,10 @@ msgid "Terms, privacy and refunds"
 msgstr "Conditions, confidentialité et remboursements"
 
 msgid "Test AI search"
-msgstr "Tester le RAG"
+msgstr "Tester la recherche"
 
 msgid "Test AI search (RAG)"
-msgstr "Tester la recherche IA (RAG)"
+msgstr "Tester la recherche de l'agent"
 
 msgid "Test Composio connection"
 msgstr "Tester la connexion Composio"
@@ -48106,7 +48109,7 @@ msgid "The assistant that answers their questions"
 msgstr "L'assistant qui répond à leurs questions"
 
 msgid "The audit journal cannot be written right now, so nothing was opened. Try again in a moment."
-msgstr "Le journal d’audit ne peut pas être écrit pour l’instant, donc rien n’a été ouvert. Réessayez dans un instant."
+msgstr "Le journal d’audit ne peut pas être écrit pour le moment, donc rien n’a été ouvert. Réessayez dans un instant."
 
 msgid "The buyer keeps the course and reads your reason by e-mail."
 msgstr "L’acheteur garde la formation et lit votre motif par e-mail."
@@ -48490,7 +48493,7 @@ msgid "The scenario was rejected."
 msgstr "Le scénario a été refusé."
 
 msgid "The search index cannot be reached right now. Try again in a moment."
-msgstr "L’index de recherche est injoignable pour l’instant. Réessayez dans un instant."
+msgstr "L’index de recherche est injoignable pour le moment. Réessayez dans un instant."
 
 msgid "The seats one can buy, the owner aside: 149 for 150 seats. Empty for unlimited."
 msgstr "Les sièges qu’on peut acheter, propriétaire à part : 149 pour 150 sièges. Vide pour illimité."
@@ -48607,13 +48610,13 @@ msgid "Theme colour"
 msgstr "Couleur du thème"
 
 msgid "There are no companies yet."
-msgstr "Aucune entreprise pour l'instant."
+msgstr "Aucune entreprise pour le moment."
 
 msgid "There are no orders yet."
-msgstr "Aucune commande pour l'instant."
+msgstr "Aucune commande pour le moment."
 
 msgid "There are no subscriptions yet."
-msgstr "Aucun abonnement pour l'instant."
+msgstr "Aucun abonnement pour le moment."
 
 msgid "This address cannot be used. If it is yours, sign in instead."
 msgstr "Cette adresse ne peut pas être utilisée. Si c'est la vôtre, connectez-vous."
@@ -48715,7 +48718,7 @@ msgid "This document is a scan: its text cannot be brought in faithfully. Import
 msgstr "Ce document est un scan : son texte ne peut pas être repris fidèlement. Importez le fichier d’origine (PDF exporté ou Word)."
 
 msgid "This document is too long for a single SOP. Import it in several parts."
-msgstr "Ce document est trop long pour un seul SOP. Importez-le en plusieurs parties."
+msgstr "Ce document est trop long pour une seule procédure. Importez-le en plusieurs parties."
 
 msgid "This due date is already past: the click will be refused. Ask for another one."
 msgstr "Cette échéance est déjà passée : le clic sera refusé. Demandez-en une autre."
@@ -48829,7 +48832,7 @@ msgid "This PDF is protected by a password. Remove the protection, then import i
 msgstr "Ce PDF est protégé par un mot de passe. Retirez la protection, puis importez-le de nouveau."
 
 msgid "This permanently deletes this SOP, its published versions, comments, access rules, and RAG index."
-msgstr "Supprime définitivement ce process SOP, ses versions publiées, ses commentaires, ses règles d’accès et son index RAG."
+msgstr "Supprime définitivement cette procédure, ses versions publiées, ses commentaires et ses règles d’accès. L'agent ne s'en servira plus."
 
 msgid "This permanently deletes this tutorial and its video files. Tutorials used in a course must be removed from the course first."
 msgstr "Supprime définitivement ce tutoriel et ses fichiers vidéo. Les tutoriels utilisés dans une formation doivent d’abord en être retirés."
@@ -48853,7 +48856,7 @@ msgid "This quiz is not blocked for this person: there is no attempt to grant."
 msgstr "Ce quiz n’est pas bloqué pour cette personne : il n’y a pas d’essai à accorder."
 
 msgid "This removes the item, its stored asset, and its RAG vectors permanently."
-msgstr "Supprime définitivement l'élément, son fichier stocké et ses vecteurs RAG."
+msgstr "Supprime définitivement l'élément et son fichier. L'agent ne s'en servira plus."
 
 msgid "This request does not exist."
 msgstr "Cette demande n’existe pas."
@@ -49225,7 +49228,7 @@ msgid "Untitled course"
 msgstr "Formation sans titre"
 
 msgid "Untitled SOP process"
-msgstr "Process SOP sans titre"
+msgstr "Procédure sans titre"
 
 msgid "Up to :count seats"
 msgstr "Jusqu’à :count sièges"
@@ -49234,7 +49237,7 @@ msgid "Up to 60 min (live GPT-Live session ceiling)."
 msgstr "Jusqu'à 60 min (limite d'une session live GPT-Live)."
 
 msgid "Up-to-date operating procedures shared across your organization — create and co-edit your team processes."
-msgstr "Procédures opérationnelles partagées dans votre organisation : créez et co-éditez vos process d’équipe."
+msgstr "Procédures opérationnelles partagées dans votre organisation : créez et co-éditez vos procédures d’équipe."
 
 msgid "Up-to-date operating procedures shared across your organization — create, co-edit, or ask the AI assistant."
 msgstr "Procédures opérationnelles partagées dans votre organisation : créez, co-éditez ou interrogez l’assistant IA."
@@ -49276,13 +49279,13 @@ msgid "Updating"
 msgstr "Mise à jour en cours"
 
 msgid "Updating SOP…"
-msgstr "Rédige le SOP…"
+msgstr "Rédige la procédure…"
 
 msgid "Updating stage…"
 msgstr "Mise à jour de la scène…"
 
 msgid "Updating your SOP document…"
-msgstr "Mise à jour du document SOP…"
+msgstr "Mise à jour de la procédure…"
 
 msgid "Upload :count files"
 msgstr "Importer :count fichiers"
@@ -49468,7 +49471,7 @@ msgid "Version v:n loaded into your working draft."
 msgstr "Version v:n chargée dans votre brouillon."
 
 msgid "Version v:n published and indexed in Knowledge Base RAG."
-msgstr "Version v:n publiée et indexée dans le RAG."
+msgstr "Version v:n publiée : l'agent s'en sert désormais."
 
 msgid "Very good"
 msgstr "Très bien"
@@ -50119,7 +50122,7 @@ msgid "You already passed this quiz."
 msgstr "Vous avez déjà réussi ce quiz."
 
 msgid "You are alone for now"
-msgstr "Vous êtes seul pour l'instant"
+msgstr "Vous êtes seul pour le moment"
 
 msgid "You are already registered with this e-mail address. For your security, a fresh personal link to the live demo has been sent to your inbox."
 msgstr "Vous êtes déjà inscrit avec cette adresse e-mail. Pour votre sécurité, un nouveau lien personnel vers la démo en direct vient d’être envoyé dans votre boîte de réception."
@@ -50800,7 +50803,7 @@ msgid "Import mode"
 msgstr "Mode d’import"
 
 msgid "Full AI watching & studio editing"
-msgstr "Visionnage IA complet et montage studio"
+msgstr "Analyse complète par l'agent et montage studio"
 
 msgid "Imports the video file for deep audio+visual analysis, annotated HD screenshots, voice-over, and studio montage. Automatically falls back to chaptered embed if the platform restricts downloads."
 msgstr "Importe la vidéo pour l’analyse approfondie (image + son), les captures HD annotées, la voix off et le montage studio. Bascule automatiquement en mode chapitré si la plateforme restreint le téléchargement."
@@ -50857,7 +50860,7 @@ msgid "Useful for product sounds, notifications, or voice demos."
 msgstr "Utile pour les sons produit, notifications ou démos vocales."
 
 msgid "Prepare training prompt automatically"
-msgstr "Pré-remplir le prompt formation"
+msgstr "Pré-remplir la demande de formation"
 
 msgid "Pre-fills the chat to launch AI video watching, chapters, and quiz right away."
 msgstr "Prépare le message pour lancer immédiatement le visionnage IA, les chapitres et le quiz."
@@ -50888,10 +50891,10 @@ msgstr "Capture locale instantanée, sans Cloudflare"
 
 
 msgid "Knowledge Base & SOPs"
-msgstr "Base de connaissances & SOP"
+msgstr "Base de connaissances et procédures"
 
 msgid "Organize documents, SOP processes, presentations and RAG context for your teams."
-msgstr "Organisez vos documents, procédures SOP, présentations et contexte RAG pour vos équipes."
+msgstr "Organisez vos documents, procédures, et présentations pour vos équipes."
 
 msgid "Apply your company colors, typography and logo automatically to slides and visuals."
 msgstr "Appliquez automatiquement les couleurs, polices et le logo de votre entreprise aux slides et visuels."
@@ -50954,7 +50957,7 @@ msgid "Multi-course training paths and structured team assignments."
 msgstr "Parcours multi-formations et assignations structurées par équipe."
 
 msgid "Enterprise knowledge library, SOP Studio, presentations and RAG indexing."
-msgstr "Bibliothèque de connaissances, Studio SOP, présentations et indexation RAG."
+msgstr "Bibliothèque de connaissances, Studio SOP, présentations et recherche."
 
 msgid "Company colors, fonts, logos and automatic visual branding."
 msgstr "Couleurs, typographies, logos de l’entreprise et habillage automatique des visuels."
@@ -50987,7 +50990,7 @@ msgid "Real-time AI demo agents, interactive webinars and public embeds."
 msgstr "Agents de démo IA en temps réel, webinaires interactifs et intégrations publiques."
 
 msgid "In-app Q&A assistant grounded in published courses and RAG."
-msgstr "Assistant questions-réponses ancré sur vos formations publiées et votre base RAG."
+msgstr "Assistant questions-réponses appuyé sur vos formations et vos documents."
 
 msgid "Chrome/Edge extension overlay and 1-click capture/sync."
 msgstr "Extension Chrome/Edge avec guidage temps réel et capture/sync en 1 clic."
@@ -50999,7 +51002,7 @@ msgid "AI Production & Simulations"
 msgstr "Production IA & Simulations"
 
 msgid "AI Video Vision"
-msgstr "Visionnage vidéo IA"
+msgstr "Analyse des vidéos par l'agent"
 
 msgid "Native audio + fine gesture video analysis for automatic training dossiers."
 msgstr "Analyse vidéo avec écoute audio native et gestes fins pour générer automatiquement les modules."
@@ -51047,7 +51050,7 @@ msgid "Knowledge Base items"
 msgstr "Éléments Base de connaissances"
 
 msgid "Maximum documents, SOPs, presentations and assets indexed in the Knowledge Base. Blank = unlimited."
-msgstr "Nombre maximum de documents, SOP, présentations et médias dans la base. Vide = illimité."
+msgstr "Nombre maximum de documents, procédures, présentations et médias dans la base. Vide = illimité."
 
 msgid "Active Windows workstations"
 msgstr "Postes Windows actifs"
@@ -51086,7 +51089,7 @@ msgid "Used as a visual tier label and starting preset. Fine-tune every module i
 msgstr "Sert d’étiquette de palier et de point de départ. Ajustez chaque module dans les onglets suivants."
 
 msgid "Apply tier preset to modules & quotas"
-msgstr "Appliquer le préréglage du palier aux modules et quotas"
+msgstr "Appliquer le préréglage du palier"
 
 msgid "Included modules & capabilities"
 msgstr "Modules et capacités inclus"
@@ -51484,4 +51487,101 @@ msgstr "Contacter le support"
 msgid "Pair this PC with your workspace"
 msgstr "Appairer ce PC avec votre espace"
 
+msgid "Written reply"
+msgstr "Réponse écrite"
 
+msgid "Spoken reply not confirmed. The written answer is available in Q&A."
+msgstr "Lecture orale non confirmée. La réponse écrite reste disponible dans le Q&A."
+
+msgid "Written reply available. Waiting for the host to read it aloud."
+msgstr "Réponse écrite disponible. Lecture à voix haute en attente."
+
+msgid "Written reply available in Q&A."
+msgstr "Réponse écrite disponible dans le Q&A."
+
+msgid "Brand Kit colors"
+msgstr "Couleurs du Brand Kit"
+
+msgid "Exact colors in the WebM film: :found/:total. The MP4 is unchanged."
+msgstr "Le WebM reprend :found/:total teintes de la palette. Le MP4 reste intact."
+
+msgid "Preparing the RGB copy. You can leave this page and return later."
+msgstr "Copie RVB en cours. Vous pouvez quitter cette page et revenir plus tard."
+
+msgid "The WebM copy restores colors close to the palette (±6 per RGB channel). It can be large. Your MP4 stays available."
+msgstr "La copie WebM corrige les teintes proches de la palette (±6 par canal RVB). Elle peut être volumineuse. Le MP4 reste disponible."
+
+msgid "Absent"
+msgstr "Absente"
+
+msgid "Could not prepare the copy. Try again."
+msgstr "Impossible de préparer la copie. Réessayez."
+
+msgid "Download WebM · :size MB"
+msgstr "Télécharger le WebM · :size Mo"
+
+msgid "Prepare RGB copy"
+msgstr "Préparer la copie RVB"
+
+msgid "Standard format"
+msgstr "Format standard"
+
+msgid "WebM (exact Brand Kit colors)"
+msgstr "WebM (couleurs fidèles)"
+
+msgid "Exact Brand Kit colors"
+msgstr "Couleurs fidèles au Brand Kit"
+
+msgid "Preparing…"
+msgstr "Préparation…"
+
+msgid "All colors appear together in :count of :frames frames."
+msgstr "Présence simultanée sur :count/:frames images."
+
+msgid "Path version :n"
+msgstr "Version :n du parcours"
+
+msgid "After enrollment, learners keep their original course list and order. Changes apply to new enrollments."
+msgstr "Les personnes déjà inscrites conservent leur liste de formations et leur ordre. Les modifications s’appliquent aux prochaines inscriptions."
+
+msgid "Enrolled in version :n"
+msgstr "Inscription en version :n"
+
+msgid "Part of your original path is unavailable. Your progress is saved. Contact the training team."
+msgstr "Une partie du parcours initial est indisponible. Votre progression est conservée. Contactez l’équipe de formation."
+
+msgid "At enrollment: :version"
+msgstr "Version à l’inscription :version"
+
+msgid "The browser received the complete file."
+msgstr "Le navigateur a reçu le fichier complet."
+
+msgid "Transfer interrupted. Try downloading again."
+msgstr "Transfert interrompu. Relancez le téléchargement."
+
+msgid "Receiving file · :percent%"
+msgstr "Réception du fichier · :percent %"
+
+msgid "Subtitles could not be loaded."
+msgstr "Impossible de charger les sous-titres."
+
+msgid "1 question"
+msgstr "1 question"
+
+msgid "1 attempt"
+msgstr "1 tentative"
+
+msgid "1 attempt left"
+msgstr "1 tentative restante"
+
+msgid "Learner preview"
+msgstr "Aperçu apprenant"
+
+msgid "Assemble the course with the quiz"
+msgstr "Assembler la formation avec le quiz"
+
+msgid "Assemble the course"
+msgstr "Assembler la formation"
+
+msgid "Adjust the voice-over or visual cues"
+msgstr "Ajuster la voix off ou les repères visuels"

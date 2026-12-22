@@ -107,27 +107,27 @@ export function ConverseProductions() {
 
     return (
         <section
-            className="bg-surface text-label-1"
+            className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]"
             id="productions" data-testid="landing-productions"
         >
             <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8 sm:py-20">
                 <div className="mb-8 grid gap-8 lg:grid-cols-12 lg:items-end">
                     <div className="flex flex-col gap-5 lg:col-span-7">
                         <BracketBadge>{__('And also')}</BracketBadge>
-                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-label-1 sm:text-5xl">
+                        <h2 className="font-editorial text-3xl font-medium leading-[1.08] tracking-[-0.02em] text-[var(--ds-text-primary)] sm:text-5xl">
                             {__('And also,')}{' '}
                             <span className="text-[var(--ds-brand)]">{__('from the same chat.')}</span>
                         </h2>
                     </div>
                     <div className="lg:col-span-5 lg:text-right">
-                        <p className="text-sm leading-7 text-label-2 sm:text-base dark:text-label-2">
+                        <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base dark:text-[var(--ds-text-secondary)]">
                             {__('Live sessions hosted by an agent, internal procedures, animated capsules: you describe them the same way, you validate them the same way.')}
                         </p>
                     </div>
                 </div>
 
                 <div className="lg:grid lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:items-start lg:gap-4">
-                <div role="tablist" aria-label={__('The other productions')} className="grid grid-cols-1 gap-px overflow-hidden rounded-t-2xl border border-b-0 border-hairline bg-hairline sm:grid-cols-3 lg:grid-cols-1 lg:rounded-2xl lg:border-b dark:border-white/[0.1] dark:bg-white/[0.1]">
+                <div role="tablist" aria-label={__('The other productions')} className="grid grid-cols-1 gap-px overflow-hidden rounded-t-2xl border border-b-0 border-[var(--ds-border-divider)] bg-[var(--ds-border-divider)] sm:grid-cols-3 lg:grid-cols-1 lg:rounded-2xl lg:border-b dark:border-white/[0.1] dark:bg-white/[0.1]">
                     {items.map(({ id, icon: Icon, label, text }, i) => {
                         const selected = i === index;
                         return (
@@ -145,15 +145,15 @@ export function ConverseProductions() {
                                 className={cn(
                                     'relative grid content-start gap-2 whitespace-normal p-4 text-left transition-colors duration-150 sm:p-5',
                                     selected
-                                        ? 'bg-surface dark:bg-surface'
-                                        : 'bg-ground hover:bg-surface dark:bg-ground dark:hover:bg-surface',
+                                        ? 'bg-[var(--ds-surface-1)] dark:bg-[var(--ds-surface-1)]'
+                                        : 'bg-[var(--ds-surface-0)] hover:bg-[var(--ds-surface-1)] dark:bg-[var(--ds-surface-0)] dark:hover:bg-[var(--ds-surface-1)]',
                                 )}
                             >
-                                <span className={cn('inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em]', selected ? 'text-label-1 dark:text-white' : 'text-label-2 dark:text-label-2')}>
+                                <span className={cn('inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em]', selected ? 'text-[var(--ds-text-primary)] dark:text-white' : 'text-[var(--ds-text-secondary)] dark:text-[var(--ds-text-secondary)]')}>
                                     <Icon className={cn('size-4', selected && 'text-[var(--ds-brand)]')} aria-hidden />
                                     {label}
                                 </span>
-                                <span className="hidden text-sm leading-6 text-label-2 sm:block dark:text-label-2">{text}</span>
+                                <span className="hidden text-sm leading-6 text-[var(--ds-text-secondary)] sm:block dark:text-[var(--ds-text-secondary)]">{text}</span>
                                 <span className="absolute inset-x-0 bottom-0 h-0.5 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-0.5" aria-hidden="true">
                                     {selected && <span ref={timer} className={cn('block size-full bg-[var(--ds-brand)]', auto && seen && 'landing-tab-timer')} />}
                                 </span>
@@ -167,15 +167,15 @@ export function ConverseProductions() {
                     id="production-panel"
                     aria-labelledby={`production-tab-${current.id}`}
                     onPointerMove={onPointerMove}
-                    className="landing-spot rounded-b-2xl border border-hairline bg-surface p-2 sm:p-3 lg:rounded-2xl dark:border-white/[0.1] dark:bg-surface"
+                    className="landing-spot rounded-b-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-2 sm:p-3 lg:rounded-2xl dark:border-white/[0.1] dark:bg-[var(--ds-surface-1)]"
                 >
                     <p className="sr-only">{current.text}</p>
-                    <p className="px-2 pb-3 pt-1 text-sm leading-6 text-label-2 sm:hidden dark:text-label-2">{current.text}</p>
-                    <div className="overflow-hidden rounded-xl border border-hairline bg-ground dark:border-white/[0.08]">
-                        <div className="flex items-center border-b border-hairline pr-2 dark:border-white/[0.08]">
+                    <p className="px-2 pb-3 pt-1 text-sm leading-6 text-[var(--ds-text-secondary)] sm:hidden dark:text-[var(--ds-text-secondary)]">{current.text}</p>
+                    <div className="overflow-hidden rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] dark:border-white/[0.08]">
+                        <div className="flex items-center border-b border-[var(--ds-border-divider)] pr-2 dark:border-white/[0.08]">
                         <ol aria-hidden="true" className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.1em]">
                             {beats.map((b, i) => (
-                                <li key={b} className={cn('inline-flex items-center gap-2 transition-colors duration-300', i === beat ? 'text-label-1' : 'text-label-3')}>
+                                <li key={b} className={cn('inline-flex items-center gap-2 transition-colors duration-300', i === beat ? 'text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-muted)]')}>
                                     <span className={i <= beat ? 'text-[var(--ds-brand)]' : undefined}>0{i + 1}</span>
                                     {b}
                                 </li>
@@ -187,15 +187,15 @@ export function ConverseProductions() {
                         <canvas ref={canvas} aria-hidden="true" className="block aspect-[16/10] max-h-[calc(100svh-15rem)] w-full" />
                     </div>
                     <ul className="flex flex-wrap items-center gap-2 px-2 pb-1 pt-3 sm:px-3">
-                        <li className="font-mono text-[10px] uppercase tracking-[0.1em] text-label-2 dark:text-label-2">{__('You get')}</li>
+                        <li className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ds-text-secondary)] dark:text-[var(--ds-text-secondary)]">{__('You get')}</li>
                         {current.gives.map((give) => (
-                            <li key={give} className="inline-flex items-center gap-1.5 border border-hairline bg-ground px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-label-1 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-white/90">
+                            <li key={give} className="inline-flex items-center gap-1.5 border border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--ds-text-primary)] dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-white/90">
                                 <span className="size-1.5 bg-[var(--ds-brand)]" aria-hidden="true" />
                                 {give}
                             </li>
                         ))}
                         <li className="ml-auto">
-                            <a href={modulePath(current.page)} className="inline-flex items-center gap-1.5 text-xs font-medium text-label-1 underline-offset-4 hover:text-[var(--ds-brand)] hover:underline">
+                            <a href={modulePath(current.page)} className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-primary)] underline-offset-4 hover:text-[var(--ds-brand)] hover:underline">
                                 {__('Find out more')}<ArrowRight className="size-3.5" aria-hidden />
                             </a>
                         </li>

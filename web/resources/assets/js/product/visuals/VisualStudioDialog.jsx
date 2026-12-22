@@ -152,20 +152,20 @@ export function VisualStudioDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 title={__('Visual generator')}
-                className="flex h-[min(90vh,820px)] w-[min(96vw,1180px)] max-w-none flex-col gap-0 overflow-hidden p-0 [&>div:first-child]:border-b [&>div:first-child]:border-hairline [&>div:first-child]:px-5 [&>div:first-child]:py-3.5"
+                className="flex h-[min(90vh,820px)] w-[min(96vw,1180px)] max-w-none flex-col gap-0 overflow-hidden p-0 [&>div:first-child]:border-b [&>div:first-child]:border-[var(--ds-border-divider)] [&>div:first-child]:px-5 [&>div:first-child]:py-3.5"
                 data-testid="visual-studio-dialog"
             >
                 <div className="flex min-h-0 flex-1 overflow-hidden">
                     {/* LEFT SIDEBAR — Napkin "AI Suggestions" (6 live SVG previews + search + categories) */}
-                    <aside className="chat-scroll flex w-72 shrink-0 flex-col gap-3 overflow-y-auto border-r border-hairline bg-surface-2/40 p-3.5 sm:w-80">
+                    <aside className="chat-scroll flex w-72 shrink-0 flex-col gap-3 overflow-y-auto border-r border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/40 p-3.5 sm:w-80">
                         <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ds-brand)]">
                                 <Zap className="size-3.5 fill-current" />
                                 <span>{__('AI Suggestions')}</span>
                             </span>
                             {generating && (
-                                <span className="inline-flex items-center gap-1 text-[11px] text-label-3">
-                                    <Loader2 className="size-3 animate-spin text-primary" />
+                                <span className="inline-flex items-center gap-1 text-[12px] text-[var(--ds-text-muted)]">
+                                    <Loader2 className="size-3 animate-spin text-[var(--ds-brand)]" />
                                     <span>{__('Generating…')}</span>
                                 </span>
                             )}
@@ -185,7 +185,7 @@ export function VisualStudioDialog({
                                 onChange={(e) => setPromptText(e.target.value)}
                                 placeholder={__('Paste text or describe the diagram you want…')}
                                 data-testid="visual-studio-prompt"
-                                className="w-full resize-none rounded-lg border border-stroke bg-surface p-2 text-xs leading-relaxed text-label-1 outline-none placeholder:text-label-3 focus:border-primary"
+                                className="w-full resize-none rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-2 text-xs leading-relaxed text-[var(--ds-text-primary)] outline-none placeholder:text-[var(--ds-text-muted)] focus:border-[var(--ds-brand)]"
                             />
                             <div className="flex items-center gap-1.5">
                                 <input
@@ -193,7 +193,7 @@ export function VisualStudioDialog({
                                     value={instruction}
                                     onChange={(e) => setInstruction(e.target.value)}
                                     placeholder={__('Refinement (e.g. 4 steps, simpler)…')}
-                                    className="h-8 min-w-0 flex-1 rounded-lg border border-stroke bg-surface px-2.5 text-xs text-label-1 outline-none placeholder:text-label-3 focus:border-primary"
+                                    className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs text-[var(--ds-text-primary)] outline-none placeholder:text-[var(--ds-text-muted)] focus:border-[var(--ds-brand)]"
                                 />
                                 <Button
                                     type="submit"
@@ -210,13 +210,13 @@ export function VisualStudioDialog({
 
                         {/* Search archetypes */}
                         <div className="relative">
-                            <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-label-3" />
+                            <Search className="pointer-events-none absolute left-2.5 top-2 size-3.5 text-[var(--ds-text-muted)]" />
                             <input
                                 type="text"
                                 value={searchArch}
                                 onChange={(e) => setSearchArch(e.target.value)}
                                 placeholder={__('Search layout (Cycle, Timeline, Matrix…)')}
-                                className="h-8 w-full rounded-lg border border-stroke bg-surface pl-8 pr-2.5 text-xs text-label-1 outline-none placeholder:text-label-3 focus:border-primary"
+                                className="h-8 w-full rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] pl-8 pr-2.5 text-xs text-[var(--ds-text-primary)] outline-none placeholder:text-[var(--ds-text-muted)] focus:border-[var(--ds-brand)]"
                             />
                         </div>
 
@@ -233,18 +233,18 @@ export function VisualStudioDialog({
                                         onClick={() => setSpec((prev) => ({ ...prev, archetype: archKey }))}
                                         data-testid={`visual-arch-${archKey}`}
                                         className={cn(
-                                            'group flex flex-col gap-1 rounded-xl border bg-surface p-1 text-left transition-all',
+                                            'group flex flex-col gap-1 rounded-xl border bg-[var(--ds-surface-1)] p-1 text-left transition-all',
                                             active
-                                                ? 'border-primary ring-2 ring-primary/30 shadow-xs'
-                                                : 'border-hairline hover:border-stroke hover:shadow-2xs',
+                                                ? 'border-[var(--ds-brand)] ring-2 ring-[var(--ds-brand)]/30'
+                                                : 'border-[var(--ds-border-divider)] hover:border-[var(--ds-border)] hover:shadow-2xs',
                                         )}
                                     >
                                         <div className="pointer-events-none aspect-video w-full overflow-hidden rounded-lg">
                                             <VisualRenderer spec={previewSpec} />
                                         </div>
                                         <span className={cn(
-                                            'truncate px-1 text-[10.5px]',
-                                            active ? 'font-semibold text-label-1' : 'text-label-2',
+                                            'truncate px-1 text-[12px]',
+                                            active ? 'font-semibold text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)]',
                                         )}>
                                             {def.name}
                                         </span>
@@ -257,7 +257,7 @@ export function VisualStudioDialog({
                             <button
                                 type="button"
                                 onClick={() => setShowAllArchetypes((v) => !v)}
-                                className="mx-auto text-xs font-medium text-label-2 hover:text-primary"
+                                className="mx-auto text-xs font-medium text-[var(--ds-text-secondary)] hover:text-[var(--ds-brand)]"
                             >
                                 {showAllArchetypes ? __('Show top 6') : __('See all 10 layouts…')}
                             </button>
@@ -265,17 +265,17 @@ export function VisualStudioDialog({
                     </aside>
 
                     {/* RIGHT MAIN STAGE — Style bar + Interactive Live SVG Canvas + Footer */}
-                    <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-surface-2/25">
+                    <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--ds-surface-2)]/25">
                         {/* Style / Palette / Ratio / Export bar */}
-                        <div className="no-scrollbar flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-hairline bg-surface px-4 py-2.5">
+                        <div className="no-scrollbar flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-4 py-2.5">
                             <div className="flex shrink-0 items-center gap-1.5">
                                 {/* Styles dropdown (Hand-drawn default!) */}
                                 <DropdownMenu modal={false}>
                                     <DropdownMenuTrigger
                                         data-testid="visual-style-trigger"
-                                        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stroke bg-surface px-2.5 text-xs font-medium text-label-1 hover:bg-fill-1"
+                                        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs font-medium text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                     >
-                                        <Wand2 className="size-3.5 shrink-0 text-primary" />
+                                        <Wand2 className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
                                         <span>{VISUAL_STYLES[spec.style]?.name || __('Style')}</span>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="start" className="w-60 p-1.5">
@@ -287,14 +287,14 @@ export function VisualStudioDialog({
                                                 className="h-auto py-1.5"
                                             >
                                                 <span
-                                                    className="size-5 shrink-0 rounded-md border border-stroke"
+                                                    className="size-5 shrink-0 rounded-md border border-[var(--ds-border)]"
                                                     style={{ backgroundColor: st.bg }}
                                                 />
                                                 <span className="min-w-0 flex-1">
-                                                    <span className="block text-xs font-medium text-label-1">{st.name}</span>
-                                                    <span className="block truncate text-[10.5px] text-label-3">{st.description}</span>
+                                                    <span className="block text-xs font-medium text-[var(--ds-text-primary)]">{st.name}</span>
+                                                    <span className="block truncate text-[12px] text-[var(--ds-text-muted)]">{st.description}</span>
                                                 </span>
-                                                {spec.style === st.id && <Check className="size-3.5 text-primary" />}
+                                                {spec.style === st.id && <Check className="size-3.5 text-[var(--ds-brand)]" />}
                                             </DropdownMenuItem>
                                         ))}
                                     </DropdownMenuContent>
@@ -304,9 +304,9 @@ export function VisualStudioDialog({
                                 <DropdownMenu modal={false}>
                                     <DropdownMenuTrigger
                                         data-testid="visual-palette-trigger"
-                                        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stroke bg-surface px-2.5 text-xs font-medium text-label-1 hover:bg-fill-1"
+                                        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs font-medium text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                     >
-                                        <Palette className="size-3.5 shrink-0 text-label-2" />
+                                        <Palette className="size-3.5 shrink-0 text-[var(--ds-text-secondary)]" />
                                         <span>{VISUAL_PALETTES[spec.palette]?.name || __('Palette')}</span>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="start" className="w-56 p-1.5">
@@ -317,26 +317,26 @@ export function VisualStudioDialog({
                                             >
                                                 <span className="flex items-center -space-x-1">
                                                     {pal.colors.slice(0, 4).map((c, idx) => (
-                                                        <span key={idx} className="size-3.5 rounded-full border border-surface" style={{ backgroundColor: c }} />
+                                                        <span key={idx} className="size-3.5 rounded-full border border-[var(--ds-surface-1)]" style={{ backgroundColor: c }} />
                                                     ))}
                                                 </span>
                                                 <span className="flex-1 text-xs">{pal.name}</span>
-                                                {spec.palette === pal.id && <Check className="size-3.5 text-primary" />}
+                                                {spec.palette === pal.id && <Check className="size-3.5 text-[var(--ds-brand)]" />}
                                             </DropdownMenuItem>
                                         ))}
                                     </DropdownMenuContent>
                                 </DropdownMenu>
 
                                 {/* Aspect ratio pills */}
-                                <div className="inline-flex h-8 items-center rounded-lg border border-stroke bg-fill-1/60 p-0.5 text-[11px] font-medium">
+                                <div className="inline-flex h-8 items-center rounded-lg border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/60 p-0.5 text-[12px] font-medium">
                                     {['16:9', '4:3', '1:1'].map((ratio) => (
                                         <button
                                             key={ratio}
                                             type="button"
                                             onClick={() => setSpec((prev) => ({ ...prev, aspectRatio: ratio }))}
                                             className={cn(
-                                                'h-7 rounded-md px-2 transition-colors',
-                                                spec.aspectRatio === ratio ? 'bg-surface text-label-1 shadow-2xs' : 'text-label-3 hover:text-label-1',
+                                                'hit h-7 rounded-md px-2 transition-colors',
+                                                spec.aspectRatio === ratio ? 'bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)] shadow-2xs' : 'text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)]',
                                             )}
                                         >
                                             {ratio}
@@ -347,7 +347,7 @@ export function VisualStudioDialog({
 
                             {/* Export SVG / PNG dropdown */}
                             <DropdownMenu modal={false}>
-                                <DropdownMenuTrigger className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stroke bg-surface px-2.5 text-xs font-medium text-label-2 hover:bg-fill-1 hover:text-label-1">
+                                <DropdownMenuTrigger className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-2.5 text-xs font-medium text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]">
                                     <Download className="size-3.5 shrink-0" />
                                     <span>{__('Export')}</span>
                                 </DropdownMenuTrigger>
@@ -371,21 +371,21 @@ export function VisualStudioDialog({
                         {/* Interactive SVG canvas stage */}
                         <div className="chat-scroll flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-5">
                             <div className="w-full max-w-[760px]">
-                                <div className="overflow-hidden rounded-2xl border border-hairline bg-surface shadow-[0_10px_30px_-10px_rgba(0,0,0,0.14)]">
+                                <div className="overflow-hidden rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]">
                                     <VisualRenderer
                                         spec={spec}
                                         interactive
                                         onChange={setSpec}
                                     />
                                 </div>
-                                <p className="mt-2.5 text-center text-[11px] text-label-3">
+                                <p className="mt-2.5 text-center text-[12px] text-[var(--ds-text-muted)]">
                                     {__('Click the title or any block directly on the visual to edit text, swap icons, or change colors.')}
                                 </p>
                             </div>
                         </div>
 
                         {/* Bottom action footer */}
-                        <div className="flex items-center justify-between gap-2 border-t border-hairline bg-surface px-4 py-3">
+                        <div className="flex items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-4 py-3">
                             <Button
                                 type="button"
                                 size="sm"

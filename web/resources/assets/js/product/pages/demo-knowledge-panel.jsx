@@ -176,15 +176,15 @@ function QuickUploadDocDialog({ open, onOpenChange, base, folders, defaultFolder
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.current?.click(); } }}
                         className={cn(
                             'grid cursor-pointer place-items-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition-colors duration-150',
-                            dragging ? 'border-primary bg-primary/5' : 'border-stroke bg-fill-1/40 hover:border-separator hover:bg-fill-1/80',
+                            dragging ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/5' : 'border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/40 hover:border-[var(--ds-border-strong)] hover:bg-[var(--ds-fill-ghost-hover)]/80',
                         )}
                     >
-                        <span className="grid size-10 place-items-center rounded-xl bg-surface text-primary shadow-xs ring-1 ring-stroke">
+                        <span className="grid size-10 place-items-center rounded-xl bg-[var(--ds-surface-1)] text-[var(--ds-brand)] ring-1 ring-[var(--ds-border)]">
                             <Upload className="size-4" aria-hidden />
                         </span>
                         <div className="grid gap-0.5">
-                            <p className="text-sm font-medium text-label-1">{__('Drop your files here, or click to browse')}</p>
-                            <p className="text-xs text-label-3">PDF, DOCX, MD, TXT, CSV, JSON (max 25 Mo)</p>
+                            <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Drop your files here, or click to browse')}</p>
+                            <p className="text-xs text-[var(--ds-text-muted)]">PDF, DOCX, MD, TXT, CSV, JSON (max 25 Mo)</p>
                         </div>
                         <input
                             ref={fileInput}
@@ -197,16 +197,16 @@ function QuickUploadDocDialog({ open, onOpenChange, base, folders, defaultFolder
                     </div>
 
                     {files.length > 0 && (
-                        <ul className="subtle-scroll grid max-h-36 gap-1.5 overflow-y-auto rounded-lg border border-hairline bg-fill-1/30 p-2">
+                        <ul className="subtle-scroll grid max-h-36 gap-1.5 overflow-y-auto rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/30 p-2">
                             {files.map((f, idx) => (
-                                <li key={`${f.name}-${idx}`} className="flex items-center justify-between gap-2 rounded-md bg-surface px-2.5 py-1.5 text-xs ring-1 ring-hairline">
-                                    <span className="min-w-0 flex-1 truncate font-medium text-label-1">{f.name}</span>
-                                    <span className="shrink-0 tabular-nums text-label-3">{formatBytes(f.size)}</span>
+                                <li key={`${f.name}-${idx}`} className="flex items-center justify-between gap-2 rounded-md bg-[var(--ds-surface-1)] px-2.5 py-1.5 text-xs ring-1 ring-[var(--ds-border-divider)]">
+                                    <span className="min-w-0 flex-1 truncate font-medium text-[var(--ds-text-primary)]">{f.name}</span>
+                                    <span className="shrink-0 tabular-nums text-[var(--ds-text-muted)]">{formatBytes(f.size)}</span>
                                     <button
                                         type="button"
                                         onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
                                         aria-label={__('Remove')}
-                                        className="grid size-5 place-items-center rounded text-label-3 hover:bg-fill-2 hover:text-label-1"
+                                        className="grid hit size-5 place-items-center rounded text-[var(--ds-text-muted)] hover:bg-[var(--ds-fill-nav-active)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         <X className="size-3.5" />
                                     </button>
@@ -467,7 +467,7 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                 ? meta.kb_item_ids
                 : (meta.kb_folder_id
                     ? allItems.filter((it) => it.folder_id === meta.kb_folder_id).map((it) => it.id)
-                    : allItems.map((it) => it.id));
+                    : []);
             setMeta((m) => ({ ...m, kb_folder_id: null, kb_item_ids: initialIds }));
         }
     };
@@ -507,6 +507,7 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                 q: testQuery.trim(),
                 kind: 'knowledge',
                 limit: 4,
+                verify_terms: true,
             };
             if (scopeMode === 'selected') {
                 payload.item_ids = Array.isArray(meta.kb_item_ids) ? meta.kb_item_ids : [];
@@ -531,14 +532,14 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
             <Card className="grid gap-5 p-5 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                        <h2 className="flex items-center gap-2 text-base font-semibold text-label-1">
-                            <BookOpenText className="size-4 text-primary" />{__('Product knowledge base')}
+                        <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ds-text-primary)]">
+                            <BookOpenText className="size-4 text-[var(--ds-brand)]" />{__('Product knowledge base')}
                         </h2>
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                             {__('Add website pages, product docs or pricing notes right here. Everything is stored in your central Knowledge Base, while this agent reads only the sources you authorize below.')}
                         </p>
                     </div>
-                    <Button variant="ghost" size="sm" asChild className="shrink-0 text-label-2">
+                    <Button variant="ghost" size="sm" asChild className="shrink-0 text-[var(--ds-text-secondary)]">
                         <Link to="/app/knowledge">
                             <ExternalLink className="size-3.5" />{__('Full Knowledge Base')}
                         </Link>
@@ -546,16 +547,16 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                 </div>
 
                 {/* Quick-add bar right in place (zero context switching) */}
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-fill-1/40 p-2.5" data-testid="demo-kb-quick-add">
-                    <span className="px-1.5 text-xs font-medium text-label-2">{__('Add source:')}</span>
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-2.5" data-testid="demo-kb-quick-add">
+                    <span className="px-1.5 text-xs font-medium text-[var(--ds-text-secondary)]">{__('Add source:')}</span>
                     <Button type="button" variant="outline" size="sm" onClick={() => setUrlModal(true)} data-testid="demo-kb-add-url-btn">
-                        <Globe className="size-3.5 text-primary" />{__('Web page (URL)')}
+                        <Globe className="size-3.5 text-[var(--ds-brand)]" />{__('Web page (URL)')}
                     </Button>
                     <Button type="button" variant="outline" size="sm" onClick={() => setDocModal(true)} data-testid="demo-kb-add-doc-btn">
-                        <FileUp className="size-3.5 text-primary" />{__('Document')}
+                        <FileUp className="size-3.5 text-[var(--ds-brand)]" />{__('Document')}
                     </Button>
                     <Button type="button" variant="outline" size="sm" onClick={() => setNoteModal(true)} data-testid="demo-kb-add-note-btn">
-                        <Type className="size-3.5 text-primary" />{__('Note / Pricing')}
+                        <Type className="size-3.5 text-[var(--ds-brand)]" />{__('Note / Pricing')}
                     </Button>
                 </div>
 
@@ -596,16 +597,16 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                                     className={cn(
                                         'flex items-start gap-2.5 rounded-xl border p-3 text-left transition-all',
                                         active
-                                            ? 'border-primary bg-primary/8 ring-1 ring-primary/25'
-                                            : 'border-hairline bg-surface hover:border-stroke hover:bg-fill-1/40',
+                                            ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/8 ring-1 ring-[var(--ds-brand)]/25'
+                                            : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)]/40',
                                     )}
                                 >
-                                    <span className={cn('mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg', active ? 'bg-primary text-primary-foreground' : 'bg-fill-1 text-label-2')}>
+                                    <span className={cn('mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg', active ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]')}>
                                         <Icon className="size-3.5" />
                                     </span>
                                     <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-label-1">{opt.label}</p>
-                                        <p className="mt-0.5 text-[11px] leading-snug text-label-3">{opt.desc}</p>
+                                        <p className="text-xs font-semibold text-[var(--ds-text-primary)]">{opt.label}</p>
+                                        <p className="mt-0.5 text-[12px] leading-snug text-[var(--ds-text-muted)]">{opt.desc}</p>
                                     </div>
                                 </button>
                             );
@@ -637,8 +638,8 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
 
                 {/* Gentle safety note when 'all' mode is active */}
                 {scopeMode === 'all' && (
-                    <div className="flex items-start gap-2.5 rounded-xl border border-hairline bg-fill-1/45 px-3.5 py-2.5 text-xs text-label-2">
-                        <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                    <div className="flex items-start gap-2.5 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/45 px-3.5 py-2.5 text-xs text-[var(--ds-text-secondary)]">
+                        <Info className="mt-0.5 size-3.5 shrink-0 text-[var(--ds-brand)]" />
                         <span>
                             {__('All active sources in your Knowledge Base are accessible to prospects. Switch to "Selected sources" or "A dedicated folder" if your base also contains internal documents.')}
                         </span>
@@ -652,12 +653,12 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                 {kb && (
                     <div className="grid gap-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2 text-xs text-label-2">
-                                <span className="font-semibold text-label-1">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
+                                <span className="font-semibold text-[var(--ds-text-primary)]">
                                     {__(':n authorized source(s)', { n: authorizedItems.length })}
                                 </span>
-                                <span className="text-label-4" aria-hidden>·</span>
-                                <span className="tabular-nums text-label-3">
+                                <span className="text-[var(--ds-text-muted)]/72" aria-hidden>·</span>
+                                <span className="tabular-nums text-[var(--ds-text-muted)]">
                                     {__(':n indexed chunks', { n: authorizedChunks })}
                                 </span>
                             </div>
@@ -677,15 +678,15 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                                         <button
                                             type="button"
                                             onClick={() => setMeta((m) => ({ ...m, kb_folder_id: null, kb_item_ids: allItems.map((it) => it.id) }))}
-                                            className="text-primary hover:underline"
+                                            className="text-[var(--ds-brand)] hover:underline"
                                         >
                                             {__('Select all')}
                                         </button>
-                                        <span className="text-label-4">·</span>
+                                        <span className="text-[var(--ds-text-muted)]/72">·</span>
                                         <button
                                             type="button"
                                             onClick={() => setMeta((m) => ({ ...m, kb_folder_id: null, kb_item_ids: [] }))}
-                                            className="text-label-3 hover:text-label-1 hover:underline"
+                                            className="text-[var(--ds-text-muted)] hover:text-[var(--ds-text-primary)] hover:underline"
                                         >
                                             {__('Clear')}
                                         </button>
@@ -695,9 +696,9 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                         </div>
 
                         {visibleItems.length === 0 ? (
-                            <div className="rounded-xl border border-dashed border-stroke p-6 text-center">
-                                <p className="text-sm font-medium text-label-1">{__('No active document in this scope yet')}</p>
-                                <p className="mt-1 text-xs text-muted-foreground">
+                            <div className="rounded-xl border border-[var(--ds-border)] p-6 text-center">
+                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('No active document in this scope yet')}</p>
+                                <p className="mt-1 text-xs text-[var(--ds-text-secondary)]">
                                     {__('Add a website page, upload a PDF or paste a pricing/FAQ note above so :agent can answer prospect questions accurately.', { agent: agentName })}
                                 </p>
                             </div>
@@ -719,9 +720,9 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                                                 'flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors',
                                                 selectable
                                                     ? (checked
-                                                        ? 'border-primary/40 bg-primary/5 hover:bg-primary/8'
-                                                        : 'border-hairline bg-surface hover:border-stroke hover:bg-fill-1/40')
-                                                    : 'border-hairline bg-surface',
+                                                        ? 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/5 hover:bg-[var(--ds-brand)]/8'
+                                                        : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)]/40')
+                                                    : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]',
                                             )}
                                         >
                                             <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -731,33 +732,33 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                                                         className={cn(
                                                             'grid size-4.5 shrink-0 place-items-center rounded border transition-colors',
                                                             checked
-                                                                ? 'border-primary bg-primary text-primary-foreground'
-                                                                : 'border-separator bg-surface',
+                                                                ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-[var(--ds-on-brand)]'
+                                                                : 'border-[var(--ds-border-strong)] bg-[var(--ds-surface-1)]',
                                                         )}
                                                     >
                                                         {checked && <Check className="size-3 stroke-[2.5]" />}
                                                     </span>
                                                 )}
-                                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-fill-1 text-label-2">
+                                                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-secondary)]">
                                                     <KindIcon className="size-4" />
                                                 </span>
                                                 <div className="min-w-0 flex-1">
                                                     <div className="flex items-center gap-2">
-                                                        <p className="truncate font-medium text-label-1">{it.title}</p>
+                                                        <p className="truncate font-medium text-[var(--ds-text-primary)]">{it.title}</p>
                                                         {it.folder_name && (
-                                                            <span className="hidden shrink-0 rounded-full bg-fill-1 px-2 py-0.5 text-[10.5px] text-label-3 sm:inline">
+                                                            <span className="hidden shrink-0 rounded-full bg-[var(--ds-fill-ghost-hover)] px-2 py-0.5 text-[12px] text-[var(--ds-text-muted)] sm:inline">
                                                                 {it.folder_name}
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <p className="truncate text-xs text-label-3">
+                                                    <p className="truncate text-xs text-[var(--ds-text-muted)]">
                                                         {it.source_url || it.original_name || it.kind}
                                                         {it.chunk_count > 0 ? ` · ${it.chunk_count} seg.` : ''}
                                                     </p>
                                                 </div>
                                             </div>
-                                            <Badge variant={it.rag_status === 'indexed' || it.rag_status === 'ready' ? 'success' : 'outline'} className="shrink-0">
-                                                {it.rag_status === 'indexed' || it.rag_status === 'ready' ? __('Indexed') : it.rag_status}
+                                            <Badge variant={it.rag_status === 'indexed' && it.chunk_count > 0 ? 'success' : 'outline'} className="shrink-0">
+                                                {it.rag_status === 'indexed' && it.chunk_count > 0 ? __('Indexed') : it.kind === 'sop' && !it.published_version ? __('Draft') : it.rag_status}
                                             </Badge>
                                         </RowTag>
                                     );
@@ -768,16 +769,16 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                 )}
 
                 {/* Unified save footer */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-                    <div className="flex items-center gap-2 text-xs text-label-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ds-border-divider)] pt-4">
+                    <div className="flex items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                         {dirty ? (
                             <>
-                                <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden />
-                                <span className="font-medium text-label-1">{__('Unsaved changes')}</span>
+                                <span className="size-2 shrink-0 rounded-full bg-[var(--ds-yellow)]" aria-hidden />
+                                <span className="font-medium text-[var(--ds-text-primary)]">{__('Unsaved changes')}</span>
                             </>
                         ) : (
                             <>
-                                <Check className="size-3.5 shrink-0 text-success" aria-hidden />
+                                <Check className="size-3.5 shrink-0 text-[var(--ds-green)]" aria-hidden />
                                 <span>{__('All changes saved')}</span>
                             </>
                         )}
@@ -797,10 +798,10 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
             {/* COMPACT CARD 2: Instant Knowledge Search Test */}
             <Card className="grid gap-3.5 p-5 sm:p-6" data-testid="demo-kb-test-card">
                 <div>
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-label-1">
-                        <Sparkles className="size-4 text-primary" />{__('Test what :agent retrieves', { agent: agentName })}
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--ds-text-primary)]">
+                        <Sparkles className="size-4 text-[var(--ds-brand)]" />{__('Test what :agent retrieves', { agent: agentName })}
                     </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-[var(--ds-text-secondary)]">
                         {__('Ask a real prospect question to verify the exact passages retrieved from the authorized sources above.')}
                     </p>
                 </div>
@@ -823,26 +824,26 @@ export function DemoKnowledgePanel({ workspace, webinar, meta, savedMeta, setMet
                     <div className="grid gap-2 pt-1" data-testid="demo-kb-test-results">
                         {testResult.chunks?.length > 0 ? (
                             <>
-                                <div className="flex items-center justify-between text-xs text-label-3">
+                                <div className="flex items-center justify-between text-xs text-[var(--ds-text-muted)]">
                                     <span>{__(':n matching passage(s)', { n: testResult.chunks.length })}</span>
                                     <Badge variant="outline">
-                                        {testResult.mode === 'hybrid' ? 'RAG hybride' : testResult.mode === 'sparse' ? 'Qdrant mots-clés' : 'Recherche lexicale'}
+                                        {testResult.mode === 'hybrid' ? 'Par le sens et par les mots' : testResult.mode === 'sparse' ? 'Qdrant mots-clés' : 'Recherche lexicale'}
                                     </Badge>
                                 </div>
                                 {testResult.chunks.map((chunk) => (
-                                    <div key={chunk.chunk_id} className="grid gap-1 rounded-xl border border-hairline bg-fill-1/35 p-3">
+                                    <div key={chunk.chunk_id} className="grid gap-1 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 p-3">
                                         <div className="flex items-center justify-between gap-2">
-                                            <span className="truncate text-xs font-semibold text-label-1">{chunk.title || chunk.label}</span>
-                                            <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-primary">
-                                                {Math.round(Math.min(1, chunk.score) * 100)}%
+                                            <span className="truncate text-xs font-semibold text-[var(--ds-text-primary)]">{chunk.title || chunk.label}</span>
+                                            <span className="shrink-0 rounded-full bg-[var(--ds-brand)]/10 px-2 py-0.5 text-[12px] font-medium tabular-nums text-[var(--ds-brand)]">
+                                                {chunk.page ? `Page ${chunk.page}` : 'Extrait'}
                                             </span>
                                         </div>
-                                        <p className="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-label-2">{chunk.excerpt}</p>
+                                        <p className="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-[var(--ds-text-secondary)]">{chunk.excerpt}</p>
                                     </div>
                                 ))}
                             </>
                         ) : (
-                            <p className="rounded-xl border border-dashed border-stroke px-4 py-4 text-center text-xs text-label-3">
+                            <p className="rounded-xl border border-[var(--ds-border)] px-4 py-4 text-center text-xs text-[var(--ds-text-muted)]">
                                 {__('No relevant passage found in the authorized sources for this question.')}
                             </p>
                         )}

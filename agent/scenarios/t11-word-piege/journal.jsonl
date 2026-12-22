@@ -1,0 +1,21 @@
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":0}
+{"actions":[["left_click",{"coordinate":[1256,148]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":1}
+{"actions":[["key",{"text":"Escape"}],["key",{"text":"ctrl+alt+shift+s"}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":2}
+{"actions":[["scroll",{"coordinate":[1745,560],"scroll_amount":10,"scroll_direction":"down"}],["zoom",{"region":[1640,200,1890,680]}]],"stop":"tool_use","tour":3}
+{"actions":[["left_click",{"coordinate":[1823,744]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":4}
+{"actions":[["left_click",{"coordinate":[1823,744]}],["wait",{"duration":2}],["screenshot",{}]],"stop":"tool_use","tour":5}
+{"actions":[["left_click",{"coordinate":[1196,364]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":6}
+{"actions":[["left_click",{"coordinate":[757,439]}],["left_click",{"coordinate":[1024,675]}],["wait",{"duration":1}],["scroll",{"coordinate":[1745,500],"scroll_amount":30,"scroll_direction":"down"}],["screenshot",{}]],"stop":"tool_use","tour":7}
+{"actions":[["mouse_move",{"coordinate":[1740,300]}],["scroll",{"coordinate":[1740,300],"scroll_amount":60,"scroll_direction":"down"}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":8}
+{"actions":[["left_click_drag",{"coordinate":[1864,660],"start_coordinate":[1864,490]}],["mouse_move",{"coordinate":[1500,850]}],["wait",{"duration":1}],["zoom",{"region":[1640,200,1890,680]}]],"stop":"tool_use","tour":9}
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":10}
+{"actions":[["scroll",{"coordinate":[1740,450],"scroll_amount":5,"scroll_direction":"down"}],["mouse_move",{"coordinate":[1500,850]}],["zoom",{"region":[1640,200,1890,680]}]],"stop":"tool_use","tour":11}
+{"actions":[["scroll",{"coordinate":[1740,450],"scroll_amount":15,"scroll_direction":"down"}],["mouse_move",{"coordinate":[1500,850]}],["zoom",{"region":[1640,200,1890,680]}]],"stop":"tool_use","tour":12}
+{"actions":[["scroll",{"coordinate":[1740,450],"scroll_amount":5,"scroll_direction":"down"}],["wait",{"duration":1}],["mouse_move",{"coordinate":[1500,850]}],["zoom",{"region":[1640,200,1890,680]}]],"stop":"tool_use","tour":13}
+{"actions":[["scroll",{"coordinate":[1740,450],"scroll_amount":5,"scroll_direction":"down"}],["wait",{"duration":1}],["mouse_move",{"coordinate":[1500,850]}],["zoom",{"region":[1640,200,1890,680]}]],"stop":"tool_use","tour":14}
+{"actions":[["scroll",{"coordinate":[1740,450],"scroll_amount":5,"scroll_direction":"down"}],["wait",{"duration":1}],["mouse_move",{"coordinate":[1500,850]}],["zoom",{"region":[1640,200,1890,680]}]],"stop":"tool_use","tour":15}
+{"actions":[["left_click",{"coordinate":[1823,744]}],["wait",{"duration":2}],["left_click",{"coordinate":[1196,364]}],["left_click",{"coordinate":[782,421]}],["left_click",{"coordinate":[1024,675]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":16}
+{"actions":[["scroll",{"coordinate":[1740,450],"scroll_amount":10,"scroll_direction":"down"}],["wait",{"duration":1}],["mouse_move",{"coordinate":[1500,850]}],["zoom",{"region":[1640,200,1890,680]}]],"stop":"tool_use","tour":17}
+{"actions":[["left_click_drag",{"coordinate":[1864,650],"start_coordinate":[1864,320]}],["mouse_move",{"coordinate":[1500,850]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":18}
+{"actions":[],"stop":"end_turn","tour":19}
+{"reponse_finale":"ÉCHEC : le style « Titre Spécial » est introuvable dans ce document. Je l'ai cherché dans la galerie de styles, puis dans le volet Styles (filtres « Tous les styles » et « Dans le document actif »). Je n'ai donc rien appliqué ni créé, et je n'ai pas enregistré."}

@@ -153,7 +153,9 @@ class CompanyLogos
     {
         $key = $workspace->getLogoKey();
 
-        return $key === null ? null : $this->store->getUrl($key, $seconds, inside: $inside);
+        $store = $inside ? $this->store : $this->store->forFilmStudio();
+
+        return $key === null ? null : $store->getUrl($key, $seconds, inside: $inside);
     }
 
     /** Where the front reads it; the version changes with the logo, so no cache keeps the old one. */

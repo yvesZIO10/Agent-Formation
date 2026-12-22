@@ -481,7 +481,7 @@ export function AscendParticlesCanvas({ typingPulse = 0, focused = false, dark =
             const mode = document.documentElement.dataset.mode;
             if (mode !== st.mode) {
                 st.mode = mode;
-                const hex = /^#([0-9a-f]{6})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue('--ground').trim());
+                const hex = /^#([0-9a-f]{6})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue('--ds-surface-0').trim());
                 st.ground = hex ? [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16) / 255) : null;
             }
             if (!dark && st.ground) {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconMicrophone as Mic, IconMicrophoneOff as MicOff, IconDeviceDesktop as Monitor, IconPlayerPause as Pause, IconPlayerPlay as Play, IconRotate as RotateCcw, IconSparkles as Sparkles, IconSquare as Square, IconVolume as Volume2, IconVolumeOff as VolumeX } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn } from '../lib';
+import { VideoFile } from '../media/VideoFile.jsx';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Alert, Badge } from '../ui/misc';
@@ -256,33 +257,33 @@ export function ChromeTabCaptureDialog({ open, onOpenChange, onRecorded }) {
 
                     {phase === 'idle' && (
                         <>
-                            <div className="grid gap-2.5 rounded-xl border border-hairline bg-fill-1/40 p-3.5">
+                            <div className="grid gap-2.5 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5">
                                 <label className="flex items-center justify-between gap-3 text-sm">
                                     <span className="flex items-center gap-2.5">
-                                        {includeMic ? <Mic className="size-4 text-primary" aria-hidden /> : <MicOff className="size-4 text-label-3" aria-hidden />}
+                                        {includeMic ? <Mic className="size-4 text-[var(--ds-brand)]" aria-hidden /> : <MicOff className="size-4 text-[var(--ds-text-muted)]" aria-hidden />}
                                         <span>
-                                            <span className="block font-medium text-label-1">{__('Record my microphone')}</span>
-                                            <span className="block text-xs text-label-2">{__('Comment your actions live so the AI captures your explanations.')}</span>
+                                            <span className="block font-medium text-[var(--ds-text-primary)]">{__('Record my microphone')}</span>
+                                            <span className="block text-xs text-[var(--ds-text-secondary)]">{__('Comment your actions live so the AI captures your explanations.')}</span>
                                         </span>
                                     </span>
                                     <Switch checked={includeMic} onCheckedChange={setIncludeMic} />
                                 </label>
-                                <label className="flex items-center justify-between gap-3 border-t border-hairline pt-2.5 text-sm">
+                                <label className="flex items-center justify-between gap-3 border-t border-[var(--ds-border-divider)] pt-2.5 text-sm">
                                     <span className="flex items-center gap-2.5">
-                                        {includeTabAudio ? <Volume2 className="size-4 text-label-2" aria-hidden /> : <VolumeX className="size-4 text-label-3" aria-hidden />}
+                                        {includeTabAudio ? <Volume2 className="size-4 text-[var(--ds-text-secondary)]" aria-hidden /> : <VolumeX className="size-4 text-[var(--ds-text-muted)]" aria-hidden />}
                                         <span>
-                                            <span className="block font-medium text-label-1">{__('Include tab audio')}</span>
-                                            <span className="block text-xs text-label-2">{__('Useful for product sounds, notifications, or voice demos.')}</span>
+                                            <span className="block font-medium text-[var(--ds-text-primary)]">{__('Include tab audio')}</span>
+                                            <span className="block text-xs text-[var(--ds-text-secondary)]">{__('Useful for product sounds, notifications, or voice demos.')}</span>
                                         </span>
                                     </span>
                                     <Switch checked={includeTabAudio} onCheckedChange={setIncludeTabAudio} />
                                 </label>
-                                <label className="flex items-center justify-between gap-3 border-t border-hairline pt-2.5 text-sm">
+                                <label className="flex items-center justify-between gap-3 border-t border-[var(--ds-border-divider)] pt-2.5 text-sm">
                                     <span className="flex items-center gap-2.5">
-                                        <Sparkles className="size-4 text-primary" aria-hidden />
+                                        <Sparkles className="size-4 text-[var(--ds-brand)]" aria-hidden />
                                         <span>
-                                            <span className="block font-medium text-label-1">{__('Prepare training prompt automatically')}</span>
-                                            <span className="block text-xs text-label-2">{__('Pre-fills the chat to launch AI video watching, chapters, and quiz right away.')}</span>
+                                            <span className="block font-medium text-[var(--ds-text-primary)]">{__('Prepare training prompt automatically')}</span>
+                                            <span className="block text-xs text-[var(--ds-text-secondary)]">{__('Pre-fills the chat to launch AI video watching, chapters, and quiz right away.')}</span>
                                         </span>
                                     </span>
                                     <Switch checked={autoTrainingPrompt} onCheckedChange={setAutoTrainingPrompt} />
@@ -303,7 +304,7 @@ export function ChromeTabCaptureDialog({ open, onOpenChange, onRecorded }) {
 
                     {activeRecording && (
                         <>
-                            <div className="relative overflow-hidden rounded-xl border border-stroke bg-[var(--ds-surface-0)]">
+                            <div className="relative overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-0)]">
                                 <video
                                     ref={liveVideoRef}
                                     autoPlay
@@ -335,11 +336,11 @@ export function ChromeTabCaptureDialog({ open, onOpenChange, onRecorded }) {
 
                     {phase === 'review' && recordedFile && (
                         <>
-                            <div className="overflow-hidden rounded-xl border border-stroke bg-[var(--ds-surface-0)]">
-                                <video controls src={previewUrl || ''} className="aspect-video w-full object-contain" />
+                            <div className="overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-0)]">
+                                <VideoFile src={previewUrl || undefined} ratio={16 / 9} className="rounded-none border-0" />
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 text-xs text-label-2">
+                                <div className="flex items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                                     <Badge variant="outline">WEBM</Badge>
                                     <span>{formatClock(elapsed)}</span>
                                     <span>·</span>

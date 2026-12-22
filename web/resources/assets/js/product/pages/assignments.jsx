@@ -54,10 +54,10 @@ function Plan({ submission, due = '', mandatory: initial = true }) {
     const [mandatory, setMandatory] = useState(initial);
     return (
         <>
-            <div className="flex items-center justify-between gap-4 rounded-lg border border-stroke px-4 py-3">
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-[var(--ds-border)] px-4 py-3">
                 <span className="grid gap-0.5">
                     <Label htmlFor="mandatory">{__('Mandatory')}</Label>
-                    <span className="text-xs text-label-2">{__('A due date, reminders, and late once passed. Off: advised, in « To do » without reminders.')}</span>
+                    <span className="text-xs text-[var(--ds-text-secondary)]">{__('A due date, reminders, and late once passed. Off: advised, in « To do » without reminders.')}</span>
                 </span>
                 <Switch id="mandatory" checked={mandatory} onCheckedChange={setMandatory} />
                 <input type="hidden" name="mandatory" value={mandatory ? '1' : ''} />
@@ -163,7 +163,7 @@ const targetOf = (a) => (a.target === 'company'
     ? __('The whole company')
     : a.target === 'team' ? __('Team :name', { name: a.team?.name ?? '' }) : a.user?.name ?? '—');
 
-export function AssignmentsPanel({ data, error, loading, reload, base }) {
+export function AssignmentsPanel({ data, error, loading, reload, base, action = null }) {
     const all = data?.data ?? [];
     const list = useListTools({ text: (a) => `${a.item.title} ${targetOf(a)}`, title: (a) => a.item.title, placeholder: 'Rechercher une formation, une personne, une équipe', testId: 'assignments-tools' });
     const assignments = list.apply(all);
@@ -173,20 +173,20 @@ export function AssignmentsPanel({ data, error, loading, reload, base }) {
             {list.tools(all.length)}
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
-            {all.length > 0 && assignments.length === 0 && <div className="rounded-xl border border-dashed border-stroke bg-surface px-6 py-14 text-center text-sm text-label-3">Aucun résultat pour cette recherche.</div>}
+            {all.length > 0 && assignments.length === 0 && <div className="rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-6 py-14 text-center text-sm text-[var(--ds-text-muted)]">Aucun résultat pour cette recherche.</div>}
             {data && all.length === 0 && (
-                <EmptyState icon={CalendarClock} title={__('Nothing assigned yet')}>
+                <EmptyState icon={CalendarClock} title={__('Nothing assigned yet')} action={action}>
                     {__('Give a published course or path to a person, a team or the whole company: it appears in their « To do ».')}
                 </EmptyState>
             )}
             {assignments.length > 0 && (
                 <Card>
-                    <ul className="divide-y divide-border" data-testid="assignments">
+                    <ul className="divide-y divide-[var(--ds-border)]" data-testid="assignments">
                         {assignments.map((a) => (
                             <li key={a.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                                 <div className="grid min-w-0 flex-1 gap-1">
                                     <p className="truncate text-sm font-medium">{a.item.title}</p>
-                                    <p className="truncate text-sm text-label-2">
+                                    <p className="truncate text-sm text-[var(--ds-text-secondary)]">
                                         {a.item.kind === 'path' ? __('Path') : __('Course')} · {targetOf(a)} · {a.people === 1 ? __('1 person') : __(':count people', { count: a.people })}
                                     </p>
                                     <p className="flex flex-wrap items-center gap-1.5"><DueBadges mandatory={a.mandatory} due={a.due_on} /></p>
@@ -235,7 +235,7 @@ export function Assignments() {
             <PageHeader title={__('Assignments')} description={whole ? __('Who follows what, and by when. A team’s assignment follows its members.') : __('What your teams follow, and by when. A team’s assignment follows its members.')}>
                 <CreateAssignment base={base} whole={whole} reload={reload} />
             </PageHeader>
-            <AssignmentsPanel data={data} error={error} loading={loading} reload={reload} base={base} />
+            <AssignmentsPanel data={data} error={error} loading={loading} reload={reload} base={base} action={<CreateAssignment base={base} whole={whole} reload={reload} />} />
         </>
     );
 }

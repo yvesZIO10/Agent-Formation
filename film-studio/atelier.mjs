@@ -6,6 +6,8 @@
 // entreprises (fermés à `studio` hors de leur propre film).
 // ponytail: le conteneur garde le réseau de la plateforme ; un réseau à part avec un relais de sortie quand on passe en production.
 import fs from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { deposer } from './livraison.mjs';
 import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -72,6 +74,10 @@ async function fabriquer(tache) {
   if (!UUID.test(tache.job) || !UUID.test(tache.workspace)) throw new Error('tâche mal formée');
   const cle = CLE_PROPRE || (typeof tache.api_key === 'string' ? tache.api_key.trim() : '');
   if (!cle) throw new Error("l'atelier n'a pas de clé pour travailler");
+  if (tache.probe_url) {
+    const test = await deposer(tache.probe_url, 'application/octet-stream', Buffer.alloc(0));
+    if (!test.ok) throw new Error('Dépôt indisponible avant fabrication (' + test.status + ').');
+  }
   const scenario = tache.stage === 'plan';
   const dossier = path.join(DONNEES, 'jobs', tache.job);
   const styles = path.join(DONNEES, 'styles', tache.workspace);
@@ -204,7 +210,7 @@ async function fabriquer(tache) {
         try {
           execFileSync('setpriv', [...SOUS_STUDIO, 'ffmpeg', '-loglevel', 'error', '-y', '-i', image, '-vf', "scale='min(1920,iw)':-2", '-frames:v', '1', png]);
           const nom = noms[envoyees.length];
-          const envoi = await fetch(tache.plan_upload_urls[nom], { method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: fs.readFileSync(png) });
+          const envoi = await deposer(tache.plan_upload_urls[nom], 'image/png', fs.readFileSync(png));
           if (envoi.ok) envoyees.push(nom);
         } catch (e) {
           console.error(`image du scénario non envoyée : ${e.message.split('\n')[0]}`);
@@ -231,11 +237,11 @@ async function fabriquer(tache) {
     if (octets > TAILLE_MAX) throw new Error('le film dépasse 2 Go');
     const duree = Number(execFileSync('setpriv', [...SOUS_STUDIO, 'ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', film], { encoding: 'utf8' }));
     const contenu = fs.readFileSync(film);
-    const envoi = await fetch(tache.upload_url, { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: contenu });
+    const envoi = await deposer(tache.upload_url, 'video/mp4', contenu);
     if (!envoi.ok) throw new Error(`le stockage a refusé le film (${envoi.status})`);
     // Le même fichier, à télécharger tel quel (bouton Exporter, paquet SCORM). Sans lui le film se lit quand même.
     if (tache.download_upload_url) {
-      const copie = await fetch(tache.download_upload_url, { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: contenu }).catch(() => null);
+      const copie = await deposer(tache.download_upload_url, 'video/mp4', contenu).catch(() => null);
       if (!copie?.ok) console.error(`le fichier à télécharger n'a pas été envoyé (${copie?.status ?? 'injoignable'})`);
     }
     const srt = dansLeDossier(dossier, livraison.sous_titres);
@@ -276,14 +282,48 @@ async function fabriquer(tache) {
   }
 }
 
+// Export indépendant, sans agent ni clé de modèle. Aucune mutation du projet ou du MP4.
+async function exporterCouleurs(tache) {
+  const dir = fs.mkdtempSync('/tmp/film-rvb-');
+  const source = path.join(dir, 'source.mp4');
+  const copie = path.join(dir, 'film.webm');
+  try {
+    fs.writeFileSync(EN_COURS, JSON.stringify({ id: tache.id, stage: 'rgb', attempt: tache.attempt }));
+    const entree = await fetch(tache.source_url, { redirect: 'error', signal: AbortSignal.timeout(600_000) });
+    const taille = Number(entree.headers.get('content-length'));
+    if (!entree.ok || !Number.isSafeInteger(taille) || taille < 1 || taille > TAILLE_MAX) throw new Error('Film source absent ou trop grand.');
+    await pipeline(entree.body, fs.createWriteStream(source, { flags: 'wx' }));
+    if (fs.statSync(source).size !== taille) throw new Error('Film source incomplet.');
+    execFileSync('chown', ['-R', 'studio:studio', dir]);
+    const info = JSON.parse(execFileSync('setpriv', [...SOUS_STUDIO, 'node', '/opt/film-studio/couleurs.mjs', source, copie, ...tache.palette], {
+      encoding: 'utf8', timeout: 2400_000, cwd: dir, env: { PATH: process.env.PATH },
+    }));
+    if (!fs.lstatSync(copie).isFile() || info.bytes < 1 || info.bytes > TAILLE_MAX) throw new Error('Export RVB non valide.');
+    const envoi = await deposer(tache.upload_url, 'video/webm', await fs.openAsBlob(copie));
+    if (!envoi.ok) throw new Error('Dépôt de la copie RVB impossible.');
+    for (let n = 0; n < 3; n++) {
+      const recu = await appel(`/jobs/${tache.id}/complete`, { ...info, stage: 'rgb', attempt: tache.attempt }).catch(() => null);
+      if (recu?.ok || recu?.status === 404) return;
+      await attendre(3);
+    }
+    throw new Error('Export RVB non confirmé.');
+  } finally {
+    fs.rmSync(EN_COURS, { force: true });
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   console.log(`atelier de films : à l'écoute de ${PLATEFORME}`);
   // Un film était en cours quand l'atelier s'est arrêté (redémarrage, panne) : il est rendu à la plateforme sans compter
   // d'essai, et repris aussitôt dans sa session. Sans cela, il attendrait trois heures avant d'être repris.
   for (let essai = 0; fs.existsSync(EN_COURS) && essai < 40; essai++) {
     try {
-      const { id } = JSON.parse(fs.readFileSync(EN_COURS, 'utf8'));
-      const rendu = UUID.test(id) ? await appel(`/jobs/${id}/fail`, { reason: 'atelier redémarré', interrupted: true }) : null;
+      const { id, stage, attempt } = JSON.parse(fs.readFileSync(EN_COURS, 'utf8'));
+      const interruption = stage === 'rgb'
+        ? { stage, attempt, interrupted: true }
+        : { reason: 'atelier redémarré', interrupted: true };
+      const rendu = UUID.test(id) ? await appel(`/jobs/${id}/fail`, interruption) : null;
       if (!rendu || rendu.ok || rendu.status === 404) {
         fs.rmSync(EN_COURS, { force: true });
         if (rendu?.ok) console.log(`film ${id} interrompu : rendu à la plateforme pour être repris`);
@@ -295,7 +335,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   for (;;) {
     let tache = null;
     try {
-      const reponse = await appel('/jobs/next', { own_key: CLE_PROPRE !== '' });
+      const reponse = await appel('/jobs/next', { own_key: CLE_PROPRE !== '', rgb: true });
       if (reponse.status === 200) tache = await reponse.json();
       else if (reponse.status !== 204) console.error(`la plateforme répond ${reponse.status}`);
     } catch (e) {
@@ -304,8 +344,14 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     if (!tache) { await attendre(15); continue; }
     console.log(`→ film ${tache.id} (essai ${tache.attempt}, ${{ plan: 'scénario', make: 'fabrication' }[tache.stage] || tache.stage}${tache.mode && tache.mode !== 'first' ? ` · ${tache.mode}` : ''})`);
     try {
-      await fabriquer(tache);
+      if (tache.stage === 'rgb') await exporterCouleurs(tache);
+      else await fabriquer(tache);
     } catch (e) {
+      if (tache.stage === 'rgb') {
+        console.error(`Échec de la copie RVB du film ${tache.id} (${e.code || e.name})`);
+        await appel(`/jobs/${tache.id}/fail`, { stage: 'rgb', attempt: tache.attempt }).catch(() => {});
+        continue;
+      }
       console.error(`✗ film ${tache.id} : ${e.message}`);
       await appel(`/jobs/${tache.id}/fail`, { reason: e.message }).catch(() => {});
     }

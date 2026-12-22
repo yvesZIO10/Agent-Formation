@@ -42,14 +42,14 @@ export function ConfigurationLayout() {
     return (
         <>
             <div className="mb-6 grid min-w-0 grid-cols-1 gap-3">
-                <p className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1" style={{ fontFamily: 'var(--font-editorial)' }}>Configuration</p>
+                <p className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]" style={{ fontFamily: 'var(--font-editorial)' }}>Configuration</p>
                 <ArtifactSubToolbar
                     tabs={tabs.map((t) => {
                         const locked = isLocked(t);
                         return {
                             ...t,
                             label: locked ? (
-                                <span className="inline-flex items-center gap-1.5 text-label-3">
+                                <span className="inline-flex items-center gap-1.5 text-[var(--ds-text-muted)]">
                                     {t.label}
                                     <Lock className="size-3 shrink-0" aria-label={__('Included in a higher plan')} />
                                 </span>

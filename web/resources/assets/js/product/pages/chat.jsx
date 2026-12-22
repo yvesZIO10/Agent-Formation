@@ -1,25 +1,34 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { IconArrowUpRight as ArrowUpRight, IconWaveSine as AudioLines, IconBook as BookOpen, IconBox as Box, IconBrain as Brain, IconBuilding as Building2, IconBadgeCc as Captions, IconCheck as Check, IconMovie as Clapperboard, IconClock as Clock, IconCloud as Cloud, IconDownload as Download, IconMovie as Film, IconSchool as GraduationCap, IconStack2 as Layers, IconLink as Link2, IconListNumbers as ListOrdered, IconMessage as MessageSquare, IconDeviceDesktop as Monitor, IconPalette as Palette, IconPlayerPause as PauseCircle, IconPlayerPlay as Play, IconRectangle as RectangleHorizontal, IconRectangleVertical as RectangleVertical, IconSquare as Square, IconUpload as Upload, IconChevronDown as ChevronDown, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconFile as File, IconFileMusic as FileAudio, IconPhoto as FileImage, IconFileText as FileText, IconVideo as FileVideo, IconFolder as Folder, IconBulb as Lightbulb, IconLoader2 as Loader2, IconDevices as MonitorSmartphone, IconLayoutSidebarRight as PanelRight, IconPaperclip as Paperclip, IconPlus as Plus, IconRadio as Radio, IconRotate as RotateCcw, IconSparkles as Sparkles, IconWifiOff as WifiOff, IconX as X } from '@tabler/icons-react';
+import { IconArrowUpRight as ArrowUpRight, IconWaveSine as AudioLines, IconBook as BookOpen, IconBox as Box, IconBrain as Brain, IconBuilding as Building2, IconBadgeCc as Captions, IconCheck as Check, IconChevronRight as ChevronRight, IconCircle as Circle, IconMovie as Clapperboard, IconClock as Clock, IconCloud as Cloud, IconCreditCard as CreditCard, IconDownload as Download, IconMovie as Film, IconSchool as GraduationCap, IconStack2 as Layers, IconLink as Link2, IconListNumbers as ListOrdered, IconMessage as MessageSquare, IconDeviceDesktop as Monitor, IconPalette as Palette, IconPlayerPause as PauseCircle, IconPlayerPlay as Play, IconRectangle as RectangleHorizontal, IconRectangleVertical as RectangleVertical, IconSquare as Square, IconUpload as Upload, IconChevronDown as ChevronDown, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconFile as File, IconFileMusic as FileAudio, IconPhoto as FileImage, IconFileText as FileText, IconVideo as FileVideo, IconFolder as Folder, IconBulb as Lightbulb, IconLoader2 as Loader2, IconDevices as MonitorSmartphone, IconLayoutSidebarRight as PanelRight, IconPaperclip as Paperclip, IconPlus as Plus, IconRadio as Radio, IconRotate as RotateCcw, IconSparkles as Sparkles, IconTrash as Trash2, IconWifiOff as WifiOff, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
-import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles } from './ChatActivity';
+import { askedAgain, reportVideo, stableLink, useVideoProgress } from '../media/progress';
+import { VideoFile } from '../media/VideoFile';
+import { ObjectCanvas } from '../canvas/ObjectCanvas';
+import { FilmFrame, VideoProgressCard } from '../media/VideoProgressCard';
+import { connectedToolFields, connectedToolVerb, describeDeletion, failureReason } from './approval';
+import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles, MemoryPillToast, TechnicalDetails, formatStepPayload } from './ChatActivity';
 import { AddToCourseDialog } from './AddToCourseDialog';
 import { ChromeTabCaptureDialog } from './ChromeTabCaptureDialog';
 import { VideoUrlImportDialog } from './VideoUrlImportDialog';
 import { QuestionCard } from './QuestionCard';
-import { EmptyState, Forbidden, LoadError, Loading } from '../common';
-import { announceCreditsExhausted, api, canSeeTeams, cn, humanError, isCreditsExhaustedCode, requestHeaders, upload, useResource } from '../lib';
-import { ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
+import { Forbidden, LoadError, Loading } from '../common';
+import { CREDITS_UPDATED, announceCreditsExhausted, api, canSeeTeams, cn, focusComposer, humanError, isCreditsExhaustedCode, onPhone, readDraft, readPlanRequest, requestHeaders, saveDraft, savePlanRequest, upload, useResource } from '../lib';
+import { toolLabel } from './tool-labels';
+import { requestLine } from '../request-line';
+import { ACTIVE } from '../request-status.js';
+import { Brand, ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
 import { ArtifactCard } from '../ui/artifact-card';
 import { BoxLoader } from '../ui/brand';
 import { Button, buttonVariants } from '../ui/button';
-import { Dialog, DialogContent } from '../ui/dialog';
+import { Dialog, DialogContent, ImageView } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import {
-    CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatComposerPanel, ChatDictation, ChatFollowUps, ChatHeader, ChatMessageActions, ChatNoteCard, ChatQueuedPills, ChatThreadViewport, ChatUserActions, ChatUserBubble, ChatUserEditBox, exportChatMarkdown, formatChatModel,
+    CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatComposerPanel, ChatDateDivider, ChatDictation, ChatErrorBanner, ChatFollowUps, ChatHeader, ChatMessageActions, ChatNoteCard, ChatQueuedPills, ChatThreadViewport, ChatUserActions, ChatUserBubble, ChatUserEditBox, DuetObjectLink, DuetPreviewCard, DuetProgressCard, DuetProposalCard, DuetSpecSheet, DuetSystemNotice, exportChatMarkdown, formatChatModel, formatThreadDateLabel,
 } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
 import { Alert, Badge, badgeLink } from '../ui/misc';
@@ -27,14 +36,14 @@ import { PausedRequestCard } from '../ui/paused-request-card';
 import { ARCADE_USE_CASE_PILLS } from '../templates';
 import { parsePartial } from '../canvas/scenario-doc.js';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
+import { FirstSteps } from './home';
 // The editor of the canvas is loaded when the canvas opens, not with the thread.
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
 const VIDEO_READY = 'La vidéo est prête';
 /** Video production tools whose draft, preview, and final playback live in the Canvas panel. */
 const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'fetch_stock_media', 'capture_product_visual', 'import_media_to_project', 'generate_scene_images', 'generate_scene_videos', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'make_film', 'inspect_recorded_video', 'edit_video', 'mount_video'];
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tooltip } from '../ui/tooltip';
-import { HomeFilmStyles } from './StyleGallery';
 
 /**
  * The thread of the creator. Design and interactions: docs/DESIGN.md. The page
@@ -43,67 +52,6 @@ import { HomeFilmStyles } from './StyleGallery';
  */
 
 
-const toolLabels = () => ({
-    ask_questions: 'Questions de cadrage',
-    search_style_references: 'Directions artistiques',
-    create_training_request: __('Tutorial request'),
-    get_job_status: __('State of the request'),
-    update_scenario: __('Scenario corrected'),
-    write_document: __('Document written'),
-    read_document: __('Document read'),
-    start_rehearsal: __('Rehearsal'),
-    validate_scenario: __('Validate the scenario'),
-    start_recording: __('Start the recording'),
-    generate_simulation: __('Interactive simulation generated'),
-    find_tutorials: __('Library searched'),
-    build_course: __('Build the course'),
-    manage_course_lessons: __('Programme mis à jour'),
-    publish_course: __('Publish the course'),
-    read_course: __('Course read'),
-    write_quiz: __('Write the quiz'),
-    set_course_rules: __('Change the rules of the course'),
-    build_path: __('Build the path'),
-    who_is_late: __('Who is late'),
-    get_value_report: __('Value & compliance report'),
-    list_learner_questions: __('Questions left unanswered'),
-    assign_course: __('Assign the course'),
-    send_to_learners: __('Send to the employees'),
-    post_announcement: __('Publish the announcement'),
-    open_questions: __('Questions waiting'),
-    inspect_recorded_video: 'Vidéo enregistrée inspectée',
-    watch_video: 'Visionnage vidéo IA',
-    import_video_url: 'Import de vidéo par lien',
-    edit_video: __('Video retouched'),
-    mount_video: __('Mount the video'),
-    retouch_in_openscreen: __('Retouch in OpenScreen'),
-    draft_2d_scene: 'Scène animée réalisée',
-    draft_2d_video: 'Vidéo animée préparée',
-    draft_roleplay_from_sop: 'Mise en situation orale préparée',
-    draft_webinar: 'Webinaire live préparé',
-    fetch_stock_media: 'Banque photo préparée',
-    capture_product_visual: 'Visuel produit capturé',
-    import_media_to_project: 'Médias importés dans le projet',
-    prepare_voiceover: 'Voix off et minutage prêts',
-    generate_music: 'Bande-son composée',
-    generate_scene_videos: 'Plans vidéo générés',
-    generate_scene_images: 'Visuels studio générés',
-    render_2d_video: 'Rendre la vidéo finale',
-    make_film: "Film d'atelier",
-    memory: 'Mémoire de l\'entreprise',
-    web_search: 'Recherche web',
-    web_fetch: 'Lecture de page web',
-    code_execution: 'Analyse et calcul',
-    bash_code_execution: 'Analyse et calcul',
-    text_editor_code_execution: 'Édition de fichier',
-    list_app_endpoints: 'Capacités de l\'application',
-    call_app_api: 'Action dans l\'application',
-    find_connected_tools: 'Applications de l\'entreprise',
-    use_connected_tool: 'Action dans une application',
-    navigate_app: 'Ouverture d\'un écran',
-    update_progress: 'Suivi des étapes',
-});
-
-const toolLabel = (name) => toolLabels()[name] || name;
 
 /** What the primary profiles are for: the three are always on top of the picker. */
 const claudeModes = () => ({
@@ -124,13 +72,13 @@ const effortLabels = () => ({
 });
 
 /** The models the plan offers (GET conversation-models); null while they load. */
-export function useModels(workspace) {
+export function useModels(workspace, plan = true) {
     const [models, setModels] = useState(null);
     useEffect(() => {
         api('GET', `/api/workspaces/${workspace.id}/conversation-models`)
             .then((r) => setModels(r.data))
             .catch(() => setModels([]));
-    }, [workspace.id]);
+    }, [workspace.id, plan]);
     return models;
 }
 
@@ -139,10 +87,10 @@ function ModelItem({ model, current, onSelect }) {
     return (
         <DropdownMenuItem onSelect={onSelect} className="h-auto items-start py-2">
             <span className="grid min-w-0 flex-1 gap-0.5">
-                <span><span className="text-label-1">{model.name}</span> {mode && <span className="text-label-3">{mode}</span>}</span>
-                {hint && <span className="line-clamp-2 text-xs text-label-3">{hint}</span>}
+                <span><span className="text-[var(--ds-text-primary)]">{model.name}</span> {mode && <span className="text-[var(--ds-text-muted)]">{mode}</span>}</span>
+                {hint && <span className="line-clamp-2 text-xs text-[var(--ds-text-muted)]">{hint}</span>}
             </span>
-            {model.key === current && <Check className="mt-0.5 text-primary" />}
+            {model.key === current && <Check className="mt-0.5 text-[var(--ds-brand)]" />}
         </DropdownMenuItem>
     );
 }
@@ -151,7 +99,7 @@ function ModelItem({ model, current, onSelect }) {
  * Claude first, the other models of the plan under "More models", and the
  * effort of the current model under its own submenu, as at Kimi.
  */
-function ModelPicker({ models, value, effort, onChange }) {
+function ModelPicker({ models, value, effort, onChange, side = 'top' }) {
     if (!models || models.length === 0) {
         return null;
     }
@@ -163,14 +111,14 @@ function ModelPicker({ models, value, effort, onChange }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
-                className="flex h-8 min-w-0 max-w-[120px] items-center gap-1 rounded-md px-1.5 text-[13px] transition-colors duration-150 hover:bg-fill-1 @[460px]:max-w-[168px] @[520px]:h-9 @[520px]:px-2 @[520px]:text-sm @[580px]:max-w-none"
+                className="flex h-8 min-w-0 max-w-[120px] items-center gap-1 rounded-md px-1.5 text-[13px] transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] @[460px]:max-w-[168px] @[520px]:h-9 @[520px]:px-2 @[520px]:text-sm @[580px]:max-w-none"
                 aria-label={`${__('Choose the model')} (${current.name}${chosenEffort ? ` · ${effortLabels()[chosenEffort] || chosenEffort}` : ''})`}
             >
-                <span className="min-w-0 truncate text-label-1">{current.name}</span>
-                {chosenEffort && <span className="hidden shrink-0 text-label-3 @[580px]:inline">{effortLabels()[chosenEffort] || chosenEffort}</span>}
-                <ChevronDown className="size-4 shrink-0 text-label-3" />
+                <span className="min-w-0 truncate text-[var(--ds-text-primary)]">{current.name}</span>
+                {chosenEffort && <span className="hidden shrink-0 text-[var(--ds-text-muted)] @[580px]:inline">{effortLabels()[chosenEffort] || chosenEffort}</span>}
+                <ChevronDown className="size-4 shrink-0 text-[var(--ds-text-muted)]" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" side="top" className="w-72">
+            <DropdownMenuContent align="end" side={side} className="w-72">
                 {claude.map((m) => <ModelItem key={m.key} model={m} current={current.key} onSelect={() => pick(m)} />)}
                 {others.length > 0 && (
                     <DropdownMenuSub>
@@ -189,7 +137,7 @@ function ModelPicker({ models, value, effort, onChange }) {
                                 {current.efforts.map((e) => (
                                     <DropdownMenuItem key={e} onSelect={() => onChange(current.key, e)}>
                                         <span className="flex-1">{effortLabels()[e] || e}</span>
-                                        {e === chosenEffort && <Check className="text-primary" />}
+                                        {e === chosenEffort && <Check className="text-[var(--ds-brand)]" />}
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuSubContent>
@@ -217,7 +165,7 @@ function FolderPicker({ workspace, thread }) {
         <DropdownMenu>
             <Tooltip label={current ? current.name : __('Folder')} side="top">
                 <DropdownMenuTrigger
-                    className="flex h-8 min-w-0 max-w-32 shrink-0 items-center gap-1.5 rounded-lg px-1.5 text-xs text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1 [&_svg]:size-4 [&_svg]:shrink-0 @[520px]:h-9 @[520px]:px-2 @[520px]:text-sm @[560px]:max-w-44"
+                    className="flex h-8 min-w-0 max-w-32 shrink-0 items-center gap-1.5 rounded-lg px-1.5 text-xs text-[var(--ds-text-secondary)] transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)] [&_svg]:size-4 [&_svg]:shrink-0 @[520px]:h-9 @[520px]:px-2 @[520px]:text-sm @[560px]:max-w-44"
                     aria-label={__('Choose a folder')}
                 >
                     <Folder /><span className="hidden truncate @[560px]:inline">{current ? current.name : __('Folder')}</span>
@@ -228,14 +176,14 @@ function FolderPicker({ workspace, thread }) {
                     <DropdownMenuItem key={f.id} onSelect={() => move(f.id)}>
                         <Folder />
                         <span className="flex-1 truncate">{f.name}</span>
-                        {f.id === current?.id && <Check className="text-primary" />}
+                        {f.id === current?.id && <Check className="text-[var(--ds-brand)]" />}
                     </DropdownMenuItem>
                 ))}
-                {folders.length === 0 && <p className="px-2 py-2 text-sm text-label-3">{__('Create a folder in the sidebar.')}</p>}
+                {folders.length === 0 && <p className="px-2 py-2 text-sm text-[var(--ds-text-muted)]">{__('Create a folder in the sidebar.')}</p>}
                 <DropdownMenuItem onSelect={() => move(null)}>
                     <X />
                     <span className="flex-1">{__('No folder')}</span>
-                    {!current && <Check className="text-primary" />}
+                    {!current && <Check className="text-[var(--ds-brand)]" />}
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
@@ -360,7 +308,7 @@ function FileChip({ file, onRemove, onZoom }) {
                         alt={file.name}
                         className={cn('size-full object-cover', file.uploading && 'opacity-60')}
                     />
-                    <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-1.5 py-[1px] text-[9px] font-semibold tracking-wide text-[var(--ds-text-primary)] uppercase shadow-[var(--ds-shadow-card-flat)] backdrop-blur-xs">
+                    <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-glass)] px-1.5 py-[1px] text-[12px] font-semibold tracking-wide text-[var(--ds-text-primary)] uppercase shadow-[var(--ds-shadow-card-flat)] backdrop-blur-xs">
                         {ext}
                     </span>
                 </button>
@@ -378,26 +326,26 @@ function FileChip({ file, onRemove, onZoom }) {
                     >
                         <p
                             style={{ fontFamily: 'var(--font-editorial)' }}
-                            className="mb-1 truncate text-[9.5px] font-semibold leading-tight text-label-1"
+                            className="mb-1 truncate [font-size:9.5px] font-semibold leading-tight text-[var(--ds-text-primary)]"
                         >
                             {stem}
                         </p>
                         {lines.length > 0 ? (
                             <div className="grid gap-[2px] overflow-hidden">
                                 {lines.slice(0, 3).map((ln, idx) => (
-                                    <p key={idx} className="truncate text-[7.5px] leading-[1.35] text-label-2/90">
+                                    <p key={idx} className="truncate [font-size:7.5px] leading-[1.35] text-[var(--ds-text-secondary)]/90">
                                         {ln}
                                     </p>
                                 ))}
                             </div>
                         ) : (
                             <div className="mt-0.5 grid gap-1">
-                                <span className="flex items-center gap-1 text-[8px] text-label-3">
+                                <span className="flex items-center gap-1 [font-size:8px] text-[var(--ds-text-muted)]">
                                     <Icon className="size-2.5 shrink-0" aria-hidden />
-                                    <span className="h-[3px] w-3/4 rounded-full bg-fill-2" />
+                                    <span className="h-[3px] w-3/4 rounded-full bg-[var(--ds-fill-nav-active)]" />
                                 </span>
-                                <span className="h-[3px] w-4/5 rounded-full bg-fill-2/85" />
-                                <span className="h-[3px] w-3/5 rounded-full bg-fill-2/65" />
+                                <span className="h-[3px] w-4/5 rounded-full bg-[var(--ds-fill-nav-active)]/85" />
+                                <span className="h-[3px] w-3/5 rounded-full bg-[var(--ds-fill-nav-active)]/65" />
                             </div>
                         )}
                         <div
@@ -405,7 +353,7 @@ function FileChip({ file, onRemove, onZoom }) {
                             className="pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-[var(--ds-surface-2)] via-[var(--ds-surface-2)]/85 to-transparent"
                         />
                     </div>
-                    <span className={cn('pointer-events-none absolute bottom-1.5 left-1.5 rounded-[var(--ds-radius-xs)] px-1.5 py-[1px] text-[9px] font-semibold tracking-wide uppercase backdrop-blur-xs', tone.badge)}>
+                    <span className={cn('pointer-events-none absolute bottom-1.5 left-1.5 rounded-[var(--ds-radius-xs)] px-1.5 py-[1px] text-[12px] font-semibold tracking-wide uppercase backdrop-blur-xs', tone.badge)}>
                         {ext}
                     </span>
                 </div>
@@ -413,10 +361,10 @@ function FileChip({ file, onRemove, onZoom }) {
 
             {/* Uploading overlay */}
             {file.uploading && (
-                <span className="pointer-events-none absolute inset-x-0 top-0 flex h-[66px] flex-col items-center justify-center gap-0.5 bg-surface/75 backdrop-blur-[1px]">
+                <span className="pointer-events-none absolute inset-x-0 top-0 flex h-[66px] flex-col items-center justify-center gap-0.5 bg-[var(--ds-surface-1)]/75 backdrop-blur-[1px]">
                     <BoxLoader className="size-4" />
                     {typeof file.progress === 'number' && (
-                        <span className="text-[10px] font-medium tabular-nums text-label-1">{file.progress} %</span>
+                        <span className="text-[12px] font-medium tabular-nums text-[var(--ds-text-primary)]">{file.progress} %</span>
                     )}
                 </span>
             )}
@@ -427,7 +375,7 @@ function FileChip({ file, onRemove, onZoom }) {
                     type="button"
                     onClick={onRemove}
                     aria-label={__('Remove the file')}
-                    className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-[var(--ds-surface-popover)] text-[var(--ds-text-secondary)] shadow-[var(--ds-shadow-tile-more)] transition-colors hover:bg-[var(--ds-fill-primary)] hover:text-[var(--ds-text-on-primary)]"
+                    className="absolute top-1.5 right-1.5 grid hit size-5 place-items-center rounded-full bg-[var(--ds-surface-popover)] text-[var(--ds-text-secondary)] shadow-[var(--ds-shadow-tile-more)] transition-colors hover:bg-[var(--ds-fill-primary)] hover:text-[var(--ds-text-on-primary)]"
                 >
                     <X className="size-3" />
                 </button>
@@ -437,7 +385,7 @@ function FileChip({ file, onRemove, onZoom }) {
                     href={`${file.url}?download=1`}
                     download={file.name}
                     aria-label={`Télécharger ${file.name}`}
-                    className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-[var(--ds-surface-popover)] text-[var(--ds-text-secondary)] opacity-0 shadow-[var(--ds-shadow-tile-more)] transition-all group-hover/file:opacity-100 focus-visible:opacity-100 hover:bg-[var(--ds-fill-primary)] hover:text-[var(--ds-text-on-primary)] [@media(hover:none)]:opacity-100"
+                    className="absolute top-1.5 right-1.5 grid hit size-5 place-items-center rounded-full bg-[var(--ds-surface-popover)] text-[var(--ds-text-secondary)] opacity-0 shadow-[var(--ds-shadow-tile-more)] transition-all group-hover/file:opacity-100 focus-visible:opacity-100 hover:bg-[var(--ds-fill-primary)] hover:text-[var(--ds-text-on-primary)] [@media(hover:none)]:opacity-100"
                 >
                     <Download className="size-3" />
                 </a>
@@ -445,11 +393,11 @@ function FileChip({ file, onRemove, onZoom }) {
 
             {/* Crisp bottom metadata footer */}
             <Tooltip label={file.name} side="top">
-                <div className="flex flex-col justify-center gap-0.5 border-t border-hairline bg-surface px-2.5 py-2">
-                    <span className="block truncate text-[12px] font-medium leading-tight text-label-1">
+                <div className="flex flex-col justify-center gap-0.5 border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-2.5 py-2">
+                    <span className="block truncate text-[12px] font-medium leading-tight text-[var(--ds-text-primary)]">
                         {stem}
                     </span>
-                    <span className="block truncate text-[10.5px] leading-tight text-label-3">
+                    <span className="block truncate text-[12px] leading-tight text-[var(--ds-text-muted)]">
                         {meta}
                     </span>
                 </div>
@@ -460,27 +408,35 @@ function FileChip({ file, onRemove, onZoom }) {
 
 /** Shared width alias from ui/chat-primitives. */
 const COLUMN = CHAT_COLUMN;
+const PLANS = '/app/billing/plans';
 
 /**
  * What a card about a course will do, read from the platform, not from what
  * Claude wrote: the titles of the tutorials, the course as it is now.
  */
+/** The application did not answer: the card says what it can, and nothing is said to be missing. */
+const UNREAD = { title: 'Contenu choisi par l’agent' };
+/** Absent from a list that was read; a list that could not be read (null) proves nothing. */
+const gone = (list, id) => Boolean(list) && !list[id];
+
 /** The path build_path makes: its title, its courses by their names, in their order, and whether it is imposed. */
-function PathOfCard({ input, workspace }) {
+function PathOfCard({ input, workspace, onBlocked }) {
     const [names, setNames] = useState(null);
     useEffect(() => {
         api('GET', `/api/workspaces/${workspace.id}/courses`)
             .then((r) => setNames(Object.fromEntries(r.data.map((c) => [c.id, c.title]))))
-            .catch(() => setNames({}));
+            .catch(() => setNames({ failed: true }));
     }, [workspace.id]);
+    const lost = names !== null && !names.failed && (input?.courses || []).some((id) => !names[id]);
+    useEffect(() => onBlocked(lost ? 'Une formation de ce parcours est introuvable.' : null), [lost, onBlocked]);
     return (
         <div className="grid gap-2 text-sm" data-testid="path-plan">
-            <p className="font-medium text-label-1">{input?.title}</p>
-            <p className="text-label-2">{input?.ordered ? __('In order: a course opens once the one before is finished.') : __('The order is a suggestion.')}</p>
-            {input?.publish && <p className="text-label-2">{__('Published once you confirm: every member sees it in the catalogue.')}</p>}
-            <ol className="ml-5 list-decimal text-label-3">
+            <p className="font-medium text-[var(--ds-text-primary)]">{input?.title}</p>
+            <p className="text-[var(--ds-text-secondary)]">{input?.ordered ? __('In order: a course opens once the one before is finished.') : __('The order is a suggestion.')}</p>
+            {input?.publish && <p className="text-[var(--ds-text-secondary)]">{__('Published once you confirm: every member sees it in the catalogue.')}</p>}
+            <ol className="ml-5 list-decimal text-[var(--ds-text-muted)]">
                 {(input?.courses || []).map((id, i) => (
-                    <li key={i} className={cn(names && !names[id] && 'text-destructive')}>{names ? names[id] || __('This course does not exist.') : id}</li>
+                    <li key={i} className={cn(names && !names[id] && !names.failed && 'text-[var(--ds-danger)]')}>{names ? names[id] || (names.failed ? 'Formation' : __('This course does not exist.')) : '…'}</li>
                 ))}
             </ol>
         </div>
@@ -488,22 +444,23 @@ function PathOfCard({ input, workspace }) {
 }
 
 /** The announcement to publish: the course read from the server, the text as everyone enrolled will read it. */
-function AnnouncementOfCard({ input, workspace }) {
+function AnnouncementOfCard({ input, workspace, onBlocked }) {
     const [course, setCourse] = useState(null);
     useEffect(() => {
-        api('GET', `/api/workspaces/${workspace.id}/courses/${input?.course}`).then((r) => setCourse(r.data)).catch(() => setCourse(false));
+        api('GET', `/api/workspaces/${workspace.id}/courses/${input?.course}`).then((r) => setCourse(r.data)).catch((e) => setCourse(e.status === 404 ? false : UNREAD));
     }, [workspace.id, input?.course]);
+    useEffect(() => onBlocked(course === false ? 'La formation de cette annonce est introuvable.' : null), [course, onBlocked]);
     return (
         <div className="grid gap-2 text-sm" data-testid="announcement-plan">
             {course === null
-                ? <Loader2 className="size-4 animate-spin text-label-3" aria-label={__('Loading')} />
+                ? <Loader2 className="size-4 animate-spin text-[var(--ds-text-muted)]" aria-label={__('Loading')} />
                 : course
-                    ? <p className="text-label-2">{__('In « :course », to everyone enrolled, by the bell and by e-mail.', { course: course.title })}</p>
-                    : <p className="text-destructive">{__('This course does not exist.')}</p>}
-            <div className="grid gap-1 rounded-lg border border-stroke p-3">
-                <p className="font-medium text-label-1">{input?.title}</p>
+                    ? <p className="text-[var(--ds-text-secondary)]">{__('In « :course », to everyone enrolled, by the bell and by e-mail.', { course: course.title })}</p>
+                    : <p className="text-[var(--ds-danger)]">{__('This course does not exist.')}</p>}
+            <div className="grid gap-1 rounded-lg border border-[var(--ds-border)] p-3">
+                <p className="font-medium text-[var(--ds-text-primary)]">{input?.title}</p>
                 <div
-                    className="prose-thread min-w-0 break-words text-label-2"
+                    className="prose-thread min-w-0 break-words text-[var(--ds-text-secondary)]"
                     // The Markdown is sanitised by markdownToHtml, as everywhere in the thread.
                     // eslint-disable-next-line react/no-danger
                     dangerouslySetInnerHTML={{ __html: markdownToHtml(input?.body ?? '') }}
@@ -514,87 +471,94 @@ function AnnouncementOfCard({ input, workspace }) {
 }
 
 /** What assign_course gives, to whom, and by when: read from the server, never from what Claude says of it. */
-function AssignOfCard({ input, workspace }) {
+function AssignOfCard({ input, workspace, onBlocked }) {
     const [item, setItem] = useState(null);
     const base = `/api/workspaces/${workspace.id}`;
     useEffect(() => {
         const read = input?.course ? api('GET', `${base}/courses/${input.course}`) : api('GET', `${base}/paths/${input?.path}`);
-        read.then((r) => setItem(r.data)).catch(() => setItem(false));
+        read.then((r) => setItem(r.data)).catch((e) => setItem(e.status === 404 ? false : UNREAD));
     }, [base, input?.course, input?.path]);
+    const past = Boolean(input?.due_on) && input.due_on < new Date().toLocaleDateString('sv-SE');
+    useEffect(() => onBlocked(item === false ? 'La formation ou le parcours à attribuer est introuvable.' : past ? 'La date limite est déjà passée.' : null), [item, past, onBlocked]);
     const to = input?.target === 'company'
         ? __('The whole company')
         : input?.target === 'team' ? __('Team :name', { name: input?.team ?? '' }) : input?.user;
     return (
         <div className="grid gap-1 text-sm" data-testid="assign-plan">
             {item === null
-                ? <Loader2 className="size-4 animate-spin text-label-3" aria-label={__('Loading')} />
+                ? <Loader2 className="size-4 animate-spin text-[var(--ds-text-muted)]" aria-label={__('Loading')} />
                 : item
-                    ? <p><span className="font-medium text-label-1">{item.title}</span> <span className="text-label-3">· {input?.path ? __('Path') : __('Course')}</span></p>
-                    : <p className="text-destructive">{__('This course or path does not exist.')}</p>}
-            <p className="text-label-2">{__('To: :who', { who: to })}</p>
-            <p className="text-label-2">
+                    ? <p><span className="font-medium text-[var(--ds-text-primary)]">{item.title}</span> <span className="text-[var(--ds-text-muted)]">· {input?.path ? __('Path') : __('Course')}</span></p>
+                    : <p className="text-[var(--ds-danger)]">{__('This course or path does not exist.')}</p>}
+            <p className="text-[var(--ds-text-secondary)]">{__('To: :who', { who: to })}</p>
+            <p className="text-[var(--ds-text-secondary)]">
                 {input?.mandatory
                     ? __('Mandatory, to finish by :date', { date: input?.due_on ? new Date(`${input.due_on}T12:00:00`).toLocaleDateString(document.documentElement.lang, { dateStyle: 'long' }) : '—' })
                     : __('Advised')}
             </p>
-            {input?.due_on && input.due_on < new Date().toLocaleDateString('sv-SE') && (
-                <p className="text-destructive">{__('This due date is already past: the click will be refused. Ask for another one.')}</p>
+            {past && (
+                <p className="text-[var(--ds-danger)]">{__('This due date is already past: the click will be refused. Ask for another one.')}</p>
             )}
         </div>
     );
 }
 
-function CourseOfCard({ call, workspace }) {
+function CourseOfCard({ call, workspace, onBlocked }) {
     const [known, setKnown] = useState(null);
     const base = `/api/workspaces/${workspace.id}`;
     const built = call.name === 'build_course';
     useEffect(() => {
         const read = built
             ? Promise.all([
-                api('GET', `${base}/library`).catch(() => ({ data: [] })),
-                api('GET', `${base}/webinars`).catch(() => ({ data: [] })),
+                api('GET', `${base}/library`).catch(() => null),
+                api('GET', `${base}/webinars`).catch(() => null),
             ]).then(([lib, wbs]) => ({
-                tutorials: Object.fromEntries((lib.data || []).map((t) => [t.request_id, t.title])),
-                webinars: Object.fromEntries((wbs.data || []).map((w) => [w.id, w.title])),
+                tutorials: lib && Object.fromEntries((lib.data || []).map((t) => [t.request_id, t.title])),
+                webinars: wbs && Object.fromEntries((wbs.data || []).map((w) => [w.id, w.title])),
             }))
             : api('GET', `${base}/courses/${call.input?.course}`).then((r) => r.data);
-        read.then(setKnown).catch(() => setKnown(false));
+        read.then(setKnown).catch((e) => setKnown(e.status === 404 ? false : UNREAD));
     }, [base, built, call.input?.course]);
+    const lessonLost = (l) => (l.type === 'tutorial' && gone(known?.tutorials, l.request_id)) || (l.type === 'webinar' && gone(known?.webinars, l.webinar_id));
+    const lost = known === null ? 0 : (call.input?.sections || []).reduce((n, section) => n + (Array.isArray(section.lessons)
+        ? section.lessons.filter(lessonLost).length
+        : (section.tutorials || []).filter((id) => gone(known?.tutorials, id)).length), 0);
+    const problem = known === null ? null : !built ? (known ? null : 'Cette formation est introuvable.') : lost > 0 ? (lost > 1 ? `${lost} leçons sont introuvables dans la bibliothèque.` : 'Une leçon est introuvable dans la bibliothèque.') : null;
+    useEffect(() => onBlocked(problem), [problem, onBlocked]);
 
     if (known === null) {
-        return <Loader2 className="size-4 animate-spin text-label-3" aria-label={__('Loading')} />;
+        return <Loader2 className="size-4 animate-spin text-[var(--ds-text-muted)]" aria-label={__('Loading')} />;
     }
     if (!built) {
         return known
-            ? <p className="text-sm"><span className="font-medium text-label-1">{known.title}</span> <span className="text-label-3">· {__(':n lessons', { n: known.lessons_count })}</span></p>
-            : <p className="text-sm text-destructive">{__('This course does not exist.')}</p>;
+            ? <p className="text-sm"><span className="font-medium text-[var(--ds-text-primary)]">{known.title}</span> {known.lessons_count !== undefined && <span className="text-[var(--ds-text-muted)]">· {__(':n lessons', { n: known.lessons_count })}</span>}</p>
+            : <p className="text-sm text-[var(--ds-danger)]">{__('This course does not exist.')}</p>;
     }
     const tutorialsMap = known?.tutorials || {};
     const webinarsMap = known?.webinars || {};
     const lessonBadge = { planned: __('À produire'), text: __('Texte'), quiz: __('Quiz'), link: __('Lien'), tutorial: __('Vidéo'), simulation: __('Simulation'), roleplay: __('Mise en situation orale'), webinar: __('Live agent') };
     return (
         <div className="grid gap-2 text-sm" data-testid="course-plan">
-            <p className="font-medium text-label-1">{call.input?.title}</p>
+            <p className="font-medium text-[var(--ds-text-primary)]">{call.input?.title}</p>
             {(call.input?.sections || []).map((section, i) => (
                 <div key={i}>
-                    <p className="text-label-2">{section.title}</p>
-                    <ol className="ml-5 list-decimal text-label-3">
+                    <p className="text-[var(--ds-text-secondary)]">{section.title}</p>
+                    <ol className="ml-5 list-decimal text-[var(--ds-text-muted)]">
                         {Array.isArray(section.lessons)
                             ? section.lessons.map((l, j) => {
-                                const missing = (l.type === 'tutorial' && !tutorialsMap[l.request_id])
-                                    || (l.type === 'webinar' && !webinarsMap[l.webinar_id]);
+                                const missing = lessonLost(l);
                                 const label = l.title || (
                                     l.type === 'tutorial'
-                                        ? (tutorialsMap[l.request_id] || __('Tutorial not found in the library'))
+                                        ? (tutorialsMap[l.request_id] || (missing ? __('Tutorial not found in the library') : __('Tutorial')))
                                         : l.type === 'webinar'
-                                            ? (webinarsMap[l.webinar_id] || __('Live agent not found'))
+                                            ? (webinarsMap[l.webinar_id] || (missing ? __('Live agent not found') : __('Live agent')))
                                             : l.type
                                 );
                                 return (
-                                    <li key={j} className={cn(missing && 'text-destructive')}>
+                                    <li key={j} className={cn(missing && 'text-[var(--ds-danger)]')}>
                                         <span>{label}</span>
                                         {lessonBadge[l.type] && (
-                                            <span className={cn('ml-1.5 text-[11px]', l.type === 'planned' ? 'font-medium text-warning' : 'text-label-3')}>
+                                            <span className={cn('ml-1.5 text-[12px]', l.type === 'planned' ? 'font-medium text-[var(--ds-yellow)]' : 'text-[var(--ds-text-muted)]')}>
                                                 · {lessonBadge[l.type]}
                                             </span>
                                         )}
@@ -602,8 +566,8 @@ function CourseOfCard({ call, workspace }) {
                                 );
                             })
                             : (section.tutorials || []).map((id, j) => (
-                                <li key={j} className={cn(!tutorialsMap[id] && 'text-destructive')}>
-                                    {tutorialsMap[id] || __('Tutorial not found in the library')}
+                                <li key={j} className={cn(gone(known.tutorials, id) && 'text-[var(--ds-danger)]')}>
+                                    {tutorialsMap[id] || (gone(known.tutorials, id) ? __('Tutorial not found in the library') : __('Tutorial'))}
                                 </li>
                             ))}
                     </ol>
@@ -620,13 +584,13 @@ function QuizOfCard({ input }) {
         <div className="grid gap-1 text-sm" data-testid="quiz-plan">
             {questions
                 ? (
-                    <ol className="ml-5 list-decimal text-label-2">
+                    <ol className="ml-5 list-decimal text-[var(--ds-text-secondary)]">
                         {questions.slice(0, 10).map((q, i) => <li key={i} className="truncate">{q.prompt}</li>)}
-                        {questions.length > 10 && <li className="list-none text-label-3">{__('and :n more', { n: questions.length - 10 })}</li>}
+                        {questions.length > 10 && <li className="list-none text-[var(--ds-text-muted)]">{__('and :n more', { n: questions.length - 10 })}</li>}
                     </ol>
                 )
-                : input?.generate && <p className="text-label-2">{__('The AI writes the questions from the lessons before the quiz.')}</p>}
-            <p className="text-xs text-label-3">{__('The course is published: its learners see the change at once.')}</p>
+                : input?.generate && <p className="text-[var(--ds-text-secondary)]">{__('The AI writes the questions from the lessons before the quiz.')}</p>}
+            <p className="text-xs text-[var(--ds-text-muted)]">{__('The course is published: its learners see the change at once.')}</p>
         </div>
     );
 }
@@ -635,32 +599,34 @@ function QuizOfCard({ input }) {
  * What the montage will look like (23/11): the preview the worker makes in a few seconds, read again until it is
  * there, and what changes.
  */
-/** What the click on « Confirmer » orders from the film studio: the whole brief can be read before, never cut for good. */
-function FilmOrderOfCard({ input }) {
+/** A text to read before saying yes: its start, and the whole of it in one click. */
+function LongText({ text, open = 'Lire tout', close = 'Réduire', testId = 'long-text' }) {
     const [whole, setWhole] = useState(false);
-    const brief = String(input?.brief || '');
-    const long = brief.length > 420 || brief.split('\n').length > 6;
+    const long = text.length > 420 || text.split('\n').length > 6;
     return (
-        <div className="grid gap-1.5 text-sm" data-testid="film-order">
-            <p className="font-medium text-label-1">{input?.title}</p>
-            <p className={cn('whitespace-pre-line text-label-2', long && !whole && 'line-clamp-6')} data-testid="film-order-brief">{brief}</p>
+        <div className="grid gap-1.5">
+            <p className={cn('whitespace-pre-line text-[var(--ds-text-secondary)] [overflow-wrap:anywhere]', long && !whole && 'line-clamp-6')} data-testid={testId}>{text}</p>
             {long && (
-                <button
-                    type="button"
-                    onClick={() => setWhole((now) => !now)}
-                    aria-expanded={whole}
-                    data-testid="film-order-toggle"
-                    className={cn(badgeLink, 'w-fit')}
-                >
-                    {whole ? 'Réduire le brief' : 'Lire tout le brief'}
+                <button type="button" onClick={() => setWhole((now) => !now)} aria-expanded={whole} data-testid={`${testId}-toggle`} className={cn(badgeLink, 'w-fit')}>
+                    {whole ? close : open}
                 </button>
             )}
-            <p className="text-label-2">
+        </div>
+    );
+}
+
+/** What the click on « Confirmer » orders from the film studio: the whole brief can be read before, never cut for good. */
+function FilmOrderOfCard({ input }) {
+    return (
+        <div className="grid gap-1.5 text-sm" data-testid="film-order">
+            <p className="font-medium text-[var(--ds-text-primary)]">{input?.title}</p>
+            <LongText text={String(input?.brief || '')} open="Lire tout le brief" close="Réduire le brief" testId="film-order-brief" />
+            <p className="text-[var(--ds-text-secondary)]">
                 {input?.retouch ? 'Retouche du dernier film de ce fil.' : input?.style ? `Style : ${input.style}.` : "Style choisi par l'atelier."}
                 {' '}Format : {input?.aspect_ratio || '16:9'}.
             </p>
-            <p className="rounded-lg bg-fill-1 px-3 py-2 text-label-1" data-testid="film-order-warning">
-                En confirmant, vous lancez la retouche : l&apos;atelier refait le film avec ce changement, ce qui dure de quelques dizaines de minutes
+            <p className="rounded-lg bg-[var(--ds-fill-ghost-hover)] px-3 py-2 text-[var(--ds-text-primary)]" data-testid="film-order-warning">
+                En confirmant, vous lancez la retouche : l&apos;atelier refait le film avec ce changement, ce qui dure de quelques minutes
                 à plusieurs heures. Vous pourrez l&apos;annuler depuis le canevas. Un message dira ici quand le film sera prêt.
             </p>
         </div>
@@ -706,236 +672,367 @@ function MountOfCard({ call, video, workspace, onOpen }) {
             retouch?.title_url && [retouch.title_url, __('Title screen')],
             retouch?.caption_url && [retouch.caption_url, __('Subtitles')],
         ].filter(Boolean);
-    const previewStrip = images.slice(0, 4);
     const note = call.input?.summary || call.input?.changes;
-    const openCanvas = () => onOpen?.({ kind: 'video', mediaId: video?.id });
+    const openCanvasAt = (frameIndex = 0) => onOpen?.({ kind: 'video', mediaId: video?.id, tab: 'frames', frameIndex });
     return (
         <div className="grid gap-2 text-sm" data-testid="mount-plan">
-            {note && <p className="text-label-1">{note}</p>}
+            {note && <p className="text-[var(--ds-text-primary)]">{note}</p>}
             {(media === null && video?.id) || retouch?.status === 'pending'
-                ? <p className="flex items-center gap-2 text-label-2"><Loader2 className="size-4 animate-spin" />{__('The preview is being made…')}</p>
+                ? <p className="flex items-center gap-2 text-[var(--ds-text-secondary)]"><Loader2 className="size-4 animate-spin" />{__('The preview is being made…')}</p>
                 : images.length > 0 && retouch?.status === 'ready'
                     ? (
                         <div className="grid gap-2">
-                            <div className={cn('grid gap-1.5', previewStrip.length >= 4 ? 'grid-cols-4' : previewStrip.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
-                                {previewStrip.map(([url, label]) => (
-                                    <Tooltip key={label} label={`Ouvrir ${label} dans le canvas`} side="top">
+                            <div
+                                className={cn(
+                                    images.length <= 5
+                                        ? cn(
+                                            'grid gap-1.5',
+                                            images.length === 5
+                                                ? 'grid-cols-5'
+                                                : images.length === 4
+                                                    ? 'grid-cols-4'
+                                                    : images.length === 3
+                                                        ? 'grid-cols-3'
+                                                        : 'grid-cols-2',
+                                        )
+                                        : 'chat-scroll flex gap-1.5 overflow-x-auto pb-1',
+                                )}
+                            >
+                                {images.map(([url, label], idx) => (
+                                    <Tooltip key={`${label}-${idx}`} label={`Ouvrir ${label} dans le canevas`} side="top">
                                         <button
                                             type="button"
-                                            onClick={openCanvas}
-                                            className="overflow-hidden rounded-lg border border-hairline bg-fill-1 transition hover:border-primary/40"
+                                            onClick={() => openCanvasAt(idx)}
+                                            className={cn(
+                                                'relative overflow-hidden rounded-[var(--ds-radius-base)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] transition hover:border-[var(--ds-border-strong)]',
+                                                images.length > 5 && 'w-24 shrink-0',
+                                            )}
                                         >
-                                            <img src={url} alt={label} className="h-24 w-full object-contain" />
+                                            <img src={url} alt={label} className="h-20 w-full object-contain" />
+                                            <span className="pointer-events-none absolute right-1 bottom-1 rounded bg-[var(--ds-scrim)] px-1 text-[12px] leading-4 font-medium text-white tabular-nums backdrop-blur-xs">
+                                                {idx + 1}
+                                            </span>
                                         </button>
                                     </Tooltip>
                                 ))}
                             </div>
                             {onOpen && (
-                                <button
-                                    type="button"
-                                    onClick={openCanvas}
-                                    className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-                                >
-                                    <PanelRight className="size-3.5" />
-                                    {images.length > previewStrip.length
-                                        ? `Voir les ${images.length} aperçus clés dans le canvas`
-                                        : 'Voir les aperçus dans le canvas'}
-                                </button>
+                                <DuetObjectLink
+                                    kind="video"
+                                    title={images.length > 1
+                                        ? `Voir les ${images.length} aperçus clés dans le canevas`
+                                        : 'Voir l’aperçu dans le canevas'}
+                                    onClick={() => openCanvasAt(0)}
+                                    className="w-fit text-xs font-medium"
+                                />
                             )}
                         </div>
                     )
-                    : retouch?.status === 'failed' && <p className="text-label-2">{__('The preview could not be made: the montage can still be made.')}</p>}
+                    : retouch?.status === 'failed' && <p className="text-[var(--ds-text-secondary)]">{__('The preview could not be made: the montage can still be made.')}</p>}
             {media?.captions && (
-                <p className="text-xs text-label-3">
+                <p className="text-xs text-[var(--ds-text-muted)]">
                     {media.captions.burned ? __('Subtitles burned into the image.') : __('Subtitles drawn by the player.')}
                 </p>
             )}
-            <p className="text-xs text-label-3">{is2d ? __('The 2D video will be rendered on the server with its voice-over.') : __('The montage replaces the video its learners see.')}</p>
+            <p className="text-xs text-[var(--ds-text-muted)]">{is2d ? __('The 2D video will be rendered on the server with its voice-over.') : __('The montage replaces the video its learners see.')}</p>
         </div>
     );
 }
 
-/** Server-verified summary of a sensitive general API action waiting for a click (PR 5, criterion 14). */
-function AppApiOfCard({ call }) {
+/** A sensitive action in the application: what the server says of it and, for a deletion, what goes with it. */
+function AppApiOfCard({ call, deletion }) {
     const action = call.api_action || {};
-    const method = action.method || call.input?.method || '';
-    const path = action.path || call.input?.path || '';
-    const label = action.label || __('Sensitive action');
-    const summary = action.summary || call.input?.summary || null;
-    const destructive = ['suppression', 'paiement', 'remboursement'].includes(action.category);
+    const technical = [action.method, action.path].filter(Boolean).join(' ');
     return (
-        <div className="grid gap-1.5 text-sm" data-testid="app-api-plan">
-            <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={destructive ? 'destructive' : 'outline'}>{label}</Badge>
-                {method && path && (
-                    <code className="truncate rounded bg-fill-1 px-1.5 py-0.5 font-mono text-xs text-label-2">
-                        {method} {path}
-                    </code>
-                )}
-            </div>
-            {summary && <p className="text-label-1">{summary}</p>}
+        <div className="grid gap-2 text-sm" data-testid="app-api-plan">
+            {action.category === 'suppression' ? (
+                <>
+                    {deletion?.lost?.length > 0 && (
+                        <div className="grid gap-1">
+                            <p className="font-medium text-[var(--ds-text-primary)]">Ce qui sera perdu</p>
+                            <ul className="ml-5 list-disc text-[var(--ds-text-secondary)]" data-testid="deletion-lost">
+                                {deletion.lost.map((line) => <li key={line}>{line}</li>)}
+                            </ul>
+                        </div>
+                    )}
+                    <p className="text-[var(--ds-text-secondary)]">Cette action est définitive.</p>
+                </>
+            ) : <p className="text-[var(--ds-text-secondary)]">{action.label || __('Sensitive action')}</p>}
+            <TechnicalDetails parts={[['Appel', technical], ['Contenu', formatStepPayload(call.input?.body)]]} />
         </div>
     );
 }
 
-/** An action in an app of the company, waiting for the click (05/12): which app, which action, with what. */
-function ConnectedToolOfCard({ input }) {
-    const args = input?.arguments && typeof input.arguments === 'object' ? Object.entries(input.arguments) : [];
+/** An action in an app of the company, waiting for the click (05/12): who receives it, what it says, the rest folded. */
+function ConnectedToolOfCard({ call }) {
+    const { app, label } = call.connected_action || {};
+    const { rows, rest } = useMemo(() => connectedToolFields(call.input, app), [call.input, app]);
     return (
-        <div className="grid gap-1.5 text-sm" data-testid="connected-tool-plan">
-            <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline">{input?.toolkit}</Badge>
-                <code className="truncate rounded bg-fill-1 px-1.5 py-0.5 font-mono text-xs text-label-2">{input?.tool}</code>
-            </div>
-            {input?.summary && <p className="text-label-1">{input.summary}</p>}
-            {args.length > 0 && (
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-fill-1 px-3 py-2 text-xs">
-                    {args.slice(0, 8).map(([key, value]) => (
-                        <div key={key} className="contents">
-                            <dt className="text-label-3">{key}</dt>
-                            <dd className="break-words text-label-1">{typeof value === 'string' ? value : JSON.stringify(value)}</dd>
+        <div className="grid gap-2 text-sm" data-testid="connected-tool-plan">
+            <p className="text-[var(--ds-text-secondary)]">{[app, label].filter(Boolean).join(' · ')}</p>
+            {rows.length > 0 && (
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+                    {rows.map(([name, value]) => (
+                        <div key={name} className="contents">
+                            <dt className="text-[var(--ds-text-muted)]">{name}</dt>
+                            <dd className="min-w-0 text-[var(--ds-text-primary)]">{name === 'Message' ? <LongText text={value} /> : <span className="[overflow-wrap:anywhere]">{value}</span>}</dd>
                         </div>
                     ))}
                 </dl>
             )}
-            <p className="text-xs text-label-3">Compte dans votre forfait. L’action se fait avec le compte qui a branché l’application.</p>
+            <TechnicalDetails label={`Détails (${rest.length})`} parts={[['Autres réglages', rest.length > 0 ? formatStepPayload(Object.fromEntries(rest)) : null]]} />
+            <p className="text-xs text-[var(--ds-text-muted)]">Compte dans votre forfait. L’action se fait avec le compte qui a branché l’application.</p>
         </div>
     );
 }
 
-/** The click of the creator: the only way an action that waits runs. */
-function ConfirmationCard({ call, onDecide, onOpen, workspace, video }) {
+function confirmationIcon(name) {
+    if (['build_course', 'publish_course', 'write_quiz', 'set_course_rules', 'build_path', 'assign_course'].includes(name)) {
+        return GraduationCap;
+    }
+    if (['mount_video', 'render_2d_video', 'make_film'].includes(name)) {
+        return Clapperboard;
+    }
+    if (['start_recording', 'validate_scenario'].includes(name)) {
+        return Film;
+    }
+    if (name === 'post_announcement') {
+        return MessageSquare;
+    }
+    return Sparkles;
+}
+
+function confirmationScopeBadge(name) {
+    if (['publish_course', 'post_announcement', 'assign_course', 'send_to_learners'].includes(name)) {
+        return { label: 'Publication · Validation requise', tone: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' };
+    }
+    if (['use_connected_tool', 'call_composio_tool'].includes(name)) {
+        return { label: 'Hors de DemoBox · Validation requise', tone: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' };
+    }
+    if (['mount_video', 'render_2d_video', 'make_film'].includes(name)) {
+        return { label: 'Rendu vidéo', tone: 'bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]' };
+    }
+    return { label: 'Validation requise', tone: 'bg-[var(--ds-fill-secondary)] text-[var(--ds-text-secondary)]' };
+}
+
+const DELETION_TONE = 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]';
+
+/** The title and the button of a card: they say the act, with the words of the server where it has some. */
+function cardWords(call, deletion) {
+    const sentence = (call.api_action?.summary || call.input?.summary || '').trim().replace(/\.$/, '');
+    if (call.name === 'call_app_api') {
+        const removes = call.api_action?.category === 'suppression';
+        return {
+            title: deletion?.title || sentence || call.api_action?.label || toolLabel(call.name),
+            verb: removes ? deletion?.verb || 'Supprimer' : call.api_action?.category === 'remboursement' ? 'Rembourser' : __('Confirm'),
+            danger: removes,
+        };
+    }
+    if (call.name === 'use_connected_tool') {
+        const act = connectedToolVerb(call.input?.tool);
+        return { title: sentence || call.connected_action?.label || toolLabel(call.name), verb: act?.label || __('Confirm'), danger: Boolean(act?.danger) };
+    }
+    return { title: toolLabel(call.name), verb: __('Confirm'), danger: false };
+}
+
+/** The click of the creator: Claude Duet Proposal Card when pending, quiet centered system log + inline object link when resolved. */
+function ConfirmationCard({ call, onDecide, onAsk, onOpen, workspace, video }) {
+    const navigate = useNavigate();
     const [busy, setBusy] = useState(null);
-    const decide = async (decision) => {
-        setBusy(decision);
+    // Why the click cannot work (something it needs is gone), and why the last one did not.
+    const [blocked, setBlocked] = useState(null);
+    const [problem, setProblem] = useState(null);
+    const [deletion, setDeletion] = useState(null);
+    const path = call.api_action?.category === 'suppression' ? call.api_action.path.replace('{workspace}', workspace.id) : null;
+    const waiting = call.status === 'pending';
+    // No yes to a deletion before its target has been read (or could not be).
+    const [reading, setReading] = useState(Boolean(path && waiting));
+    useEffect(() => {
+        if (!path || !waiting) {
+            return undefined;
+        }
+        let alive = true;
+        describeDeletion(path, (at) => api('GET', at)).catch(() => null).then((said) => {
+            if (!alive) {
+                return;
+            }
+            if (said) {
+                setDeletion(said);
+                setBlocked(said.missing ? 'Cet élément n’existe plus : il n’y a rien à supprimer.' : null);
+            }
+            setReading(false);
+        });
+        return () => { alive = false; };
+    }, [path, waiting]);
+    const { title, verb, danger } = cardWords(call, deletion);
+    const act = async (kind, action) => {
+        setBusy(kind);
+        setProblem(null);
         try {
-            await onDecide(call, decision);
+            setProblem(await action() || null);
         } finally {
             setBusy(null);
         }
     };
+    const decide = (decision) => act(decision, () => onDecide(call, decision));
+    const askAgain = (reason) => act('ask', () => onAsk(`L’action « ${title} » ne peut pas aboutir. ${reason} Corrige-la et propose-la de nouveau.`));
     const pending = call.status === 'pending';
 
     if (!pending) {
         const done = call.status === 'done';
         const opened = done && call.result?.url;
+        const summary = call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result?.announcement?.title;
+        const linkTitle = summary || ({ build_path: __('Open the path'), assign_course: __('See the assignments') }[call.name] ?? __('Open the course'));
+        if (call.status === 'failed') {
+            const reason = failureReason(call.result);
+            return (
+                <ChatNoteCard tone="error" testId="confirmation" className="mt-3 max-w-[576px] first:mt-0">
+                    <span className="block font-medium">{title} : l’action n’a pas été faite</span>
+                    <span className="block text-[var(--ds-text-secondary)]" data-testid="confirmation-reason">{reason}</span>
+                    {/* Once the agent has answered, its message is what comes next. */}
+                    {onAsk && (/pas branchée|intégrations/i.test(reason)
+                        ? <Button asChild variant="secondary" size="sm" className="mt-2"><Link to="/app/integrations">Ouvrir les intégrations</Link></Button>
+                        : /forfait/i.test(reason)
+                            ? <Button asChild variant="secondary" size="sm" className="mt-2"><Link to="/app/billing">Voir mon abonnement</Link></Button>
+                            : <Button variant="secondary" size="sm" className="mt-2" busy={busy === 'ask'} disabled={busy !== null} onClick={() => askAgain(reason)}>Demander une correction</Button>)}
+                </ChatNoteCard>
+            );
+        }
+        const actionVerb = done ? `Vous avez confirmé · ${title}` : `${title} · ${__('Cancelled')}`;
         return (
-            // Wraps gracefully in narrow split-pane view while staying one crisp line at normal width.
-            <div className="mt-2 flex min-h-10 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-fill-1/60 px-3 py-1.5 text-sm first:mt-0" data-testid="confirmation">
-                {done ? <CircleCheck className="size-4 shrink-0 text-success" /> : <X className="size-4 shrink-0 text-label-3" />}
-                <span className="shrink-0 whitespace-nowrap font-medium text-label-1">{toolLabel(call.name)}</span>
-                {call.input?.version && <span className="shrink-0 whitespace-nowrap text-label-3">· {__('Version :n', { n: call.input.version })}</span>}
-                {(call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result?.announcement?.title || call.api_action?.summary || call.api_action?.label) && (
-                    <span className="min-w-0 truncate text-label-3">· {call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result?.announcement?.title || call.api_action?.summary || call.api_action?.label}</span>
-                )}
-                {opened && (
-                    <Link to={call.result.url} className={cn(badgeLink, 'shrink-0 whitespace-nowrap')}>
-                        {{ build_path: __('Open the path'), assign_course: __('See the assignments') }[call.name] ?? __('Open the course')}<ArrowUpRight className="size-3" aria-hidden />
-                    </Link>
-                )}
-                <span className={cn('ml-auto shrink-0 whitespace-nowrap text-xs', done ? 'text-label-3' : 'text-destructive')}>
-                    {done ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
+            <DuetSystemNotice testId="confirmation">
+                <span>
+                    {actionVerb}
+                    {call.input?.version ? ` (${__('Version :n', { n: call.input.version })})` : ''}
                 </span>
-            </div>
+                {opened ? (
+                    <>
+                        <span aria-hidden="true">·</span>
+                        <DuetObjectLink
+                            kind={call.name === 'build_path' ? 'path' : 'course'}
+                            title={linkTitle}
+                            href={call.result.url}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                navigate(call.result.url);
+                            }}
+                            className="text-xs font-medium"
+                        />
+                    </>
+                ) : summary ? (
+                    <span className="max-w-[300px] truncate">· {summary}</span>
+                ) : null}
+            </DuetSystemNotice>
         );
     }
 
+    const hasSpecBody = COURSE_CARDS.includes(call.name)
+        || ['write_quiz', 'set_course_rules', 'build_path', 'assign_course', 'post_announcement', 'mount_video', 'render_2d_video', 'make_film', 'call_app_api', 'use_connected_tool'].includes(call.name);
+    const hasCreditEstimate = Boolean(call.credit_estimate && call.credit_estimate.estimated_credits > 0);
+    const short = hasCreditEstimate && !call.credit_estimate.sufficient;
+    const scopePill = path ? { label: 'Suppression définitive', tone: DELETION_TONE } : confirmationScopeBadge(call.name);
+    const headerRight = (
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-medium', scopePill.tone)}>
+                {scopePill.label}
+            </span>
+            {call.input?.version && <Badge variant="outline">{__('Version :n', { n: call.input.version })}</Badge>}
+            {call.name === 'start_recording' && call.input?.execution_target === 'cloud' && (
+                <Badge variant="outline" data-testid="confirmation-cloud-target">
+                    <Cloud stroke={1.5} className="mr-1 size-3" aria-hidden />
+                    {__('Cloud browser')}
+                </Badge>
+            )}
+        </div>
+    );
+
     return (
-        <div className="mt-3 grid gap-3 rounded-[var(--ds-radius-card)] border border-[color-mix(in_srgb,var(--ds-brand)_28%,transparent)] bg-[var(--ds-surface-2)] p-4 first:mt-0" data-testid="confirmation">
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-                <CircleAlert className="size-[18px] text-primary" />
-                <p className="font-semibold">{toolLabel(call.name)}</p>
-                {call.input?.version && <Badge variant="outline">{__('Version :n', { n: call.input.version })}</Badge>}
-                {call.name === 'start_recording' && call.input?.execution_target === 'cloud' && (
-                    <Badge variant="outline" data-testid="confirmation-cloud-target">
-                        <Cloud className="mr-1 size-3" aria-hidden />
-                        {__('Cloud browser')}
-                    </Badge>
-                )}
-                {!pending && (
-                    <Badge variant={call.status === 'done' ? 'success' : 'outline'} className="ml-auto">
-                        {call.status === 'done' ? __('Confirmed') : call.status === 'cancelled' ? __('Cancelled') : __('Failed')}
-                    </Badge>
-                )}
-            </div>
-            {pending && (
-                <>
-                    {COURSE_CARDS.includes(call.name) && <CourseOfCard call={call} workspace={workspace} />}
+        <DuetProposalCard
+            icon={danger ? Trash2 : confirmationIcon(call.name)}
+            title={title}
+            headerRight={headerRight}
+            testId="confirmation"
+            footerLeft={(
+                <Button variant="secondary" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')} data-testid="confirmation-cancel">
+                    {danger ? 'Annuler' : 'Pas maintenant'}
+                </Button>
+            )}
+            footerRight={blocked ? (
+                <Button variant="primary" size="sm" busy={busy === 'ask'} disabled={busy !== null || !onAsk} onClick={() => askAgain(blocked)} data-testid="confirmation-ask">
+                    Demander une correction
+                </Button>
+            ) : short ? (
+                <Button variant="primary" size="sm" disabled={busy !== null} onClick={() => announceCreditsExhausted('credits_exhausted')} data-testid="confirmation-recharge">
+                    {__('Recharge or request credits')}
+                </Button>
+            ) : (
+                <Button variant={danger ? 'danger' : 'primary'} size="sm" busy={busy === 'confirm'} disabled={busy !== null || reading} onClick={() => decide('confirm')} data-testid="confirmation-confirm">
+                    {verb}
+                </Button>
+            )}
+        >
+            {(hasSpecBody || hasCreditEstimate) && (
+                <DuetSpecSheet>
+                    {COURSE_CARDS.includes(call.name) && <CourseOfCard call={call} workspace={workspace} onBlocked={setBlocked} />}
                     {call.name === 'write_quiz' && <QuizOfCard input={call.input} />}
                     {call.name === 'set_course_rules' && (
-                        <p className="text-sm text-label-2">
+                        <p className="text-sm text-[var(--ds-text-secondary)]">
                             {call.input?.progressive ? __('Progressive unlocking on: a lesson opens once the one before is finished.') : __('Progressive unlocking off: every lesson is open.')}
                         </p>
                     )}
-                    {call.name === 'build_path' && <PathOfCard input={call.input} workspace={workspace} />}
-                    {call.name === 'assign_course' && <AssignOfCard input={call.input} workspace={workspace} />}
-                    {call.name === 'post_announcement' && <AnnouncementOfCard input={call.input} workspace={workspace} />}
+                    {call.name === 'build_path' && <PathOfCard input={call.input} workspace={workspace} onBlocked={setBlocked} />}
+                    {call.name === 'assign_course' && <AssignOfCard input={call.input} workspace={workspace} onBlocked={setBlocked} />}
+                    {call.name === 'post_announcement' && <AnnouncementOfCard input={call.input} workspace={workspace} onBlocked={setBlocked} />}
                     {(call.name === 'mount_video' || call.name === 'render_2d_video') && <MountOfCard call={call} video={video} workspace={workspace} onOpen={onOpen} />}
                     {call.name === 'make_film' && <FilmOrderOfCard input={call.input} />}
-                    {call.name === 'call_app_api' && <AppApiOfCard call={call} />}
-                    {call.name === 'use_connected_tool' && <ConnectedToolOfCard input={call.input} />}
-                    {call.credit_estimate && call.credit_estimate.estimated_credits > 0 && (() => {
+                    {call.name === 'call_app_api' && <AppApiOfCard call={call} deletion={deletion} />}
+                    {call.name === 'use_connected_tool' && <ConnectedToolOfCard call={call} />}
+                    {hasCreditEstimate && (() => {
                         const locale = document.documentElement.lang;
                         const fmt = (n, digits = 2) => Number(n).toLocaleString(locale, { maximumFractionDigits: digits });
                         const est = call.credit_estimate.estimated_credits;
                         const avail = call.credit_estimate.available_credits;
                         const share = call.credit_estimate.share_pct;
                         return (
-                            <div className="grid gap-2" data-testid="credit-estimate">
-                                <div className="flex flex-wrap items-center gap-2 rounded-lg bg-fill-1/60 px-3 py-2 text-xs text-label-2">
+                            <div className="grid gap-2 border-t border-[var(--ds-border-tile)] pt-2.5" data-testid="credit-estimate">
+                                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                                     <Badge variant={call.credit_estimate.sufficient ? 'outline' : 'warning'}>
                                         {est === 1
                                             ? __('~:n estimated credit', { n: fmt(est) })
                                             : __('~:n estimated credits', { n: fmt(est) })}
                                     </Badge>
                                     {share !== null && (
-                                        <span className="tabular-nums text-label-3">
+                                        <span className="tabular-nums text-[var(--ds-text-muted)]">
                                             {__(':pct% of available balance (:avail)', { pct: fmt(share, 1), avail: avail === 1 ? __(':n credit', { n: fmt(avail) }) : __(':n credits', { n: fmt(avail) }) })}
                                         </span>
                                     )}
                                 </div>
                                 {!call.credit_estimate.sufficient && (
                                     <Alert variant="warning">
-                                        <CircleAlert className="size-4 shrink-0" />
-                                        <div className="flex flex-1 flex-wrap items-center justify-between gap-2 text-xs">
-                                            <span>{__('Not enough credits for this estimated action.')}</span>
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="outline"
-                                                onClick={() => announceCreditsExhausted('credits_exhausted')}
-                                            >
-                                                {__('Recharge or request credits')}
-                                            </Button>
-                                        </div>
+                                        <CircleAlert stroke={1.5} className="size-4 shrink-0" />
+                                        <span className="text-xs">{__('Not enough credits for this estimated action.')}</span>
                                     </Alert>
                                 )}
                             </div>
                         );
                     })()}
-                    <p className="text-sm text-label-2">{__('Nothing happens until you confirm. Typing yes is not enough: use the buttons.')}</p>
-                    <div className="flex justify-end gap-2">
-                        <Button variant="outline" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')}>
-                            <X />{__('Cancel')}
-                        </Button>
-                        <Button size="sm" busy={busy === 'confirm'} disabled={busy !== null} onClick={() => decide('confirm')}>
-                            <Check />{__('Confirm')}
-                        </Button>
-                    </div>
-                </>
+                </DuetSpecSheet>
             )}
-        </div>
+            {(blocked || problem) && (
+                <p className="text-[13.5px] leading-relaxed text-[var(--ds-danger)]" role="alert" data-testid="confirmation-problem">{problem || `Impossible de confirmer. ${blocked}`}</p>
+            )}
+        </DuetProposalCard>
     );
 }
 
 function ToolChip({ call }) {
     return (
-        <span className="mr-3 inline-flex h-6 items-center gap-1.5 text-xs text-label-3">
+        <span className="mr-3 inline-flex h-6 items-center gap-1.5 text-xs text-[var(--ds-text-muted)]">
             {call.status === 'running'
                 ? <Loader2 className="size-3.5 animate-spin" />
-                : call.status === 'failed' ? <CircleAlert className="size-3.5 text-destructive" /> : <CircleCheck className="size-3.5 text-success" />}
+                : call.status === 'failed' ? <CircleAlert className="size-3.5 text-[var(--ds-danger)]" /> : <CircleCheck className="size-3.5 text-[var(--ds-green)]" />}
             {toolLabel(call.name)}
-            {call.status === 'failed' && <span className="text-destructive">· {__('failed')}</span>}
+            {call.status === 'failed' && <span className="text-[var(--ds-danger)]">· {__('failed')}</span>}
             {PAGE_TOOLS[call.name] && call.status === 'done' && call.result?.url && (
                 <Link to={call.result.url} className={cn(badgeLink, 'ml-1')}>{PAGE_TOOLS[call.name]()}<ArrowUpRight className="size-3" aria-hidden /></Link>
             )}
@@ -951,6 +1048,82 @@ const COURSE_CARDS = ['build_course', 'publish_course', 'write_quiz', 'set_cours
 
 /** The tools whose work opens in the canvas: a card in the thread, as « File created » in Avatawork. */
 const CANVAS_TOOLS = ['write_document', 'update_scenario'];
+
+/** The tools that leave a course or a live agent behind them: its card opens it in the canvas. */
+const OBJECT_TOOLS = { build_course: 'course', publish_course: 'course', manage_course_lessons: 'course', draft_webinar: 'webinar' };
+
+const objectOf = (call) => (OBJECT_TOOLS[call.name] && call.status === 'done' ? call.result?.[OBJECT_TOOLS[call.name]] : null);
+/** One card for each course or agent of the message, from the last tool that touched it. */
+const objectsOf = (calls) => calls.filter((call, i) => objectOf(call)?.id && !calls.slice(i + 1).some((later) => objectOf(later)?.id === objectOf(call).id));
+
+function ObjectCard({ call, sections = [], onOpen }) {
+    const kind = OBJECT_TOOLS[call.name];
+    const item = call.result?.[kind];
+    if (!item?.id || !onOpen) {
+        return null;
+    }
+    const lessons = typeof item.lessons === 'number' ? item.lessons : item.lessons_count;
+    const said = kind === 'course'
+        ? ['Formation', lessons > 0 && `${lessons} ${lessons > 1 ? 'leçons' : 'leçon'}`, call.result.published ? 'Publiée' : item.status === 'draft' && 'Brouillon']
+        : ['Agent Live', item.duration_min > 0 && `${item.duration_min} min`, item.status === 'draft' && 'Brouillon'];
+    return (
+        <DuetPreviewCard
+            kind={kind}
+            title={item.title}
+            subtitle={said.filter(Boolean).join(' · ')}
+            excerpt={(kind === 'course' ? sections.flatMap((s) => (s.lessons || []).map((l) => l.title)) : (item.slides || []).map((s) => s.title)).filter(Boolean).slice(0, 6)}
+            onClick={() => onOpen({ kind, id: item.id, title: item.title })}
+            testId="object-card"
+        />
+    );
+}
+
+/** Under a request asked without a plan: it stays until the plan is there, then the request leaves by itself. */
+function PlanNeededCard({ owner, workspace, onEdit }) {
+    const [asked, setAsked] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const askOwner = async () => {
+        setBusy(true);
+        try {
+            await api('POST', `/api/workspaces/${workspace.id}/credits/request`, { cap: false });
+            setAsked(true);
+        } catch (e) {
+            if (e.code === 'credits_request_sent') {
+                setAsked(true);
+            } else {
+                toast.error(humanError(e));
+            }
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <DuetProposalCard
+            icon={CreditCard}
+            title={owner ? 'Choisissez un forfait pour lancer votre demande' : 'Il faut un forfait pour lancer votre demande'}
+            subtitle={owner
+                ? 'Votre demande est gardée ici. Elle partira toute seule dès que le forfait sera actif.'
+                : 'Seul le propriétaire de l’entreprise peut le choisir. Votre demande est gardée ici et partira dès que le forfait sera actif.'}
+            testId="plan-needed"
+            footerLeft={<Button variant="secondary" size="sm" onClick={onEdit} data-testid="plan-needed-edit">Modifier la demande</Button>}
+            footerRight={owner
+                ? <Button asChild variant="primary" size="sm"><Link to={PLANS} data-testid="plan-needed-choose">{__('Choose a plan')}</Link></Button>
+                : <Button variant="primary" size="sm" busy={busy} disabled={asked} onClick={askOwner} data-testid="plan-needed-ask">{asked ? 'Demande envoyée' : 'Demander au propriétaire'}</Button>}
+        />
+    );
+}
+
+/** A page the agent proposes: the thread is only left by a click. */
+function PageCard({ call }) {
+    const navigate = useNavigate();
+    return (
+        <div className="mt-2 flex w-full max-w-[420px] items-center gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] px-3.5 py-2.5 shadow-[var(--ds-shadow-card-flat)]" data-testid="page-card">
+            <ArrowUpRight stroke={1.5} className="size-[18px] shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--ds-text-primary)]">{call.result.label}</span>
+            <Button variant="secondary" size="sm" onClick={() => navigate(call.result.route)}>Ouvrir</Button>
+        </div>
+    );
+}
 
 function DocumentCard({ call, onOpen }) {
     const scenario = call.name === 'update_scenario';
@@ -971,54 +1144,43 @@ function DocumentCard({ call, onOpen }) {
         : running
             ? __('Being written…')
             : [
-                scenario ? 'Scénario' : 'Document',
-                !scenario ? 'Markdown' : null,
-                call.result?.version ? __('Version :n', { n: call.result.version }) : null,
-                size ? `${(size / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} ko` : null,
+                scenario ? 'Scénario' : 'Page',
+                // The first says nothing, and would stay written once the document has moved on.
+                call.result?.version > 1 ? __('Version :n', { n: call.result.version }) : null,
+                size ? `${(size / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} ko` : null,
             ].filter(Boolean).join(' · ');
 
+    const plain = (line) => line.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const cleanExcerptLines = (raw) => {
+        if (typeof raw !== 'string' || !raw.trim()) return null;
+        const lines = raw
+            .replace(/```[\s\S]*?```/g, '')
+            .replace(/`([^`]+)`/g, '$1')
+            .replace(/[*_~]+/g, '')
+            .replace(/^[#>*\-\s]+/gm, '')
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter((l) => l.length > 0 && !/^[\{\[\}\],":|-]+$/.test(l) && plain(l) !== plain(title))
+            .map((l) => l.replace(/^\[[ xX]\]\s*/, '').replace(/\s*\|\s*/g, '  ').trim());
+        return lines.length > 0 ? lines.slice(0, 6) : null;
+    };
+
+    const excerpt = cleanExcerptLines(call.input?.summary)
+        || cleanExcerptLines(call.result?.excerpt)
+        || cleanExcerptLines(call.input?.content);
+
     return (
-        <button
-            type="button"
+        <DuetPreviewCard
+            kind={scenario ? 'scenario' : 'document'}
+            title={title}
+            subtitle={meta}
+            excerpt={excerpt}
+            status={failed ? 'failed' : running ? 'loading' : 'ready'}
+            statusLabel={__('Being written…')}
             onClick={open}
             disabled={!done}
-            className="group/artifact mt-3 flex w-full min-w-0 max-w-[500px] items-center gap-3.5 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-2.5 pr-3.5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] disabled:cursor-default first:mt-0"
-            data-testid="document-card"
-        >
-            <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-0)] text-label-2">
-                {running ? (
-                    <Loader2 className="size-4 animate-spin text-primary" />
-                ) : (
-                    <>
-                        <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-2 top-2.5 bottom-[-4px] origin-bottom-left rotate-[-3deg] rounded-t-sm border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] opacity-75"
-                        />
-                        <span
-                            aria-hidden="true"
-                            className="relative mt-1.5 flex h-9 w-8 flex-col gap-1 rounded-t-sm border border-[var(--ds-border-tile)] bg-[var(--ds-surface-2)] px-1.5 pt-1.5"
-                            style={{ boxShadow: 'var(--ds-shadow-tile)' }}
-                        >
-                            <span className="h-[2.5px] w-4 rounded-full bg-label-1/75" />
-                            <span className="h-[2px] w-full rounded-full bg-fill-3" />
-                            <span className="h-[2px] w-4/5 rounded-full bg-fill-3/80" />
-                            <span className="h-[2px] w-3/5 rounded-full bg-fill-3/60" />
-                        </span>
-                    </>
-                )}
-            </span>
-            <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14.5px] font-medium leading-snug text-label-1">{title}</span>
-                <span className={cn('mt-0.5 block truncate text-[12.5px] leading-snug', failed ? 'text-destructive' : 'text-label-3')}>
-                    {meta}
-                </span>
-            </span>
-            {done && (
-                <span className="inline-flex h-8 shrink-0 items-center rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-2)] px-3 text-[13px] font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]">
-                    Ouvrir
-                </span>
-            )}
-        </button>
+            testId="document-card"
+        />
     );
 }
 
@@ -1030,97 +1192,68 @@ function formatDurationShort(ms) {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Clickable Claude-style artifact card in the thread that opens or focuses the video in the Canvas panel. */
-function VideoCard({ video, requestId, targetLesson, onOpen, onAddToCourse, onPlaceInTarget, placingTarget }) {
+/**
+ * The film once made: the card that followed it, with the player where its pictures were. It plays in place; on a wide
+ * screen where the canvas already shows it, the click goes there instead of playing it twice.
+ */
+function VideoCard({ video, workspace, canvasOpen, onOpen }) {
+    const progress = useVideoProgress(video?.id);
+    const [playing, setPlaying] = useState(false);
     if (!video?.id) {
         return null;
     }
-    const thumb = video.poster_url || video.preview_url || null;
     const ready = video.status === 'ready' && video.montage !== 'pending';
-    const rendering = video.status === 'processing' || video.montage === 'pending';
-    const dimsAndDuration = [
-        video.width && video.height ? `${video.width}×${video.height}` : null,
-        formatDurationShort(video.duration_ms),
-    ].filter(Boolean).join(' · ');
-    const statusLabel = ready
-        ? 'Prête'
-        : rendering
-            ? 'Rendu en cours…'
-            : (video.preview_count > 0 ? `${video.preview_count} aperçus` : 'En préparation');
+    const poster = stableLink(video.poster_url || video.preview_url);
+    const duration = formatDurationShort(video.duration_ms);
+    const open = () => onOpen?.({ kind: 'video', mediaId: video.id });
 
     return (
-        // One column that may shrink: a grid track is as wide as its content unless told otherwise, and the card then leaves the thread.
-        <div className="mt-3 grid w-full min-w-0 max-w-[500px] grid-cols-[minmax(0,1fr)] gap-2">
-            <button
-                type="button"
-                onClick={() => onOpen?.({ kind: 'video', mediaId: video.id })}
-                className="group/artifact flex w-full min-w-0 items-center gap-3.5 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] p-2.5 pr-3.5 text-left shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
-                data-testid="video-card"
-            >
-                <span className="relative grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-[var(--ds-radius-tile)] border border-[var(--ds-border-tile)] bg-[var(--ds-surface-0)] text-label-2">
-                    {thumb ? (
-                        <>
-                            <img src={thumb} alt="" className="size-full object-cover" />
-                            {ready && (
-                                <span className="pointer-events-none absolute inset-0 grid place-items-center">
-                                    <span className="grid size-6 place-items-center rounded-full bg-[var(--ds-surface-glass)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-panel-sm)] backdrop-blur-xs">
-                                        <Play className="ml-0.5 size-3 fill-current" />
-                                    </span>
-                                </span>
-                            )}
-                        </>
-                    ) : rendering ? (
-                        <Loader2 className="size-4 animate-spin text-primary" />
-                    ) : (
-                        <Film className="size-4 text-label-3" />
+        <DuetProgressCard
+            compact
+            still
+            testId="video-card"
+            className="mt-2.5"
+            eyebrow={['Vidéo', video.on_brand && 'À vos couleurs', duration, ready ? 'Prête' : progress?.short || 'En préparation'].filter(Boolean).join(' · ')}
+            title={video.title || 'Vidéo studio'}
+            action={<Button variant="outline" size="sm" onClick={open}>{__('Open')}</Button>}
+            media={playing && !canvasOpen ? (
+                <VideoFile master={`/api/workspaces/${workspace.id}/media/${video.id}/hls/master`} poster={poster} autoPlay />
+            ) : (
+                <FilmFrame pictures={poster ? [poster] : []}>
+                    {ready && (
+                        <button type="button" onClick={canvasOpen ? open : () => setPlaying(true)} aria-label={`Regarder « ${video.title || 'la vidéo'} »`} className="group/play absolute inset-0 grid place-items-center" data-testid="video-card-play">
+                            <span className="grid size-12 place-items-center rounded-full bg-[var(--ds-surface-glass)] text-[var(--ds-text-primary)] backdrop-blur-xs transition-transform duration-150 group-hover/play:scale-105">
+                                <Play stroke={1.5} className="ml-0.5 size-5 fill-current" aria-hidden />
+                            </span>
+                        </button>
                     )}
-                </span>
-                <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14.5px] font-medium leading-snug text-label-1">{video.title || 'Vidéo studio'}</span>
-                    <span className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-[12.5px] leading-snug text-label-3">
-                        <span className="min-w-0 truncate">Vidéo{dimsAndDuration ? ` · ${dimsAndDuration}` : ''}</span>
-                        <span className="shrink-0" aria-hidden>·</span>
-                        <span className={cn('inline-flex shrink-0 items-center gap-1', ready && 'text-label-2')}>
-                            {ready && <span className="size-1.5 rounded-full bg-success" aria-hidden />}
-                            {statusLabel}
-                        </span>
-                    </span>
-                </span>
-                <span className="inline-flex h-8 shrink-0 items-center rounded-[var(--ds-radius-base)] bg-[var(--ds-surface-2)] px-3 text-[13px] font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]">
-                    {ready ? 'Ouvrir' : 'Aperçu'}
-                </span>
-            </button>
-            {ready && requestId && (onAddToCourse || (targetLesson && onPlaceInTarget)) && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {targetLesson && onPlaceInTarget && (
-                        <Button
-                            type="button"
-                            size="xs"
-                            busy={placingTarget}
-                            onClick={() => onPlaceInTarget(requestId)}
-                            data-testid="video-place-in-target-btn"
-                        >
-                            <GraduationCap className="size-3.5" />
-                            {__('Place in ":lesson"', { lesson: targetLesson.lessonTitle })}
-                        </Button>
-                    )}
-                    {onAddToCourse && (
-                        <Button
-                            type="button"
-                            size="xs"
-                            variant="outline"
-                            onClick={() => onAddToCourse({ requestId, title: video.title || __('Tutorial') })}
-                            data-testid="video-add-to-course-btn"
-                        >
-                            <GraduationCap className="size-3.5" />
-                            {__('Add to a course')}
-                        </Button>
-                    )}
-                </div>
+                </FilmFrame>
             )}
-        </div>
+        />
     );
 }
+
+const QUEUE_KEY = (id) => `chat-queue:${id}`;
+const readQueue = (id) => {
+    try {
+        const kept = JSON.parse(localStorage.getItem(QUEUE_KEY(id)));
+        return Array.isArray(kept) ? kept : [];
+    } catch {
+        return [];
+    }
+};
+const saveQueue = (id, queued) => {
+    try {
+        if (queued.length > 0) {
+            // The preview of a file only lives in this page.
+            localStorage.setItem(QUEUE_KEY(id), JSON.stringify(queued.map(({ text, files }) => ({ text, files: files.map(({ preview, ...file }) => file) }))));
+        } else {
+            localStorage.removeItem(QUEUE_KEY(id));
+        }
+    } catch {
+        // Storage unavailable.
+    }
+};
 
 /** Under a finished answer: shared ChatMessageActions + multi-model retry menu. */
 function Actions({ message, last, models, onRegenerate, onRate, onOpenAnswer }) {
@@ -1133,11 +1266,11 @@ function Actions({ message, last, models, onRegenerate, onRate, onOpenAnswer }) 
         <DropdownMenu>
             <DropdownMenuTrigger
                 aria-label={__('Regenerate')}
-                className="inline-flex h-7 items-center gap-0.5 rounded-md px-1.5 text-label-2 transition-colors hover:bg-fill-1 hover:text-label-1"
+                className="inline-flex h-7 items-center gap-0.5 rounded-md px-1.5 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                 data-testid="retry-menu"
             >
                 <RotateCcw className="size-3.5" />
-                <ChevronDown className="size-3 text-label-3" />
+                <ChevronDown className="size-3 text-[var(--ds-text-muted)]" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-max min-w-64 max-w-[min(24rem,calc(100vw-2rem))]">
                 <DropdownMenuItem onSelect={() => onRegenerate()} className="whitespace-nowrap">
@@ -1147,7 +1280,7 @@ function Actions({ message, last, models, onRegenerate, onRate, onOpenAnswer }) 
                 <DropdownMenuSeparator />
                 {models.slice(0, 6).map((m) => (
                     <DropdownMenuItem key={m.key} onSelect={() => onRegenerate(m.key, m.default_effort)} className="whitespace-nowrap">
-                        <Sparkles className="text-label-3" />
+                        <Sparkles className="text-[var(--ds-text-muted)]" />
                         <span className="truncate">Réessayer avec {m.name}</span>
                     </DropdownMenuItem>
                 ))}
@@ -1272,50 +1405,50 @@ function VideoQaNoteCard({ note }) {
     const [expanded, setExpanded] = useState(false);
     const scoreVariant = note.score >= 85 ? 'success' : note.score >= 60 ? 'warning' : 'destructive';
     const scoreChipClass = note.score >= 85
-        ? 'bg-success/15 text-success'
+        ? 'bg-[var(--ds-green)]/15 text-[var(--ds-green)]'
         : note.score >= 60
-            ? 'bg-warning/15 text-warning'
-            : 'bg-destructive/15 text-destructive';
+            ? 'bg-[var(--ds-yellow)]/15 text-[var(--ds-yellow)]'
+            : 'bg-[var(--ds-danger)]/15 text-[var(--ds-danger)]';
     const visibleIssues = expanded ? note.issues : note.issues.slice(0, 4);
     const hiddenCount = Math.max(0, note.issues.length - visibleIssues.length);
 
     return (
         <section
-            className="overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] text-label-1 shadow-[var(--ds-shadow-card-flat)]"
+            className="overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]"
             data-testid="video-qa-report-card"
         >
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline bg-fill-1/50 px-4 py-3.5">
-                <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-label-3">
-                        <CircleCheck className={cn('size-3.5 shrink-0', scoreVariant === 'success' ? 'text-success' : scoreVariant === 'warning' ? 'text-warning' : 'text-destructive')} aria-hidden />
-                        <span>Contrôle qualité vidéo</span>
-                        {note.duration && <span>· {note.duration}</span>}
+            <div className="grid gap-2 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)] px-4 py-3">
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium uppercase tracking-wide text-[var(--ds-text-muted)]">
+                        <CircleCheck stroke={1.5} className={cn('size-3.5 shrink-0', scoreVariant === 'success' ? 'text-[var(--ds-green)]' : scoreVariant === 'warning' ? 'text-[var(--ds-yellow)]' : 'text-[var(--ds-danger)]')} aria-hidden />
+                        <span className="truncate">Contrôle qualité vidéo</span>
+                        {note.duration && <span className="shrink-0 whitespace-nowrap tabular-nums">· {note.duration}</span>}
                     </div>
-                    <h4 className="mt-1 text-sm font-semibold leading-snug text-label-1">{note.title}</h4>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                    <Badge variant={scoreVariant}>{note.verdict}</Badge>
-                    <span className={cn('inline-flex items-baseline gap-0.5 rounded-md px-2 py-0.5 text-sm font-semibold tabular-nums', scoreChipClass)}>
+                    <span className={cn('inline-flex shrink-0 items-baseline gap-0.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums', scoreChipClass)}>
                         {note.score}
-                        <span className="text-[11px] font-normal opacity-75">/100</span>
+                        <span className="text-[12px] font-normal opacity-75">/100</span>
                     </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="min-w-0 flex-1 text-sm font-semibold leading-snug text-[var(--ds-text-primary)]">{note.title}</h4>
+                    <Badge variant={scoreVariant} className="shrink-0 whitespace-nowrap">{note.verdict}</Badge>
                 </div>
             </div>
 
             <div className="space-y-3.5 px-4 py-3.5">
                 {note.summary && (
-                    <p className="text-sm leading-relaxed text-label-2">{note.summary}</p>
+                    <p className="text-sm leading-relaxed text-[var(--ds-text-secondary)]">{note.summary}</p>
                 )}
 
                 {note.issues.length === 0 ? (
-                    <div className="flex items-center gap-2 rounded-xl bg-success/10 px-3 py-2.5 text-xs font-medium text-success">
+                    <div className="flex items-center gap-2 rounded-xl bg-[var(--ds-green)]/10 px-3 py-2.5 text-xs font-medium text-[var(--ds-green)]">
                         <CircleCheck className="size-4 shrink-0" aria-hidden />
                         <span>{note.cleanNote || 'Aucun défaut détecté sur l’image, la synchronisation voix off ou l’audio.'}</span>
                     </div>
                 ) : (
                     <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2 pt-0.5">
-                            <span className="text-xs font-semibold uppercase tracking-wide text-label-3">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ds-text-muted)]">
                                 {note.issuesCountLabel || `${note.issues.length} point${note.issues.length > 1 ? 's' : ''} relevé${note.issues.length > 1 ? 's' : ''}`}
                             </span>
                         </div>
@@ -1327,23 +1460,23 @@ function VideoQaNoteCard({ note }) {
                                         ? 'warning'
                                         : 'default';
                                 return (
-                                    <div key={`${issue.time}-${idx}`} className="rounded-xl border border-hairline bg-fill-1/35 px-3.5 py-2.5">
+                                    <div key={`${issue.time}-${idx}`} className="rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/35 px-3.5 py-2.5">
                                         <div className="flex flex-wrap items-center gap-1.5">
                                             {issue.time && (
-                                                <span className="inline-flex items-center gap-1 rounded bg-fill-2 px-1.5 py-0.5 font-mono text-[11px] font-medium text-label-1">
-                                                    <Clock className="size-3 text-label-3" aria-hidden />
+                                                <span className="inline-flex items-center gap-1 rounded bg-[var(--ds-fill-nav-active)] px-1.5 py-0.5 font-mono text-[12px] font-medium text-[var(--ds-text-primary)]">
+                                                    <Clock className="size-3 text-[var(--ds-text-muted)]" aria-hidden />
                                                     {issue.time}
                                                 </span>
                                             )}
                                             <Badge variant={sevVariant}>{issue.severity}</Badge>
                                             <Badge variant="outline">{issue.category}</Badge>
                                         </div>
-                                        <p className="mt-1.5 text-sm leading-relaxed text-label-1">{issue.description}</p>
+                                        <p className="mt-1.5 text-sm leading-relaxed text-[var(--ds-text-primary)]">{issue.description}</p>
                                         {issue.fix && (
-                                            <div className="mt-2 flex items-start gap-2 rounded-lg border border-hairline/70 bg-surface px-2.5 py-2 text-xs leading-relaxed text-label-2">
-                                                <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-label-3" aria-hidden />
+                                            <div className="mt-2 flex items-start gap-2 rounded-lg border border-[var(--ds-border-divider)]/70 bg-[var(--ds-surface-1)] px-2.5 py-2 text-xs leading-relaxed text-[var(--ds-text-secondary)]">
+                                                <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                                 <span>
-                                                    <span className="font-semibold text-label-1">Correction : </span>
+                                                    <span className="font-semibold text-[var(--ds-text-primary)]">Correction : </span>
                                                     {issue.fix}
                                                 </span>
                                             </div>
@@ -1365,9 +1498,9 @@ function VideoQaNoteCard({ note }) {
                 )}
 
                 {(note.extraLine || note.footerLine) && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5 text-xs text-label-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] pt-2.5 text-xs text-[var(--ds-text-muted)]">
                         {note.footerLine && <span>{note.footerLine}</span>}
-                        {note.extraLine && <span className="font-medium text-label-2">{note.extraLine}</span>}
+                        {note.extraLine && <span className="font-medium text-[var(--ds-text-secondary)]">{note.extraLine}</span>}
                     </div>
                 )}
             </div>
@@ -1409,28 +1542,55 @@ function isCompactActivityMessage(message) {
     return true;
 }
 
+/** Whether a message renders as a Claude Duet assistant soft-gray reply sheet (for tight 4 px burst stacking & grouped corners). */
+function isAgentBubbleMessage(message) {
+    if (!message || message.role !== 'assistant') {
+        return false;
+    }
+    if (message.note) {
+        return !parseQaNote(message.text) && noteTone(message.text) !== 'error';
+    }
+    return Boolean((message.text || '').trim())
+        && !(message.tool_calls || []).some((c) => c.confirm || CANVAS_TOOLS.includes(c.name));
+}
+
+const WAITING = { id: 'waiting', role: 'assistant', text: '', status: 'streaming', tool_calls: [], citations: [], files: [] };
+
+/** Whether the turn this message belongs to was stopped by its reader, at this message or later. */
+function stoppedTurn(messages, at) {
+    for (let i = at; i < messages.length && messages[i].role !== 'user'; i++) {
+        if (messages[i].stopped) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function messageSpacing(prev, cur) {
     if (!prev) {
         return '';
     }
     if (cur.role === 'user') {
-        return 'mt-6';
+        return 'mt-5';
     }
     if (prev.role === 'user') {
-        return 'mt-1.5';
+        return 'mt-3';
     }
     const prevCompact = isCompactActivityMessage(prev);
     const curCompact = isCompactActivityMessage(cur);
     if (prevCompact && curCompact) {
         return 'mt-1';
     }
+    if (isAgentBubbleMessage(prev) && isAgentBubbleMessage(cur)) {
+        return 'mt-1';
+    }
     if (prevCompact || curCompact) {
         return 'mt-2.5';
     }
-    return 'mt-3.5';
+    return 'mt-3';
 }
 
-function Message({ message, className, onDecide, last, running, models, hasPendingCard, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo, requestId, targetLesson, onAddToCourse, onPlaceInTarget, placingTarget }) {
+function Message({ message, className, clusterPos = 'single', onDecide, onAsk, onTryAgain = null, turnStopped = false, creditsBack, onReply, onOpenMemory, last, running, models, hasPendingCard, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo, canvasVideoOpen = false }) {
     if (message.role === 'user') {
         if (editing) {
             return (
@@ -1448,47 +1608,64 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
             <ChatUserBubble
                 className={className}
                 text={message.text}
+                timestamp={formatThreadDateLabel(message.created_at)}
                 attachments={message.files?.length > 0 ? message.files.map((f) => <FileChip key={f.id} file={f} onZoom={onZoomFile} />) : null}
-                actions={message.text ? <ChatUserActions text={message.text} onStartEdit={() => onStartEdit(message)} disabled={running} /> : null}
-            />
+                onReply={message.awaiting ? null : onReply}
+                onEdit={message.text && !message.awaiting ? () => onStartEdit(message) : null}
+                editDisabled={running || Boolean(message.sending)}
+            >
+                {message.awaiting && <span className="pr-1 text-xs text-[var(--ds-text-muted)]" data-testid="message-awaiting-plan">En attente du forfait</span>}
+                {message.sending && <span className="pr-1 text-xs text-[var(--ds-text-muted)]" role="status" data-testid="message-sending">Envoi…</span>}
+            </ChatUserBubble>
         );
     }
     const questionCards = message.tool_calls.filter((call) => call.name === 'ask_questions');
     const cards = message.tool_calls.filter((call) => call.confirm && call.name !== 'ask_questions');
     const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name));
     const finished = message.status === 'complete' || message.status === 'waiting';
+    const fromVideo = message.tool_calls.some((call) => call.name === 'build_course' && call.input?.video_job_id);
     const hasActivity = Boolean(message.thinking?.trim()) || Boolean(message.progress?.focus) || Boolean(message.progress?.steps?.length) || message.tool_calls.some((c) => !c.confirm && c.name !== 'update_progress');
 
-    // What the platform writes when the agent works: a card of its own, not a voice of Claude.
+    // Platform updates speak naturally as clustered Claude Duet assistant turns (only QA reports & hard errors use special cards).
     if (message.note) {
         const qaNote = parseQaNote(message.text);
+        if (qaNote) {
+            return (
+                <div className={cn('motion-message', className)} data-testid="assistant-message">
+                    <VideoQaNoteCard note={qaNote} />
+                </div>
+            );
+        }
+        if (noteTone(message.text) === 'error') {
+            return (
+                <div className={cn('motion-message', className)} data-testid="assistant-message">
+                    <ChatErrorBanner heading="Cette étape n’a pas abouti" message={message.text} onRetry={onTryAgain} disabled={running} creditsBack={creditsBack} />
+                </div>
+            );
+        }
         return (
-            <div className={cn('motion-message', className)} data-testid="assistant-message">
-                {qaNote
-                    ? <VideoQaNoteCard note={qaNote} />
-                    : <ChatNoteCard tone={noteTone(message.text)}>{message.text}</ChatNoteCard>}
-                {message.text.startsWith(VIDEO_READY) && video?.id && (
-                    <VideoCard
-                        video={video}
-                        requestId={requestId}
-                        targetLesson={targetLesson}
-                        onOpen={onOpen}
-                        onAddToCourse={onAddToCourse}
-                        onPlaceInTarget={onPlaceInTarget}
-                        placingTarget={placingTarget}
-                    />
-                )}
-            </div>
+            <ChatAssistantTurn
+                className={className}
+                clusterPos={clusterPos}
+                text={message.text}
+                scope={message.id}
+                timestamp={formatThreadDateLabel(message.created_at)}
+                onReply={onReply}
+                afterText={message.text.startsWith(VIDEO_READY) && video?.id ? (
+                    <VideoCard video={video} workspace={workspace} canvasOpen={canvasVideoOpen} onOpen={onOpen} />
+                ) : null}
+            />
         );
     }
 
     return (
         <ChatAssistantTurn
             className={className}
+            clusterPos={clusterPos}
             leading={(
                 <>
                     {message.compacted && <CompactionDivider />}
-                    <ActivityProgress message={message} toolLabel={toolLabel} pageTools={PAGE_TOOLS} isRunning={running} hasPendingCard={hasPendingCard} />
+                    <ActivityProgress message={message} toolLabel={toolLabel} pageTools={PAGE_TOOLS} isRunning={running} hasPendingCard={hasPendingCard} stopped={turnStopped} />
                 </>
             )}
             text={message.text}
@@ -1496,10 +1673,21 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
             streaming={message.status === 'streaming'}
             streamingLabel={__('The assistant is answering')}
             hasActivity={hasActivity}
+            timestamp={formatThreadDateLabel(message.created_at)}
+            meta={formatChatModel(message.model, models)}
+            onReply={onReply}
+            onOpenCanvas={finished && !fromVideo && onOpenAnswer ? () => onOpenAnswer(message) : null}
+            feedback={message.feedback}
+            onRate={finished && !fromVideo ? (next) => onRate(message, next) : null}
+            canRegenerate={Boolean(last && finished && !fromVideo)}
+            retryModels={models}
+            onRetryWithModel={onRegenerate}
             afterText={(
                 <>
                     <GeneratedMediaGallery calls={message.tool_calls} />
                     <GeneratedSandboxFiles files={message.generated_files} />
+                    {message.tool_calls.filter((call) => call.name === 'navigate_app' && call.status === 'done' && call.result?.page !== 'chat').map((call) => <PageCard key={call.tool_use_id} call={call} />)}
+                    {objectsOf(message.tool_calls).map((call) => <ObjectCard key={`object-${call.tool_use_id}`} call={call} sections={message.tool_calls.findLast((c) => c.result?.sections && objectOf(c)?.id === objectOf(call).id)?.result.sections} onOpen={onOpen} />)}
                     {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
                     {questionCards.map((call) => (
                         <QuestionCard
@@ -1509,14 +1697,16 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
                             onSkip={() => onDecide(call, 'confirm', { skipped: true })}
                         />
                     ))}
-                    {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} onOpen={onOpen} workspace={workspace} video={threadVideo} />)}
+                    {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} onAsk={last ? onAsk : null} onOpen={onOpen} workspace={workspace} video={threadVideo} />)}
+                    {message.stopped && <p className="text-xs text-[var(--ds-text-muted)]" data-testid="message-stopped">Arrêtée par vous</p>}
+                    <MemoryPillToast calls={message.tool_calls} onOpenMemory={onOpenMemory} />
                     <CitationsBar citations={message.citations} />
                 </>
             )}
             error={message.status === 'failed' ? (message.error || __('The answer could not be finished.')) : null}
             onRetry={() => onRegenerate()}
             retryDisabled={running}
-            actions={finished && message.text ? <Actions message={message} last={last} models={models} onRegenerate={onRegenerate} onRate={onRate} onOpenAnswer={onOpenAnswer} /> : null}
+            creditsBack={creditsBack}
         />
     );
 }
@@ -1524,22 +1714,26 @@ function Message({ message, className, onDecide, last, running, models, hasPendi
 /** Folds an event of the thread into the messages shown, as the server ordered them. */
 function applyEvent(messages, type, data) {
     const update = (id, change) => messages.map((m) => (m.id === id ? { ...m, ...change(m) } : m));
-    const withCall = (call, confirm) => messages.map((m) => {
-        const known = m.tool_calls.some((c) => c.tool_use_id === call.tool_use_id);
-        if (!known && !(m.role === 'assistant' && m === messages.findLast((x) => x.role === 'assistant'))) {
-            return m;
-        }
-        const calls = known
-            ? m.tool_calls.map((c) => (c.tool_use_id === call.tool_use_id ? { ...c, ...call } : c))
-            : [...m.tool_calls, { ...call, confirm }];
-        return { ...m, tool_calls: calls };
-    });
+    const withCall = (call, confirm) => {
+        // A background note may arrive between a proposal and its confirmation.
+        // Older event logs have no message id. Reuse the known owner when possible.
+        const owner = call.message_id
+            ?? messages.find((m) => m.tool_calls.some((c) => c.tool_use_id === call.tool_use_id))?.id
+            ?? messages.findLast((m) => m.role === 'assistant' && !m.note)?.id;
+        return update(owner, (m) => {
+            const sameCall = (c) => c.tool_use_id === call.tool_use_id;
+            const calls = m.tool_calls.some(sameCall)
+                ? m.tool_calls.map((c) => (sameCall(c) ? { ...c, ...call } : c))
+                : [...m.tool_calls, { ...call, confirm }];
+            return { note: false, tool_calls: calls };
+        });
+    };
 
     switch (type) {
         case 'user-message':
             return messages.some((m) => m.id === data.message_id)
                 ? messages
-                : [...messages, { id: data.message_id, role: 'user', text: data.text, files: data.files || [], status: 'complete', tool_calls: [] }];
+                : [...messages, { id: data.message_id, role: 'user', text: data.text, files: data.files || [], status: 'complete', tool_calls: [], created_at: new Date().toISOString() }];
         case 'message':
             // A new answer after a tool: the one before it is over, even if no event said so.
             return messages.some((m) => m.id === data.message_id)
@@ -1611,13 +1805,16 @@ function applyEvent(messages, type, data) {
         }
         case 'finish': {
             const last = messages.findLast((m) => m.role === 'assistant');
-            return last && last.status === 'streaming' ? update(last.id, () => ({ status: data.status === 'failed' ? 'failed' : 'complete' })) : messages;
+            // Stopped before a word was written, the last answer is the one of the turn before.
+            const stopped = data.status === 'stopped' && Boolean(last) && messages.indexOf(last) > messages.findLastIndex((m) => m.role === 'user');
+            if (!last || (last.status !== 'streaming' && !stopped)) return messages;
+            return update(last.id, () => ({ status: data.status === 'failed' ? 'failed' : 'complete', stopped }));
         }
         // What the platform writes when the agent finishes: no call to Claude.
         case 'note':
             return messages.some((m) => m.id === data.message_id)
                 ? messages
-                : [...messages, { id: data.message_id, role: 'assistant', text: data.text, status: 'complete', tool_calls: [], note: true }];
+                : [...messages, { id: data.message_id, role: 'assistant', text: data.text, status: 'complete', tool_calls: [], note: true, created_at: new Date().toISOString() }];
         case 'regenerate': {
             const at = messages.findIndex((m) => m.id === data.after_message_id);
             if (at < 0) {
@@ -1637,146 +1834,37 @@ function applyEvent(messages, type, data) {
 const TYPES = ['user-message', 'message', 'text-delta', 'thinking-delta', 'progress', 'message-meta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta', 'video-job'];
 
 /** While the agent works, the bar asks often; otherwise it only follows what the turns change. */
-const ACTIVE = ['submitted', 'exploring', 'rehearsal_queued', 'rehearsing', 'recording_queued', 'recording', 'retouch_queued', 'retouching', 'needs_code', 'needs_decision'];
-
-function requestLine(request) {
-    if (request.software === 'animation_2d') {
-        const vStatus = request.video?.status;
-        if (vStatus === 'ready') return 'La vidéo studio est prête.';
-        if (vStatus === 'processing') return 'Rendu de la vidéo studio en cours…';
-        if (vStatus === 'failed') return 'La génération vidéo a échoué.';
-        const film = { plan: "L'atelier écrit le scénario du film…", review: 'Le scénario du film attend votre validation.', make: "L'atelier fabrique le film…" }[request.video?.film_stage];
-        if (film) return film;
-        return 'Vidéo studio en préparation…';
-    }
-    if (request.software === 'ingested_video') {
-        const vStatus = request.video?.status;
-        if (vStatus === 'ready') {
-            return request.video?.montage === 'pending'
-                ? 'Montage en cours (voix off, effets visuels, guide illustré)…'
-                : 'Module vidéo prêt (chapitres, captures HD et guide illustré).';
-        }
-        if (vStatus === 'processing') return 'Préparation de la vidéo (lecteur, chapitres et guide illustré)…';
-        if (vStatus === 'failed') return 'La préparation de la vidéo a échoué.';
-        return 'Module vidéo en préparation…';
-    }
-    const run = request.run && request.run.status === 'running' ? request.run : null;
-    const step = run?.step && run.total ? __(': step :step of :total', { step: run.step, total: run.total }) : '';
-    const n = request.version ?? 1;
-    const isCloud = request.execution_target === 'cloud';
+/** The steps of a tutorial filmed on a workstation or in the cloud browser, lit by the status of its request. */
+function buildProgressSpec(request) {
+    const steps = [
+        { icon: Sparkles, label: 'Exploration' },
+        { icon: FileText, label: 'Scénario' },
+        { icon: Play, label: 'Répétition' },
+        { icon: Film, label: 'Enregistrement' },
+        { icon: Clapperboard, label: 'Montage' },
+        { icon: CircleCheck, label: 'Prête' },
+    ];
+    const indexByStatus = {
+        submitted: 0,
+        exploring: 0,
+        proposed: 1,
+        rehearsal_queued: 2,
+        rehearsing: 2,
+        validated: 3,
+        recording_queued: 3,
+        recording: 3,
+        retouch_queued: 4,
+        retouching: 4,
+    };
+    const activeIndex = indexByStatus[request.status] ?? 0;
+    const hint = workstationLine(request) || 'Un message vous préviendra ici dès que l’étape suivante sera prête.';
     return {
-        submitted: isCloud
-            ? __('Cloud browser: exploring the task…')
-            : __('Waiting for a workstation: the agent will explore the task.'),
-        exploring: __('The agent explores the task') + (run?.step ? __(', step :step', { step: run.step }) : '') + '.',
-        proposed: request.rehearsed
-            ? __('Version :n of the scenario is ready to validate.', { n })
-            : __('Version :n of the scenario is to correct.', { n }),
-        rehearsal_queued: isCloud
-            ? __('Cloud browser: rehearsing version :n…', { n })
-            : __('Waiting for a workstation to rehearse version :n.', { n }),
-        rehearsing: __('Rehearsal of version :n', { n }) + step + '.',
-        validated: __('Version :n is validated. The recording starts on your click.', { n }),
-        recording_queued: isCloud
-            ? __('Cloud browser: preparing recording…')
-            : __('Waiting for a workstation to record.'),
-        retouch_queued: __('Waiting for the workstation that filmed it to retouch it.'),
-        retouching: __('The workstation is retouching the video in OpenScreen.'),
-        recording: __('Recording') + step + '.',
-        needs_code: __('Paused: verification code required to continue.'),
-        needs_decision: __('Paused: your decision is required to continue.'),
-        completed: __('The tutorial is recorded.'),
-        rejected: __('The scenario was rejected.'),
-        failed: __('The request failed.'),
-    }[request.status] || request.status;
-}
-
-/** The video after the film: sent from the workstation, made ready to play, then mounted with its voice-over. */
-function videoPhase(video, request = null) {
-    if (!video) {
-        return null;
-    }
-    const is2d = Boolean(video.is_2d || request?.software === 'animation_2d');
-    if (video.status === 'uploading') {
-        // A 2D server-rendered video stays in 'uploading' while drafting/awaiting creator confirmation — no workstation upload!
-        return is2d ? null : 'sending';
-    }
-    if (video.status === 'processing') {
-        return 'processing';
-    }
-    return video.montage === 'pending' ? 'montage' : null;
-}
-
-function phaseLine(phase) {
-    return {
-        sending: __('The workstation sends the video.'),
-        processing: __('The video is being prepared for playback.'),
-        montage: __('The video is being mounted with its voice-over.'),
-    }[phase];
-}
-
-/** What a montage makes, lit one after the other while it runs: it says the work goes on, not how far it is. */
-const MONTAGE_PARTS = [
-    { icon: AudioLines, label: () => __('Voice-over') },
-    { icon: Captions, label: () => __('Subtitles') },
-    { icon: ListOrdered, label: () => __('Chapters') },
-    { icon: Clapperboard, label: () => __('Assembly') },
-];
-
-/** In the thread, after the last answer, while the video is prepared: shown only when the Video Canvas is closed. */
-function Preparing({ video, request, hidden = false, onOpenVideo }) {
-    const phase = videoPhase(video, request);
-    const [lit, setLit] = useState(0);
-    useEffect(() => {
-        if (!phase || hidden) {
-            return undefined;
-        }
-        const timer = setInterval(() => setLit((n) => (n + 1) % MONTAGE_PARTS.length), 1800);
-        return () => clearInterval(timer);
-    }, [phase, hidden]);
-    if (!phase || hidden) {
-        return null;
-    }
-    const Icon = phase === 'sending' ? Upload : phase === 'processing' ? Film : MONTAGE_PARTS[lit].icon;
-    return (
-        <div className="motion-message mt-4 flex items-start gap-3 rounded-2xl bg-fill-1 p-4" role="status" aria-live="polite" data-testid="video-preparing">
-            <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-surface text-primary">
-                <span className="absolute inset-0 animate-ping rounded-full bg-primary/15 motion-reduce:hidden" aria-hidden />
-                <Icon key={phase === 'montage' ? lit : phase} className="motion-fade relative size-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[15px] text-label-1">{phaseLine(phase)}</p>
-                    {onOpenVideo && (
-                        <button
-                            type="button"
-                            onClick={onOpenVideo}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-stroke bg-surface px-2.5 py-1 text-xs font-medium text-label-1 hover:bg-fill-2"
-                        >
-                            <PanelRight className="size-3.5" />Ouvrir dans le canvas
-                        </button>
-                    )}
-                </div>
-                {phase === 'montage' && (
-                    <ul className="mt-2 flex flex-wrap gap-1.5" aria-hidden>
-                        {MONTAGE_PARTS.map((part, i) => (
-                            <li
-                                key={i}
-                                className={cn(
-                                    'flex items-center gap-1 rounded-full px-2 py-0.5 text-xs transition-colors duration-300',
-                                    i === lit ? 'bg-primary/15 text-primary' : 'bg-fill-2 text-label-3',
-                                )}
-                            >
-                                <part.icon className="size-3" />
-                                {part.label()}
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                <p className="mt-2 text-xs text-label-3">{__('This takes a few minutes. A message will tell you here when the video is ready; you can close this page.')}</p>
-            </div>
-        </div>
-    );
+        eyebrow: request.execution_target === 'cloud' ? 'Navigateur cloud' : 'Agent en cours',
+        title: requestLine(request),
+        steps,
+        activeIndex,
+        description: hint,
+    };
 }
 
 /** While the agent works on a workstation: a web tutorial runs behind the windows, Office takes the mouse. */
@@ -1791,30 +1879,37 @@ function workstationLine(request) {
         : __('The agent uses this workstation: do not touch its mouse or keyboard.');
 }
 
-/** Under the thread: where its request is, and the step the agent is at, read every few seconds while it works. */
-function RequestProgress({ path, workspace, onChange, onRequest, tick }) {
+/**
+ * Under the thread: where the work is, while something is under way or waits for its creator. The video says it itself
+ * (media/progress.js, shared with the canvas); before it, the status of the request does.
+ */
+function RequestProgress({ path, workspace, onChange, onRequest, onOpenVideo, canvasVideoOpen = false, tick, noted = false, onRetry, creditsBack }) {
     const [request, setRequest] = useState(null);
     const last = useRef(null);
+    const video = useVideoProgress(request?.video?.id);
 
     useEffect(() => {
         let alive = true;
         let timer;
         const read = async () => {
+            const askedAt = Date.now();
             try {
                 const { data } = await api('GET', `${path}/request`);
                 if (!alive) {
                     return;
                 }
+                reportVideo(data?.video?.id, data?.video?.progress, askedAt);
                 setRequest(data);
                 onRequest?.(data);
                 // A video prepared or a voice-over mounted writes in the thread too: it is read as soon as it lands.
-                const key = data ? `${data.status}:${data.version}:${data.run?.status}:${data.video?.status}:${data.video?.montage}` : null;
+                const { phase, film } = data?.video?.progress || {};
+                const key = data ? `${data.status}:${data.version}:${data.run?.status}:${data.video?.id}:${phase}:${film?.stage}` : null;
                 if (last.current !== null && key !== last.current) {
                     onChange();
                 }
                 last.current = key;
-                const preparing = data?.video && (data.video.status === 'processing' || data.video.montage === 'pending');
-                timer = setTimeout(read, data && (ACTIVE.includes(data.status) || preparing) ? 4000 : 15000);
+                const busy = phase && !['failed', 'montage_failed', 'cancelled'].includes(phase);
+                timer = setTimeout(read, data && (ACTIVE.includes(data.status) || busy) ? 4000 : 15000);
             } catch {
                 timer = alive ? setTimeout(read, 15000) : undefined;
             }
@@ -1829,43 +1924,64 @@ function RequestProgress({ path, workspace, onChange, onRequest, tick }) {
     if (!request || typeof request !== 'object' || Array.isArray(request) || !request.status) {
         return null;
     }
-    const isPaused = request.status === 'needs_code' || request.status === 'needs_decision';
-    const run = request.run && request.run.status === 'running' ? request.run : null;
-    const share = run?.step && run.total ? Math.round((100 * run.step) / run.total) : null;
-    const phase = videoPhase(request.video, request);
-    const line = phase ? phaseLine(phase) : requestLine(request);
-    return (
-        <div className="grid min-w-0 flex-1 gap-2">
-            {isPaused && workspace && (
-                <PausedRequestCard item={request} workspace={workspace} onDone={onChange} />
-            )}
-            <div className="flex h-7 min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-full bg-fill-1 px-2.5 text-xs text-label-2" data-testid="request-progress" role="status">
-                {isPaused
-                    ? <PauseCircle className="size-3.5 shrink-0 text-warning" />
-                    : (ACTIVE.includes(request.status) || phase || (request.software === 'animation_2d' && request.video?.status === 'uploading')
-                        ? <BoxLoader />
-                        : <FileVideo className="size-3.5 shrink-0" />)}
-            <Tooltip label={[line, workstationLine(request)].filter(Boolean).join(' ')} side="top">
-                <span className="min-w-0 flex-1 truncate">
-                    {line}
-                    {workstationLine(request) && <span className="text-label-3"> {workstationLine(request)}</span>}
-                </span>
-            </Tooltip>
-            {share !== null && (
-                <span className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-fill-3" aria-hidden>
-                    <span className="block h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${share}%` }} />
-                </span>
-            )}
+    if (request.status === 'needs_code' || request.status === 'needs_decision') {
+        return (
+            <div className="grid min-w-0 flex-1 gap-2" data-testid="request-progress">
+                {workspace && <PausedRequestCard item={request} workspace={workspace} onDone={onChange} />}
             </div>
-        </div>
-    );
+        );
+    }
+    const filming = !['animation_2d', 'ingested_video'].includes(request.software) && ACTIVE.includes(request.status);
+    if (video && ['working', 'waiting', 'review'].includes(video.state)) {
+        const open = !canvasVideoOpen && onOpenVideo ? () => onOpenVideo(request.video.id) : null;
+        const review = video.state === 'review';
+        return (
+            <VideoProgressCard
+                compact
+                progress={video}
+                pictures={video.pictures}
+                onBrand={request?.video?.on_brand}
+                hint={review && !open ? 'Relisez-le à côté, puis validez-le en bas du canevas.' : video.hint}
+                testId="request-progress"
+                action={open && (review
+                    ? <Button variant="primary" size="sm" onClick={open} data-testid="film-review-open">Relire le scénario</Button>
+                    : <DuetObjectLink kind="video" title="Canevas" nowrap onClick={open} className="text-xs font-medium" />)}
+            />
+        );
+    }
+    if (filming) {
+        const spec = buildProgressSpec(request);
+        return (
+            <DuetProgressCard
+                compact
+                eyebrow={spec.eyebrow}
+                title={spec.title}
+                steps={spec.steps}
+                activeIndex={spec.activeIndex}
+                description={spec.description}
+                testId="request-progress"
+            />
+        );
+    }
+    // A failure is written in the thread, with its way out: said here only when it is not.
+    if (!noted && (video?.state === 'failed' || request.status === 'failed')) {
+        return (
+            <ChatErrorBanner
+                heading={video?.title || requestLine(request)}
+                message={video?.reason || request.reason || 'L’agent s’est arrêté avant la fin.'}
+                onRetry={video?.asked ? null : onRetry}
+                creditsBack={creditsBack}
+            />
+        );
+    }
+    return null;
 }
 
 /**
  * Two or three things to say next, from where the request is: no call to
  * Claude. A click only sends the words; validating still needs its card.
  */
-function suggestionsFor(request) {
+function suggestionsFor(request, courseLabel) {
     if (!request) {
         return [];
     }
@@ -1878,8 +1994,11 @@ function suggestionsFor(request) {
         case 'validated':
             return [__('Start the recording')];
         case 'completed':
+            if (request.video?.progress && request.video.progress.phase !== 'documents') {
+                return [];
+            }
             return request.software === 'ingested_video'
-                ? ['Ajuster la voix off ou les repères visuels', 'Assembler la formation avec le quiz']
+                ? [__('Adjust the voice-over or visual cues'), courseLabel].filter(Boolean)
                 : [__('Make another tutorial')];
         case 'failed':
         case 'rejected':
@@ -1889,13 +2008,55 @@ function suggestionsFor(request) {
     }
 }
 
-/** What to say next, under the latest answer: shared Perplexity-style follow-up list. */
-function Suggestions({ request, onPick, disabled }) {
-    return <ChatFollowUps items={suggestionsFor(request)} onPick={onPick} disabled={disabled} />;
+/** Unified Claude Duet horizontal quick-reply pills below the latest message (combines video/course actions + text follow-ups on one clean row). */
+function Suggestions({ request, videoJobs, messages, onPick, disabled, targetLesson = null, onPlaceInTarget = null, placingTarget = false, onAddToCourse = null }) {
+    const video = request?.video;
+    const videoReady = Boolean(video?.id && video.status === 'ready' && video.montage !== 'pending');
+    const job = video?.status === 'ready' && !video.review_status && videoJobs.find(
+        (entry) => entry.mode === 'training' && entry.status === 'completed' && entry.asset_id === video.id,
+    );
+    const assembled = job && messages.some((message) => message.tool_calls?.some(
+        (call) => call.name === 'build_course' && call.status === 'done' && call.input?.video_job_id === job.id,
+    ));
+    const courseLabel = job && !assembled
+        ? (job.quiz_count ? __('Assemble the course with the quiz') : __('Assemble the course'))
+        : null;
+
+    const actionPills = [];
+    if (videoReady && request?.id) {
+        if (targetLesson && onPlaceInTarget) {
+            actionPills.push({
+                key: 'place-in-target',
+                label: __('Place in ":lesson"', { lesson: targetLesson.lessonTitle }),
+                icon: GraduationCap,
+                busy: placingTarget,
+                testId: 'video-place-in-target-btn',
+                onClick: () => onPlaceInTarget(request.id),
+            });
+        }
+        if (onAddToCourse) {
+            actionPills.push({
+                key: 'add-to-course',
+                label: __('Add to a course'),
+                icon: GraduationCap,
+                testId: 'video-add-to-course-btn',
+                onClick: () => onAddToCourse({ requestId: request.id, title: video.title || __('Tutorial') }),
+            });
+        }
+    }
+
+    const allItems = [...actionPills, ...suggestionsFor(request, courseLabel)];
+    return (
+        <ChatFollowUps
+            items={allItems}
+            onPick={(said) => onPick(said, said === courseLabel ? job.id : undefined)}
+            disabled={disabled}
+        />
+    );
 }
 
 const CREATION_MODES = () => [
-    { key: 'tutorial', label: __('Software tutorial'), icon: MonitorSmartphone, placeholder: __('Ask for a software tutorial, or type / for a template…') },
+    { key: 'tutorial', label: __('Software tutorial'), icon: MonitorSmartphone, placeholder: 'Demandez un tutoriel sur un logiciel…' },
     { key: 'capsule', label: __('Video capsule'), icon: Film, placeholder: __('Describe your animated capsule or documentary training…') },
     { key: 'webinar', label: __('Live webinar'), icon: Radio, placeholder: __('Describe your live webinar: topic, duration, audience and offer…') },
     { key: 'course', label: __('Full course'), icon: GraduationCap, placeholder: __('Describe the full course you want to build (audience, goal, modules)…') },
@@ -1998,7 +2159,7 @@ function KnowledgeBasePickerDialog({ open, onOpenChange, workspace, onAttachFile
     };
 
     const kindLabel = (kind) => ({
-        sop: 'Process SOP',
+        sop: 'Procédure',
         document: 'Document',
         image: 'Image',
         audio: 'Audio',
@@ -2018,13 +2179,13 @@ function KnowledgeBasePickerDialog({ open, onOpenChange, workspace, onAttachFile
                         aria-label={__('Filter documents and SOPs…')}
                         data-testid="kb-picker-search"
                     />
-                    <div className="chat-scroll max-h-72 divide-y divide-hairline overflow-y-auto rounded-xl border border-hairline bg-surface">
+                    <div className="chat-scroll max-h-72 divide-y divide-[var(--ds-border-divider)] overflow-y-auto rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]">
                         {loading ? (
-                            <div className="grid place-items-center py-8 text-label-3">
+                            <div className="grid place-items-center py-8 text-[var(--ds-text-muted)]">
                                 <Loader2 className="size-4 animate-spin" />
                             </div>
                         ) : filtered.length === 0 ? (
-                            <p className="px-3 py-8 text-center text-xs text-label-3">
+                            <p className="px-3 py-8 text-center text-xs text-[var(--ds-text-muted)]">
                                 {__('No Knowledge Base document found.')}
                             </p>
                         ) : filtered.map((item) => {
@@ -2036,22 +2197,22 @@ function KnowledgeBasePickerDialog({ open, onOpenChange, workspace, onAttachFile
                                     type="button"
                                     onClick={() => toggle(item.id)}
                                     data-testid={`kb-picker-item-${item.id}`}
-                                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-fill-1"
+                                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-[var(--ds-fill-ghost-hover)]"
                                 >
                                     <span
                                         className={cn(
                                             'grid size-4 shrink-0 place-items-center rounded border transition-colors',
-                                            checked ? 'border-primary bg-primary text-primary-foreground' : 'border-stroke bg-surface',
+                                            checked ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'border-[var(--ds-border)] bg-[var(--ds-surface-1)]',
                                         )}
                                     >
                                         {checked && <Check className="size-3" />}
                                     </span>
-                                    <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-hairline bg-surface-2/80 text-label-2">
+                                    <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/80 text-[var(--ds-text-secondary)]">
                                         <Icon className="size-4" />
                                     </span>
                                     <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-sm font-medium text-label-1">{item.title || item.original_name}</span>
-                                        <span className="block truncate text-xs text-label-3">
+                                        <span className="block truncate text-sm font-medium text-[var(--ds-text-primary)]">{item.title || item.original_name}</span>
+                                        <span className="block truncate text-xs text-[var(--ds-text-muted)]">
                                             {[kindLabel(item.kind), item.size > 0 ? formatBytes(item.size) : null].filter(Boolean).join(' · ')}
                                         </span>
                                     </span>
@@ -2060,7 +2221,7 @@ function KnowledgeBasePickerDialog({ open, onOpenChange, workspace, onAttachFile
                         })}
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-1">
-                        <span className="text-xs text-label-3">
+                        <span className="text-xs text-[var(--ds-text-muted)]">
                             {selected.length === 0
                                 ? __('No document selected')
                                 : selected.length === 1
@@ -2102,10 +2263,10 @@ function formatDurationPill(seconds) {
     return `${seconds}s`;
 }
 
-const COMPOSER_TRIGGER = 'inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-fill-2 data-[state=open]:text-label-1 @[520px]:gap-1.5 @[520px]:px-2';
+const COMPOSER_TRIGGER = 'inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-nav-active)] data-[state=open]:text-[var(--ds-text-primary)] @[520px]:gap-1.5 @[520px]:px-2';
 
 /** Arcade-style circular Brand Kit color dot in the composer bar, styled with DemoBox Popover & tokens. */
-function BrandKitDotPicker({ workspace }) {
+function BrandKitDotPicker({ workspace, side, open, onOpenChange }) {
     const navigate = useNavigate();
     const { data } = useResource(
         () => (workspace?.id ? api('GET', `/api/workspaces/${workspace.id}/brand-kit`) : Promise.resolve({ data: null })),
@@ -2115,33 +2276,32 @@ function BrandKitDotPicker({ workspace }) {
     const colors = Array.isArray(kit?.colors) ? kit.colors : [];
     const fonts = Array.isArray(kit?.fonts) ? kit.fonts : [];
     const configured = colors.length > 0 || fonts.length > 0 || Boolean(kit?.messaging?.voice) || (kit?.sources?.links?.length || 0) > 0 || (kit?.sources?.files?.length || 0) > 0;
-    const primaryHex = colors[0]?.hex || null;
 
     return (
-        <Popover>
+        <Popover open={open} onOpenChange={onOpenChange}>
             <Tooltip label={configured ? 'Brand Kit actif' : 'Configurer le Brand Kit'} side="top">
                 <PopoverTrigger
                     type="button"
                     aria-label="Brand Kit"
                     data-testid="composer-brand-kit"
-                    className="grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-150 hover:bg-fill-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-fill-2"
+                    className="grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-nav-active)]"
                 >
-                    {primaryHex ? (
-                        <span
-                            className="size-4 rounded-full border border-[var(--ds-border-strong)] transition-transform duration-150"
-                            style={{ backgroundColor: primaryHex }}
-                            aria-hidden
-                        />
+                    {colors.length > 0 ? (
+                        <span className="flex -space-x-1.5" aria-hidden data-testid="brand-colors">
+                            {colors.slice(0, 3).map((c) => (
+                                <span key={c.id || c.hex} className="size-3.5 rounded-full border border-[var(--ds-border-strong)]" style={{ backgroundColor: c.hex }} />
+                            ))}
+                        </span>
                     ) : (
-                        <Palette className="size-4 text-label-2" aria-hidden />
+                        <Palette className="size-4 text-[var(--ds-text-secondary)]" aria-hidden />
                     )}
                 </PopoverTrigger>
             </Tooltip>
-            <PopoverContent align="start" side="top" className="w-72 p-4" data-testid="composer-brand-kit-popover">
+            <PopoverContent align="start" side={side} className="w-72 p-4" data-testid="composer-brand-kit-popover">
                 <div className="grid gap-3">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 text-sm font-medium text-label-1">
-                            <Palette className="size-4 text-label-2" aria-hidden />
+                        <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--ds-text-primary)]">
+                            <Palette className="size-4 text-[var(--ds-text-secondary)]" aria-hidden />
                             Brand Kit
                         </span>
                         <Badge variant={configured ? 'success' : 'outline'}>
@@ -2163,18 +2323,18 @@ function BrandKitDotPicker({ workspace }) {
                                 </div>
                             )}
                             {fonts.length > 0 && (
-                                <p className="truncate text-xs text-label-2">
+                                <p className="truncate text-xs text-[var(--ds-text-secondary)]">
                                     Polices : {fonts.slice(0, 2).map((f) => f.family).join(', ')}
                                 </p>
                             )}
                             {kit?.messaging?.voice && (
-                                <p className="line-clamp-2 text-xs leading-5 text-label-3">
+                                <p className="line-clamp-2 text-xs leading-5 text-[var(--ds-text-muted)]">
                                     {kit.messaging.voice}
                                 </p>
                             )}
                         </div>
                     ) : (
-                        <p className="text-xs leading-5 text-label-2">
+                        <p className="text-xs leading-5 text-[var(--ds-text-secondary)]">
                             Extrayez vos couleurs, typographies et voix éditoriale depuis votre site web ou votre charte graphique PDF.
                         </p>
                     )}
@@ -2196,14 +2356,14 @@ function BrandKitDotPicker({ workspace }) {
 }
 
 /** Lot 12, PR 12.3: Execution target picker shown only in Software tutorial mode (Windows PC vs Cloud browser). */
-function ExecutionTargetPicker({ value = 'workstation', onChange }) {
+function ExecutionTargetPicker({ value = 'workstation', onChange, side }) {
     const isCloud = value === 'cloud';
     const Icon = isCloud ? Cloud : Monitor;
     return (
         <DropdownMenu>
             <Tooltip label={isCloud ? __('Execution target: Cloud browser') : __('Execution target: Windows PC')} side="top">
                 <DropdownMenuTrigger
-                    className={cn(COMPOSER_TRIGGER, isCloud && 'text-primary')}
+                    className={cn(COMPOSER_TRIGGER, isCloud && 'text-[var(--ds-brand)]')}
                     aria-label={__('Execution target')}
                     data-testid="composer-execution-target"
                 >
@@ -2213,19 +2373,19 @@ function ExecutionTargetPicker({ value = 'workstation', onChange }) {
                     </span>
                 </DropdownMenuTrigger>
             </Tooltip>
-            <DropdownMenuContent align="start" side="top" className="w-max min-w-64 max-w-[min(22rem,calc(100vw-2rem))]" data-testid="composer-execution-target-menu">
+            <DropdownMenuContent align="start" side={side} className="w-max min-w-64 max-w-[min(22rem,calc(100vw-2rem))]" data-testid="composer-execution-target-menu">
                 <DropdownMenuItem
                     onSelect={() => onChange?.('workstation')}
                     className="h-auto items-start gap-2.5 py-2"
                     data-testid="execution-target-workstation"
                 >
-                    <Monitor className="mt-0.5 size-4 shrink-0 text-label-2" aria-hidden />
+                    <Monitor className="mt-0.5 size-4 shrink-0 text-[var(--ds-text-secondary)]" aria-hidden />
                     <span className="grid min-w-0 flex-1 gap-0.5">
-                        <span className="font-medium text-label-1">{__('Windows PC')}</span>
-                        <span className="text-xs text-label-3">{__('Paired workstation (Desktop & Web)')}</span>
+                        <span className="font-medium text-[var(--ds-text-primary)]">{__('Windows PC')}</span>
+                        <span className="text-xs text-[var(--ds-text-muted)]">{__('Paired workstation (Desktop & Web)')}</span>
                     </span>
                     <span className="ml-2 mt-0.5 grid size-4 shrink-0 place-items-center">
-                        {!isCloud && <Check className="size-4 text-primary" />}
+                        {!isCloud && <Check className="size-4 text-[var(--ds-brand)]" />}
                     </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -2233,13 +2393,13 @@ function ExecutionTargetPicker({ value = 'workstation', onChange }) {
                     className="h-auto items-start gap-2.5 py-2"
                     data-testid="execution-target-cloud"
                 >
-                    <Cloud className="mt-0.5 size-4 shrink-0 text-label-2" aria-hidden />
+                    <Cloud className="mt-0.5 size-4 shrink-0 text-[var(--ds-text-secondary)]" aria-hidden />
                     <span className="grid min-w-0 flex-1 gap-0.5">
-                        <span className="font-medium text-label-1">{__('Cloud browser')}</span>
-                        <span className="text-xs text-label-3">{__('No install · Web apps')}</span>
+                        <span className="font-medium text-[var(--ds-text-primary)]">{__('Cloud browser')}</span>
+                        <span className="text-xs text-[var(--ds-text-muted)]">{__('No install · Web apps')}</span>
                     </span>
                     <span className="ml-2 mt-0.5 grid size-4 shrink-0 place-items-center">
-                        {isCloud && <Check className="size-4 text-primary" />}
+                        {isCloud && <Check className="size-4 text-[var(--ds-brand)]" />}
                     </span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
@@ -2247,304 +2407,174 @@ function ExecutionTargetPicker({ value = 'workstation', onChange }) {
     );
 }
 
-/** Arcade-style Aspect Ratio inline ghost trigger (16:9, 1:1, 9:16, Auto). */
-function AspectRatioPicker({ value, onChange }) {
-    const current = ASPECT_RATIOS.find((r) => r.key === value) || null;
+/** The format and the length of the film, in one pill that says what is really set: « Auto », « 16:9 · Auto ». */
+function FilmFormatPicker({ ratio, onRatio, duration, onDuration, side }) {
+    const [custom, setCustom] = useState(null);
+    const current = ASPECT_RATIOS.find((r) => r.key === ratio) || null;
+    const length = formatDurationPill(duration);
+    const label = current || length ? `${current?.label || 'Auto'} · ${length || 'Auto'}` : 'Auto';
     const Icon = current?.icon || RectangleHorizontal;
-    return (
-        <DropdownMenu>
-            <Tooltip label={current ? `Format vidéo (${current.label})` : 'Format vidéo (16:9)'} side="top">
-                <DropdownMenuTrigger
-                    className={cn(COMPOSER_TRIGGER, current && 'text-label-1')}
-                    aria-label="Format vidéo"
-                    data-testid="composer-aspect-ratio"
-                >
-                    <Icon className="size-4 text-label-2" aria-hidden />
-                    <span className={cn('tabular-nums', !current && 'hidden @[440px]:inline')}>{current ? current.label : '16:9'}</span>
-                </DropdownMenuTrigger>
-            </Tooltip>
-            <DropdownMenuContent align="start" side="top" className="w-max min-w-64 max-w-[min(22rem,calc(100vw-2rem))]" data-testid="composer-aspect-ratio-menu">
-                {ASPECT_RATIOS.map((r) => {
-                    const RIcon = r.icon;
-                    const active = value === r.key;
-                    return (
-                        <DropdownMenuItem key={r.key} onSelect={() => onChange?.(r.key)} className="gap-2.5 whitespace-nowrap" data-testid={`aspect-ratio-${r.key}`}>
-                            <RIcon className="size-4 shrink-0 text-label-2" />
-                            <span className="inline-flex flex-1 items-baseline gap-2 whitespace-nowrap">
-                                <span className="inline-block w-8 font-medium tabular-nums text-label-1">{r.label}</span>
-                                <span className="text-xs tabular-nums text-label-3">{r.hint}</span>
-                            </span>
-                            <span className="ml-2 grid size-4 shrink-0 place-items-center">
-                                {active && <Check className="size-4 text-primary" />}
-                            </span>
-                        </DropdownMenuItem>
-                    );
-                })}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => onChange?.(null)} className="gap-2.5 whitespace-nowrap" data-testid="aspect-ratio-auto">
-                    <span className="flex-1 text-label-2">Automatique</span>
-                    <span className="ml-2 grid size-4 shrink-0 place-items-center">
-                        {!value && <Check className="size-4 text-primary" />}
-                    </span>
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
-}
-
-/** Arcade-style Duration inline ghost trigger (Auto, 15s, 30s, 1m, 2m, 3m, Personnalisé). */
-function DurationPicker({ value, onChange }) {
-    const [customOpen, setCustomOpen] = useState(false);
-    const [customVal, setCustomVal] = useState('');
-    const pillLabel = formatDurationPill(value);
-
+    const preset = !duration || DURATION_PRESETS.some((p) => p.seconds === duration);
     const applyCustom = (e) => {
-        if (e) {
-            e.preventDefault();
-            e.stopPropagation();
-        }
-        const num = parseInt(customVal, 10);
-        if (Number.isFinite(num) && num >= 5 && num <= 600) {
-            onChange?.(num);
-            setCustomOpen(false);
-            setCustomVal('');
+        e.preventDefault();
+        e.stopPropagation();
+        const seconds = parseInt(custom, 10);
+        if (seconds >= 5 && seconds <= 600) {
+            onDuration(seconds);
+            setCustom(null);
         }
     };
-
+    const said = `Format ${current?.label || 'automatique'}, durée ${length || 'automatique'}`;
     return (
-        <DropdownMenu onOpenChange={(o) => !o && setCustomOpen(false)}>
-            <Tooltip label={pillLabel ? `Durée cible (${pillLabel})` : 'Durée cible'} side="top">
-                <DropdownMenuTrigger
-                    className={cn(COMPOSER_TRIGGER, pillLabel && 'text-label-1')}
-                    aria-label="Durée cible de la vidéo"
-                    data-testid="composer-duration"
-                >
-                    <Clock className="size-4 text-label-2" aria-hidden />
-                    <span className={cn('tabular-nums', !pillLabel && 'hidden @[540px]:inline')}>{pillLabel || 'Durée'}</span>
+        <DropdownMenu onOpenChange={(o) => !o && setCustom(null)}>
+            <Tooltip label={said} side="top">
+                <DropdownMenuTrigger className={COMPOSER_TRIGGER} aria-label={said} data-testid="composer-film-format">
+                    <Icon className="size-4 text-[var(--ds-text-secondary)]" aria-hidden />
+                    <span className="whitespace-nowrap tabular-nums">{label}</span>
                 </DropdownMenuTrigger>
             </Tooltip>
-            <DropdownMenuContent align="start" side="top" className="w-max min-w-48 max-w-[min(18rem,calc(100vw-2rem))]" data-testid="composer-duration-menu">
-                <DropdownMenuItem onSelect={() => onChange?.(null)} className="whitespace-nowrap" data-testid="duration-auto">
-                    <span className="flex-1">Automatique</span>
-                    {!value && <Check className="ml-3 size-4 shrink-0 text-primary" />}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {DURATION_PRESETS.map((p) => (
-                    <DropdownMenuItem key={p.seconds} onSelect={() => onChange?.(p.seconds)} className="whitespace-nowrap" data-testid={`duration-${p.seconds}`}>
-                        <span className="flex-1 tabular-nums">{p.label}</span>
-                        {value === p.seconds && <Check className="ml-3 size-4 shrink-0 text-primary" />}
+            <DropdownMenuContent align="start" side={side} className="w-72" data-testid="composer-film-format-menu">
+                <DropdownMenuLabel>Format</DropdownMenuLabel>
+                {[...ASPECT_RATIOS, { key: null, label: 'Automatique', hint: '', icon: Sparkles }].map((r) => (
+                    <DropdownMenuItem key={r.label} onSelect={(e) => { e.preventDefault(); onRatio(r.key); }} className="gap-2.5 whitespace-nowrap" data-testid={`aspect-ratio-${r.key || 'auto'}`}>
+                        <r.icon className="size-4 shrink-0 text-[var(--ds-text-secondary)]" />
+                        <span className="flex flex-1 items-baseline gap-2">
+                            <span className={cn('tabular-nums text-[var(--ds-text-primary)]', r.key && 'w-8')}>{r.label}</span>
+                            <span className="text-xs tabular-nums text-[var(--ds-text-muted)]">{r.hint}</span>
+                        </span>
+                        {(ratio || null) === r.key && <Check className="size-4 shrink-0 text-[var(--ds-brand)]" />}
                     </DropdownMenuItem>
                 ))}
                 <DropdownMenuSeparator />
-                {customOpen ? (
-                    <div className="flex items-center gap-1.5 p-1.5" onClick={(e) => e.stopPropagation()}>
+                <DropdownMenuLabel>Durée</DropdownMenuLabel>
+                <div className="flex flex-wrap gap-1 px-1 pb-1">
+                    {[{ seconds: null, label: 'Auto' }, ...DURATION_PRESETS, { seconds: 'custom', label: preset ? 'Autre…' : length }].map((p) => {
+                        const on = p.seconds === 'custom' ? !preset : (duration || null) === p.seconds;
+                        return (
+                            <DropdownMenuItem
+                                key={p.label}
+                                onSelect={(e) => {
+                                    e.preventDefault();
+                                    if (p.seconds === 'custom') {
+                                        setCustom(String(duration || 45));
+                                    } else {
+                                        onDuration(p.seconds);
+                                        setCustom(null);
+                                    }
+                                }}
+                                aria-current={on || undefined}
+                                className={cn('h-8 px-2.5 tabular-nums', on && 'bg-[var(--ds-fill-nav-active)] font-medium text-[var(--ds-text-primary)]')}
+                                data-testid={`duration-${p.seconds || 'auto'}`}
+                            >
+                                {p.label}
+                            </DropdownMenuItem>
+                        );
+                    })}
+                </div>
+                {custom !== null && (
+                    <div className="flex items-center gap-1.5 px-1 pb-1">
                         <Input
-                            type="number"
-                            min={5}
-                            max={600}
+                            inputMode="numeric"
                             autoFocus
-                            value={customVal}
-                            onChange={(e) => setCustomVal(e.target.value)}
+                            value={custom}
+                            onChange={(e) => setCustom(e.target.value.replace(/\D/g, '').slice(0, 3))}
                             onKeyDown={(e) => {
+                                e.stopPropagation();
                                 if (e.key === 'Enter') {
                                     applyCustom(e);
                                 }
                             }}
-                            placeholder="ex. 45s"
-                            aria-label="Durée personnalisée en secondes"
-                            className="h-7 px-2 text-xs tabular-nums"
+                            aria-label="Durée en secondes, de 5 à 600"
+                            className="h-8 w-20 px-2 text-sm tabular-nums"
                         />
+                        <span className="flex-1 text-xs text-[var(--ds-text-muted)]">secondes</span>
                         <Button type="button" size="xs" onClick={applyCustom} data-testid="duration-custom-apply">OK</Button>
                     </div>
-                ) : (
-                    <DropdownMenuItem
-                        onSelect={(e) => {
-                            e.preventDefault();
-                            setCustomVal(value ? String(value) : '45');
-                            setCustomOpen(true);
-                        }}
-                        data-testid="duration-custom"
-                    >
-                        <span className="flex-1 text-label-2">Personnalisé…</span>
-                    </DropdownMenuItem>
                 )}
             </DropdownMenuContent>
         </DropdownMenu>
     );
 }
 
-function formatRecentDate(raw) {
-    if (!raw) return null;
-    const ms = typeof raw === 'number' && Number.isFinite(raw) ? raw * 1000 : Date.parse(String(raw));
-    if (!Number.isFinite(ms)) return null;
-    try {
-        return new Intl.DateTimeFormat(document.documentElement.lang || 'fr-FR', { dateStyle: 'medium' }).format(ms);
-    } catch {
+/** What waits for the creator today, three lines at most, each with its action. */
+function HomeBrief({ workspace, currentThreadId }) {
+    const navigate = useNavigate();
+    const { threads, work } = useConversations();
+    const base = `/api/workspaces/${workspace.id}`;
+    const questions = useResource(() => api('GET', `${base}/questions`), `home-questions-${workspace.id}`).data?.data;
+    const tracking = useResource(() => api('GET', `${base}/tracking`), `home-tracking-${workspace.id}`).data?.data;
+
+    // First what waits for the creator, then what is ready to watch.
+    const waiting = work.find((w) => w.group === 'you');
+    const ready = work.find((w) => w.group === 'ready');
+    const open = (w) => ({ action: w.action, to: `/app/chat/${w.id}`, state: w.canvas ? { canvas: w.canvas } : null });
+    const late = new Set((tracking?.rows || []).filter((r) => r.overdue).map((r) => r.user)).size;
+    const last = threads.find((t) => t.id !== currentThreadId && t.title && ![waiting?.id, ready?.id].includes(t.id));
+    const lines = [
+        waiting && { key: 'waiting', icon: Clock, text: `${waiting.title} : à vous de jouer`, ...open(waiting) },
+        ready && { key: 'film', icon: Film, text: `« ${ready.title} » est prête`, ...open(ready) },
+        questions?.length > 0 && { key: 'questions', icon: MessageSquare, text: questions.length > 1 ? `${questions.length} questions d’apprenants` : 'Une question d’apprenant', action: 'Répondre', to: '/app/questions' },
+        late > 0 && { key: 'late', icon: Clock, text: late > 1 ? `${late} personnes en retard` : 'Une personne en retard', action: 'Voir qui', to: '/app/tracking' },
+        last && { key: 'last', icon: MessageSquare, text: last.title, action: 'Reprendre', to: `/app/chat/${last.id}` },
+    ].filter(Boolean).slice(0, 3);
+    if (lines.length === 0) {
         return null;
     }
+    return (
+        <ul className="motion-fade mt-8 divide-y divide-[var(--ds-border-divider)] rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] shadow-[var(--ds-shadow-card-flat)]" aria-label="Aujourd’hui" data-testid="home-brief">
+            {lines.map((line) => (
+                <li key={line.key} className="flex items-center gap-3 py-2 pr-2 pl-3.5">
+                    <line.icon stroke={1.5} className="size-[18px] shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate text-sm text-[var(--ds-text-primary)]">{line.text}</span>
+                    <Button variant="ghost" size="sm" onClick={() => navigate(line.to, { state: line.state })}>{line.action}</Button>
+                </li>
+            ))}
+        </ul>
+    );
 }
 
-/**
- * Serene Arcade-structured empty chat home built strictly with DemoBox Claude primitives:
- * centered editorial greeting -> clean composer -> 6 quick pills -> 2 calm tabs (Récents / Modèles) + 3-col ArtifactCard grid.
- */
-function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickTemplate, onPickPill }) {
-    const navigate = useNavigate();
-    const { threads } = useConversations();
-    const scrollRef = useRef(null);
-    const [tab, setTab] = useState('templates');
-    const { data: reqData } = useResource(
-        () => (workspace?.id ? api('GET', `/api/workspaces/${workspace.id}/training-requests`) : Promise.resolve({ data: [] })),
-        workspace?.id ? `home-recents-${workspace.id}` : null,
-    );
-
+/** An empty thread: a greeting, the composer, subjects to start from, and what waits today. */
+function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickPill }) {
+    const { role } = useSession();
     const firstName = user?.first_name || (user?.name ? String(user.name).split(' ')[0] : '');
-    const quickPills = ARCADE_USE_CASE_PILLS();
-
-    // Recent finished videos first, supplemented by recent named conversations so Récents is immediately useful.
-    const recentVideos = (reqData?.data || [])
-        .filter((r) => r.status === 'completed')
-        .slice(0, 6)
-        .map((r) => ({
-            key: `req-${r.id}`,
-            title: (r.title || r.scenario?.title || String(r.prompt || '').split(/\r?\n/)[0] || 'Création vidéo').trim(),
-            posterUrl: r.poster_url || null,
-            meta: formatRecentDate(r.created_at),
-            onClick: () => (r.conversation_id ? navigate(`/app/chat/${r.conversation_id}`) : onPickPill({
-                id: `recent-${r.id}`,
-                label: (r.title || 'Création').trim(),
-                prompt: r.prompt || '',
-            })),
-        }));
-    const recentThreads = (threads || [])
-        .filter((t) => t.id !== currentThreadId && t.title && t.title.trim() !== '')
-        .slice(0, Math.max(0, 9 - recentVideos.length))
-        .map((t) => ({
-            key: `thread-${t.id}`,
-            title: t.title,
-            posterUrl: null,
-            meta: formatRecentDate(t.updated_at || t.created_at),
-            isThread: true,
-            onClick: () => navigate(`/app/chat/${t.id}`),
-        }));
-    const recentItems = [...recentVideos, ...recentThreads];
-
-    const pickTemplate = (t) => {
-        onPickTemplate(t);
-        scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-
     return (
-        <div
-            ref={scrollRef}
-            className="@container chat-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-surface"
-            data-testid="chat-home-arcade"
-        >
-            {/* Centered Hero: Claude editorial greeting + clean composer + 6 quick-start pills */}
-            <section className="mx-auto w-full max-w-[720px] px-4 pt-7 pb-8 @[640px]:pt-10 @[640px]:pb-10">
+        <div className="@container chat-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="chat-home-arcade">
+            <section className={cn(CHAT_COLUMN, 'pt-[clamp(20px,14vh,150px)] pb-10')}>
                 <div className="mb-6 text-center">
                     <h1
-                        className="font-serif text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1 @[640px]:text-[32px]"
+                        className="font-serif text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)] @[640px]:text-[32px]"
                         data-testid="chat-home-greeting"
                     >
                         {firstName ? `Bonjour ${firstName},` : 'Bonjour,'}
                     </h1>
-                    <p className="mt-1 font-serif text-[20px] font-normal leading-snug tracking-[-0.015em] text-label-3 @[640px]:text-[24px]">
+                    <p className="mt-1 font-serif text-[20px] font-normal leading-snug tracking-[-0.015em] text-[var(--ds-text-muted)] @[640px]:text-[24px]">
                         Que créons-nous aujourd&apos;hui ?
                     </p>
                 </div>
 
                 <div>{composer}</div>
 
-                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 @[780px]:-mx-10" data-testid="arcade-quick-pills">
-                    {quickPills.map((pill) => (
+                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5" data-testid="arcade-quick-pills">
+                    {ARCADE_USE_CASE_PILLS().map((pill) => (
                         <button
                             key={pill.id}
                             type="button"
                             data-testid={`arcade-pill-${pill.id}`}
                             onClick={() => onPickPill(pill)}
-                            className="inline-flex h-7 items-center whitespace-nowrap rounded-full border border-hairline bg-surface px-3 text-xs font-medium text-label-2 transition-colors duration-150 hover:border-stroke hover:bg-fill-1 hover:text-label-1"
+                            className="inline-flex hit h-8 items-center whitespace-nowrap rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors duration-150 hover:border-[var(--ds-border)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                         >
                             {pill.label}
                         </button>
                     ))}
                 </div>
-            </section>
-
-            {/* Below-Hero Gallery: strictly 2 calm Claude tabs (Récents | Modèles) + responsive container grid */}
-            <section className="mx-auto w-full max-w-[1040px] px-4 pb-16 @[640px]:px-8">
-                <div className="mb-5 flex items-center gap-1" role="tablist" aria-label="Créations et modèles">
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === 'recents'}
-                        onClick={() => setTab('recents')}
-                        data-testid="chat-home-tab-recents"
-                        className={cn(
-                            'h-8 rounded-lg px-3 text-[13.5px] transition-colors duration-150',
-                            tab === 'recents'
-                                ? 'bg-fill-2 font-medium text-label-1'
-                                : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
-                        )}
-                    >
-                        Récents
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === 'templates'}
-                        onClick={() => setTab('templates')}
-                        data-testid="chat-home-tab-templates"
-                        className={cn(
-                            'h-8 rounded-lg px-3 text-[13.5px] transition-colors duration-150',
-                            tab === 'templates'
-                                ? 'bg-fill-2 font-medium text-label-1'
-                                : 'text-label-3 hover:bg-fill-1 hover:text-label-1',
-                        )}
-                    >
-                        Styles de film
-                    </button>
-                </div>
-
-                {tab === 'templates' ? (
-                    <div className="grid gap-4" data-testid="chat-home-templates-grid">
-                        <HomeFilmStyles
-                            workspace={workspace}
-                            onPick={(prompt, style) => pickTemplate({
-                                id: style?.slug || 'new-style',
-                                title: style?.name || 'Créer mon style',
-                                thumbnail: style?.poster || null,
-                                prompt,
-                                creationMode: 'capsule',
-                            })}
-                        />
-                    </div>
-                ) : recentItems.length === 0 ? (
-                    <EmptyState icon={Film} title="Aucune création récente">
-                        Choisissez un style de film ou décrivez votre première vidéo ci-dessus pour démarrer.
-                    </EmptyState>
-                ) : (
-                    <ul className="grid grid-cols-1 gap-x-5 gap-y-6 @[520px]:grid-cols-2 @[820px]:grid-cols-3" data-testid="chat-home-recents-grid">
-                        {recentItems.map((item) => (
-                            <li key={item.key} className="min-w-0">
-                                <ArtifactCard
-                                    variant={item.isThread ? 'course' : 'media'}
-                                    title={item.title}
-                                    posterUrl={item.posterUrl}
-                                    fallbackIcon={item.isThread ? MessageSquare : FileVideo}
-                                    onClick={item.onClick}
-                                    metaParts={item.meta ? [item.meta] : []}
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                {workspace?.id && <HomeBrief workspace={workspace} currentThreadId={currentThreadId} />}
+                {workspace?.id && <FirstSteps workspace={workspace} user={user} role={role} />}
             </section>
         </div>
     );
 }
 
-export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, conversationId = null, files = [], onFiles, onVideoUrlImported = null, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, folder = null, onVoice, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null }) {
+export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, conversationId = null, files = [], onFiles, onVideoUrlImported = null, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, onResumeQueued = null, queuePaused = false, stopping = false, runHint = null, folder = null, onVoice, planLink = false, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null, menuSide = 'top' }) {
     const innerArea = useRef(null);
     const area = textareaRef || innerArea;
     const picker = useRef(null);
@@ -2559,7 +2589,8 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     const activeTemplate = onSelectTemplate ? selectedTemplate : localTemplate;
     const setActiveTemplate = onSelectTemplate || setLocalTemplate;
     const activeModeObj = creationMode ? CREATION_MODES().find((m) => m.key === creationMode) : null;
-    const videoFormat = usesVideoFormat(creationMode);
+    const [kitOpen, setKitOpen] = useState(false);
+    const videoFormat = usesVideoFormat(creationMode) && setAspectRatio && setTargetDurationS;
     const showExecutionTarget = creationMode === 'tutorial' && Boolean(setExecutionTarget);
     const cloudTargetSelected = showExecutionTarget && executionTarget === 'cloud';
 
@@ -2581,39 +2612,22 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
         return () => { alive = false; };
     }, [cloudTargetSelected, workspace?.id]);
 
-    // A "/" at the start lists the Arcade video templates that match what follows it, without blocking paths like /memories.
-    const slash = text.startsWith('/') && !text.includes('\n') ? text.slice(1).toLowerCase() : null;
-    const templateItems = (list) => list.map((t) => ({
-        key: t.id || t.title,
-        label: t.title,
-        hint: `${t.software}${t.aspectRatio ? ` · ${t.aspectRatio}` : ''}`,
-        icon: Film,
-        prompt: t.prompt,
-        aspectRatio: t.aspectRatio || null,
-        durationS: t.durationS || null,
-        creationMode: t.creationMode || null,
-        template: t,
-    }));
-    // The slash menu listed the 14 templates of the old engine: a film now starts from a style, on the home.
-    const slashMatches = [];
     const modeItems = setCreationMode ? CREATION_MODES().map((m) => ({
         key: `mode-${m.key}`,
         label: m.label,
-        hint: creationMode === m.key ? 'Actif' : undefined,
+        selected: creationMode === m.key,
         icon: m.icon,
         action: 'mode',
         modeKey: m.key,
     })) : [];
-    const items = slashMatches.length > 0
-        ? [{ section: __('Request templates') }, ...slashMatches]
-        : plus
+    const items = plus
             ? [
-                { key: 'files', label: __('Add files and images'), hint: __('PDF, Office, images, audio, video…'), icon: Paperclip, action: 'files' },
-                { key: 'chrome-capture', label: __('Record a Chrome tab'), hint: __('Native 60 fps · zero Cloudflare · AI montage'), icon: Monitor, action: 'chrome-capture' },
-                ...(workspace?.id && conversationId ? [{ key: 'video-url', label: __('Import a video from a link'), hint: __('YouTube, Loom, Vimeo, Drive, SharePoint, MP4…'), icon: Link2, action: 'video-url' }] : []),
-                ...(workspace?.id ? [{ key: 'knowledge', label: __('Add from Knowledge Base'), hint: __('SOPs, internal documents, files…'), icon: BookOpen, action: 'knowledge' }] : []),
-                ...(workspace?.id ? [{ key: 'brand-kit', label: 'Brand Kit', hint: 'Charte graphique, couleurs, polices, voix', icon: Palette, action: 'brand-kit' }] : []),
-                { key: 'inspiration', label: __('Explore inspiration'), hint: __('Templates, your tutorials, examples'), icon: Lightbulb, action: 'inspiration' },
+                { key: 'files', label: 'Fichiers et images', hint: 'PDF, Office, images, vidéo', icon: Paperclip, action: 'files' },
+                { key: 'chrome-capture', label: __('Record a Chrome tab'), hint: 'Capture 60 ips · montage IA', icon: Monitor, action: 'chrome-capture' },
+                ...(workspace?.id && conversationId ? [{ key: 'video-url', label: __('Import a video from a link'), hint: 'YouTube, Loom, Vimeo, MP4', icon: Link2, action: 'video-url' }] : []),
+                ...(workspace?.id ? [{ key: 'knowledge', label: 'Base de connaissances', hint: 'Procédures et documents internes', icon: BookOpen, action: 'knowledge' }] : []),
+                ...(workspace?.id ? [{ key: 'brand-kit', label: 'Brand Kit', hint: 'Charte, couleurs, polices, voix', icon: Palette, action: 'brand-kit' }] : []),
+                { key: 'inspiration', label: __('Explore inspiration'), hint: 'Styles de film et exemples', icon: Lightbulb, action: 'inspiration' },
                 ...(modeItems.length > 0 ? [{ section: __('Creation mode') }, ...modeItems] : []),
             ]
             : [];
@@ -2622,7 +2636,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
 
     useEffect(() => {
         setActive(open ? choosable[0] ?? -1 : -1);
-    }, [open, slash, plus]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [open, plus]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const { hasFeature: sessionHasFeature } = useSession() || {};
     const canUse = (key) => (typeof sessionHasFeature === 'function' ? sessionHasFeature(key) : true);
@@ -2650,28 +2664,36 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             }
             setKbOpen(true);
         } else if (item.action === 'brand-kit') {
-            navigate('/app/brand-kit');
+            setKitOpen(true);
         } else if (item.action === 'inspiration') {
             navigate('/app/inspiration');
         } else if (item.action === 'mode') {
             setCreationMode?.(creationMode === item.modeKey ? null : item.modeKey);
             area.current?.focus();
-        } else if (item.prompt) {
-            setText(item.prompt);
-            if (item.template) setActiveTemplate(item.template);
-            if (item.aspectRatio && setAspectRatio) setAspectRatio(item.aspectRatio);
-            if (item.durationS && setTargetDurationS) setTargetDurationS(item.durationS);
-            if (item.creationMode && setCreationMode) setCreationMode(item.creationMode);
-            area.current?.focus();
         }
     };
+
+    // Esc closes the menu wherever the focus is, and nothing else.
+    useEffect(() => {
+        if (!open) {
+            return undefined;
+        }
+        const onKey = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                setPlus(false);
+            }
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [open]);
 
     const uploading = files.some((f) => f.uploading);
     const hasContent = text.trim() !== '' || files.length > 0;
     const ready = hasContent && !sending && !uploading;
     const showModeChip = Boolean(activeModeObj) && !activeTemplate;
     const showCloudGuide = cloudTargetSelected && cloudInfo !== null && cloudInfo.activeCount === 0;
-    const hasTopTray = Boolean(activeTemplate) || showCloudGuide || files.length > 0 || queued.length > 0;
+    const hasTopTray = Boolean(activeTemplate) || showCloudGuide || files.length > 0;
 
     return (
         <>
@@ -2681,15 +2703,20 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             setText={(value) => { setText(value); setPlus(false); }}
             onSend={onSend}
             onStop={onStop}
+            onVoice={onVoice}
             running={running}
             sending={sending}
             canSend={ready}
+            queued={queued}
+            onRemoveQueued={onRemoveQueued}
+            onResumeQueued={onResumeQueued}
+            queuePaused={queuePaused}
+            stopping={stopping}
+            runHint={runHint}
             quote={quote}
             onClearQuote={onClearQuote}
             ariaLabel={__('Your message')}
-            placeholder={running
-                ? __('Keep going: your messages are sent one after the other…')
-                : (activeModeObj?.placeholder || placeholderOverride || 'Décrivez ce que vous voulez créer…')}
+            placeholder={activeModeObj?.placeholder || placeholderOverride || 'Décrivez ce que vous voulez créer…'}
             onBlur={() => setTimeout(() => setPlus(false), 150)}
             onDropFiles={onFiles}
             onPaste={(e) => {
@@ -2711,14 +2738,6 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     setActive(choosable[next]);
                     return true;
                 }
-                if (open && e.key === 'Escape') {
-                    e.preventDefault();
-                    setPlus(false);
-                    if (slash !== null) {
-                        setText('');
-                    }
-                    return true;
-                }
                 if (open && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && items[active]) {
                     e.preventDefault();
                     choose(items[active]);
@@ -2731,7 +2750,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     {activeTemplate && (
                         <div className="flex flex-wrap items-center gap-2" data-testid="composer-template-bar">
                             <div
-                                className="inline-flex h-10 max-w-[260px] items-center gap-2 rounded-lg border border-hairline bg-fill-1 pl-1.5 pr-1 text-xs font-medium text-label-1"
+                                className="inline-flex h-10 max-w-[260px] items-center gap-2 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] pl-1.5 pr-1 text-xs font-medium text-[var(--ds-text-primary)]"
                                 data-testid="composer-selected-template"
                             >
                                 {activeTemplate.thumbnail && (
@@ -2742,14 +2761,14 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                                     />
                                 )}
                                 <span className="truncate">{activeTemplate.title || activeTemplate.label}</span>
-                                <span className="h-4 w-px shrink-0 bg-hairline" aria-hidden />
-                                <Box className="size-3.5 shrink-0 text-label-3" aria-hidden />
+                                <span className="h-4 w-px shrink-0 bg-[var(--ds-border-divider)]" aria-hidden />
+                                <Box className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                 <button
                                     type="button"
                                     aria-label="Retirer ce modèle"
                                     onClick={() => setActiveTemplate(null)}
                                     data-testid="composer-clear-template"
-                                    className="grid size-6 shrink-0 place-items-center rounded-md text-label-3 transition-colors hover:bg-fill-2 hover:text-label-1"
+                                    className="grid hit size-6 shrink-0 place-items-center rounded-md text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-nav-active)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     <X className="size-3.5" />
                                 </button>
@@ -2758,21 +2777,21 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                                 type="button"
                                 onClick={() => picker.current?.click()}
                                 data-testid="composer-add-recording"
-                                className="inline-flex h-10 items-center gap-2 rounded-lg border border-dashed border-stroke bg-surface px-3 text-xs font-medium text-label-2 transition-colors hover:border-separator hover:bg-fill-1 hover:text-label-1"
+                                className="inline-flex hit h-10 items-center gap-2 rounded-lg border border-dashed border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-3 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors hover:border-[var(--ds-border-strong)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                             >
                                 <span>Ajouter un média</span>
-                                <span className="h-4 w-px bg-hairline" aria-hidden />
+                                <span className="h-4 w-px bg-[var(--ds-border-divider)]" aria-hidden />
                                 <Plus className="size-3.5" aria-hidden />
                             </button>
                         </div>
                     )}
                     {showCloudGuide && (
                         <div
-                            className="flex min-w-0 flex-col gap-2 rounded-lg border border-primary/25 bg-fill-1/70 px-3 py-2 text-xs text-label-2 sm:flex-row sm:items-center sm:justify-between"
+                            className="flex min-w-0 flex-col gap-2 rounded-lg border border-[var(--ds-brand)]/25 bg-[var(--ds-fill-ghost-hover)]/70 px-3 py-2 text-xs text-[var(--ds-text-secondary)] sm:flex-row sm:items-center sm:justify-between"
                             data-testid="composer-cloud-guide"
                         >
                             <div className="flex min-w-0 flex-1 items-start gap-2">
-                                <Cloud className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                                <Cloud className="mt-0.5 size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                 <span className="min-w-0 leading-relaxed">
                                     {__('No cloud web session connected yet. Connect a site once to record without installing anything.')}
                                 </span>
@@ -2788,11 +2807,6 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     {files.length > 0 && (
                         <div className="flex flex-wrap items-stretch gap-2.5">
                             {files.map((f) => <FileChip key={f.key} file={f} onRemove={() => onRemoveFile(f.key)} onZoom={onZoomFile} />)}
-                        </div>
-                    )}
-                    {queued.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                            <ChatQueuedPills queued={queued} onRemove={onRemoveQueued} />
                         </div>
                     )}
                 </div>
@@ -2811,14 +2825,14 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     </IconButton>
                     {showModeChip && (
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-hairline bg-fill-1 pl-2.5 pr-1 text-xs font-medium text-label-1">
-                                <activeModeObj.icon className="size-3.5 text-label-2" aria-hidden />
+                            <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)] pl-2.5 pr-1 text-xs font-medium text-[var(--ds-text-primary)]">
+                                <activeModeObj.icon className="size-3.5 text-[var(--ds-text-secondary)]" aria-hidden />
                                 <span>{activeModeObj.label}</span>
                                 <button
                                     type="button"
                                     aria-label="Retirer le mode"
                                     onClick={() => setCreationMode?.(null)}
-                                    className="grid size-5 place-items-center rounded-sm text-label-3 hover:bg-fill-2 hover:text-label-1"
+                                    className="grid hit size-5 place-items-center rounded-sm text-[var(--ds-text-muted)] hover:bg-[var(--ds-fill-nav-active)] hover:text-[var(--ds-text-primary)]"
                                 >
                                     <X className="size-3" />
                                 </button>
@@ -2836,16 +2850,17 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                             )}
                         </div>
                     )}
-                    {workspace?.id && <BrandKitDotPicker workspace={workspace} />}
-                    {showExecutionTarget && <ExecutionTargetPicker value={executionTarget} onChange={setExecutionTarget} />}
-                    {videoFormat && setAspectRatio && <AspectRatioPicker value={aspectRatio} onChange={setAspectRatio} />}
-                    {videoFormat && setTargetDurationS && <DurationPicker value={targetDurationS} onChange={setTargetDurationS} />}
+                    {workspace?.id && <BrandKitDotPicker workspace={workspace} side={menuSide} open={kitOpen} onOpenChange={setKitOpen} />}
+                    {showExecutionTarget && <ExecutionTargetPicker value={executionTarget} onChange={setExecutionTarget} side={menuSide} />}
+                    {videoFormat && <FilmFormatPicker ratio={aspectRatio} onRatio={setAspectRatio} duration={targetDurationS} onDuration={setTargetDurationS} side={menuSide} />}
                     {folder}
                 </>
             )}
             rightActions={(
                 <>
-                    <ModelPicker models={models} value={model} effort={effort} onChange={setModel} />
+                    {planLink
+                        ? <Link to={PLANS} className={badgeLink} data-testid="composer-choose-plan">{__('Choose a plan')}</Link>
+                        : <ModelPicker models={models} value={model} effort={effort} onChange={setModel} side={menuSide} />}
                     <ChatDictation
                         size="sm"
                         endpoint={`/api/workspaces/${workspace.id}/conversations/transcriptions`}
@@ -2853,14 +2868,6 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                         value={text}
                         onChange={setText}
                     />
-                    <IconButton
-                        size="sm"
-                        label={__('Talk')}
-                        onClick={onVoice}
-                        disabled={running}
-                    >
-                        <AudioLines />
-                    </IconButton>
                 </>
             )}
             panel={open ? <ChatComposerPanel items={items} active={active} onChoose={choose} onHover={setActive} /> : null}
@@ -2901,6 +2908,8 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
 function fromServer(thread) {
     const list = thread.messages.map((m) => ({
         ...m,
+        status: m.status === 'stopped' ? 'complete' : m.status,
+        stopped: m.status === 'stopped',
         // The server says it: a tool may wait for a click on a published course only (write_quiz).
         tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: call.confirm === true })),
     }));
@@ -2923,26 +2932,6 @@ function fromServer(thread) {
     }
     return list;
 }
-
-const DRAFT_KEY = (id) => `chat-draft:${id}`;
-const readDraft = (id) => {
-    try {
-        return localStorage.getItem(DRAFT_KEY(id)) || '';
-    } catch {
-        return '';
-    }
-};
-const saveDraft = (id, value) => {
-    try {
-        if (value) {
-            localStorage.setItem(DRAFT_KEY(id), value);
-        } else {
-            localStorage.removeItem(DRAFT_KEY(id));
-        }
-    } catch {
-        // Storage unavailable.
-    }
-};
 
 const STARTER_INTENTS = [
     {
@@ -2990,7 +2979,7 @@ function saveTargetLesson(id, target) {
     } catch { /* ignore */ }
 }
 
-function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, onCanvas, onRequest, tick, request, onLive, onOpen, onAddToCourse }) {
+function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, onCanvas, onRequest, tick, request, onLive, onOpen, onAddToCourse, externalQuote = null, agentRef = null }) {
     const { reload, openMemory } = useConversations();
     const location = useLocation();
     const navigate = useNavigate();
@@ -3002,10 +2991,20 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [editingId, setEditingId] = useState(null);
     const [zoomFile, setZoomFile] = useState(null);
     // A template or a former request arrives written in the composer; otherwise restore persisted draft.
-    const [text, setText] = useState(() => location.state?.draft || readDraft(id));
+    const [text, setText] = useState(() => readDraft(id) || location.state?.draft || '');
     const [quote, setQuote] = useState('');
     const [sending, setSending] = useState(false);
-    const models = useModels(workspace);
+    // The message on its way: shown at once, and kept with the draft until the server has it.
+    const [outgoing, setOutgoing] = useState(null);
+    const [stopping, setStopping] = useState(false);
+    const [escArmed, setEscArmed] = useState(false);
+    const credit = user?.credits_status;
+    const noPlan = credit?.state === 'no_subscription';
+    const owner = useSession().role === 'owner';
+    const models = useModels(workspace, !noPlan);
+    // Asked without a plan: the request stays in the thread and leaves by itself once the plan is there.
+    const [awaiting, setAwaiting] = useState(() => readPlanRequest(id));
+    const planTried = useRef(false);
     const [model, setModel] = useState(DEFAULT_MODEL);
     const [effort, setEffort] = useState(null);
     const [creationMode, setCreationMode] = useState(() => location.state?.creationMode || null);
@@ -3022,7 +3021,11 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         : []));
     const [videoJobs, setVideoJobs] = useState([]);
     // What the creator writes while Claude answers: sent one after the other.
-    const [queued, setQueued] = useState([]);
+    // Kept on this device: a page closed or read again gives them back, paused, for the person to send or remove.
+    const [queued, setQueued] = useState(() => readQueue(id));
+    useEffect(() => saveQueue(id, queued), [id, queued]);
+    // Stopped by the creator: the queue waits for a click.
+    const [held, setHeld] = useState(queued.length > 0);
     // A tool that ran (a click on a card included) changed the request: the bar reads it at once.
     const [ran, setRan] = useState(0);
     // Persistent app-wide live voice session (survives navigating across pages).
@@ -3034,10 +3037,55 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const cursor = useRef(0);
     const source = useRef(null);
     const viewportRef = useRef(null);
+    const composerTextareaRef = useRef(null);
+
+    const handleReplyToMessage = useCallback((rawText) => {
+        const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return;
+        setQuote(clean.length > 180 ? `${clean.slice(0, 180).trimEnd()}…` : clean);
+        window.requestAnimationFrame(() => composerTextareaRef.current?.focus());
+    }, []);
 
     useEffect(() => {
-        saveDraft(id, text);
-    }, [id, text]);
+        if (externalQuote?.text) {
+            handleReplyToMessage(externalQuote.text);
+            if (externalQuote.file) {
+                addFiles([externalQuote.file]);
+            }
+        }
+    }, [externalQuote, handleReplyToMessage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const textRef = useRef(text);
+    textRef.current = text;
+    useEffect(() => {
+        saveDraft(id, [outgoing?.text, text].filter(Boolean).join('\n\n'));
+    }, [id, text, outgoing]);
+    const shown = useMemo(() => {
+        const last = outgoing || (awaiting && { id: 'awaiting-plan', role: 'user', status: 'complete', tool_calls: [], ...awaiting, awaiting: true });
+        return last && messages ? [...messages, last] : messages;
+    }, [messages, outgoing, awaiting]);
+
+    // First message: the composer glides from the middle to the bottom, the bubble leaves from what was typed.
+    const flight = useRef(null);
+    const started = shown?.length > 0;
+    useLayoutEffect(() => {
+        const from = flight.current;
+        const field = composerTextareaRef.current;
+        flight.current = null;
+        if (!started || !from || !field) {
+            return;
+        }
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const move = { duration: calm ? 140 : 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' };
+        const fly = (el, dx, dy) => el?.animate(calm ? { opacity: [0, 1] } : { transform: [`translate(${dx}px, ${dy}px)`, 'none'] }, move);
+        const to = field.getBoundingClientRect();
+        fly(field.closest('form'), from.left - to.left, from.top - to.top);
+        const bubble = [...document.querySelectorAll('[data-testid="user-bubble"]')].at(-1);
+        const at = bubble?.getBoundingClientRect();
+        // The bubble rises with its message, whose own entrance would add to this one.
+        bubble?.closest('.motion-message')?.classList.remove('motion-message');
+        fly(bubble, at ? from.left - at.left : 0, at ? from.top - at.top : 0);
+    }, [started]);
 
     useEffect(() => {
         saveTargetLesson(id, targetLesson);
@@ -3098,7 +3146,9 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     return;
                 }
                 api('GET', path).then((fresh) => {
+                    if (source.current !== events || fresh.last_event < cursor.current) return;
                     setMessages(fromServer(fresh));
+                    setRan((n) => n + 1);
                     cursor.current = Math.max(cursor.current, fresh.last_event);
                     if (!fresh.running) {
                         setRunning(false);
@@ -3135,20 +3185,17 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 }
                 // Open the Studio Video Canvas automatically as soon as video generation begins.
                 if (type === 'tool-call' && VIDEO_TOOLS.includes(data.name)) {
-                    onOpen?.({ kind: 'video', drafting: data.name });
+                    onOpen?.({ kind: 'video', drafting: data.name }, true);
                 }
                 // What Claude wrote opens in the canvas once its tool ran.
                 if (type === 'tool-result') {
                     setRan((n) => n + 1);
                 }
                 if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
-                    onOpen?.({ kind: 'document', id: data.result.id });
-                }
-                if (type === 'tool-result' && data.status === 'done' && data.name === 'navigate_app' && data.result?.route) {
-                    navigate(data.result.route);
+                    onOpen?.({ kind: 'document', id: data.result.id }, true);
                 }
                 if (type === 'tool-result' && VIDEO_TOOLS.includes(data.name)) {
-                    onOpen?.({ kind: 'video', mediaId: data.result?.video_id || undefined, drafting: null });
+                    onOpen?.({ kind: 'video', mediaId: data.result?.video_id || undefined, drafting: null }, true);
                 }
                 if (type === 'video-job') {
                     setVideoJobs((prev) => {
@@ -3162,7 +3209,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 }
                 if (type === 'note' && typeof data.text === 'string' && data.text.startsWith(VIDEO_READY)) {
                     setRan((n) => n + 1);
-                    onOpen?.({ kind: 'video', drafting: null });
+                    onOpen?.({ kind: 'video', drafting: null }, true);
                 }
                 setMessages((current) => applyEvent(current || [], type, data));
                 if (type === 'title') {
@@ -3223,8 +3270,23 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         }).catch(() => {});
     }, [path]);
 
+    // The balance moved (a recharge): the cards that wait for credit are read again.
+    const available = credit?.available;
+    const readWith = useRef(available);
+    useEffect(() => {
+        if (readWith.current !== available) {
+            readWith.current = available;
+            if (messages?.some((m) => m.tool_calls?.some((c) => c.status === 'pending' && c.credit_estimate))) {
+                refresh();
+            }
+        }
+    }, [available, messages, refresh]);
+
     // Poll active asynchronous video vision jobs every 12s and refresh thread notes + bridged video card when one finishes.
-    const hasActiveVideoJob = videoJobs.some((j) => ['queued', 'uploading', 'running'].includes(j.status));
+    // A paid dossier may complete before its asset is linked. Keep reading during that hand-off.
+    const pendingJob = j => ['queued', 'uploading', 'running'].includes(j.status)
+        || (j.status === 'completed' && j.media_status === 'waiting' && Date.now() - Date.parse(j.updated_at) < 300000);
+    const hasActiveVideoJob = videoJobs.some(pendingJob);
     useEffect(() => {
         if (!hasActiveVideoJob) return undefined;
         const timer = window.setInterval(async () => {
@@ -3232,7 +3294,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 const res = await api('GET', `${path}/video-jobs`);
                 const next = Array.isArray(res?.data) ? res.data : [];
                 setVideoJobs(next);
-                const stillActive = next.some((j) => ['queued', 'uploading', 'running'].includes(j.status));
+                const stillActive = next.some(pendingJob);
                 if (!stillActive) {
                     setRan((n) => n + 1);
                     refresh();
@@ -3244,89 +3306,251 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         return () => window.clearInterval(timer);
     }, [hasActiveVideoJob, path, refresh]);
 
-    const post = async (value, attached) => {
+    useEffect(() => {
+        let active = true;
+        const restore = async () => {
+            try {
+                const [thread, jobs] = await Promise.all([api('GET', path), api('GET', `${path}/video-jobs`)]);
+                if (!active || thread.last_event < cursor.current) return;
+                setError(null);
+                setMessages(fromServer(thread));
+                setVideoJobs(jobs.data ?? []);
+                setRunning(thread.running);
+                cursor.current = thread.last_event;
+                if (thread.running && !source.current) listen();
+                if (!thread.running) close();
+                setRan((n) => n + 1);
+            } catch { /* SSE retries independently. Never replay a paid POST. */ }
+        };
+        window.addEventListener('online', restore);
+        return () => { active = false; window.removeEventListener('online', restore); };
+    }, [path, listen]);
+
+    /** Sends one message; answers whether the server took it. `item` is the message of the queue it comes from. */
+    const post = async (value, attached, { videoJobId, item, settings } = {}) => {
+        const asked = settings || { creationMode, executionTarget, aspectRatio, targetDurationS };
+        const bubble = videoJobId || item ? null : {
+            id: `sending-${Date.now()}`, role: 'user', text: value, files: attached, status: 'complete', tool_calls: [], created_at: new Date().toISOString(), sending: true,
+        };
+        flight.current = messages?.length === 0 ? composerTextareaRef.current?.getBoundingClientRect() : null;
         setSending(true);
+        setOutgoing(bubble);
+        viewportRef.current?.pin();
         try {
             // The model sent is one the plan offers: the picker shows no other.
             const offered = models?.find((m) => m.key === model) || models?.find((m) => m.key === DEFAULT_MODEL) || models?.[0];
             const chosen = offered && (offered.efforts.includes(effort) ? effort : offered.default_effort);
-            const sent = await api('POST', `${path}/messages`, {
+            const sent = await api('POST', `${path}/messages`, videoJobId ? { course_from_video: videoJobId } : {
                 text: value,
                 model: offered?.key,
                 effort: chosen || undefined,
-                creation_mode: creationMode || undefined,
-                execution_target: creationMode === 'tutorial' ? executionTarget : undefined,
-                aspect_ratio: usesVideoFormat(creationMode) ? aspectRatio ?? null : null,
-                target_duration_s: usesVideoFormat(creationMode) ? targetDurationS ?? null : null,
+                creation_mode: asked.creationMode || undefined,
+                execution_target: asked.creationMode === 'tutorial' ? asked.executionTarget : undefined,
+                aspect_ratio: usesVideoFormat(asked.creationMode) ? asked.aspectRatio ?? null : null,
+                target_duration_s: usesVideoFormat(asked.creationMode) ? asked.targetDurationS ?? null : null,
                 files: attached.map((f) => f.id),
             });
             cursor.current = Math.max(cursor.current, sent.after);
-            if (attached === files) {
-                setText('');
-                saveDraft(id, '');
-                setFiles([]);
-                setSelectedTemplate(null);
+            if (bubble) {
+                // The same bubble goes on under its real id: the event of the server finds it there.
+                setMessages((now) => (now?.some((m) => m.id === sent.message_id)
+                    ? now
+                    : [...(now || []), { ...bubble, id: sent.message_id, key: bubble.id, sending: false }]));
+                // The page may be closed by now: the draft must not bring back a message already sent.
+                saveDraft(id, textRef.current);
             }
-            viewportRef.current?.pin();
+            if (item) {
+                setQueued((now) => now.filter((q) => q !== item));
+            }
             setRunning(true);
             listen();
+            if (!title) {
+                // Its first message names the thread: it enters the list.
+                reload();
+            }
+            return true;
         } catch (e) {
+            if (item) {
+                setQueued((now) => now.map((q) => (q === item ? { ...q, failed: true } : q)));
+            } else if (e.code === 'subscription_required' && bubble) {
+                const kept = { workspace: workspace.id, text: value, files: attached.map(({ preview, ...file }) => file), created_at: bubble.created_at, settings: asked };
+                savePlanRequest(id, kept);
+                planTried.current = true;
+                setAwaiting(kept);
+                window.dispatchEvent(new CustomEvent(CREDITS_UPDATED));
+                return 'awaiting';
+            }
             toast.error(e.code === 'turn_running' ? __('The assistant is still answering. Wait for the end of the answer.') : humanError(e));
+            return false;
         } finally {
+            setOutgoing(null);
             setSending(false);
         }
     };
 
-    const send = (event) => {
+    const send = async (event) => {
         event?.preventDefault();
         const rawValue = text.trim();
         if ((!rawValue && files.length === 0) || sending || files.some((f) => f.uploading)) {
             return;
         }
         const value = quote ? `> ${quote}\n\n${rawValue}`.trim() : rawValue;
-        if (quote) {
-            setQuote('');
+        focusComposer(); // The button that was clicked is about to go.
+        setQuote('');
+        setText('');
+        setFiles([]);
+        if (awaiting) {
+            // Still no plan: what is added joins the request that waits.
+            const kept = { ...awaiting, text: [awaiting.text, value].filter(Boolean).join('\n\n'), files: [...awaiting.files, ...files.map(({ preview, ...file }) => file)] };
+            savePlanRequest(id, kept);
+            setAwaiting(kept);
+            return;
         }
         if (running) {
             setQueued((now) => [...now, { text: value, files }]);
-            setText('');
-            saveDraft(id, '');
-            setFiles([]);
             return;
         }
-        post(value, files);
+        if (await post(value, files)) {
+            setSelectedTemplate(null);
+            return;
+        }
+        // Refused: everything comes back, before what was typed meanwhile. At once: a key pressed
+        // before the next render would write the old value of the field over it.
+        flushSync(() => {
+            setText((now) => (now.trim() ? `${rawValue}\n\n${now}` : rawValue));
+            setQuote((now) => now || quote);
+            setFiles((now) => [...files, ...now]);
+        });
     };
+
+    const creditsBack = ['ok', 'low'].includes(credit?.state);
+    const videoNow = useVideoProgress(request?.video?.id);
+    // What failed and is still failed: its note in the thread, and the canvas, offer to try again. The agent is asked:
+    // what costs credits goes through its card, as the first time.
+    const failed = videoNow?.state === 'failed' || request?.status === 'failed';
+    const failureNote = failed ? messages?.findLast((m) => m.note && noteTone(m.text) === 'error') : null;
+    const askAgent = async (said) => {
+        if (running) {
+            setQueued((now) => [...now, { text: said, files: [] }]);
+            return true;
+        }
+        return post(said, []);
+    };
+    const tryAgain = failed && !videoNow?.asked ? async () => {
+        if (await askAgent(videoNow?.retry || 'La demande a échoué. Relance-la.') && request?.video?.id) {
+            askedAgain(request.video.id);
+        }
+    } : null;
+    useEffect(() => {
+        if (agentRef) {
+            agentRef.current = { tryAgain };
+        }
+    });
+
+    const takeBack = () => {
+        setText((now) => [awaiting.text, now].filter((t) => t?.trim()).join('\n\n'));
+        setFiles((now) => [...awaiting.files, ...now]);
+        savePlanRequest(id, null);
+        setAwaiting(null);
+        window.requestAnimationFrame(() => composerTextareaRef.current?.focus());
+    };
+
+    // The plan is there: the request that waited for it goes, once. Refused for another reason, it comes back to the composer.
+    useEffect(() => {
+        if (noPlan) {
+            planTried.current = false;
+        }
+        if (!awaiting || noPlan || planTried.current || !credit || messages === null || models === null || running || sending) {
+            return;
+        }
+        const kept = awaiting;
+        planTried.current = true;
+        setAwaiting(null);
+        post(kept.text, kept.files, { settings: kept.settings }).then((sent) => {
+            if (sent !== 'awaiting') {
+                savePlanRequest(id, null);
+            }
+            if (!sent) {
+                setText((now) => [kept.text, now].filter((t) => t?.trim()).join('\n\n'));
+                setFiles((now) => [...kept.files, ...now]);
+            }
+        });
+    }, [awaiting, noPlan, credit, messages === null, models === null, running, sending]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The answer is over: the next message of the queue goes.
     useEffect(() => {
-        if (!running && !sending && queued.length > 0) {
-            const [next, ...rest] = queued;
-            setQueued(rest);
-            post(next.text, next.files);
+        if (running || sending) {
+            return;
         }
-    }, [running, sending, queued]); // eslint-disable-line react-hooks/exhaustive-deps
+        if (queued.length === 0) {
+            setHeld(false);
+        } else if (!held && !queued[0].failed) {
+            const [next] = queued;
+            post(next.text, next.files, { item: next });
+        }
+    }, [running, sending, queued, held]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const resumeQueue = () => {
+        setHeld(false);
+        setQueued((now) => now.map((q) => (q.failed ? { ...q, failed: false } : q)));
+    };
+
+    const stopSoon = useRef(false);
+    useEffect(() => {
+        if (running && stopSoon.current) {
+            stop();
+        }
+        stopSoon.current = stopSoon.current && sending;
+    }, [running, sending]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const stop = async () => {
+        if (stopping) {
+            return;
+        }
+        focusComposer();
+        if (!running) {
+            // The message is still leaving: stopped as soon as the server has it.
+            stopSoon.current = true;
+            return;
+        }
+        setStopping(true);
+        setHeld(true);
         try {
             await api('POST', `${path}/stop`);
         } catch (e) {
+            setStopping(false);
+            setHeld(false);
             toast.error(humanError(e));
         }
     };
 
-    // Esc stops an active answer cleanly (when no dialog/menu is open).
+    // Esc closes what is open above first; the answer stops at a second press.
     useEffect(() => {
         if (!running) {
+            setStopping(false);
+            setEscArmed(false);
             return undefined;
         }
         const onKey = (event) => {
-            if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="menu"]')) {
+            if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || document.querySelector('[role="dialog"], [role="menu"]')
+                // From the canvas, Esc closes the canvas.
+                || event.target.closest?.('[data-testid="canvas"]')) {
+                return;
+            }
+            if (escArmed) {
+                setEscArmed(false);
                 stop();
+            } else {
+                setEscArmed(true);
             }
         };
+        const timer = escArmed ? setTimeout(() => setEscArmed(false), 3000) : null;
         window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
+        return () => {
+            clearTimeout(timer);
+            window.removeEventListener('keydown', onKey);
+        };
+    }, [running, escArmed, stopping]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const regenerate = async (overrideModel = null, overrideEffort = null) => {
         try {
@@ -3463,14 +3687,21 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             if (answer.answering) {
                 setRunning(true);
                 listen();
-                return;
+                return null;
             }
             // No turn of Claude: a card of the voice, or one of several. The voice mode tells GPT.
             setMessages((now) => applyEvent(now, 'tool-result', answer.tool_call));
             setRan((n) => n + 1);
             voiceSession?.notifyDecided(answer.tool_call);
+            return null;
         } catch (e) {
-            toast.error(e.code === 'tool_call_decided' ? __('This action was already decided.') : humanError(e));
+            // Decided elsewhere (another tab): the thread is read again and shows what was decided.
+            if (e.code === 'tool_call_decided') {
+                toast(__('This action was already decided.'));
+                refresh();
+                return null;
+            }
+            return humanError(e);
         }
     };
 
@@ -3483,7 +3714,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         return registerVoiceSink(id, {
             onToolStart: (call) => {
                 if (VIDEO_TOOLS.includes(call.name)) {
-                    onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: call.name });
+                    onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: call.name }, true);
                 }
             },
             onEvent: (type, data) => {
@@ -3492,13 +3723,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     setRan((n) => n + 1);
                 }
                 if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
-                    onOpen?.({ kind: 'document', id: data.result.id });
+                    onOpen?.({ kind: 'document', id: data.result.id }, true);
                 }
                 if (type === 'tool-result' && data.status === 'done' && data.name === 'update_scenario') {
-                    onOpen?.({ kind: 'scenario' });
+                    onOpen?.({ kind: 'scenario' }, true);
                 }
                 if (type === 'tool-result' && VIDEO_TOOLS.includes(data.name)) {
-                    onOpen?.({ kind: 'video', mediaId: data.result?.video_id || request?.video?.id || undefined, drafting: null });
+                    onOpen?.({ kind: 'video', mediaId: data.result?.video_id || request?.video?.id || undefined, drafting: null }, true);
                 }
                 if (type === 'user-message') {
                     const now = Date.now();
@@ -3512,10 +3743,10 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     }, [registerVoiceSink, id, onOpen, reload, request?.video?.id]);
 
     if (error) {
-        return <div className="p-6"><LoadError error={error} retry={() => window.location.reload()} /></div>;
+        return <div className="p-6 max-lg:pt-16"><LoadError error={error} retry={() => window.location.reload()} /></div>;
     }
     if (!messages) {
-        return <div className="p-6"><Loading /></div>;
+        return <div className="p-6 max-lg:pt-16"><Loading /></div>;
     }
 
     const targetBanner = targetLesson ? (
@@ -3524,8 +3755,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             data-testid="chat-target-lesson-banner"
         >
             <div className="flex min-w-0 items-center gap-2">
-                <GraduationCap className="size-4 shrink-0 text-primary" />
-                <span className="truncate text-label-1">
+                <GraduationCap className="size-4 shrink-0 text-[var(--ds-brand)]" />
+                <span className="truncate text-[var(--ds-text-primary)]">
                     <span className="font-semibold">{__('Target lesson:')}</span>{' '}
                     {targetLesson.courseTitle} › {targetLesson.lessonTitle}
                 </span>
@@ -3544,7 +3775,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 )}
                 <Link
                     to={`/app/courses/${targetLesson.courseId}`}
-                    className="inline-flex h-6 items-center gap-1 rounded-md border border-hairline bg-surface px-2 text-[11px] font-medium text-label-2 hover:text-label-1"
+                    className="inline-flex hit h-6 items-center gap-1 rounded-md border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-2 text-[12px] font-medium text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
                     data-testid="chat-target-course-link"
                 >
                     {__('Open course')}<ArrowUpRight className="size-3" />
@@ -3562,7 +3793,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
 
     const activeVideoJobs = videoJobs.filter((j) => ['queued', 'uploading', 'running'].includes(j.status));
     const videoJobBanner = activeVideoJobs.length > 0 ? (
-        <div className="mb-2 grid gap-1.5" data-testid="chat-video-vision-banner">
+        <div className="mb-2 grid gap-2" data-testid="chat-video-vision-banner">
             {activeVideoJobs.map((job) => {
                 const modeLabel = job.mode === 'training'
                     ? 'Module de formation'
@@ -3571,18 +3802,31 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                         : job.mode === 'qa'
                             ? 'Contrôle qualité'
                             : 'Analyse vidéo';
+                const jobSteps = [
+                    { icon: Upload, label: 'Envoi' },
+                    { icon: Sparkles, label: 'Analyse de la vidéo' },
+                    { icon: ListOrdered, label: job.mode === 'qa' ? 'Points relevés' : 'Chapitres & quiz' },
+                    { icon: CircleCheck, label: 'Prêt' },
+                ];
+                const stepIdx = job.status === 'queued' || job.status === 'uploading'
+                    ? 0
+                    : /chapitre|quiz|guide|synth/i.test(job.progress_label || '')
+                        ? 2
+                        : 1;
+                const progressDetail = job.status === 'uploading' && job.attempts > 1
+                    ? `Reprise de l’envoi · essai ${job.attempts}`
+                    : (job.progress_label || 'Analyse en cours… Un message apparaîtra dès que le dossier sera prêt.');
                 return (
-                    <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-fill-1/70 px-3 py-2 text-xs">
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
-                            <BoxLoader />
-                            <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[10px]">{modeLabel}</Badge>
-                            {job.persistent && (
-                                <Badge variant="outline" className="shrink-0 whitespace-nowrap text-[10px]">Mode persistant</Badge>
-                            )}
-                            <span className="min-w-0 truncate font-medium text-label-1">{job.attachment_name}</span>
-                        </div>
-                        <span className="truncate text-label-3">{job.progress_label || 'Visionnage en cours…'}</span>
-                    </div>
+                    <DuetProgressCard
+                        key={job.id}
+                        compact
+                        eyebrow={job.persistent ? `${modeLabel} · Mode persistant` : modeLabel}
+                        title={job.attachment_name || 'Analyse vidéo en cours'}
+                        steps={jobSteps}
+                        activeIndex={stepIdx}
+                        description={progressDetail}
+                        testId="video-vision-progress-card"
+                    />
                 );
             })}
         </div>
@@ -3597,6 +3841,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             {targetBanner}
             {videoJobBanner}
             <Composer
+                textareaRef={composerTextareaRef}
+                menuSide={shown.length > 0 ? 'top' : 'bottom'}
                 onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
                 folder={thread?.folder_id ? <FolderPicker workspace={workspace} thread={thread} /> : null}
                 text={text}
@@ -3605,14 +3851,25 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 onStop={stop}
                 queued={queued}
                 onRemoveQueued={(idx) => setQueued((now) => now.filter((_, i) => i !== idx))}
+                onResumeQueued={resumeQueue}
+                queuePaused={held && !running}
+                stopping={stopping}
+                runHint={escArmed ? 'Échap encore pour arrêter' : null}
                 running={running}
                 sending={sending}
                 models={models}
+                planLink={noPlan && owner}
                 model={model}
                 effort={effort}
                 setModel={(key, e) => { setModel(key); setEffort(e || null); }}
                 creationMode={creationMode}
-                setCreationMode={setCreationMode}
+                setCreationMode={(next) => {
+                    const seed = location.state?.draft;
+                    if (!next && creationMode === 'capsule' && seed && text.startsWith(seed)) {
+                        setText(text.slice(seed.length).trimStart());
+                    }
+                    setCreationMode(next);
+                }}
                 executionTarget={executionTarget}
                 setExecutionTarget={setExecutionTarget}
                 aspectRatio={aspectRatio}
@@ -3660,6 +3917,9 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         </div>
     );
 
+    const latestDocument = messages.flatMap((message) => message.tool_calls || [])
+        .findLast((call) => call.name === 'write_document' && call.status === 'done' && call.result?.id);
+    const toggleCanvas = () => onCanvas(latestDocument?.result.id);
     const docCount = messages.reduce(
         (acc, m) => acc + (m.tool_calls || []).filter((c) => c.status === 'done' && CANVAS_TOOLS.includes(c.name)).length,
         0,
@@ -3667,21 +3927,22 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            {messages.length === 0 ? (
+            {shown.length === 0 ? (
                 <ChatHeader
                     compact
-                    left={<UnfoldSidebar />}
+                    page
+                    left={<><UnfoldSidebar /><span className="flex min-w-0 items-center lg:hidden"><Brand workspace={workspace} /></span></>}
                     right={(
                         <div className="flex items-center gap-0.5">
                             <IconButton size="sm" label="Mémoire de l'entreprise" onClick={openMemory} data-testid="open-memory">
                                 <Brain />
                             </IconButton>
                             <div className="relative">
-                                <IconButton size="sm" label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
+                                <IconButton size="sm" label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={toggleCanvas} aria-pressed={canvas}>
                                     <PanelRight />
                                 </IconButton>
                                 {docCount > 0 && !canvas && (
-                                    <span className="pointer-events-none absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+                                    <span className="pointer-events-none absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-[var(--ds-brand)] px-1 text-[12px] font-semibold leading-4 text-[var(--ds-on-brand)] tabular-nums">
                                         {docCount}
                                     </span>
                                 )}
@@ -3692,6 +3953,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             ) : (
                 <ChatHeader
                     compact
+                    page
                     left={(
                         <>
                             <UnfoldSidebar />
@@ -3699,13 +3961,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                                 <ThreadMenu
                                     thread={thread}
                                     trigger={(
-                                        <DropdownMenuTrigger className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-base text-label-1 transition-colors duration-150 hover:bg-fill-1 data-[state=open]:bg-fill-1">
+                                        <DropdownMenuTrigger className="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-base text-[var(--ds-text-primary)] transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]">
                                             <span className="truncate">{title || __('New conversation')}</span>
-                                            <ChevronDown className="size-4 shrink-0 text-label-3" />
+                                            <ChevronDown className="size-4 shrink-0 text-[var(--ds-text-muted)]" />
                                         </DropdownMenuTrigger>
                                     )}
                                 />
-                            ) : <p className="min-w-0 truncate px-2 text-base text-label-1">{title || __('New conversation')}</p>}
+                            ) : <p className="min-w-0 truncate px-2 text-base text-[var(--ds-text-primary)]">{title || __('New conversation')}</p>}
                         </>
                     )}
                     right={(
@@ -3717,11 +3979,11 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                                 <Download />
                             </IconButton>
                             <div className="relative">
-                                <IconButton label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={onCanvas} aria-pressed={canvas}>
+                                <IconButton label={canvas ? __('Close the canvas') : __('Open the canvas')} onClick={toggleCanvas} aria-pressed={canvas}>
                                     <PanelRight />
                                 </IconButton>
                                 {docCount > 0 && !canvas && (
-                                    <span className="pointer-events-none absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+                                    <span className="pointer-events-none absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-[var(--ds-brand)] px-1 text-[12px] font-semibold leading-4 text-[var(--ds-on-brand)] tabular-nums">
                                         {docCount}
                                     </span>
                                 )}
@@ -3731,19 +3993,12 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 />
             )}
 
-            {messages.length === 0 ? (
+            {shown.length === 0 ? (
                 <ArcadeChatHome
                     user={user}
                     workspace={workspace}
                     currentThreadId={id}
                     composer={composer}
-                    onPickTemplate={(t) => {
-                        setSelectedTemplate(t);
-                        setText(t.prompt);
-                        if (t.aspectRatio) setAspectRatio(t.aspectRatio);
-                        if (t.durationS) setTargetDurationS(t.durationS);
-                        if (t.creationMode) setCreationMode(t.creationMode);
-                    }}
                     onPickPill={(pill) => {
                         setText(pill.prompt);
                         setSelectedTemplate({
@@ -3751,106 +4006,131 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             title: pill.label,
                             thumbnail: pill.thumbnail,
                         });
-                        if (pill.aspectRatio) setAspectRatio(pill.aspectRatio);
-                        if (pill.durationS) setTargetDurationS(pill.durationS);
                         if (pill.creationMode) setCreationMode(pill.creationMode);
                     }}
                 />
             ) : (
                 <ChatThreadViewport
                     viewportRef={viewportRef}
-                    scrollKey={messages}
+                    scrollKey={shown}
                     composer={composer}
                     onQuote={(quoted) => setQuote(quoted)}
                     statusBanner={(
                         <>
                             {reconnecting && (
-                                <div className="mb-1.5 flex items-center justify-center gap-1.5 text-xs text-warning" role="status" data-testid="sse-reconnecting">
+                                <div className="mb-1.5 flex items-center justify-center gap-1.5 text-xs text-[var(--ds-yellow)]" role="status" data-testid="sse-reconnecting">
                                     <WifiOff className="size-3.5" />
-                                    Reconnexion au flux en cours…
+                                    Reconnexion en cours…
                                 </div>
                             )}
-                            {/* What the request stands at and what to say next, on one line: the thread keeps its height. */}
-                            <div className="mb-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
-                                <RequestProgress path={path} workspace={workspace} onChange={refresh} onRequest={onRequest} tick={tick + ran} />
-                            </div>
                         </>
                     )}
-                    footerHint={!voiceHere && running
-                        ? __('The assistant is answering. You can close this page: the answer goes on.')
-                        : null}
                 >
                     {(() => {
-                        const visibleMessages = messages.filter(hasMessageContent);
+                        const visibleMessages = shown.filter(hasMessageContent);
+                        // Asked, not answered yet: the one sign that it works, where the answer will come.
+                        if (running && visibleMessages.at(-1)?.role === 'user') {
+                            visibleMessages.push(WAITING);
+                        }
                         const lastAssistant = messages.findLast((m) => m.role === 'assistant');
+                        const lastFailure = tryAgain && failureNote;
                         const lastVideoReady = messages.findLast((m) => m.note && m.text.startsWith(VIDEO_READY));
                         const pendingCard = messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending'));
-                        return visibleMessages.map((message, idx) => (
-                            <Message
-                                key={message.id}
-                                className={messageSpacing(visibleMessages[idx - 1], message)}
-                                message={message}
-                                onDecide={decide}
-                                running={running}
-                                models={models}
-                                hasPendingCard={pendingCard}
-                                last={!running && message === lastAssistant}
-                                onRegenerate={regenerate}
-                                onRate={rate}
-                                editing={editingId === message.id}
-                                onStartEdit={(m) => setEditingId(m.id)}
-                                onCancelEdit={() => setEditingId(null)}
-                                onSubmitEdit={editMessage}
-                                onZoomFile={setZoomFile}
-                                onOpen={onOpen}
-                                onOpenAnswer={openAnswer}
-                                workspace={workspace}
-                                // One player, under the latest « La vidéo est prête »: the voice-over replaces the filmed video.
-                                video={message === lastVideoReady ? request?.video : null}
-                                // The video of the thread, whatever the message: the card of a montage shows its preview.
-                                threadVideo={request?.video}
-                                requestId={request?.id}
-                                targetLesson={targetLesson}
-                                onAddToCourse={onAddToCourse}
-                                onPlaceInTarget={placeVideoInTargetLesson}
-                                placingTarget={placingTarget}
-                            />
-                        ));
+                        return visibleMessages.map((message, idx) => {
+                            const prev = visibleMessages[idx - 1];
+                            const next = visibleMessages[idx + 1];
+                            const curMs = message.created_at ? new Date(message.created_at).getTime() : NaN;
+                            const prevMs = prev?.created_at ? new Date(prev.created_at).getTime() : NaN;
+                            const nextMs = next?.created_at ? new Date(next.created_at).getTime() : NaN;
+                            const needsDivider = (aMs, bMs) => !Number.isNaN(bMs) && (
+                                Number.isNaN(aMs)
+                                || (bMs - aMs) >= 45 * 60 * 1000
+                                || new Date(bMs).toDateString() !== new Date(aMs).toDateString()
+                            );
+                            const showDivider = !Number.isNaN(curMs) && (idx === 0 || needsDivider(prevMs, curMs));
+                            const nextHasDivider = Boolean(next && !Number.isNaN(nextMs) && needsDivider(curMs, nextMs));
+
+                            let clusterPos = 'single';
+                            if (isAgentBubbleMessage(message)) {
+                                const joinsPrev = !showDivider && isAgentBubbleMessage(prev);
+                                const joinsNext = !nextHasDivider && isAgentBubbleMessage(next);
+                                if (joinsPrev && joinsNext) clusterPos = 'middle';
+                                else if (joinsPrev) clusterPos = 'last';
+                                else if (joinsNext) clusterPos = 'first';
+                            }
+
+                            return (
+                                // The answer takes the place of the sign that announced it.
+                                <div key={prev?.role === 'user' ? `after-${prev.key || prev.id}` : message.key || message.id} className="min-w-0">
+                                    {showDivider && <ChatDateDivider label={formatThreadDateLabel(message.created_at)} />}
+                                    <Message
+                                        className={showDivider ? '' : messageSpacing(prev, message)}
+                                        clusterPos={clusterPos}
+                                        message={message}
+                                        onDecide={decide}
+                                        onTryAgain={message === lastFailure ? tryAgain : null}
+                                        turnStopped={stoppedTurn(visibleMessages, idx)}
+                                        onAsk={async (said) => { await post(said, []); return null; }}
+                                        creditsBack={creditsBack}
+                                        onReply={handleReplyToMessage}
+                                        onOpenMemory={openMemory}
+                                        running={running}
+                                        models={models}
+                                        hasPendingCard={pendingCard}
+                                        last={!running && message === lastAssistant}
+                                        onRegenerate={regenerate}
+                                        onRate={rate}
+                                        editing={editingId === message.id}
+                                        onStartEdit={(m) => setEditingId(m.id)}
+                                        onCancelEdit={() => setEditingId(null)}
+                                        onSubmitEdit={editMessage}
+                                        onZoomFile={setZoomFile}
+                                        onOpen={onOpen}
+                                        onOpenAnswer={openAnswer}
+                                        workspace={workspace}
+                                        // One player, under the latest « La vidéo est prête »: the voice-over replaces the filmed video.
+                                        video={message === lastVideoReady ? request?.video : null}
+                                        // The video of the thread, whatever the message: the card of a montage shows its preview.
+                                        threadVideo={request?.video}
+                                        canvasVideoOpen={canvasVideoOpen}
+                                    />
+                                </div>
+                            );
+                        });
                     })()}
-                    {!running && (
-                        <Preparing
-                            video={request?.video}
-                            request={request}
-                            hidden={canvasVideoOpen}
-                            onOpenVideo={request?.video?.id ? () => onOpen?.({ kind: 'video', mediaId: request.video.id }) : null}
+                    {/* Where the film is: one card at the end of the thread, which becomes the player once the film is made. */}
+                    <div className="mt-3 flex min-w-0 empty:hidden">
+                        <RequestProgress
+                            path={path}
+                            workspace={workspace}
+                            onChange={refresh}
+                            onRequest={onRequest}
+                            onOpenVideo={(mediaId) => onOpen?.({ kind: 'video', mediaId })}
+                            canvasVideoOpen={canvasVideoOpen}
+                            tick={tick + ran}
+                            noted={Boolean(failureNote)}
+                            onRetry={running ? null : tryAgain}
+                            creditsBack={creditsBack}
                         />
-                    )}
+                    </div>
+                    {awaiting && <PlanNeededCard owner={owner} workspace={workspace} onEdit={takeBack} />}
                     {/* No suggestion while a card waits for its click, nor while the video is prepared: the card is the answer. */}
-                    {!running && !videoPhase(request?.video, request) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
-                        <Suggestions request={request} onPick={(said) => post(said, [])} disabled={sending} />
+                    {!running && !sending && !['working', 'waiting', 'review', 'failed'].includes(videoNow?.state) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
+                        <Suggestions
+                            request={request}
+                            videoJobs={videoJobs}
+                            messages={messages}
+                            onPick={(said, jobId) => post(said, [], { videoJobId: jobId })}
+                            disabled={sending}
+                            targetLesson={targetLesson}
+                            onPlaceInTarget={placeVideoInTargetLesson}
+                            placingTarget={placingTarget}
+                            onAddToCourse={onAddToCourse}
+                        />
                     )}
                 </ChatThreadViewport>
             )}
-            {zoomFile && (
-                <div
-                    role="dialog"
-                    aria-modal="true"
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ds-scrim)] p-4 backdrop-blur-xs"
-                    onClick={() => setZoomFile(null)}
-                >
-                    <div className="relative max-h-[90vh] max-w-5xl" onClick={(e) => e.stopPropagation()}>
-                        <button
-                            type="button"
-                            onClick={() => setZoomFile(null)}
-                            aria-label="Fermer"
-                            className="absolute -top-10 right-0 grid size-8 place-items-center rounded-full bg-[var(--ds-surface-popover)] text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)] hover:bg-[var(--ds-surface-3)]"
-                        >
-                            <X className="size-4" />
-                        </button>
-                        <img src={zoomFile.url} alt={zoomFile.name} className="max-h-[85vh] max-w-full rounded-[var(--ds-radius-menu)] object-contain shadow-[var(--ds-shadow-popover)]" />
-                    </div>
-                </div>
-            )}
+            {zoomFile && <ImageView src={zoomFile.url} alt={zoomFile.name} onClose={() => setZoomFile(null)} />}
         </div>
     );
 }
@@ -3864,6 +4144,8 @@ function documentWritten(target, id) {
     return { kind: 'document', id: whole, stamp: Date.now() };
 }
 
+const OBJECT_KINDS = ['course', 'webinar'];
+
 export function Chat() {
     const { role, workspace, user } = useSession();
     const { threads, loaded, create, creating } = useConversations();
@@ -3873,6 +4155,7 @@ export function Chat() {
     const [target, setTarget] = useState(null);
     const [request, setRequest] = useState(null);
     const [courseDialogTarget, setCourseDialogTarget] = useState(null);
+    const [canvasQuote, setCanvasQuote] = useState(null);
     // A save in the canvas: the progress bar reads the request again at once.
     const [tick, setTick] = useState(0);
     // The scenario Claude is writing, shown in the canvas until its tool runs.
@@ -3886,13 +4169,43 @@ export function Chat() {
         setTarget(null);
     }, [id]);
 
+    // From the search: the thread opens on the document chosen there.
+    const askedDocument = location.state?.open;
+    useEffect(() => {
+        if (id && askedDocument) {
+            setTarget({ kind: 'document', id: askedDocument, stamp: Date.now() });
+        }
+    }, [id, location.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // From « En cours » and the home: the thread opens on its film.
+    const askedCanvas = location.state?.canvas;
+    useEffect(() => {
+        if (id && askedCanvas) {
+            opened.current = id;
+            setTarget({ ...askedCanvas, stamp: Date.now() });
+        }
+    }, [id, location.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
     // A new version of the same document reads again: `stamp` changes.
-    const open = useCallback((next) => setTarget({ ...next, stamp: Date.now() }), []);
+    // While the canvas holds an unsaved text: what a person opens asks first, what Claude opens waits in the thread.
+    const canvasGuard = useRef(null);
+    const agentRef = useRef(null);
+    const open = useCallback((next, byAssistant = false) => {
+        // On a phone the canvas covers the thread: only a person opens it, from the card.
+        const go = () => setTarget((t) => (byAssistant === true && !t && onPhone() ? t : { ...next, stamp: Date.now() }));
+        if (!canvasGuard.current) {
+            go();
+        } else if (byAssistant !== true) {
+            canvasGuard.current(go);
+        }
+    }, []);
 
     const writing = useRef(null);
     const onLive = useCallback((draft) => {
-        if (draft) {
-            setTarget((t) => (draft.name === 'update_scenario'
+        if (canvasGuard.current) {
+            // The unsaved text stays on screen.
+        } else if (draft) {
+            setTarget((t) => (!t && onPhone() ? t : draft.name === 'update_scenario'
                 ? (t?.kind === 'scenario' ? t : { kind: 'scenario', stamp: Date.now() })
                 : documentWritten(t, draft.input?.document_id)));
         } else if (writing.current) {
@@ -3908,7 +4221,7 @@ export function Chat() {
     // The canvas opens automatically when the thread has a video (draft, rendering or ready) or a scenario.
     const onRequest = useCallback((data) => {
         setRequest(data);
-        if (opened.current !== id) {
+        if (opened.current !== id && !onPhone()) {
             if (data?.video?.id) {
                 opened.current = id;
                 setTarget((t) => t || { kind: 'video', mediaId: data.video.id, stamp: Date.now() });
@@ -3940,10 +4253,10 @@ export function Chat() {
     }, [allowed, id, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!allowed) {
-        return <div className="p-6"><Forbidden /></div>;
+        return <div className="p-6 max-lg:pt-16"><Forbidden /></div>;
     }
     if (!id) {
-        return <div className="p-6"><Loading /></div>;
+        return <div className="p-6 max-lg:pt-16"><Loading /></div>;
     }
 
     return (
@@ -3958,21 +4271,29 @@ export function Chat() {
                     title={threads.find((t) => t.id === id)?.title}
                     canvas={target !== null}
                     canvasVideoOpen={target?.kind === 'video'}
-                    onCanvas={() => setTarget((t) => (t
-                        ? null
-                        : request?.video?.id
-                            ? { kind: 'video', mediaId: request.video.id, stamp: Date.now() }
-                            : { kind: request?.version ? 'scenario' : 'document', id: null, stamp: Date.now() }))}
+                    onCanvas={(documentId) => {
+                        const go = () => setTarget((t) => (t
+                            ? null
+                            : request?.video?.id
+                                ? { kind: 'video', mediaId: request.video.id, stamp: Date.now() }
+                                : { kind: request?.version ? 'scenario' : 'document', id: request?.version ? null : documentId || null, stamp: Date.now() }));
+                        (canvasGuard.current || ((next) => next()))(go);
+                    }}
                     onOpen={open}
                     onRequest={onRequest}
                     tick={tick}
                     request={request}
                     onLive={onLive}
                     onAddToCourse={setCourseDialogTarget}
+                    externalQuote={canvasQuote}
+                    agentRef={agentRef}
                 />
             </section>
-            {target && (
-                <Suspense fallback={<aside className="w-full border-l border-hairline bg-surface md:w-[min(48vw,660px)]" />}>
+            {target && OBJECT_KINDS.includes(target.kind) && (
+                <ObjectCanvas workspace={workspace} target={target} onClose={() => { setTarget(null); focusComposer(); }} />
+            )}
+            {target && !OBJECT_KINDS.includes(target.kind) && (
+                <Suspense fallback={<aside className="w-full border-l border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] md:w-[min(48vw,660px)]" />}>
                     <Canvas
                         workspace={workspace}
                         thread={id}
@@ -3986,7 +4307,19 @@ export function Chat() {
                         onSwitchTarget={open}
                         onVideoReady={() => setTick((t) => t + 1)}
                         onAddToCourse={setCourseDialogTarget}
-                        onClose={() => setTarget(null)}
+                        onQuoteToChat={(quoted, file = null) => {
+                            if (onPhone()) {
+                                setTarget(null);
+                            }
+                            setCanvasQuote({ text: quoted, file, stamp: Date.now() });
+                        }}
+                        onRetryVideo={() => agentRef.current?.tryAgain?.()}
+                        creditsBack={['ok', 'low'].includes(user?.credits_status?.state)}
+                        onClose={() => {
+                            setTarget(null);
+                            focusComposer();
+                        }}
+                        guardRef={canvasGuard}
                     />
                 </Suspense>
             )}

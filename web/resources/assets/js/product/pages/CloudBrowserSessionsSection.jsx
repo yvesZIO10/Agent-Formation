@@ -376,7 +376,7 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                 headerClassName={session ? 'sr-only' : undefined}
                 closeClassName={session ? 'hidden' : undefined}
                 className={session
-                    ? '!flex !h-[92dvh] !max-h-[92dvh] !w-[95vw] !max-w-[1440px] flex-col overflow-hidden bg-surface p-0'
+                    ? '!flex !h-[92dvh] !max-h-[92dvh] !w-[95vw] !max-w-[1440px] flex-col overflow-hidden bg-[var(--ds-surface-1)] p-0'
                     : undefined}
                 title={session ? __('Sign in inside the secure cloud browser') : __('Connect a website in the cloud')}
                 description={__('No password stored · Session encrypted for 30 days · 1-click revocation.')}
@@ -384,8 +384,8 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                 {!session ? (
                     <form className="grid min-w-0 gap-4" onSubmit={start}>
                         <Alert className="min-w-0">
-                            <ShieldCheck className="size-4 shrink-0 text-success" aria-hidden />
-                            <div className="min-w-0 break-words text-xs text-label-2">
+                            <ShieldCheck className="size-4 shrink-0 text-[var(--ds-green)]" aria-hidden />
+                            <div className="min-w-0 break-words text-xs text-[var(--ds-text-secondary)]">
                                 {__('Sign in yourself inside the isolated cloud browser. DemoBox never stores your password — only the encrypted session cookies for 30 days.')}
                             </div>
                         </Alert>
@@ -411,7 +411,7 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                                 placeholder={__('e.g. Sales CRM')}
                             />
                         </div>
-                        {error && <p className="text-xs text-destructive">{error}</p>}
+                        {error && <p className="text-xs text-[var(--ds-danger)]">{error}</p>}
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                             {onSwitchToChromeCapture ? (
                                 <Button
@@ -436,7 +436,7 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                 ) : (
                     <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="cloud-live-browser">
                         {/* Unified Claude-like top browser chrome */}
-                        <div className="flex shrink-0 items-center gap-2 border-b border-hairline bg-surface px-3 py-2">
+                        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-2">
                             <div className="flex shrink-0 items-center gap-0.5">
                                 <Button
                                     type="button"
@@ -475,7 +475,7 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
 
                             <form
                                 onSubmit={handleNavigateSubmit}
-                                className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-hairline bg-fill-1/70 px-3 py-1 transition-colors focus-within:border-stroke focus-within:bg-surface"
+                                className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/70 px-3 py-1 transition-colors focus-within:border-[var(--ds-border)] focus-within:bg-[var(--ds-surface-1)]"
                             >
                                 <span
                                     className={cn(
@@ -484,7 +484,7 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                                     )}
                                     aria-hidden
                                 />
-                                <Lock className="size-3.5 shrink-0 text-label-3" aria-hidden />
+                                <Lock className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                                 <input
                                     type="text"
                                     value={addressDraft}
@@ -493,9 +493,9 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                                     onChange={(e) => setAddressDraft(e.target.value)}
                                     aria-label={__('Navigate to URL')}
                                     data-testid="cloud-browser-url"
-                                    className="min-w-0 flex-1 bg-transparent text-xs text-label-1 outline-none placeholder:text-label-3"
+                                    className="min-w-0 flex-1 bg-transparent text-xs text-[var(--ds-text-primary)] outline-none placeholder:text-[var(--ds-text-muted)]"
                                 />
-                                <span className="hidden shrink-0 rounded bg-[var(--ds-green-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ds-green)] sm:inline-flex">
+                                <span className="hidden shrink-0 rounded bg-[var(--ds-green-bg)] px-1.5 py-0.5 text-[12px] font-medium text-[var(--ds-green)] sm:inline-flex">
                                     {__('Live')}
                                 </span>
                             </form>
@@ -538,7 +538,7 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                         {/* Optional masked password & special-keys drawer (quiet by default) */}
                         {showKeyTools && (
                             <form
-                                className="flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline bg-fill-1/40 px-3 py-2"
+                                className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3 py-2"
                                 onSubmit={handleType}
                             >
                                 <Input
@@ -546,7 +546,7 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                                     value={typed}
                                     onChange={(e) => setTyped(e.target.value)}
                                     placeholder={masked ? __('Type password (hidden)…') : __('Type text into the focused field…')}
-                                    className="h-8 min-w-[12rem] flex-1 bg-surface text-xs"
+                                    className="h-8 min-w-[12rem] flex-1 bg-[var(--ds-surface-1)] text-xs"
                                     autoComplete="off"
                                 />
                                 <Button
@@ -612,11 +612,11 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                                         className="flex size-11 items-center justify-center rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-0)]"
                                         style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
                                     >
-                                        <Loader2 className="size-5 animate-spin text-primary" aria-hidden />
+                                        <Loader2 className="size-5 animate-spin text-[var(--ds-brand)]" aria-hidden />
                                     </div>
                                     <div className="grid gap-0.5">
-                                        <p className="text-sm font-medium text-label-1">{__('Connecting to cloud browser…')}</p>
-                                        <p className="text-xs text-label-3">{session.domain}</p>
+                                        <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Connecting to cloud browser…')}</p>
+                                        <p className="text-xs text-[var(--ds-text-muted)]">{session.domain}</p>
                                     </div>
                                 </div>
                             )}
@@ -647,7 +647,7 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                                 )}
                                 {clickMarker && (
                                     <span
-                                        className="pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-primary/20 transition-transform"
+                                        className="pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--ds-brand)] bg-[var(--ds-brand)]/20 transition-transform"
                                         style={{ left: `${clickMarker.xPct}%`, top: `${clickMarker.yPct}%` }}
                                         aria-hidden
                                     />
@@ -659,19 +659,19 @@ export function LiveLoginDialog({ open, onOpenChange, workspace, initialUrl, ini
                                     className="pointer-events-none absolute right-4 top-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-[var(--ds-surface-popover)] px-3 py-1.5 text-xs font-medium text-[var(--ds-text-primary)]"
                                     style={{ boxShadow: 'var(--ds-shadow-panel-sm)' }}
                                 >
-                                    <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden />
+                                    <Loader2 className="size-3.5 animate-spin text-[var(--ds-brand)]" aria-hidden />
                                     {__('Encrypting session…')}
                                 </div>
                             )}
                         </div>
 
                         {/* Quiet single-line bottom strip */}
-                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-hairline bg-surface px-4 py-2 text-xs">
-                            <span className={cn('min-w-0 truncate', error ? 'text-destructive' : 'text-label-3')}>
+                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-4 py-2 text-xs">
+                            <span className={cn('min-w-0 truncate', error ? 'text-[var(--ds-danger)]' : 'text-[var(--ds-text-muted)]')}>
                                 {error || __('Click, type and scroll directly · No password stored.')}
                             </span>
                             {onSwitchToChromeCapture && (
-                                <div className="flex shrink-0 items-center gap-2 text-label-3">
+                                <div className="flex shrink-0 items-center gap-2 text-[var(--ds-text-muted)]">
                                     <span className="hidden sm:inline">{__('Blocked by Cloudflare or SSO?')}</span>
                                     <Button
                                         type="button"
@@ -785,7 +785,7 @@ export function CloudBrowserSessionsSection({
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <Cloud className="size-4 shrink-0 text-primary" aria-hidden />
+                        <Cloud className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                         <h2 className="min-w-0 truncate text-lg font-semibold">{__('Cloud web sessions')}</h2>
                         {data?.quota?.discovery_mode && (
                             <Badge
@@ -799,7 +799,7 @@ export function CloudBrowserSessionsSection({
                             </Badge>
                         )}
                     </div>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
+                    <p className="mt-0.5 text-sm text-[var(--ds-text-secondary)]">
                         {__('No password stored · Session encrypted for 30 days · 1-click revocation.')}
                     </p>
                 </div>
@@ -818,7 +818,7 @@ export function CloudBrowserSessionsSection({
 
             {data && sessions.length === 0 && (
                 <Card className="min-w-0 p-4">
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-[var(--ds-text-secondary)]">
                         {__('Connect a web application once in the isolated cloud browser to record tutorials without installing anything on your PC.')}
                     </p>
                 </Card>
@@ -826,7 +826,7 @@ export function CloudBrowserSessionsSection({
 
             {data && sessions.length > 0 && (
                 <Card className="min-w-0">
-                    <ul className="divide-y divide-border" data-testid="cloud-sessions-list">
+                    <ul className="divide-y divide-[var(--ds-border)]" data-testid="cloud-sessions-list">
                         {sessions.map((item) => {
                             const meta = statusMeta(item.status);
                             return (
@@ -834,11 +834,11 @@ export function CloudBrowserSessionsSection({
                                     <div className="min-w-0 flex-1">
                                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                                             <Badge variant={meta.variant}>{meta.label}</Badge>
-                                            <p className="min-w-0 truncate text-sm font-medium text-label-1">
+                                            <p className="min-w-0 truncate text-sm font-medium text-[var(--ds-text-primary)]">
                                                 {item.label ? `${item.label} · ${item.domain}` : item.domain}
                                             </p>
                                         </div>
-                                        <p className="mt-1 text-xs text-muted-foreground">
+                                        <p className="mt-1 text-xs text-[var(--ds-text-secondary)]">
                                             {item.expires_at && item.status === 'active'
                                                 ? __('Expires on :date', { date: formatSafeDate(item.expires_at, false) })
                                                 : __('Created on :date', { date: formatSafeDate(item.created_at, true) })}
@@ -862,7 +862,7 @@ export function CloudBrowserSessionsSection({
                                                     <Button
                                                         type="button"
                                                         variant="outline"
-                                                        className="text-destructive"
+                                                        className="text-[var(--ds-danger)]"
                                                         data-testid={`revoke-cloud-session-${item.id}`}
                                                     >
                                                         <Trash2 className="size-4" aria-hidden />

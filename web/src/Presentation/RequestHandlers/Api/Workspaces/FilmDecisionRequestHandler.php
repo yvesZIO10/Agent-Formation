@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Agent\Application\FilmColorExports;
 use Agent\Application\FilmJobs;
 use Agent\Application\MediaPlayback;
 use Billing\Application\Services\Credits;
@@ -25,10 +26,11 @@ use User\Domain\Entities\UserEntity;
  * the studio makes the film (hours, and real money: a click, never a sentence); `scenario` saves the scenario they
  * rewrote by hand; or `cancel` it, whatever its stage.
  */
-#[Route(path: '/[uuid:id]/media/[uuid:mid]/film/[validate|cancel|scenario|keep-style|drop-style:decision]', method: RequestMethod::POST)]
+#[Route(path: '/[uuid:id]/media/[uuid:mid]/film/[validate|cancel|scenario|keep-style|drop-style|rgb:decision]', method: RequestMethod::POST)]
 class FilmDecisionRequestHandler extends MediaApi implements RequestHandlerInterface
 {
     public function __construct(
+        private FilmColorExports $colors,
         private WorkspaceAccessControl $ac,
         private EntityManagerInterface $em,
         private FilmJobs $films,
@@ -55,6 +57,7 @@ class FilmDecisionRequestHandler extends MediaApi implements RequestHandlerInter
         }
         try {
             match ($decision) {
+                'rgb' => $this->colors->request($asset),
                 'validate' => $this->films->validate($asset),
                 'cancel' => $this->films->cancel($asset),
                 // The scenario, rewritten by its creator in the canvas.
@@ -67,6 +70,8 @@ class FilmDecisionRequestHandler extends MediaApi implements RequestHandlerInter
             throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::CONFLICT, errorCode: 'film_not_waiting');
         }
 
-        return new JsonResponse(['data' => $this->playback->view($asset, $this->base($request))]);
+        return new JsonResponse(['data' => $this->playback->view($asset, $this->base($request)) + [
+            'rgb_export' => $this->colors->view($asset, $this->base($request)),
+        ]]);
     }
 }

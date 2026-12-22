@@ -1,0 +1,5 @@
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":0}
+{"actions":[["left_click",{"coordinate":[72,426]}],["type",{"text":"Total\t=SOMME(B2:B5)\n"}],["key",{"text":"ctrl+s"}],["wait",{"duration":2}],["screenshot",{}]],"stop":"tool_use","tour":1}
+{"actions":[["left_click",{"coordinate":[72,426]}],["type",{"text":"Total\n"}],["left_click",{"coordinate":[153,426]}],["type",{"text":"=SOMME(B2:B5)\n"}],["key",{"text":"ctrl+s"}],["wait",{"duration":2}],["left_click",{"coordinate":[153,426]}],["screenshot",{}]],"stop":"tool_use","tour":2}
+{"actions":[],"stop":"end_turn","tour":3}
+{"reponse_finale":"TERMINÉ"}

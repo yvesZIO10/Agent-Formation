@@ -88,6 +88,16 @@ final class WebinarLiveSessionTest extends AgentTestCase
             'content' => 'Question de répétition secrète',
         ])->getStatusCode());
 
+        $root = "$this->base/webinars/$wid/rehearsal";
+        $a = '?rehearsal=10921246-c121-48b0-9457-f61ead8fe354';
+        $b = '?rehearsal=bd173512-8a46-4c56-b2e3-9a1424255564';
+        self::assertSame(201, $this->request('POST', "$root/turns$a", $this->c->creator, [
+            'kind' => 'participant_q',
+            'content' => 'Nova A',
+        ])->getStatusCode());
+        self::assertSame(['Nova A'], array_column($this->json($this->request('GET', "$root/state$a", $this->c->creator))['data']['turns'], 'content'));
+        self::assertSame([], $this->json($this->request('GET', "$root/state$b", $this->c->creator))['data']['turns']);
+
         // 2. Schedule webinar & register a public attendee.
         self::assertSame(200, $this->request('PATCH', "$this->base/webinars/$wid", $this->c->creator, ['status' => 'scheduled'])->getStatusCode());
         $reg = $this->json($this->request('POST', "/api/public/webinars/$slug/register", null, [
@@ -107,6 +117,17 @@ final class WebinarLiveSessionTest extends AgentTestCase
         self::assertStringNotContainsString('Question de répétition secrète', (string) $pubState->getBody());
         self::assertSame('Fatou', $this->json($pubState)['data']['participant']['name']);
         self::assertNotNull($this->connection()->fetchOne("SELECT attended_at FROM webinar_registration WHERE email = 'participant@client.test'"));
+
+        $other = $this->json($this->request('POST', "/api/public/webinars/$slug/register", null, [
+            'email' => 'orion-second@client.test',
+            'first_name' => 'Idris',
+        ]))['data'];
+        parse_str((string) parse_url($other['live_path'], PHP_URL_QUERY), $otherQuery);
+        $second = $otherQuery['token'];
+        self::assertNotSame($token, $second);
+        $room = $this->json($this->request('GET', "/api/public/webinars/$slug/live/state?token=$second", null))['data'];
+        self::assertSame('Idris', $room['participant']['name']);
+        self::assertSame([], $room['turns']);
 
         // 3. Stage tools execute cleanly and emit stage commands.
         $goSlide = $this->request('POST', "/api/public/webinars/$slug/live/tools", null, [
@@ -135,13 +156,19 @@ final class WebinarLiveSessionTest extends AgentTestCase
         self::assertSame([0, 1], $this->json($vote)['data']['counts']);
         self::assertSame(1, $this->json($vote)['data']['my_vote']);
 
+        $anotherVote = $this->request('POST', "/api/public/webinars/$slug/live/polls/$pollSlideId/vote", null, [
+            'token' => $second,
+            'option_index' => 0,
+        ]);
+        self::assertSame([1, 1], $this->json($anotherVote)['data']['counts']);
+        self::assertSame(0, $this->json($anotherVote)['data']['my_vote']);
         $launchPoll = $this->request('POST', "/api/public/webinars/$slug/live/tools", null, [
             'token' => $token,
             'name' => 'launch_poll',
             'arguments' => ['slide_position' => 3],
         ]);
         self::assertSame(200, $launchPoll->getStatusCode());
-        self::assertSame(1, $this->json($launchPoll)['data']['output']['results']['total']);
+        self::assertSame(2, $this->json($launchPoll)['data']['output']['results']['total']);
 
         // 5. Prompt-injection defense: calling an UNAPPROVED Composio tool in public live room is refused (403) and logged as blocked!
         $this->fakeComposio(new FakeGuardedClient([]));

@@ -1,0 +1,76 @@
+[
+ {
+  "id": "l01",
+  "text": "Quarante pages, trois versions, et personne ne sait laquelle est la bonne.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "40 pages, 3 versions, et personne ne sait laquelle est la bonne.",
+  "asr": "40 pages, 3 versions, et personne ne sait laquelle est la bonne."
+ },
+ {
+  "id": "l02",
+  "text": "Alors chacun demande à son voisin, et chacun fait à sa façon.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Alors chacun demande à son voisin, et chacun fait à sa façon."
+ },
+ {
+  "id": "l03",
+  "text": "Déposez votre document.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+4%",
+  "sub": "Déposez votre document."
+ },
+ {
+  "id": "l04",
+  "text": "L'agent en tire les étapes, et qui fait quoi.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "L'agent en tire les étapes, et qui fait quoi."
+ },
+ {
+  "id": "l05",
+  "text": "Vous corrigez à plusieurs, en direct, commentaire par commentaire.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Vous corrigez à plusieurs, en direct, commentaire par commentaire."
+ },
+ {
+  "id": "l06",
+  "text": "Vous publiez : c'est la version deux, et tout le monde lit la même.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Vous publiez : c'est la version 2, et tout le monde lit la même.",
+  "asr": "Vous publiez, c'est la version 2, et tout le monde lit la même."
+ },
+ {
+  "id": "l07",
+  "text": "Et de cette procédure, il fait un guide PDF, un logigramme, ou un tuto filmé.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Et de cette procédure, il fait un guide PDF, un logigramme, ou un tuto filmé."
+ },
+ {
+  "id": "l08",
+  "text": "Une question ? L'assistant répond, avec l'étape exacte.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+6%",
+  "sub": "Une question ? L'assistant répond, avec l'étape exacte."
+ },
+ {
+  "id": "l09",
+  "text": "S.O.P. Studio.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+0%",
+  "sub": "",
+  "asr": "SOP Studio."
+ },
+ {
+  "id": "l10",
+  "text": "Vos procédures : écrites une fois, suivies par tous.",
+  "voice": "en-US-AndrewMultilingualNeural",
+  "rate": "+2%",
+  "sub": "",
+  "asr": "Vos procédures, écrites une fois, suivies par tous."
+ }
+]

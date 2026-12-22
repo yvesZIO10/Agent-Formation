@@ -70,7 +70,7 @@ export function CreditsExhaustedDialog({ role, workspace }) {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="whitespace-nowrap text-label-2 hover:text-label-1"
+                        className="whitespace-nowrap text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]"
                         onClick={() => go('/app/account?tab=usage')}
                         data-testid="credits-see-usage"
                     >

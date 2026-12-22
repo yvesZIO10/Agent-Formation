@@ -107,17 +107,17 @@ function SourceCard({ n, source, here, linkOf }) {
                 : FileText;
     const body = (
         <>
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 text-[11px] font-semibold tabular-nums text-primary">{n}</span>
-            <Icon className="size-4 shrink-0 text-label-2" aria-hidden />
-            <span className="line-clamp-2 min-w-0 flex-1 break-words text-label-1">{shortLabel(source.label)}</span>
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--ds-brand)]/12 text-[12px] font-semibold tabular-nums text-[var(--ds-brand)]">{n}</span>
+            <Icon className="size-4 shrink-0 text-[var(--ds-text-secondary)]" aria-hidden />
+            <span className="line-clamp-2 min-w-0 flex-1 break-words text-[var(--ds-text-primary)]">{shortLabel(source.label)}</span>
             {source.start_ms !== null && source.start_ms !== undefined && (
-                <span className="shrink-0 rounded-full bg-fill-1 px-2 py-0.5 text-[11px] font-medium tabular-nums text-label-2">
+                <span className="shrink-0 rounded-full bg-[var(--ds-fill-ghost-hover)] px-2 py-0.5 text-[12px] font-medium tabular-nums text-[var(--ds-text-secondary)]">
                     {__('at :time', { time: clock(source.start_ms) })}
                 </span>
             )}
         </>
     );
-    const style = 'flex w-full items-center gap-2 rounded-xl border border-stroke bg-surface px-3 py-2 text-left text-xs transition-colors duration-150 hover:border-separator hover:bg-fill-1';
+    const style = 'flex w-full items-center gap-2 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] px-3 py-2 text-left text-xs transition-colors duration-150 hover:border-[var(--ds-border-strong)] hover:bg-[var(--ds-fill-ghost-hover)]';
     return here
         ? <button type="button" className={style} onClick={() => here(source)}>{body}</button>
         : <Link to={linkOf(source)} className={style}>{body}</Link>;
@@ -213,7 +213,7 @@ function LearnerExchange({ item, itemKey, last, busy, compact, course, onSource,
     const searching = item.status === 'pending' && !item.answer;
     const sourcesNode = item.sources?.length > 0 ? (
         <div className="mt-3 grid grid-cols-1 gap-1.5">
-            <span className="text-[11px] font-medium text-label-3">{__('Sources')}</span>
+            <span className="text-[12px] font-medium text-[var(--ds-text-muted)]">{__('Sources')}</span>
             {item.sources.map((source, i) => (
                 <SourceCard
                     key={`${source.course}-${source.lesson ?? 'c'}-${source.start_ms ?? i}-${i}`}
@@ -441,7 +441,7 @@ export function LearnerChat({
             return undefined;
         }
         const onKey = (event) => {
-            if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="menu"]')) {
+            if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"], [role="menu"]')) {
                 stop();
             }
         };
@@ -599,24 +599,24 @@ export function LearnerChat({
     const scopePicker = !course && Array.isArray(courses) && courses.length > 0 ? (
         <DropdownMenu>
             <DropdownMenuTrigger
-                className="flex h-8 min-w-0 max-w-52 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-label-2 transition-colors duration-150 hover:bg-fill-1 hover:text-label-1 data-[state=open]:bg-fill-1"
+                className="flex h-8 min-w-0 max-w-52 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[var(--ds-text-secondary)] transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] data-[state=open]:bg-[var(--ds-fill-ghost-hover)]"
                 aria-label={__('Filter by course')}
             >
-                <BookOpen className="size-3.5 shrink-0 text-label-3" />
+                <BookOpen className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
                 <span className="truncate">{activeCourse ? activeCourse.title : __('Courses & SOPs')}</span>
-                <ChevronDown className="size-3.5 shrink-0 text-label-3" />
+                <ChevronDown className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-72 w-64">
                 <DropdownMenuLabel>{__('Search scope')}</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => setSelectedCourseId('')}>
                     <span className="flex-1 truncate">{__('Courses & SOPs')}</span>
-                    {!selectedCourseId && <Check className="text-primary" />}
+                    {!selectedCourseId && <Check className="text-[var(--ds-brand)]" />}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {courses.map((c) => (
                     <DropdownMenuItem key={c.id} onSelect={() => setSelectedCourseId(c.id)}>
                         <span className="flex-1 truncate">{c.title}</span>
-                        {selectedCourseId === c.id && <Check className="text-primary" />}
+                        {selectedCourseId === c.id && <Check className="text-[var(--ds-brand)]" />}
                     </DropdownMenuItem>
                 ))}
             </DropdownMenuContent>
@@ -701,8 +701,8 @@ export function LearnerChat({
                     {scopePicker}
                     {compact && lesson && (
                         <Tooltip label={lesson.title} side="bottom">
-                            <span className="inline-flex min-w-0 max-w-44 items-center gap-1 rounded-full bg-fill-1 px-2 py-0.5 text-[11px] font-medium text-label-2">
-                                <Sparkles className="size-3 shrink-0 text-primary" aria-hidden />
+                            <span className="inline-flex min-w-0 max-w-44 items-center gap-1 rounded-full bg-[var(--ds-fill-ghost-hover)] px-2 py-0.5 text-[12px] font-medium text-[var(--ds-text-secondary)]">
+                                <Sparkles className="size-3 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                                 <span className="truncate">{lesson.title}</span>
                             </span>
                         </Tooltip>
@@ -739,15 +739,15 @@ export function LearnerChat({
     const footerHint = __('Answers come from your company courses and internal SOPs.');
 
     const defaultHeaderLeft = compact ? (
-        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-label-1">
-            <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
+        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--ds-text-primary)]">
+            <Sparkles className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
             <span className="truncate">{lesson ? __('Ask about this lesson') : __('Ask about this course')}</span>
         </span>
     ) : (
         <>
             <UnfoldSidebar />
-            <span className="flex min-w-0 items-center gap-2 px-1 text-base font-medium text-label-1">
-                <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
+            <span className="flex min-w-0 items-center gap-2 px-1 text-base font-medium text-[var(--ds-text-primary)]">
+                <Sparkles className="size-4 shrink-0 text-[var(--ds-brand)]" aria-hidden />
                 <span className="truncate">{__('Assistant')}</span>
             </span>
         </>
@@ -784,12 +784,12 @@ export function LearnerChat({
     const scrollKey = `${items.length}:${lastItem?.answer?.length ?? 0}:${lastItem?.status ?? ''}`;
 
     return (
-        <div className={cn('flex min-h-0 flex-1 flex-col bg-surface', className)} data-testid="learner-assistant-chat">
+        <div className={cn('flex min-h-0 flex-1 flex-col bg-[var(--ds-surface-1)]', className)} data-testid="learner-assistant-chat">
             <ChatHeader
                 left={headerLeft || defaultHeaderLeft}
                 right={defaultHeaderRight}
-                bordered={compact}
                 compact={compact}
+                page={!compact}
             />
 
             {items.length === 0 ? (
@@ -816,13 +816,13 @@ export function LearnerChat({
                         <div className="chat-scroll flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8">
                             <div className={cn(CHAT_COLUMN, 'grid gap-6')}>
                                 <div className="grid gap-1.5 text-center">
-                                    <span className="mx-auto grid size-10 place-items-center rounded-2xl bg-primary/10 text-primary">
+                                    <span className="mx-auto grid size-10 place-items-center rounded-2xl bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                         <Sparkles className="size-5" aria-hidden />
                                     </span>
-                                    <h1 className="text-2xl font-semibold tracking-tight text-label-1">
+                                    <h1 className="text-2xl font-semibold tracking-tight text-[var(--ds-text-primary)]">
                                         {__('Ask about your software')}
                                     </h1>
-                                    <p className="mx-auto max-w-lg text-sm text-label-2">
+                                    <p className="mx-auto max-w-lg text-sm text-[var(--ds-text-secondary)]">
                                         {__('Ask about your software: the assistant answers from the courses of your company, and takes you to the right moment of the video.')}
                                     </p>
                                 </div>
@@ -832,7 +832,7 @@ export function LearnerChat({
                                     disabled={busy}
                                 />
                                 {composer}
-                                <p className="text-center text-xs text-label-3">{footerHint}</p>
+                                <p className="text-center text-xs text-[var(--ds-text-muted)]">{footerHint}</p>
                             </div>
                         </div>
                     </div>

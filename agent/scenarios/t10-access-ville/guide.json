@@ -1,0 +1,88 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "Kouassi|Yamoussoukro",
+      "genre": "requete",
+      "gras": false,
+      "partie": "",
+      "sql": "SELECT Nom, Ville FROM Clients WHERE Nom='Kouassi'"
+    },
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "Traore|Bouake",
+      "genre": "requete",
+      "gras": false,
+      "partie": "",
+      "sql": "SELECT Nom, Ville FROM Clients WHERE Nom='Traore'"
+    },
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "Yao|San Pedro",
+      "genre": "requete",
+      "gras": false,
+      "partie": "",
+      "sql": "SELECT Nom, Ville FROM Clients WHERE Nom='Yao'"
+    }
+  ],
+  "etapes": [
+    {
+      "action": "double_click",
+      "attendu": "Un onglet Clients est ouvert avec un tableau contenant les colonnes Id, Nom et Ville et les lignes Kouassi, Traore et Yao.",
+      "avant": "Access est ouvert avec le volet de gauche listant la table Clients, et aucun tableau n'est ouvert dans la zone centrale.",
+      "cible": "Table Clients dans le volet de gauche sous Tables",
+      "facultative": false,
+      "source": 1,
+      "valeur": ""
+    },
+    {
+      "action": "left_click",
+      "attendu": "La cellule Ville de la ligne Kouassi, contenant Abidjan, est entourée d'un cadre rouge.",
+      "avant": "Le tableau Clients est affiché avec la ligne Kouassi dont la colonne Ville affiche Abidjan.",
+      "cible": "Cellule Ville de la ligne Kouassi, contenant Abidjan",
+      "facultative": false,
+      "source": 2,
+      "valeur": ""
+    },
+    {
+      "action": "key",
+      "attendu": "Le texte Abidjan de la cellule est surligné en noir.",
+      "avant": "La cellule Ville de la ligne Kouassi, contenant Abidjan, est entourée d'un cadre rouge.",
+      "cible": "",
+      "facultative": false,
+      "source": 3,
+      "valeur": "F2"
+    },
+    {
+      "action": "type",
+      "attendu": "La cellule Ville de la ligne Kouassi affiche Yamoussoukro à la place d'Abidjan.",
+      "avant": "Le texte Abidjan est surligné en noir dans la cellule Ville de la ligne Kouassi.",
+      "cible": "",
+      "facultative": false,
+      "source": 5,
+      "valeur": "Yamoussoukro"
+    },
+    {
+      "action": "key",
+      "attendu": "La ligne Kouassi affiche Yamoussoukro dans la colonne Ville et la sélection est passée à la ligne Traore.",
+      "avant": "La cellule Ville de la ligne Kouassi affiche Yamoussoukro.",
+      "cible": "",
+      "facultative": false,
+      "source": 24,
+      "valeur": "Return"
+    },
+    {
+      "action": "left_click",
+      "attendu": "Aucun tableau n'est ouvert dans la zone centrale, qui est vide, et la table Clients reste listée dans le volet de gauche.",
+      "avant": "L'onglet Clients est ouvert et la ligne Kouassi affiche Yamoussoukro dans la colonne Ville.",
+      "cible": "Croix de fermeture à droite du nom de l'onglet Clients",
+      "facultative": false,
+      "source": 25,
+      "valeur": ""
+    }
+  ],
+  "rejouable": true
+}

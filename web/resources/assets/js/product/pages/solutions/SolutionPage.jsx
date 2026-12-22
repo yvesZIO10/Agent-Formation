@@ -45,32 +45,32 @@ function CostLedger({ lines }) {
     return (
         <div ref={ref} className="relative w-full">
             <DottedFrameCard padding="md" innerClassName="overflow-hidden">
-                <div className="flex items-center justify-between gap-3 border-b border-hairline bg-surface-2/60 px-5 py-3 dark:border-white/[0.08]">
+                <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/60 px-5 py-3 dark:border-white/[0.08]">
                     <span className="flex gap-1.5" aria-hidden>
-                        <span className="size-2.5 rounded-full bg-label-3/30" />
-                        <span className="size-2.5 rounded-full bg-label-3/30" />
-                        <span className="size-2.5 rounded-full bg-label-3/30" />
+                        <span className="size-2.5 rounded-full bg-[var(--ds-text-muted)]/30" />
+                        <span className="size-2.5 rounded-full bg-[var(--ds-text-muted)]/30" />
+                        <span className="size-2.5 rounded-full bg-[var(--ds-text-muted)]/30" />
                     </span>
-                    <span className={cn(mono, 'truncate text-label-3')}>{__('Today, without DemoBox')}</span>
+                    <span className={cn(mono, 'truncate text-[var(--ds-text-muted)]')}>{__('Today, without DemoBox')}</span>
                 </div>
-                <ol className="divide-y divide-hairline dark:divide-white/[0.08]">
+                <ol className="divide-y divide-[var(--ds-border-divider)] dark:divide-white/[0.08]">
                     {lines.map((line, i) => (
                         <li
                             key={line}
                             className="flex items-start gap-4 px-5 py-4 transition-all duration-500 sm:px-6"
                             style={{ opacity: shown > i ? 1 : 0, transform: shown > i ? 'none' : 'translateY(6px)' }}
                         >
-                            <span className="mt-0.5 font-mono text-xs text-label-3">0{i + 1}</span>
-                            <span className="flex-1 text-sm leading-6 text-label-1 sm:text-base">{line}</span>
-                            <X className="mt-1 size-4 shrink-0 text-label-3" aria-hidden />
+                            <span className="mt-0.5 font-mono text-xs text-[var(--ds-text-muted)]">0{i + 1}</span>
+                            <span className="flex-1 text-sm leading-6 text-[var(--ds-text-primary)] sm:text-base">{line}</span>
+                            <X className="mt-1 size-4 shrink-0 text-[var(--ds-text-muted)]" aria-hidden />
                         </li>
                     ))}
                 </ol>
                 <a
                     href="#avec-demobox"
-                    className={cn('group flex items-center gap-3 border-t border-hairline px-5 py-4 transition-colors duration-500 sm:px-6 dark:border-white/[0.08]', shown > lines.length ? 'bg-[var(--ds-brand)]/[0.08]' : 'bg-surface-2/40')}
+                    className={cn('group flex items-center gap-3 border-t border-[var(--ds-border-divider)] px-5 py-4 transition-colors duration-500 sm:px-6 dark:border-white/[0.08]', shown > lines.length ? 'bg-[var(--ds-brand)]/[0.08]' : 'bg-[var(--ds-surface-2)]/40')}
                 >
-                    <span className="flex-1 text-sm font-medium text-label-1">{__('With DemoBox, step by step')}</span>
+                    <span className="flex-1 text-sm font-medium text-[var(--ds-text-primary)]">{__('With DemoBox, step by step')}</span>
                     <ArrowDown className="size-4 text-[var(--ds-brand)] transition-transform group-hover:translate-y-0.5" aria-hidden />
                 </a>
             </DottedFrameCard>
@@ -85,11 +85,11 @@ function LinkCard({ href, icon: Icon, name, text, delay }) {
             <a href={href} className={cn(card, 'group flex h-full flex-col gap-5 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--ds-brand)]/40')}>
                 <div className="flex items-start justify-between gap-3">
                     <BracketIcon><Icon className="size-5" aria-hidden /></BracketIcon>
-                    <ArrowUpRight className="size-4 text-label-3 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ds-brand)]" aria-hidden />
+                    <ArrowUpRight className="size-4 text-[var(--ds-text-muted)] transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--ds-brand)]" aria-hidden />
                 </div>
                 <div className="grid gap-1.5">
-                    <h3 className="text-lg font-semibold tracking-tight text-label-1">{name}</h3>
-                    <p className="text-sm leading-6 text-label-2">{text}</p>
+                    <h3 className="text-lg font-semibold tracking-tight text-[var(--ds-text-primary)]">{name}</h3>
+                    <p className="text-sm leading-6 text-[var(--ds-text-secondary)]">{text}</p>
                 </div>
             </a>
         </Reveal>
@@ -116,7 +116,7 @@ export function SolutionPage({ notFound }) {
 
     return (
         <PublicFrame fullBleed showBasket={false} signOutRedirect="/" footer={<LandingFooter />} {...landingFrame(cta)}>
-            <section className="bg-ground text-label-1">
+            <section className="bg-[var(--ds-surface-0)] text-[var(--ds-text-primary)]">
                 <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-12">
                     <div className="flex flex-col gap-6 lg:col-span-5">
                         <BracketBadge>{page.name}</BracketBadge>
@@ -124,7 +124,7 @@ export function SolutionPage({ notFound }) {
                             {page.title[0]}{' '}
                             <span className="italic text-[var(--ds-brand)]">{page.title[1]}</span>
                         </h1>
-                        <p className="text-base leading-7 text-label-2">{page.sub}</p>
+                        <p className="text-base leading-7 text-[var(--ds-text-secondary)]">{page.sub}</p>
                         {cta && <div><CtaButton cta={cta} /></div>}
                     </div>
                     <div className="lg:col-span-7">
@@ -135,7 +135,7 @@ export function SolutionPage({ notFound }) {
 
             <HatchDivider />
 
-            <section className="overflow-clip bg-surface text-label-1">
+            <section className="overflow-clip bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'grid items-center gap-12 lg:grid-cols-12')}>
                     <Reveal className="flex flex-col gap-5 lg:col-span-5">
                         <BracketBadge>{__('Today')}</BracketBadge>
@@ -156,7 +156,7 @@ export function SolutionPage({ notFound }) {
             </div>
             <HatchDivider />
 
-            <section className="bg-surface text-label-1">
+            <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'flex flex-col gap-10')}>
                     <Reveal className="flex max-w-2xl flex-col gap-5">
                         <BracketBadge>{__('The modules')}</BracketBadge>
@@ -174,7 +174,7 @@ export function SolutionPage({ notFound }) {
             </section>
 
             <HatchDivider />
-            <section className="bg-surface-2/45 text-label-1">
+            <section className="bg-[var(--ds-surface-2)]/45 text-[var(--ds-text-primary)]">
                 <div className={cn(wrap, 'flex flex-col gap-10')}>
                     <Reveal className="flex max-w-2xl flex-col gap-5">
                         <BracketBadge>{__('Other needs')}</BracketBadge>

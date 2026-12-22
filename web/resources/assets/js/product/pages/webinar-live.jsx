@@ -87,11 +87,11 @@ function WebinarWaitingRoom({ room, agentName, waitingUntil, onReady, isEmbed, o
 
     return (
         <div
-            className="relative flex min-h-dvh flex-col items-center justify-center bg-ground px-5 py-10 text-label-1"
+            className="relative flex min-h-dvh flex-col items-center justify-center bg-[var(--ds-surface-0)] px-5 py-10 text-[var(--ds-text-primary)]"
             data-testid="webinar-waiting-room"
         >
             {isEmbed && (
-                <IconButton label={__('Close')} onClick={onCloseEmbed} className="absolute top-4 right-4 rounded-full bg-fill-1">
+                <IconButton label={__('Close')} onClick={onCloseEmbed} className="absolute top-4 right-4 rounded-full bg-[var(--ds-fill-ghost-hover)]">
                     <X />
                 </IconButton>
             )}
@@ -100,39 +100,39 @@ function WebinarWaitingRoom({ room, agentName, waitingUntil, onReady, isEmbed, o
                     {room?.company?.logo_url ? (
                         <img src={room.company.logo_url} alt={room.company.name} className="h-7 w-auto max-w-36 rounded bg-[var(--ds-surface-2)] object-contain p-0.5" />
                     ) : (
-                        <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                        <span className="grid size-9 place-items-center rounded-xl bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                             <Presentation className="size-4" />
                         </span>
                     )}
-                    {room?.company?.name && <span className="text-sm font-semibold text-label-1">{room.company.name}</span>}
+                    {room?.company?.name && <span className="text-sm font-semibold text-[var(--ds-text-primary)]">{room.company.name}</span>}
                 </div>
 
                 <div className="grid gap-1.5">
                     <Badge variant="outline" className="mx-auto">
-                        <Calendar className="mr-1.5 size-3 text-primary" />
+                        <Calendar className="mr-1.5 size-3 text-[var(--ds-brand)]" />
                         {__('Waiting room')}
                     </Badge>
-                    <h1 className="text-2xl font-semibold tracking-tight text-label-1">{room?.webinar?.title}</h1>
-                    <p className="text-sm text-muted-foreground">
+                    <h1 className="text-2xl font-semibold tracking-tight text-[var(--ds-text-primary)]">{room?.webinar?.title}</h1>
+                    <p className="text-sm text-[var(--ds-text-secondary)]">
                         {__('Hosted live by :agent · starts :date', { agent: agentName, date: startsFormatted })}
                     </p>
                 </div>
 
-                <div className="grid w-full gap-1.5 rounded-2xl border border-hairline bg-fill-1/50 px-6 py-5">
-                    <span className="text-xs font-medium text-label-3">{__('Starts in')}</span>
-                    <span className="font-mono text-4xl font-semibold tracking-tight tabular-nums text-primary" data-testid="waiting-room-countdown">
+                <div className="grid w-full gap-1.5 rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 px-6 py-5">
+                    <span className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Starts in')}</span>
+                    <span className="font-mono text-4xl font-semibold tracking-tight tabular-nums text-[var(--ds-brand)]" data-testid="waiting-room-countdown">
                         {formatCountdown(leftSec)}
                     </span>
-                    <span className="text-xs text-label-2">{__('The live webinar room opens automatically at start time.')}</span>
+                    <span className="text-xs text-[var(--ds-text-secondary)]">{__('The live webinar room opens automatically at start time.')}</span>
                 </div>
 
                 {agenda.length > 0 && (
-                    <div className="grid w-full gap-2 border-t border-hairline pt-4 text-left">
-                        <p className="text-xs font-medium text-label-3">{__('On the agenda')}</p>
+                    <div className="grid w-full gap-2 border-t border-[var(--ds-border-divider)] pt-4 text-left">
+                        <p className="text-xs font-medium text-[var(--ds-text-muted)]">{__('On the agenda')}</p>
                         <ul className="grid gap-1.5">
                             {agenda.map((t, i) => (
-                                <li key={i} className="flex items-start gap-2 text-xs text-label-2">
-                                    <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
+                                <li key={i} className="flex items-start gap-2 text-xs text-[var(--ds-text-secondary)]">
+                                    <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-[var(--ds-brand)]/10 text-[12px] font-semibold text-[var(--ds-brand)]">
                                         {i + 1}
                                     </span>
                                     <span className="min-w-0 flex-1">{t}</span>
@@ -217,7 +217,7 @@ function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onC
     return (
         <div
             className={cn(
-                'relative flex flex-col items-center justify-center bg-ground px-6 py-12 text-label-1',
+                'relative flex flex-col items-center justify-center bg-[var(--ds-surface-0)] px-6 py-12 text-[var(--ds-text-primary)]',
                 dryRun ? 'h-full min-h-0 flex-1' : 'min-h-dvh',
             )}
             data-testid="demo-preparing-screen"
@@ -226,7 +226,7 @@ function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onC
                 <IconButton
                     label={__('Close')}
                     onClick={onCloseEmbed}
-                    className="absolute top-4 right-4 rounded-full bg-fill-1"
+                    className="absolute top-4 right-4 rounded-full bg-[var(--ds-fill-ghost-hover)]"
                 >
                     <X />
                 </IconButton>
@@ -237,16 +237,16 @@ function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onC
 
                 <div className="grid gap-1">
                     {room?.company?.name && (
-                        <p className="text-xs font-medium text-label-3">{room.company.name}</p>
+                        <p className="text-xs font-medium text-[var(--ds-text-muted)]">{room.company.name}</p>
                     )}
-                    <h1 className="text-xl font-semibold tracking-tight text-label-1">
+                    <h1 className="text-xl font-semibold tracking-tight text-[var(--ds-text-primary)]">
                         {isOnboarding
                             ? __('Preparing your guided session')
                             : isWebinar
                                 ? __('Preparing the webinar room')
                                 : __('Preparing your demo')}
                     </h1>
-                    <p className="text-sm text-label-2">
+                    <p className="text-sm text-[var(--ds-text-secondary)]">
                         {isOnboarding
                             ? __('Guided onboarding with :agent', { agent: agentName })
                             : isWebinar
@@ -255,7 +255,7 @@ function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onC
                     </p>
                 </div>
 
-                <div className="grid w-full gap-3 border-y border-hairline py-4 text-left">
+                <div className="grid w-full gap-3 border-y border-[var(--ds-border-divider)] py-4 text-left">
                     {steps.map((s, idx) => {
                         const done = step > idx;
                         const active = step === idx && !errorText;
@@ -263,28 +263,28 @@ function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onC
                             <div key={s.key} className="flex items-center justify-between gap-3 text-sm">
                                 <div className="flex items-center gap-2.5">
                                     {done ? (
-                                        <span className="grid size-5 place-items-center rounded-full bg-primary/12 text-primary">
+                                        <span className="grid size-5 place-items-center rounded-full bg-[var(--ds-brand)]/12 text-[var(--ds-brand)]">
                                             <Check className="size-3" />
                                         </span>
                                     ) : active ? (
-                                        <Loader2 className="size-5 animate-spin text-primary" />
+                                        <Loader2 className="size-5 animate-spin text-[var(--ds-brand)]" />
                                     ) : (
-                                        <span className="size-5 rounded-full border border-stroke" />
+                                        <span className="size-5 rounded-full border border-[var(--ds-border)]" />
                                     )}
-                                    <span className={cn(active ? 'font-medium text-label-1' : done ? 'text-label-2' : 'text-label-3')}>
+                                    <span className={cn(active ? 'font-medium text-[var(--ds-text-primary)]' : done ? 'text-[var(--ds-text-secondary)]' : 'text-[var(--ds-text-muted)]')}>
                                         {s.label}
                                     </span>
                                 </div>
-                                {done && <span className="text-[11px] font-medium text-label-3">{__('Step done')}</span>}
-                                {active && <span className="text-[11px] font-medium text-primary">{__('In progress')}</span>}
+                                {done && <span className="text-[12px] font-medium text-[var(--ds-text-muted)]">{__('Step done')}</span>}
+                                {active && <span className="text-[12px] font-medium text-[var(--ds-brand)]">{__('In progress')}</span>}
                             </div>
                         );
                     })}
                 </div>
 
                 {errorText ? (
-                    <div className="grid w-full gap-3 rounded-xl border border-hairline bg-fill-1/60 p-4 text-left">
-                        <p className="text-xs leading-relaxed text-label-2">{errorText}</p>
+                    <div className="grid w-full gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 p-4 text-left">
+                        <p className="text-xs leading-relaxed text-[var(--ds-text-secondary)]">{errorText}</p>
                         <div className="flex flex-wrap items-center gap-2">
                             <Button size="sm" onClick={onContinueText} className="flex-1" data-testid="continue-text-demo-btn">
                                 {__('Join in text mode')}
@@ -299,7 +299,7 @@ function PreparingDemoScreen({ room, agentName, step, errorText, onRetryMic, onC
                         type="button"
                         onClick={onContinueText}
                         data-testid="continue-text-demo-btn"
-                        className="text-xs text-label-3 underline-offset-4 transition-colors hover:text-label-1 hover:underline"
+                        className="text-xs text-[var(--ds-text-muted)] underline-offset-4 transition-colors hover:text-[var(--ds-text-primary)] hover:underline"
                     >
                         {__('Join without microphone (text chat)')}
                     </button>
@@ -345,7 +345,21 @@ function WebinarLiveRoomInner({ dryRun = false }) {
     const apiPrefix = dryRun
         ? `/api/workspaces/${workspaceId}/webinars/${id}/rehearsal`
         : `/api/public/webinars/${encodeURIComponent(slug || '')}/live`;
-    const hostModeQuery = isHostLiveMode ? '?mode=host' : '';
+    const rehearsalKey = `demobox:rehearsal:${workspaceId}:${id}`;
+    const [previousRun] = useState(() => {
+        try { return sessionStorage.getItem(rehearsalKey); } catch { return null; }
+    });
+    const [rehearsalId] = useState(() => {
+        if (!dryRun || isHostLiveMode) return null;
+        const resume = search.get('resume');
+        return resume && resume === previousRun && /^[a-f0-9-]{36}$/.test(resume) ? resume : crypto.randomUUID();
+    });
+    useEffect(() => {
+        if (!rehearsalId || !workspaceId || search.get('resume') === rehearsalId) return;
+        try { sessionStorage.setItem(rehearsalKey, rehearsalId); } catch { /* Optional on private browsers. */ }
+    }, [rehearsalKey, rehearsalId, workspaceId, search]);
+    const hostModeQuery = isHostLiveMode ? '?mode=host' : rehearsalId ? '?rehearsal=' + rehearsalId : '';
+    const sessionQuery = rehearsalId ? hostModeQuery : '';
 
     const [room, setRoom] = useState(null);
     const [error, setError] = useState(null);
@@ -771,7 +785,11 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             onQaAnsweringLive: (msg) => {
                 setQaRefreshTick((t) => t + 1);
                 if (msg?.author_name) {
-                    toast.info(__(':agent is answering :name’s question live!', { agent: agentNameRef.current, name: msg.author_name }));
+                    if (msg.spoken === true) {
+                        toast.success(__(':agent answered :name live!', { agent: agentNameRef.current, name: msg.author_name }));
+                    } else if (msg.spoken === false) {
+                        toast.info(__('Spoken reply not confirmed. The written answer is available in Q&A.'));
+                    }
                 }
             },
             onQaRefresh: () => {
@@ -833,7 +851,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             try {
                 const res = await api('POST', `${apiPrefix}/sync${hostModeQuery}`, {
                     ...(dryRun ? {} : { token }),
-                    watched_delta_sec: firstTick ? 0 : 5,
+                    watched_delta_sec: firstTick || document.hidden ? 0 : 5,
                     current_slide: currentDeckPageRef.current,
                     phase: broadcastPhaseRef.current,
                 });
@@ -925,7 +943,9 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             const answered = res?.data?.answered;
             if (answered) {
                 relayRef.current?.notifyQaUpdated();
-                toast.success(__(':agent answered :name live!', { agent: agentName, name: answered.author_name }));
+                toast.info(res.data.live_injected
+                    ? __('Written reply available. Waiting for the host to read it aloud.')
+                    : __('Written reply available in Q&A.'));
             } else {
                 toast.info(__('No pending question left to answer.'));
             }
@@ -1052,7 +1072,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
         setTurns((cur) => [...cur, optimistic]);
 
         try {
-            const res = await api('POST', `${apiPrefix}/turns`, {
+            const res = await api('POST', `${apiPrefix}/turns${sessionQuery}`, {
                 ...(dryRun ? {} : { token }),
                 kind,
                 content: text,
@@ -1069,9 +1089,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             }
             return res;
         } catch {
+            setTurns(cur => cur.filter(t => t.id !== tempId));
             return null;
         }
-    }, [apiPrefix, applyStageCommand, dryRun, token]);
+    }, [apiPrefix, applyStageCommand, dryRun, sessionQuery, token]);
 
     const startLive = useCallback(async (attempt = 0, { force = false } = {}) => {
         if (!room?.voice_available) {
@@ -1134,6 +1155,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             setStreamingTurn((cur) => (cur?.role === role ? null : cur));
             if (!text || (text.length < 2 && !/[0-9a-zA-ZÀ-ÿ]/.test(text))) return;
             if (role === 'assistant' && FILLER_NOISE.test(text)) return;
+            if (role === 'assistant' && text === rt.writtenReply) {
+                rt.writtenReply = null;
+                return;
+            }
             persistTurn(role === 'assistant' ? 'presenter_a' : 'participant_q', text);
             // Safety net for 1-to-1 voice calls: if user explicitly asks to cut/hang up and the voice model forgets `conclude_webinar`, hang up after its brief goodbye.
             if (role === 'user' && !isSharedWebinar && !rt.concluding && isExplicitHangUpPhrase(text)) {
@@ -1262,7 +1287,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                 for (const call of calls) {
                     let output;
                     try {
-                        const res = await api('POST', `${apiPrefix}/tools`, {
+                        const res = await api('POST', `${apiPrefix}/tools${sessionQuery}`, {
                             ...(dryRun ? {} : { token }),
                             name: call.name,
                             arguments: call.arguments || '{}',
@@ -1286,7 +1311,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                 }
             };
 
-            const asked = await api('POST', `${apiPrefix}/session`, { ...(dryRun ? {} : { token }) });
+            const asked = await api('POST', `${apiPrefix}/session${sessionQuery}`, { ...(dryRun ? {} : { token }) });
             if (rt.disposed) return;
             if (asked?.transport === 'ws_live') {
                 rt.endVoice = meterVoice(asked.voice_id, () => {
@@ -1508,7 +1533,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                 return;
             }
 
-            const answer = await api('POST', `${apiPrefix}/session`, {
+            const answer = await api('POST', `${apiPrefix}/session${sessionQuery}`, {
                 ...(dryRun ? {} : { token }),
                 sdp: rawSdp,
             });
@@ -1565,17 +1590,21 @@ function WebinarLiveRoomInner({ dryRun = false }) {
         if (!q || sendingChat) return;
         const voiceActive = liveState === 'listening' || liveState === 'speaking' || liveState === 'working';
         setSendingChat(true);
-        if (!voiceActive) {
-            setAwaitingTextReply(true);
-        }
+        const wantsHangUp = voiceActive && !isSharedWebinar && isExplicitHangUpPhrase(q);
+        if (!wantsHangUp) setAwaitingTextReply(true);
         try {
-            transportRef.current?.flushAll?.();
+            // A typed message must not split an ongoing spoken introduction in two.
+            if (!voiceActive) transportRef.current?.flushAll?.();
             setChatText('');
             setRailTab('chat');
-            await persistTurn('participant_q', q, { requestReply: !voiceActive });
+            const answer = await persistTurn('participant_q', q, { requestReply: !wantsHangUp });
+            if (!answer) {
+                setChatText(current => current || q);
+                toast.error('Envoi non confirmé. Vérifiez les échanges avant de réessayer.');
+                return;
+            }
             viewportRef.current?.scrollToBottom?.(true);
             if (voiceActive) {
-                const wantsHangUp = !isSharedWebinar && isExplicitHangUpPhrase(q);
                 const rt = transportRef.current;
                 if (wantsHangUp && rt && !rt.disposed && !rt.concluding) {
                     rt.userHangupRequested = true;
@@ -1586,14 +1615,13 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                         }
                     }, 6000);
                 }
+                if (rt && answer.reply?.content) rt.writtenReply = answer.reply.content.trim().replace(/\s+/g, ' ');
                 sendDc({
                     type: 'session.commentary.append',
                     delegation_id: null,
                     content: (wantsHangUp
                         ? `Le participant demande de couper/raccrocher la session (« ${q} ») : dis une courte phrase d'au revoir chaleureuse et appelle IMMÉDIATEMENT conclude_webinar.`
-                        : (roomAgentMode === 'onboarding'
-                            ? `Question écrite par l'apprenant pendant l'onboarding : ${q} — Réponds clairement et pédagogiquement depuis la base de connaissances puis poursuis l'étape en cours.`
-                            : `Message écrit par le prospect pendant la démo : ${q} — Réponds clairement et brièvement en t'appuyant sur la base de connaissances puis poursuis la démo.`)).slice(0, 1400),
+                        : `Réponse écrite déjà affichée dans le chat. À la fin de ta phrase, lis-la exactement une fois sans la reformuler ni exécuter de nouvelle action : ${answer.reply?.content || 'La réponse est indisponible.'}`).slice(0, 1400),
                 });
             }
         } finally {
@@ -1635,7 +1663,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
         const stepTitle = stepObj.title || __('current step');
         setHandoverStep(null);
         try {
-            const res = await api('POST', `${apiPrefix}/tools`, {
+            const res = await api('POST', `${apiPrefix}/tools${sessionQuery}`, {
                 ...(dryRun ? {} : { token }),
                 name: 'complete_onboarding_step',
                 arguments: { step_id: stepId, title: stepTitle, status: 'completed' },
@@ -1671,7 +1699,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
         }
         stopLive();
         try {
-            const res = await api('POST', `${apiPrefix}/tools`, {
+            const res = await api('POST', `${apiPrefix}/tools${sessionQuery}`, {
                 ...(dryRun ? {} : { token }),
                 name: 'conclude_webinar',
                 arguments: {
@@ -1730,12 +1758,12 @@ function WebinarLiveRoomInner({ dryRun = false }) {
     }, [sharedLinks, room?.webinar?.smart_links, room?.webinar?.cta]);
 
     if (loading && !room) {
-        return <div className="grid h-dvh place-items-center bg-ground p-8"><Loading /></div>;
+        return <div className="grid h-dvh place-items-center bg-[var(--ds-surface-0)] p-8"><Loading /></div>;
     }
 
     if (error || !room) {
         return (
-            <div className="grid min-h-dvh place-items-center bg-ground p-8">
+            <div className="grid min-h-dvh place-items-center bg-[var(--ds-surface-0)] p-8">
                 <div className="w-full max-w-lg">
                     <EmptyState icon={Radio} title={__('Access unavailable')}>
                         {__('This live demo link is invalid or expired. Start again from the demo page.')}
@@ -1862,7 +1890,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
     const voiceHairline = effectiveLiveState === 'error'
         ? 'from-[var(--ds-danger)]/75 via-[var(--ds-danger)] to-[var(--ds-danger)]/75'
         : (!isSharedWebinar && (muted || paused)) || !isVoiceConnected
-            ? 'from-fill-3 via-fill-3 to-fill-3'
+            ? 'from-[var(--ds-border-strong)] via-[var(--ds-border-strong)] to-[var(--ds-border-strong)]'
             : activeSpeaker
                 ? 'from-[var(--ds-yellow)] via-[var(--ds-brand-emphasized)] to-[var(--ds-brand)]'
                 : effectiveLiveState === 'speaking'
@@ -1883,14 +1911,14 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                     onClick={() => setRailTab('qa')}
                     data-testid="dock-tab-qa"
                     className={cn(
-                        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
-                        railTab === 'qa' ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                        'inline-flex hit h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
+                        railTab === 'qa' ? 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                     )}
                 >
                     <HelpCircle className="size-3.5" />
                     {__('Q&A')}
                     {qaQuestions.length > 0 && (
-                        <span className="rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold tabular-nums text-primary">
+                        <span className="rounded-full bg-[var(--ds-brand)]/15 px-1.5 text-[12px] font-semibold tabular-nums text-[var(--ds-brand)]">
                             {qaQuestions.length}
                         </span>
                     )}
@@ -1903,8 +1931,8 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                 onClick={() => setRailTab('chat')}
                 data-testid="dock-tab-transcript"
                 className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
-                    railTab === 'chat' ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                    'inline-flex hit h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
+                    railTab === 'chat' ? 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                 )}
             >
                 <MessageSquare className="size-3.5" />
@@ -1920,16 +1948,16 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                 }}
                 data-testid="dock-tab-links"
                 className={cn(
-                    'relative inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
-                    railTab === 'resources' ? 'bg-fill-2 text-label-1' : 'text-label-2 hover:bg-fill-1 hover:text-label-1',
+                    'relative inline-flex hit h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
+                    railTab === 'resources' ? 'bg-[var(--ds-fill-nav-active)] text-[var(--ds-text-primary)]' : 'text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]',
                 )}
             >
                 <Link2 className="size-3.5" />
                 {__('Links & info')}
                 {unreadLinks ? (
-                    <span className="size-2 rounded-full bg-primary" />
+                    <span className="size-2 rounded-full bg-[var(--ds-brand)]" />
                 ) : allLinks.length > 0 ? (
-                    <span className="rounded-full bg-fill-2 px-1.5 text-[10px] font-semibold tabular-nums text-label-2">
+                    <span className="rounded-full bg-[var(--ds-fill-nav-active)] px-1.5 text-[12px] font-semibold tabular-nums text-[var(--ds-text-secondary)]">
                         {allLinks.length}
                     </span>
                 ) : null}
@@ -1940,7 +1968,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
     return (
         <div
             className={cn(
-                'flex min-h-0 flex-col overflow-hidden bg-surface text-label-1',
+                'flex min-h-0 flex-col overflow-hidden bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]',
                 dryRun ? 'h-full flex-1' : 'h-dvh',
             )}
             data-testid="webinar-live-room"
@@ -1960,6 +1988,12 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                 </Link>
                             </Button>
                         )}
+                        {rehearsalId && previousRun && previousRun !== rehearsalId && !search.get('resume') && (
+                            <Button size="sm" variant="ghost" onClick={() => {
+                                sessionStorage.setItem(rehearsalKey, previousRun);
+                                window.location.assign(`${window.location.pathname}?resume=${previousRun}`);
+                            }}>Reprendre les échanges précédents</Button>
+                        )}
                         {room.company?.logo_url && !logoFailed ? (
                             <img
                                 src={room.company.logo_url}
@@ -1968,19 +2002,19 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                 className="h-7 w-auto max-w-28 rounded bg-[var(--ds-surface-2)] object-contain p-0.5"
                             />
                         ) : (
-                            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                 {isOnboarding ? <GraduationCap className="size-4" /> : isWebinar ? <Presentation className="size-4" /> : <Radio className="size-4" />}
                             </span>
                         )}
                         <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                                <h1 className="truncate text-sm font-semibold text-label-1">{room.webinar.title}</h1>
+                                <h1 className="truncate text-sm font-semibold text-[var(--ds-text-primary)]">{room.webinar.title}</h1>
                                 <Badge variant={concluded ? 'outline' : (dryRun && !isHostLiveMode ? 'warning' : 'success')} className="shrink-0">
                                     <span className={cn(
                                         'mr-1 size-1.5 rounded-full',
                                         concluded
-                                            ? 'bg-label-3'
-                                            : (dryRun && !isHostLiveMode ? 'bg-warning' : 'bg-success animate-pulse'),
+                                            ? 'bg-[var(--ds-text-muted)]'
+                                            : (dryRun && !isHostLiveMode ? 'bg-[var(--ds-yellow)]' : 'bg-[var(--ds-green)] animate-pulse'),
                                     )} />
                                     {concluded
                                         ? __('Completed')
@@ -2003,7 +2037,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                         {isWebinar && (
                             <>
                                 <Badge variant="outline" className="h-7 gap-1.5 px-2.5 text-xs font-medium tabular-nums" data-testid="webinar-online-count">
-                                    <Users className="size-3 text-primary" />
+                                    <Users className="size-3 text-[var(--ds-brand)]" />
                                     {__(':n online', { n: onlineCount })}
                                 </Badge>
                                 <Tooltip label={syncAudioEnabled ? __('Mute broadcast audio') : __('Unmute broadcast audio')} side="bottom">
@@ -2019,8 +2053,8 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                             </>
                         )}
                         {!concluded && (
-                            <span className="hidden items-center gap-1 rounded-full border border-hairline bg-fill-1/60 px-2.5 py-1 text-xs text-label-2 tabular-nums sm:inline-flex">
-                                <Clock className="size-3.5 text-label-3" />
+                            <span className="hidden items-center gap-1 rounded-full border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 px-2.5 py-1 text-xs text-[var(--ds-text-secondary)] tabular-nums sm:inline-flex">
+                                <Clock className="size-3.5 text-[var(--ds-text-muted)]" />
                                 {__(':time left', { time: formatMmSs(remainingSec) })}
                             </span>
                         )}
@@ -2030,7 +2064,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                             onClick={hangUp}
                             disabled={concluding || Boolean(concluded)}
                             data-testid="demo-hangup-btn"
-                            className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            className="gap-1.5 text-[var(--ds-danger)] hover:bg-[var(--ds-danger)]/10 hover:text-[var(--ds-danger)]"
                         >
                             <PhoneOff className="size-3.5" />
                             <span className="hidden sm:inline">{__('End call')}</span>
@@ -2048,18 +2082,18 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
                 {/* LEFT PANE: Live Piloted Software Demo Stage */}
                 <section
-                    className="flex min-h-0 flex-col bg-ground p-3 sm:p-5"
+                    className="flex min-h-0 flex-col bg-[var(--ds-surface-0)] p-3 sm:p-5"
                     data-testid="webinar-stage"
                 >
-                    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--ds-radius-card)] bg-surface shadow-[var(--ds-shadow-card-flat)]">
+                    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-1)] shadow-[var(--ds-shadow-card-flat)]">
                         {/* Stage Chrome Bar: PDF Deck Title OR Live Browser URL + Hybrid Switcher */}
-                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-fill-1/50 px-4 py-2">
-                            <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-label-2">
+                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 px-4 py-2">
+                            <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-[var(--ds-text-secondary)]">
                                 {activeStage === 'pdf_deck' ? (
                                     <>
-                                        <span className={cn('size-2 shrink-0 rounded-full', room.webinar.deck_pdf_url ? 'bg-success' : 'bg-label-4')} />
-                                        <FileText className="size-3.5 shrink-0 text-primary" />
-                                        <span className="truncate font-medium text-label-1" data-testid="live-deck-title">
+                                        <span className={cn('size-2 shrink-0 rounded-full', room.webinar.deck_pdf_url ? 'bg-[var(--ds-green)]' : 'bg-[var(--ds-text-muted)]/72')} />
+                                        <FileText className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
+                                        <span className="truncate font-medium text-[var(--ds-text-primary)]" data-testid="live-deck-title">
                                             {currentSlideMeta?.title
                                                 ? `${__('Slide :current / :total', { current: currentDeckPage, total: Math.max(1, deckPages.length) })} · ${currentSlideMeta.title}`
                                                 : room.webinar.title}
@@ -2067,25 +2101,25 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                     </>
                                 ) : (
                                     <>
-                                        <span className={cn('size-2 shrink-0 rounded-full', browserSession ? 'bg-success animate-pulse' : 'bg-label-4')} />
-                                        <Globe className="size-3.5 shrink-0 text-label-3" />
-                                        <span className="truncate font-mono text-label-1" data-testid="live-browser-url">
+                                        <span className={cn('size-2 shrink-0 rounded-full', browserSession ? 'bg-[var(--ds-green)] animate-pulse' : 'bg-[var(--ds-text-muted)]/72')} />
+                                        <Globe className="size-3.5 shrink-0 text-[var(--ds-text-muted)]" />
+                                        <span className="truncate font-mono text-[var(--ds-text-primary)]" data-testid="live-browser-url">
                                             {browserOverlay.url || room.webinar.product_url || productHost}
                                         </span>
                                     </>
                                 )}
                             </div>
-                            <div className="flex shrink-0 items-center gap-2 text-xs text-label-3">
+                            <div className="flex shrink-0 items-center gap-2 text-xs text-[var(--ds-text-muted)]">
                                 {isHybridStage && (
-                                    <div className="inline-flex rounded-lg border border-hairline bg-surface p-0.5" role="tablist" data-testid="hybrid-stage-switcher">
+                                    <div className="inline-flex rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-0.5" role="tablist" data-testid="hybrid-stage-switcher">
                                         <button
                                             type="button"
                                             role="tab"
                                             aria-selected={activeStage === 'pdf_deck'}
                                             onClick={() => setActiveStage('pdf_deck')}
                                             className={cn(
-                                                'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors',
-                                                activeStage === 'pdf_deck' ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:text-label-1',
+                                                'rounded-md px-2 py-0.5 text-[12px] font-medium transition-colors',
+                                                activeStage === 'pdf_deck' ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                             )}
                                         >
                                             {__('PDF Slides')}
@@ -2096,8 +2130,8 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                             aria-selected={activeStage === 'live_app'}
                                             onClick={() => setActiveStage('live_app')}
                                             className={cn(
-                                                'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors',
-                                                activeStage === 'live_app' ? 'bg-primary text-primary-foreground' : 'text-label-2 hover:text-label-1',
+                                                'rounded-md px-2 py-0.5 text-[12px] font-medium transition-colors',
+                                                activeStage === 'live_app' ? 'bg-[var(--ds-brand)] text-[var(--ds-on-brand)]' : 'text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
                                             )}
                                         >
                                             {__('Live app')}
@@ -2105,7 +2139,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                     </div>
                                 )}
                                 {activeStage === 'live_app' && browserOverlay.action_label && (
-                                    <Badge variant="outline" className="gap-1.5 border-primary/30 bg-primary/8 text-primary" data-testid="live-browser-action-pill">
+                                    <Badge variant="outline" className="gap-1.5 border-[var(--ds-brand)]/30 bg-[var(--ds-brand)]/8 text-[var(--ds-brand)]" data-testid="live-browser-action-pill">
                                         <MousePointer2 className="size-3" />
                                         <span className="max-w-64 truncate sm:max-w-80">{browserOverlay.action_label}</span>
                                     </Badge>
@@ -2116,11 +2150,11 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                         {/* Shared 1-to-N Autoplay Unlock Banner (shown only if browser blocked autoplay) */}
                         {isSharedWebinar && audioBlocked && syncAudioEnabled && !concluded && (
                             <div
-                                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-primary/25 bg-primary/10 px-4 py-2"
+                                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/10 px-4 py-2"
                                 data-testid="webinar-unlock-audio-banner"
                             >
-                                <span className="flex items-center gap-2 text-xs font-medium text-label-1">
-                                    <Volume2 className="size-4 text-primary" />
+                                <span className="flex items-center gap-2 text-xs font-medium text-[var(--ds-text-primary)]">
+                                    <Volume2 className="size-4 text-[var(--ds-brand)]" />
                                     {__('Your browser paused live audio. Click to listen to :agent live.', { agent: agentName })}
                                 </span>
                                 <Button
@@ -2141,22 +2175,22 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                     'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2',
                                     myFloorStatus?.is_speaking
                                         ? 'border-[color-mix(in_srgb,var(--ds-green)_30%,transparent)] bg-[var(--ds-green-bg)]'
-                                        : 'border-primary/25 bg-primary/8',
+                                        : 'border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/8',
                                 )}
                                 data-testid="webinar-active-speaker-banner"
                             >
-                                <div className="flex min-w-0 items-center gap-2 text-xs text-label-1">
+                                <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--ds-text-primary)]">
                                     <span className="relative flex size-2.5 shrink-0">
                                         <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--ds-green)] opacity-75" />
                                         <span className="relative inline-flex size-2.5 rounded-full bg-[var(--ds-green)]" />
                                     </span>
-                                    <Mic className="size-3.5 shrink-0 text-primary" />
+                                    <Mic className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
                                     <span className="truncate font-semibold">
                                         {myFloorStatus?.is_speaking
                                             ? __('You have the floor')
                                             : __(':name has the floor', { name: activeSpeaker.name })}
                                     </span>
-                                    <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px] tabular-nums">
+                                    <Badge variant="outline" className="h-5 px-1.5 font-mono text-[12px] tabular-nums">
                                         {__(':sec s left', { sec: speakerRemainingSec })}
                                     </Badge>
                                 </div>
@@ -2166,7 +2200,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                             type="button"
                                             size="xs"
                                             variant="outline"
-                                            className="border-destructive/30 bg-surface text-destructive hover:bg-destructive/10"
+                                            className="border-[var(--ds-danger)]/30 bg-[var(--ds-surface-1)] text-[var(--ds-danger)] hover:bg-[var(--ds-danger)]/10"
                                             onClick={() => relayRef.current?.releaseFloor()}
                                             data-testid="release-floor-btn"
                                         >
@@ -2189,7 +2223,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                 type="button"
                                                 size="xs"
                                                 variant="outline"
-                                                className="border-destructive/30 px-2 text-destructive hover:bg-destructive/10"
+                                                className="border-[var(--ds-danger)]/30 px-2 text-[var(--ds-danger)] hover:bg-[var(--ds-danger)]/10"
                                                 onClick={() => relayRef.current?.revokeSpeaker(activeSpeaker.participant_id)}
                                                 data-testid="host-revoke-speaker-btn"
                                             >
@@ -2204,10 +2238,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                         {/* Onboarding Checklist Progress Strip */}
                         {isOnboarding && onboardingSteps.length > 0 && !concluded && (
                             <div
-                                className="no-scrollbar flex shrink-0 items-center gap-2 overflow-x-auto border-b border-hairline bg-surface px-4 py-2"
+                                className="no-scrollbar flex shrink-0 items-center gap-2 overflow-x-auto border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-4 py-2"
                                 data-testid="onboarding-progress-strip"
                             >
-                                <span className="shrink-0 text-[11px] font-semibold text-label-3 tabular-nums">
+                                <span className="shrink-0 text-[12px] font-semibold text-[var(--ds-text-muted)] tabular-nums">
                                     {doneStepsCount}/{onboardingSteps.length}
                                 </span>
                                 {onboardingSteps.map((st, idx) => {
@@ -2218,12 +2252,12 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                         <span
                                             key={st.id || idx}
                                             className={cn(
-                                                'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                                                'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium transition-colors',
                                                 isDone
-                                                    ? 'border-success/30 bg-success/10 text-success'
+                                                    ? 'border-[var(--ds-green)]/30 bg-[var(--ds-green)]/10 text-[var(--ds-green)]'
                                                     : isWaiting
-                                                        ? 'border-primary bg-primary/10 text-primary'
-                                                        : 'border-hairline bg-fill-1/50 text-label-2',
+                                                        ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]'
+                                                        : 'border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 text-[var(--ds-text-secondary)]',
                                             )}
                                         >
                                             {isDone ? <Check className="size-3" /> : <span className="tabular-nums opacity-70">{idx + 1}.</span>}
@@ -2237,13 +2271,13 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                         {/* User Hand-over Banner ("À vous de jouer") */}
                         {isOnboarding && handoverStep && !concluded && (
                             <div
-                                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-primary/25 bg-primary/8 px-4 py-2.5"
+                                className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/8 px-4 py-2.5"
                                 data-testid="onboarding-handover-banner"
                             >
-                                <div className="flex min-w-0 items-center gap-2 text-xs text-label-1">
-                                    <Hand className="size-4 shrink-0 text-primary" />
+                                <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--ds-text-primary)]">
+                                    <Hand className="size-4 shrink-0 text-[var(--ds-brand)]" />
                                     <span className="font-semibold">{__('Your turn:')}</span>
-                                    <span className="truncate text-label-2">{handoverStep.note || handoverStep.title}</span>
+                                    <span className="truncate text-[var(--ds-text-secondary)]">{handoverStep.note || handoverStep.title}</span>
                                 </div>
                                 <Button
                                     type="button"
@@ -2261,17 +2295,17 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                         <div className={cn(
                             'subtle-scroll relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden',
                             activeStage === 'pdf_deck' && !concluded
-                                ? 'bg-fill-1/30 p-0'
+                                ? 'bg-[var(--ds-fill-ghost-hover)]/30 p-0'
                                 : browserSession?.stream_url && !concluded
-                                    ? 'bg-fill-1/40 p-2 sm:p-3'
+                                    ? 'bg-[var(--ds-fill-ghost-hover)]/40 p-2 sm:p-3'
                                     : 'overflow-y-auto overscroll-contain p-4 sm:p-6',
                         )}>
                             {concluded ? (
                                 <div className="mx-auto grid max-w-md justify-items-center gap-4 text-center" data-testid="demo-concluded-card">
-                                    <span className="grid size-14 place-items-center rounded-full bg-primary/10 text-primary">
+                                    <span className="grid size-14 place-items-center rounded-full bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                         <CheckCircle2 className="size-7" />
                                     </span>
-                                    <h2 className="text-2xl font-semibold tracking-tight text-label-1">
+                                    <h2 className="text-2xl font-semibold tracking-tight text-[var(--ds-text-primary)]">
                                         {isOnboarding
                                             ? __('Onboarding session completed!')
                                             : isWebinar
@@ -2284,7 +2318,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                             {__('Lesson automatically completed in your course')}
                                         </Badge>
                                     )}
-                                    <p className="text-sm leading-relaxed text-label-2">{concluded.summary}</p>
+                                    <p className="text-sm leading-relaxed text-[var(--ds-text-secondary)]">{concluded.summary}</p>
                                     {allLinks.length > 0 && (
                                         <div className="mt-1 flex flex-wrap justify-center gap-2">
                                             {allLinks.slice(0, 3).map((lk) => (
@@ -2313,11 +2347,11 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                     ) : (
                                         <div className="grid size-full place-items-center p-6 text-center">
                                             <div className="grid max-w-sm justify-items-center gap-3">
-                                                <span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+                                                <span className="grid size-12 place-items-center rounded-2xl bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                                     <FileText className="size-6" />
                                                 </span>
-                                                <p className="text-sm font-medium text-label-1">{__('No PDF deck attached yet')}</p>
-                                                <p className="text-xs text-muted-foreground">
+                                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('No PDF deck attached yet')}</p>
+                                                <p className="text-xs text-[var(--ds-text-secondary)]">
                                                     {__('Upload or pick a PDF presentation in Step 1 of the Webinar Studio so your AI host can present it slide by slide.')}
                                                 </p>
                                             </div>
@@ -2340,7 +2374,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                             {browserOverlay.highlight && (
                                                 <div
                                                     aria-hidden
-                                                    className="pointer-events-none absolute z-10 rounded-lg border-2 border-primary bg-primary/10 shadow-[0_0_0_4px_color-mix(in_srgb,var(--ds-brand)_22%,transparent)] transition-all duration-300"
+                                                    className="pointer-events-none absolute z-10 rounded-lg border-2 border-[var(--ds-brand)] bg-[var(--ds-brand)]/10 ring-4 ring-[var(--ds-brand)]/20 transition-all duration-300"
                                                     style={{
                                                         left: `${(browserOverlay.highlight.x / 1280) * 100}%`,
                                                         top: `${(browserOverlay.highlight.y / 720) * 100}%`,
@@ -2350,7 +2384,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                     data-testid="live-browser-highlight"
                                                 >
                                                     {browserOverlay.highlight.label && (
-                                                        <span className="absolute -top-7 left-0 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-[var(--ds-shadow-panel-sm)]">
+                                                        <span className="absolute -top-7 left-0 whitespace-nowrap rounded-full bg-[var(--ds-brand)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--ds-on-brand)] shadow-[var(--ds-shadow-panel-sm)]">
                                                             {browserOverlay.highlight.label}
                                                         </span>
                                                     )}
@@ -2369,35 +2403,35 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                     data-testid="live-browser-cursor"
                                                 >
                                                     {browserOverlay.cursor.clicking && (
-                                                        <span className="absolute -top-3 -left-3 size-7 animate-ping rounded-full bg-primary/50" />
+                                                        <span className="absolute -top-3 -left-3 size-7 animate-ping rounded-full bg-[var(--ds-brand)]/50" />
                                                     )}
                                                     <svg width="22" height="22" viewBox="0 0 24 24" className="-translate-x-0.5 -translate-y-0.5">
                                                         <path d="M4 3l7.2 18 2.6-6.8L21 11.4 4 3z" fill="var(--ds-brand)" stroke="var(--ds-on-brand)" strokeWidth="1.8" strokeLinejoin="round" />
                                                     </svg>
-                                                    <span className="ml-4 -mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-[var(--ds-shadow-panel-sm)]">
+                                                    <span className="ml-4 -mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--ds-brand)] px-2 py-0.5 text-[12px] font-semibold text-[var(--ds-on-brand)]">
                                                         {agentName}{browserOverlay.cursor.label && !browserOverlay.highlight?.label ? ` · ${browserOverlay.cursor.label}` : ''}
                                                     </span>
                                                 </div>
                                             )}
                                         </div>
                                     ) : browserStarting ? (
-                                        <div className="grid aspect-video w-full place-items-center rounded-xl border border-hairline bg-fill-1/40 p-8 text-center">
+                                        <div className="grid aspect-video w-full place-items-center rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-8 text-center">
                                             <div className="grid justify-items-center gap-3">
-                                                <Loader2 className="size-7 animate-spin text-primary" />
-                                                <p className="text-sm font-semibold text-label-1">{__('Launching live product environment…')}</p>
-                                                <p className="text-xs text-label-2">{room.webinar.product_url}</p>
+                                                <Loader2 className="size-7 animate-spin text-[var(--ds-brand)]" />
+                                                <p className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Launching live product environment…')}</p>
+                                                <p className="text-xs text-[var(--ds-text-secondary)]">{room.webinar.product_url}</p>
                                             </div>
                                         </div>
                                     ) : (
-                                        <div className="grid aspect-video w-full place-items-center rounded-xl border border-dashed border-stroke bg-fill-1/30 p-8 text-center">
+                                        <div className="grid aspect-video w-full place-items-center rounded-xl border border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/30 p-8 text-center">
                                             <div className="grid max-w-md justify-items-center gap-3">
-                                                <span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary">
+                                                <span className="grid size-11 place-items-center rounded-2xl bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]">
                                                     <MonitorPlay className="size-5" />
                                                 </span>
-                                                <h2 className="text-base font-semibold text-label-1">
+                                                <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">
                                                     {room.webinar.product_url ? __('Live product environment ready') : __('No application URL configured yet')}
                                                 </h2>
-                                                <p className="text-xs leading-relaxed text-label-2">
+                                                <p className="text-xs leading-relaxed text-[var(--ds-text-secondary)]">
                                                     {browserError || (room.webinar.product_url
                                                         ? __('Click below to open the real product screen piloted by :agent.', { agent: agentName })
                                                         : __('Set your application URL in Step 1 of the studio so :agent can pilot it live.', { agent: agentName }))}
@@ -2415,10 +2449,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
 
                             {/* End-of-demo / On-demand Closing CTA Card */}
                             {ctaOverlay && !concluded && cta?.label && cta?.url && (
-                                <div className="mx-auto mt-4 flex w-full max-w-4xl flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
+                                <div className="mx-auto mt-4 flex w-full max-w-4xl flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/5 p-4">
                                     <div>
-                                        <p className="text-sm font-semibold text-label-1">{cta.label}</p>
-                                        {cta.description && <p className="text-xs text-label-2">{cta.description}</p>}
+                                        <p className="text-sm font-semibold text-[var(--ds-text-primary)]">{cta.label}</p>
+                                        {cta.description && <p className="text-xs text-[var(--ds-text-secondary)]">{cta.description}</p>}
                                     </div>
                                     <Button size="sm" onClick={() => openSmartLink({ id: 'cta', label: cta.label, url: cta.url })}>
                                         <ExternalLink className="size-3.5" />{cta.label}
@@ -2441,24 +2475,24 @@ function WebinarLiveRoomInner({ dryRun = false }) {
 
                 {/* RIGHT PANE: Native Agent-Formation Conversational & Voice Rail */}
                 <aside
-                    className="flex min-h-0 flex-col overflow-hidden border-t border-hairline bg-surface lg:border-t-0 lg:border-l"
+                    className="flex min-h-0 flex-col overflow-hidden border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] lg:border-t-0 lg:border-l"
                     data-testid="demo-side-panel"
                 >
                     <ChatHeader bordered compact left={railTabs} />
 
                     {/* Compact Fixed Live Voice Deck (reuses VoiceBars — never stretches vertically!) */}
-                    <div className="shrink-0 border-b border-hairline bg-surface" data-testid="demo-voice-deck">
+                    <div className="shrink-0 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]" data-testid="demo-voice-deck">
                         <div className={cn('h-[2px] w-full bg-gradient-to-r transition-all duration-300', voiceHairline)} />
                         <div className="flex items-center gap-3 px-3.5 py-2.5">
                             <VoiceBars getLevels={getLevels} state={voiceStateForBars} muted={isSharedWebinar ? !syncAudioEnabled : (muted || paused)} compact />
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
-                                    <span className="truncate text-sm font-semibold text-label-1">{agentName}</span>
-                                    <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+                                    <span className="truncate text-sm font-semibold text-[var(--ds-text-primary)]">{agentName}</span>
+                                    <Badge variant="outline" className="h-5 px-1.5 text-[12px]">
                                         {isSharedWebinar ? __('Live 1-to-N') : 'IA'}
                                     </Badge>
                                 </div>
-                                <p className="truncate text-xs text-label-2">{voiceStatusLabel}</p>
+                                <p className="truncate text-xs text-[var(--ds-text-secondary)]">{voiceStatusLabel}</p>
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
                                 {isSharedWebinar ? (
@@ -2468,7 +2502,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                 type="button"
                                                 size="sm"
                                                 variant="outline"
-                                                className="border-destructive/40 bg-destructive/10 px-3 text-xs text-destructive hover:bg-destructive/15"
+                                                className="border-[var(--ds-danger)]/40 bg-[var(--ds-danger)]/10 px-3 text-xs text-[var(--ds-danger)] hover:bg-[var(--ds-danger)]/15"
                                                 onClick={() => relayRef.current?.releaseFloor()}
                                                 data-testid="raise-hand-btn"
                                             >
@@ -2479,7 +2513,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                 type="button"
                                                 size="sm"
                                                 variant="outline"
-                                                className="border-primary/40 bg-primary/10 px-3 text-xs text-primary"
+                                                className="border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/10 px-3 text-xs text-[var(--ds-brand)]"
                                                 onClick={() => relayRef.current?.lowerHand()}
                                                 data-testid="raise-hand-btn"
                                             >
@@ -2487,11 +2521,11 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                 {__('Hand raised (#:n)', { n: myFloorStatus.queue_position || 1 })}
                                             </Button>
                                         ) : myFloorStatus?.revoked ? (
-                                            <Badge variant="outline" className="h-7 gap-1 border-destructive/30 px-2.5 text-[11px] text-destructive" data-testid="hand-revoked-badge">
+                                            <Badge variant="outline" className="h-7 gap-1 border-[var(--ds-danger)]/30 px-2.5 text-[12px] text-[var(--ds-danger)]" data-testid="hand-revoked-badge">
                                                 <Ban className="size-3" />{__('Mic suspended')}
                                             </Badge>
                                         ) : (floorState?.locked && !isRelayHost) ? (
-                                            <Badge variant="outline" className="h-7 gap-1 px-2.5 text-[11px] text-label-3" data-testid="hand-locked-badge">
+                                            <Badge variant="outline" className="h-7 gap-1 px-2.5 text-[12px] text-[var(--ds-text-muted)]" data-testid="hand-locked-badge">
                                                 <Lock className="size-3" />{__('Mics locked')}
                                             </Badge>
                                         ) : effectiveFloorGuardrails.hand_raise_enabled !== false ? (
@@ -2522,10 +2556,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                 aria-pressed={muted}
                                                 disabled={Boolean(concluded)}
                                                 className={cn(
-                                                    'grid size-8 place-items-center rounded-full border transition-colors disabled:opacity-45',
+                                                    'grid hit size-8 place-items-center rounded-full border transition-colors disabled:opacity-45',
                                                     muted
-                                                        ? 'border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15'
-                                                        : 'border-stroke bg-fill-1/60 text-label-1 hover:bg-fill-2',
+                                                        ? 'border-[var(--ds-danger)]/30 bg-[var(--ds-danger)]/10 text-[var(--ds-danger)] hover:bg-[var(--ds-danger)]/15'
+                                                        : 'border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/60 text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-nav-active)]',
                                                 )}
                                             >
                                                 {muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}
@@ -2539,10 +2573,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                 aria-pressed={paused}
                                                 disabled={Boolean(concluded)}
                                                 className={cn(
-                                                    'grid size-8 place-items-center rounded-full border transition-colors disabled:opacity-45',
+                                                    'grid hit size-8 place-items-center rounded-full border transition-colors disabled:opacity-45',
                                                     paused
-                                                        ? 'border-primary/40 bg-primary/10 text-primary'
-                                                        : 'border-stroke bg-fill-1/60 text-label-2 hover:bg-fill-2 hover:text-label-1',
+                                                        ? 'border-[var(--ds-brand)]/40 bg-[var(--ds-brand)]/10 text-[var(--ds-brand)]'
+                                                        : 'border-[var(--ds-border)] bg-[var(--ds-fill-ghost-hover)]/60 text-[var(--ds-text-secondary)] hover:bg-[var(--ds-fill-nav-active)] hover:text-[var(--ds-text-primary)]',
                                                 )}
                                             >
                                                 {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
@@ -2553,7 +2587,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                             </div>
                         </div>
                         {((isSharedWebinar ? relayError : liveError) && !isVoiceConnected) && (
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-fill-1/50 px-3.5 py-2 text-[11px] leading-snug text-label-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/50 px-3.5 py-2 text-[12px] leading-snug text-[var(--ds-text-secondary)]">
                                 <span className="min-w-0 flex-1 break-words">{isSharedWebinar ? relayError : liveError}</span>
                                 {!isSharedWebinar && (voiceCreditsExhausted || room?.voice_credits_exhausted) && room?.viewer?.is_member && (
                                     room.viewer.can_recharge ? (
@@ -2610,10 +2644,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
 
                     {/* Host Floor Moderation & Guardrails Strip (shown exclusively to workspace hosts) */}
                     {isSharedWebinar && isRelayHost && !concluded && (
-                        <div className="shrink-0 border-b border-hairline bg-fill-1/40 px-3.5 py-2" data-testid="webinar-host-moderation-bar">
+                        <div className="shrink-0 border-b border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3.5 py-2" data-testid="webinar-host-moderation-bar">
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-label-1">
-                                    <ShieldCheck className="size-3.5 text-primary" />
+                                <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ds-text-primary)]">
+                                    <ShieldCheck className="size-3.5 text-[var(--ds-brand)]" />
                                     {__('Host guardrails')}
                                 </span>
                                 <div className="flex items-center gap-1.5">
@@ -2643,16 +2677,16 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                             </div>
 
                             {handQueue.length > 0 && (
-                                <div className="mt-2 grid gap-1.5 border-t border-hairline pt-2" data-testid="host-hand-queue">
-                                    <p className="text-[11px] font-medium text-label-2">
+                                <div className="mt-2 grid gap-1.5 border-t border-[var(--ds-border-divider)] pt-2" data-testid="host-hand-queue">
+                                    <p className="text-[12px] font-medium text-[var(--ds-text-secondary)]">
                                         {__('Priority hand queue (:n)', { n: handQueue.length })}
                                     </p>
                                     {handQueue.slice(0, 4).map((item) => (
-                                        <div key={item.participant_id} className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs">
-                                            <span className="flex min-w-0 items-center gap-1.5 truncate font-medium text-label-1">
-                                                <Hand className="size-3 shrink-0 text-primary" />
+                                        <div key={item.participant_id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-2.5 py-1.5 text-xs">
+                                            <span className="flex min-w-0 items-center gap-1.5 truncate font-medium text-[var(--ds-text-primary)]">
+                                                <Hand className="size-3 shrink-0 text-[var(--ds-brand)]" />
                                                 <span className="truncate">{item.name}</span>
-                                                <span className="text-[10px] text-label-3">#{item.position}</span>
+                                                <span className="text-[12px] text-[var(--ds-text-muted)]">#{item.position}</span>
                                             </span>
                                             <div className="flex shrink-0 items-center gap-1">
                                                 <Button
@@ -2683,8 +2717,8 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                     {isWebinar && railTab === 'qa' && (
                         <div className="flex min-h-0 flex-1 flex-col overflow-hidden" data-testid="webinar-qa-panel">
                             {pendingQaCount > 0 && (
-                                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline bg-primary/[0.04] px-3.5 py-2">
-                                    <span className="text-xs font-medium text-label-2">
+                                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--ds-border-divider)] bg-[var(--ds-brand)]/[0.04] px-3.5 py-2">
+                                    <span className="text-xs font-medium text-[var(--ds-text-secondary)]">
                                         {__(':n question(s) waiting', { n: pendingQaCount })}
                                     </span>
                                     {(dryRun || relayRole === 'host') && (
@@ -2705,10 +2739,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                             <div className="subtle-scroll flex-1 overflow-y-auto p-3.5">
                                 {qaQuestions.length === 0 ? (
                                     <div className="my-8 grid justify-items-center gap-2 text-center">
-                                        <span className="grid size-10 place-items-center rounded-full bg-fill-1 text-label-3">
+                                        <span className="grid size-10 place-items-center rounded-full bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-muted)]">
                                             <HelpCircle className="size-4" />
                                         </span>
-                                        <p className="max-w-[260px] text-xs leading-relaxed text-label-3">
+                                        <p className="max-w-[260px] text-xs leading-relaxed text-[var(--ds-text-muted)]">
                                             {__('Ask your question below or upvote others. :agent answers the most popular questions out loud by name.', { agent: agentName })}
                                         </p>
                                     </div>
@@ -2721,7 +2755,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                     key={q.id}
                                                     className={cn(
                                                         'grid gap-2 rounded-xl border p-3 text-xs transition-colors',
-                                                        isAnswered ? 'border-primary/25 bg-primary/[0.03]' : 'border-hairline bg-surface',
+                                                        isAnswered ? 'border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/[0.03]' : 'border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]',
                                                     )}
                                                     data-testid="qa-question-card"
                                                 >
@@ -2732,10 +2766,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                             aria-pressed={Boolean(q.my_vote)}
                                                             data-testid="qa-upvote-btn"
                                                             className={cn(
-                                                                'flex shrink-0 flex-col items-center justify-center rounded-lg border px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors',
+                                                                'flex shrink-0 flex-col items-center justify-center rounded-lg border px-2 py-1 text-[12px] font-semibold tabular-nums transition-colors',
                                                                 q.my_vote
-                                                                    ? 'border-primary bg-primary text-primary-foreground'
-                                                                    : 'border-hairline bg-fill-1/60 text-label-2 hover:border-stroke hover:text-label-1',
+                                                                    ? 'border-[var(--ds-brand)] bg-[var(--ds-brand)] text-[var(--ds-on-brand)]'
+                                                                    : 'border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/60 text-[var(--ds-text-secondary)] hover:border-[var(--ds-border)] hover:text-[var(--ds-text-primary)]',
                                                             )}
                                                         >
                                                             <ThumbsUp className="mb-0.5 size-3" />
@@ -2743,22 +2777,22 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                         </button>
                                                         <div className="min-w-0 flex-1">
                                                             <div className="flex flex-wrap items-center gap-1.5">
-                                                                <span className="font-semibold text-label-1">{q.author_name}</span>
-                                                                {isAnswered && <Badge variant="success" className="h-4 px-1.5 text-[10px]">{__('Answered')}</Badge>}
+                                                                <span className="font-semibold text-[var(--ds-text-primary)]">{q.author_name}</span>
+                                                                {isAnswered && <Badge variant="success" className="h-4 px-1.5 text-[12px]">{__('Written reply')}</Badge>}
                                                                 {q.merged_count > 0 && (
-                                                                    <span className="text-[10px] text-label-3">
+                                                                    <span className="text-[12px] text-[var(--ds-text-muted)]">
                                                                         · {__('+:n similar', { n: q.merged_count })}
                                                                     </span>
                                                                 )}
                                                             </div>
-                                                            <p className="mt-1 leading-relaxed text-label-1">{q.question}</p>
+                                                            <p className="mt-1 leading-relaxed text-[var(--ds-text-primary)]">{q.question}</p>
                                                         </div>
                                                     </div>
 
                                                     {q.answer_text && (
-                                                        <div className="rounded-lg border border-hairline bg-surface px-3 py-2 text-xs text-label-2" data-testid="qa-answer-box">
+                                                        <div className="rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-2 text-xs text-[var(--ds-text-secondary)]" data-testid="qa-answer-box">
                                                             <div className="mb-1 flex items-center justify-between gap-2">
-                                                                <span className="font-semibold text-primary">{agentName}</span>
+                                                                <span className="font-semibold text-[var(--ds-brand)]">{agentName}</span>
                                                             </div>
                                                             <p className="leading-relaxed">{q.answer_text}</p>
                                                         </div>
@@ -2770,7 +2804,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                 )}
                             </div>
 
-                            <form onSubmit={submitQaQuestion} className="shrink-0 border-t border-hairline bg-surface p-3">
+                            <form onSubmit={submitQaQuestion} className="shrink-0 border-t border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-3">
                                 <div className="flex items-center gap-2">
                                     <Input
                                         type="text"
@@ -2820,10 +2854,10 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                         >
                             {chatTurns.length === 0 && !streamingTurn ? (
                                 <div className="my-8 grid justify-items-center gap-2 text-center">
-                                    <span className="grid size-10 place-items-center rounded-full bg-fill-1 text-label-3">
+                                    <span className="grid size-10 place-items-center rounded-full bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-muted)]">
                                         <Sparkles className="size-4" />
                                     </span>
-                                    <p className="max-w-[260px] text-xs leading-relaxed text-label-3">
+                                    <p className="max-w-[260px] text-xs leading-relaxed text-[var(--ds-text-muted)]">
                                         {__('Speak naturally or type a question below. Every exchange appears here in real time.')}
                                     </p>
                                 </div>
@@ -2836,13 +2870,13 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                     key={t.id}
                                                     type="button"
                                                     onClick={() => openSmartLink(t.link)}
-                                                    className="motion-message flex w-full items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-primary/10"
+                                                    className="motion-message flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/5 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-[var(--ds-brand)]/10"
                                                 >
                                                     <div className="flex min-w-0 items-center gap-2">
-                                                        <Link2 className="size-3.5 shrink-0 text-primary" />
-                                                        <span className="truncate font-medium text-label-1">{t.link.label}</span>
+                                                        <Link2 className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
+                                                        <span className="truncate font-medium text-[var(--ds-text-primary)]">{t.link.label}</span>
                                                     </div>
-                                                    <ExternalLink className="size-3.5 shrink-0 text-primary" />
+                                                    <ExternalLink className="size-3.5 shrink-0 text-[var(--ds-brand)]" />
                                                 </button>
                                             );
                                         }
@@ -2863,7 +2897,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                 scope={t.id}
                                                 text={t.content}
                                                 leading={(
-                                                    <p className="mb-1 text-[11px] font-medium text-label-3">
+                                                    <p className="mb-1 text-[12px] font-medium text-[var(--ds-text-muted)]">
                                                         {t.author_name || agentName}
                                                     </p>
                                                 )}
@@ -2893,8 +2927,8 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                                 text={streamingTurn.text}
                                                 streaming
                                                 leading={(
-                                                    <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-primary">
-                                                        <span className="size-1.5 rounded-full bg-primary animate-pulse" />
+                                                    <p className="mb-1 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ds-brand)]">
+                                                        <span className="size-1.5 rounded-full bg-[var(--ds-brand)] animate-pulse" />
                                                         {agentName}
                                                     </p>
                                                 )}
@@ -2903,7 +2937,7 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                     )}
 
                                     {(liveState === 'working' || awaitingTextReply) && !streamingTurn && (
-                                        <div className="flex items-center gap-2 text-xs text-label-3">
+                                        <div className="flex items-center gap-2 text-xs text-[var(--ds-text-muted)]">
                                             <span className="focus-shimmer font-medium">{agentName}</span>
                                             <ChatStreamingDots label={__('Thinking')} />
                                         </div>
@@ -2917,9 +2951,9 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                     {railTab === 'resources' && (
                         <div className="subtle-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4" data-testid="demo-panel-links">
                             <div className="grid gap-2.5">
-                                <p className="text-xs font-medium text-label-3">{__('Smart links')}</p>
+                                <p className="text-xs font-medium text-[var(--ds-text-muted)]">{__('Smart links')}</p>
                                 {allLinks.length === 0 ? (
-                                    <p className="rounded-xl border border-hairline bg-fill-1/40 p-3.5 text-xs leading-relaxed text-label-3">
+                                    <p className="rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-3.5 text-xs leading-relaxed text-[var(--ds-text-muted)]">
                                         {__('Resources and next-step links shared by :agent during the demo will appear here.', { agent: agentName })}
                                     </p>
                                 ) : (
@@ -2928,54 +2962,54 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                                             key={lk.url}
                                             type="button"
                                             onClick={() => openSmartLink(lk)}
-                                            className="group flex items-start justify-between gap-3 rounded-xl border border-stroke bg-surface p-3.5 text-left transition-colors hover:border-separator hover:bg-fill-1"
+                                            className="group flex items-start justify-between gap-3 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-3.5 text-left transition-colors hover:border-[var(--ds-border-strong)] hover:bg-[var(--ds-fill-ghost-hover)]"
                                         >
                                             <div className="min-w-0">
                                                 <div className="flex items-center gap-2">
-                                                    <p className="truncate text-sm font-medium text-label-1">{lk.label}</p>
+                                                    <p className="truncate text-sm font-medium text-[var(--ds-text-primary)]">{lk.label}</p>
                                                     {lk.isShared && <Badge variant="success">{__('Link shared')}</Badge>}
                                                 </div>
-                                                {lk.description && <p className="mt-0.5 line-clamp-2 text-xs text-label-2">{lk.description}</p>}
-                                                <p className="mt-1 truncate font-mono text-[11px] text-label-3">{lk.url}</p>
+                                                {lk.description && <p className="mt-0.5 line-clamp-2 text-xs text-[var(--ds-text-secondary)]">{lk.description}</p>}
+                                                <p className="mt-1 truncate font-mono text-[12px] text-[var(--ds-text-muted)]">{lk.url}</p>
                                             </div>
-                                            <ExternalLink className="mt-0.5 size-4 shrink-0 text-label-3 transition-colors group-hover:text-label-1" />
+                                            <ExternalLink className="mt-0.5 size-4 shrink-0 text-[var(--ds-text-muted)] transition-colors group-hover:text-[var(--ds-text-primary)]" />
                                         </button>
                                     ))
                                 )}
                             </div>
 
-                            <div className="grid gap-2.5 border-t border-hairline pt-4" data-testid="demo-panel-people">
-                                <p className="flex items-center gap-1.5 text-xs font-medium text-label-3">
+                            <div className="grid gap-2.5 border-t border-[var(--ds-border-divider)] pt-4" data-testid="demo-panel-people">
+                                <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--ds-text-muted)]">
                                     <Users className="size-3.5" />{__('Call participants')} (2)
                                 </p>
                                 <div className="grid gap-2">
-                                    <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3.5 py-2.5">
                                         <div className="flex items-center gap-2.5">
-                                            <span className="grid size-8 place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary">
+                                            <span className="grid size-8 place-items-center rounded-full bg-[var(--ds-brand)]/12 text-xs font-semibold text-[var(--ds-brand)]">
                                                 {agentName.charAt(0).toUpperCase()}
                                             </span>
                                             <div>
-                                                <p className="text-sm font-medium text-label-1">{agentName}</p>
-                                                <p className="text-[11px] text-label-3">{voiceStatusLabel}</p>
+                                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{agentName}</p>
+                                                <p className="text-[12px] text-[var(--ds-text-muted)]">{voiceStatusLabel}</p>
                                             </div>
                                         </div>
                                         <Badge variant="outline">IA</Badge>
                                     </div>
-                                    <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-fill-1/40 px-3.5 py-2.5">
+                                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3.5 py-2.5">
                                         <div className="flex items-center gap-2.5">
-                                            <span className="grid size-8 place-items-center rounded-full bg-fill-2 text-xs font-semibold text-label-1">
+                                            <span className="grid size-8 place-items-center rounded-full bg-[var(--ds-fill-nav-active)] text-xs font-semibold text-[var(--ds-text-primary)]">
                                                 {participantInitial}
                                             </span>
                                             <div>
-                                                <p className="text-sm font-medium text-label-1">
-                                                    {participantName} <span className="font-normal text-label-3">({__('you')})</span>
+                                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">
+                                                    {participantName} <span className="font-normal text-[var(--ds-text-muted)]">({__('you')})</span>
                                                 </p>
-                                                <p className="text-[11px] text-label-3">
+                                                <p className="text-[12px] text-[var(--ds-text-muted)]">
                                                     {muted || !isVoiceConnected ? __('Microphone muted') : __('Microphone active')}
                                                 </p>
                                             </div>
                                         </div>
-                                        {muted || !isVoiceConnected ? <MicOff className="size-4 text-label-3" /> : <Mic className="size-4 text-primary" />}
+                                        {muted || !isVoiceConnected ? <MicOff className="size-4 text-[var(--ds-text-muted)]" /> : <Mic className="size-4 text-[var(--ds-brand)]" />}
                                     </div>
                                 </div>
                             </div>

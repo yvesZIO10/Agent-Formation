@@ -1,0 +1,24 @@
+{
+  "statut": "TERMINÉ",
+  "secondes": 12.1671284,
+  "etapes_brutes": 2,
+  "etapes": 2,
+  "controle_fichier": true,
+  "criteres_refuses": [],
+  "usage": {
+    "entree": 10646,
+    "sortie": 701,
+    "cache_lu": 7330,
+    "cache_ecrit": 14807,
+    "appels": 4
+  },
+  "usage_juge": {
+    "entree": 9765,
+    "sortie": 461,
+    "cache_lu": 0,
+    "cache_ecrit": 0,
+    "appels": 3
+  },
+  "cout_usd": 0.0679925,
+  "guide": "scenarios\\t05-excel-filtre\\guide.json"
+}

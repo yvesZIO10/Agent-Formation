@@ -14,6 +14,13 @@ final class AccountNameTest extends TestCase
         self::assertSame('Testeur1', $command->firstName->value);
         self::assertSame('Recette2', $command->lastName->value);
     }
+    /** The apostrophe of a phone keyboard is not the straight one. */
+    public function testBothApostrophesAreNames(): void
+    {
+        self::assertSame("N'Guessan", (new LastName("N'Guessan"))->value);
+        self::assertSame('N’Guessan', (new LastName('N’Guessan'))->value);
+        self::assertSame('M’Bengue', (new FirstName('M’Bengue'))->value);
+    }
     /** @dataProvider invalidNames */
     public function testUnsafeOrOversizedNamesStillFail(string $class, string $value): void
     {

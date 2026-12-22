@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { IconAward as Award, IconCopy as Copy, IconExternalLink as ExternalLink, IconFileDownload as FileDown, IconSchool as GraduationCap, IconHash as Hash, IconDots as MoreHorizontal, IconRotate as RotateCcw, IconRoute as Route, IconSearch as Search, IconShieldCheck as ShieldCheck, IconShieldX as ShieldX, IconUser as User } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
-import { EmptyState, Forbidden, LoadError, Loading, PageHeader } from '../common';
+import { EmptyState, Forbidden, LoadError, Loading, PageHeader, NextStep } from '../common';
 import { api, canManage, cn, dateOf, humanError, useResource } from '../lib';
 import { useSession } from '../shell';
 import { ArtifactCard } from '../ui/artifact-card';
@@ -226,10 +226,10 @@ function State({ certificate }) {
 /** The PDF when it is printed; until then, a line that says so. */
 function PdfLink({ certificate, base }) {
     if (certificate.pdf === 'pending') {
-        return <span className="text-xs text-label-3">{__('The PDF is being prepared…')}</span>;
+        return <span className="text-xs text-[var(--ds-text-muted)]">{__('The PDF is being prepared…')}</span>;
     }
     if (certificate.pdf === 'failed') {
-        return <span className="text-xs text-destructive">{__('The PDF could not be made.')}</span>;
+        return <span className="text-xs text-[var(--ds-danger)]">{__('The PDF could not be made.')}</span>;
     }
     return (
         <a className={badgeLink} href={`${base}/certificates/${certificate.id}/pdf`} target="_blank" rel="noreferrer">
@@ -264,11 +264,11 @@ export function MyCertificates() {
             <div className="grid gap-1">
                 <h1
                     style={{ fontFamily: 'var(--font-editorial)' }}
-                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-label-1"
+                    className="text-[26px] font-medium leading-tight tracking-[-0.02em] text-[var(--ds-text-primary)]"
                 >
                     {__('My certificates')}
                 </h1>
-                <p className="text-xs text-label-3">
+                <p className="text-xs text-[var(--ds-text-muted)]">
                     {__('One for each course you finish and each path you complete. Anyone can check one with its code.')}
                 </p>
             </div>
@@ -276,7 +276,7 @@ export function MyCertificates() {
             {loading && !data && <Loading />}
             {error && <LoadError error={error} retry={reload} />}
             {data && rows.length === 0 && (
-                <EmptyState icon={Award} title={__('No certificate yet')}>
+                <EmptyState icon={Award} title={__('No certificate yet')} action={<NextStep to="/app/my-courses">Voir mes formations</NextStep>}>
                     {__('Finish a course or a path: its certificate comes here.')}
                 </EmptyState>
             )}
@@ -296,10 +296,10 @@ export function MyCertificates() {
                     )}
                     {filtered.length === 0 ? (
                         <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-                            <span className="grid size-10 place-items-center rounded-full bg-fill-1 text-label-3">
+                            <span className="grid size-10 place-items-center rounded-full bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-muted)]">
                                 <Search className="size-4" aria-hidden />
                             </span>
-                            <p className="text-sm text-label-2">{__('No certificate matches your search.')}</p>
+                            <p className="text-sm text-[var(--ds-text-secondary)]">{__('No certificate matches your search.')}</p>
                             <Button type="button" variant="outline" size="sm" onClick={() => setQuery('')}>
                                 {__('Reset filters')}
                             </Button>
@@ -331,17 +331,17 @@ export function MyCertificates() {
                                                         className="relative flex size-full flex-col items-center justify-between rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] px-4 py-3 text-center"
                                                         style={{ boxShadow: 'var(--ds-shadow-card-flat)' }}
                                                     >
-                                                        <span className="inline-flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--ds-tint-yellow-fg)]">
+                                                        <span className="inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--ds-tint-yellow-fg)]">
                                                             <Award className="size-3" aria-hidden />
                                                             {`${c.kind === 'path' ? __('Path') : __('Course')}${c.kind === 'course' && c.version_number ? ` · v${c.version_number}` : ''}`}
                                                         </span>
                                                         <p
                                                             style={{ fontFamily: 'var(--font-editorial)' }}
-                                                            className="line-clamp-2 text-[13px] font-semibold leading-snug text-label-1"
+                                                            className="line-clamp-2 text-[13px] font-semibold leading-snug text-[var(--ds-text-primary)]"
                                                         >
                                                             {c.title}
                                                         </p>
-                                                        <span className="font-mono text-[10px] tracking-wider text-label-3">
+                                                        <span className="font-mono text-[12px] tracking-wider text-[var(--ds-text-muted)]">
                                                             {c.code}
                                                         </span>
                                                     </div>
@@ -442,7 +442,7 @@ function Template({ base, saved, defaults, onSaved }) {
     return (
         <Card className="p-5 sm:p-6" data-testid="certificate-template">
             <h2 className="text-lg font-semibold">{__('The template')}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{__('The logo and the colours come from the style of the company. A certificate keeps the template of the day it is delivered.')}</p>
+            <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">{__('The logo and the colours come from the style of the company. A certificate keeps the template of the day it is delivered.')}</p>
             <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
                 <div className="grid content-start gap-4">
                     <div className="grid gap-2">
@@ -479,7 +479,7 @@ function Template({ base, saved, defaults, onSaved }) {
                                 aria-pressed={kind === key}
                                 onClick={() => setKind(key)}
                                 className={kind === key
-                                    ? 'h-8 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-2)] px-3.5 font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
+                                    ? 'hit h-8 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-2)] px-3.5 font-medium text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-card-flat)]'
                                     : 'h-8 rounded-[var(--ds-radius-xs)] px-3.5 text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]'}
                             >
                                 {text}
@@ -516,7 +516,7 @@ function RevokeDialog({ certificate, base, onClose, onDone }) {
                 <div className="grid gap-2">
                     <Label htmlFor="revoke-reason">{__('Why')}</Label>
                     <Textarea id="revoke-reason" value={reason} rows={3} maxLength={500} onChange={(e) => setReason(e.target.value)} autoFocus />
-                    <p className="text-xs text-label-3">{__('The public page will say it is revoked. You can restore it later.')}</p>
+                    <p className="text-xs text-[var(--ds-text-muted)]">{__('The public page will say it is revoked. You can restore it later.')}</p>
                 </div>
                 <div className="mt-5 flex justify-end gap-2">
                     <Button variant="ghost" onClick={onClose}>{__('Cancel')}</Button>
@@ -584,7 +584,7 @@ export function CompanyCertificatesPanel({ data, error, loading, reload, base })
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <h2 className="text-lg font-semibold">
                                 {__('Delivered certificates')}{' '}
-                                <span className="font-normal text-label-3">
+                                <span className="font-normal text-[var(--ds-text-muted)]">
                                     {isFiltered ? `(${filtered.length} / ${rows.length})` : `(${rows.length})`}
                                 </span>
                             </h2>
@@ -592,14 +592,14 @@ export function CompanyCertificatesPanel({ data, error, loading, reload, base })
                                 <button
                                     type="button"
                                     onClick={resetFilters}
-                                    className="rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    className="rounded-sm text-xs font-medium text-[var(--ds-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-text-primary)]"
                                 >
                                     {__('Reset filters')}
                                 </button>
                             )}
                         </div>
                         {rows.length === 0
-                            ? <EmptyState icon={Award} title={__('No certificate yet')}>{__('The first one comes when someone finishes a course.')}</EmptyState>
+                            ? <EmptyState icon={Award} title={__('No certificate yet')} action={<NextStep to="/app/tracking" variant="outline">Voir le suivi</NextStep>}>{__('The first one comes when someone finishes a course.')}</EmptyState>
                             : (
                                 <>
                                     <div className="flex flex-wrap items-center gap-2">
@@ -639,29 +639,29 @@ export function CompanyCertificatesPanel({ data, error, loading, reload, base })
                                     </div>
                                     {filtered.length === 0 ? (
                                         <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-                                            <span className="grid size-10 place-items-center rounded-full bg-fill-1 text-label-3">
+                                            <span className="grid size-10 place-items-center rounded-full bg-[var(--ds-fill-ghost-hover)] text-[var(--ds-text-muted)]">
                                                 <Search className="size-4" aria-hidden />
                                             </span>
-                                            <p className="text-sm text-label-2">{__('No certificate matches your search.')}</p>
+                                            <p className="text-sm text-[var(--ds-text-secondary)]">{__('No certificate matches your search.')}</p>
                                             <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
                                                 {__('Reset filters')}
                                             </Button>
                                         </Card>
                                     ) : (
-                                        <ul className="grid divide-y divide-hairline rounded-lg border border-stroke bg-surface" data-testid="company-certificates">
+                                        <ul className="grid divide-y divide-[var(--ds-border-divider)] rounded-lg border border-[var(--ds-border)] bg-[var(--ds-surface-1)]" data-testid="company-certificates">
                                             {filtered.map((c) => (
                                                 <li key={c.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                                                     <div className="min-w-0">
                                                         <p className="break-words text-sm">
                                                             <span className="font-medium">{c.name}</span>
-                                                            <span className="text-label-3"> · {c.kind === 'path' ? __('Path') : __('Course')} · </span>
-                                                            <span className="text-label-2">{c.title}</span>
+                                                            <span className="text-[var(--ds-text-muted)]"> · {c.kind === 'path' ? __('Path') : __('Course')} · </span>
+                                                            <span className="text-[var(--ds-text-secondary)]">{c.title}</span>
                                                         </p>
-                                                        <p className="mt-0.5 text-xs text-label-3">
+                                                        <p className="mt-0.5 text-xs text-[var(--ds-text-muted)]">
                                                             {finishedOn(c)}{c.kind === 'course' && c.version_number ? ` · v${c.version_number}` : ''} · <span className="font-mono">{c.code}</span>
                                                         </p>
                                                         {c.revoked && (
-                                                            <p className="mt-1 break-words text-xs text-destructive">
+                                                            <p className="mt-1 break-words text-xs text-[var(--ds-danger)]">
                                                                 {__('Revoked by :name on :date: :reason', { name: c.revoked_by, date: dateOf(c.revoked_at), reason: c.revoked_reason })}
                                                             </p>
                                                         )}
@@ -672,7 +672,7 @@ export function CompanyCertificatesPanel({ data, error, loading, reload, base })
                                                         <a className={badgeLink} href={c.verify_url} target="_blank" rel="noreferrer"><ExternalLink className="size-3.5" />{__('Public page')}</a>
                                                         {c.revoked
                                                             ? <button type="button" className={badgeLink} onClick={() => restore(c)}><RotateCcw className="size-3.5" />{__('Restore the certificate')}</button>
-                                                            : <button type="button" className={cn(badgeLink, 'text-destructive')} onClick={() => setRevoking(c)}><ShieldX className="size-3.5" />{__('Revoke')}</button>}
+                                                            : <button type="button" className={cn(badgeLink, 'text-[var(--ds-danger)]')} onClick={() => setRevoking(c)}><ShieldX className="size-3.5" />{__('Revoke')}</button>}
                                                     </div>
                                                 </li>
                                             ))}

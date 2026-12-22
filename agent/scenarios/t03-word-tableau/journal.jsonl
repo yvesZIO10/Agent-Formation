@@ -1,0 +1,7 @@
+{"actions":[["screenshot",{}]],"stop":"tool_use","tour":0}
+{"actions":[["key",{"text":"ctrl+End"}],["left_click",{"coordinate":[192,80]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":1}
+{"actions":[["left_click",{"coordinate":[222,140]}],["wait",{"duration":1}],["screenshot",{}]],"stop":"tool_use","tour":2}
+{"actions":[["mouse_move",{"coordinate":[283,288]}],["zoom",{"region":[196,200,470,450]}]],"stop":"tool_use","tour":3}
+{"actions":[["left_click",{"coordinate":[283,288]}],["key",{"text":"ctrl+s"}],["wait",{"duration":2}],["screenshot",{}]],"stop":"tool_use","tour":4}
+{"actions":[],"stop":"end_turn","tour":5}
+{"reponse_finale":"TERMINÉ"}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\FilmStudio;
 
+use Agent\Application\FilmColorExports;
 use Agent\Application\FilmJobs;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -22,7 +23,7 @@ class FilmResultRequestHandler extends FilmStudioApi implements RequestHandlerIn
 {
     private const MAX_JSON_BYTES = 1024 * 1024;
 
-    public function __construct(private FilmJobs $films)
+    public function __construct(private FilmJobs $films, private FilmColorExports $colors)
     {
     }
 
@@ -31,6 +32,18 @@ class FilmResultRequestHandler extends FilmStudioApi implements RequestHandlerIn
         $text = (string) $request->getBody();
         $body = strlen($text) > self::MAX_JSON_BYTES ? null : json_decode($text, true);
         $body = is_array($body) ? $body : [];
+        if (($body['stage'] ?? null) === 'rgb') {
+            try {
+                $accepted = $this->colors->finish((string) $request->getAttribute('id'), $body, $request->getAttribute('result') === 'fail');
+                if (!$accepted) {
+                    throw new NotFoundException(param: 'id');
+                }
+
+                return new JsonResponse(['accepted' => true]);
+            } catch (InvalidArgumentException $invalid) {
+                throw new HttpException(message: $invalid->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_result');
+            }
+        }
         $film = $this->films->find((string) $request->getAttribute('id')) ?? throw new NotFoundException(param: 'id');
         if ($request->getAttribute('result') === 'fail') {
             $this->films->fail($film, mb_substr(is_string($body['reason'] ?? null) ? $body['reason'] : "erreur de l'atelier de films", 0, 300), ($body['interrupted'] ?? false) === true);

@@ -58,7 +58,15 @@ final class VideoVisionPrompts
             return self::qaPrompt($measures, $request->transcript, $extra, $nativeAudio);
         }
 
-        return self::trainingPrompt($measures, $request->transcript, $extra, $nativeAudio);
+        $milliseconds = isset($facts['duration']) ? (int) round((float) $facts['duration'] * 1000) : null;
+
+        return self::trainingPrompt(
+            $measures,
+            $request->transcript,
+            $extra,
+            $nativeAudio,
+            TrainingOutline::guidance($milliseconds, $request->instructions)
+        );
     }
 
     /**
@@ -303,9 +311,22 @@ final class VideoVisionPrompts
                 'montage_notes' => [
                     'type' => 'object',
                     'additionalProperties' => false,
-                    'required' => ['recommended_audio_mode', 'cut_suggestions'],
+                    'required' => ['recommended_audio_mode', 'cut_suggestions', 'source_captions'],
                     'properties' => [
                         'recommended_audio_mode' => ['type' => 'string', 'enum' => ['duck_with_cues', 'voiceover_only', 'keep_original']],
+                        'source_captions' => [
+                            'type' => 'array',
+                            'items' => [
+                                'type' => 'object',
+                                'additionalProperties' => false,
+                                'required' => ['start_ms', 'end_ms', 'text'],
+                                'properties' => [
+                                    'start_ms' => ['type' => 'integer'],
+                                    'end_ms' => ['type' => 'integer'],
+                                    'text' => ['type' => 'string'],
+                                ],
+                            ],
+                        ],
                         'cut_suggestions' => [
                             'type' => 'array',
                             'items' => [
@@ -467,7 +488,7 @@ final class VideoVisionPrompts
         $quiz = is_array($dossier['quiz'] ?? null) ? $dossier['quiz'] : [];
         if ($quiz !== []) {
             $lines[] = '';
-            $lines[] = '## Quiz proposé (' . count($quiz) . ' questions)';
+            $lines[] = '## Quiz proposé (' . count($quiz) . (count($quiz) === 1 ? ' question)' : ' questions)');
             foreach ($quiz as $i => $q) {
                 if (!is_array($q)) {
                     continue;
@@ -710,7 +731,7 @@ final class VideoVisionPrompts
             TXT;
     }
 
-    private static function trainingPrompt(string $measures, string $transcript, string $extra, bool $nativeAudio): string
+    private static function trainingPrompt(string $measures, string $transcript, string $extra, bool $nativeAudio, string $format): string
     {
         $audioNote = $nativeAudio
             ? "Tu écoutes directement la piste audio native de la vidéo : repère non seulement les paroles, mais aussi le ton, les hésitations, les clics mécaniques, changements de bruit moteur, bips d'alerte ou silences significatifs."
@@ -726,8 +747,9 @@ final class VideoVisionPrompts
 
             Produis un dossier de formation complet en français, au format JSON strict conforme au schéma demandé :
             1. `summary` : titre accrocheur, sujet, machine/outil, objectif opérationnel, public cible, niveau, prérequis, EPI/équipements de sécurité visibles ou requis, script d'introduction et de conclusion pour la voix off.
-            2. `steps` : découpage exhaustif en étapes chronologiques (`start_ms`, `end_ms`, et `key_moment_ms` = milliseconde EXACTE où le geste fin ou l'état clé est le plus lisible pour en tirer une capture haute définition). Pour chaque étape :
-               - `gesture_detail` : décris le mouvement exact des mains/outils/pièces.
+            2. `steps` : découpage en décisions ou actions chronologiques (`start_ms`, `end_ms`, et `key_moment_ms` = milliseconde EXACTE où le geste fin ou l'état clé est le plus lisible pour en tirer une capture haute définition). Pour chaque étape :
+               - `gesture_detail` : décris le geste concret ou la décision à prendre. Ne transforme pas les changements de cadrage, de couleur ou de plan en étapes.
+               - Une consigne orale s’applique à la situation de l’apprenant. Distingue un objectif de la direction, du moyen ou du repère qui l’indique.
                - `visual_check` : comment l'apprenant vérifie visuellement que l'étape est réussie.
                - `audio_cues` : tout bruit utile (clic d'enclenchement, régime moteur, bip, consigne orale marquante) avec `at_ms`.
                - `warnings` : erreurs observées, risques sécurité ou pièges fréquents.
@@ -735,10 +757,14 @@ final class VideoVisionPrompts
                - `keep_original_audio` : `true` si le son d'origine de cette étape contient un signal sonore utile à préserver au montage.
                - `annotation_targets` : 0 à 2 repères visuels pertinents (`arrow`, `callout`, `spotlight`, `zoom`, `blur`) avec coordonnées normalisées `x` et `y` dans [0, 1] à l'instant `at_ms`.
             3. `audio_highlights` : liste consolidée des signaux sonores pédagogiques ou hésitations notables (`at_ms`, `end_ms`, `kind`, `description`, `pedagogical_importance`).
-            4. `errors_and_pitfalls` : erreurs commises dans la vidéo, hésitations à couper ou pièges critiques à signaler.
-            5. `quiz` : 3 à 6 questions concrètes ancrées sur les vrais gestes, sons et points de vigilance observés (`answers` = indices 0-based des bonnes réponses dans `choices`).
-            6. `montage_notes` : mode audio conseillé (`duck_with_cues` si des sons machine/clics comptent, `voiceover_only` si seul le commentaire compte, `keep_original` si la voix du formateur est déjà excellente) + coupes suggérées (temps morts, hésitations, erreurs).
+               Ne répète pas la transcription, les pauses ordinaires ni le timbre de la voix dans ces repères. Laisse la liste vide en l’absence de signal utile distinct de la parole.
+            4. `errors_and_pitfalls` : pièges concrets avec une action corrective concise. Distingue une erreur filmée d’un risque possible. Évite le commentaire sur la réalisation, les avertissements génériques et les phrases comme « aucune erreur observée ». Un prérequis est une compétence ou un équipement nécessaire avant de commencer. Pas de prérequis de pure forme.
+            5. `quiz` : teste des décisions utiles en situation. Évite les reformulations d’une même question, les distracteurs absurdes et les questions sur la réalisation vidéo. Indique la raison de la bonne décision. Chaque option est distincte et non vide. Pour `answers`, fournis les indices valides de `choices` à partir de zéro. Une seule réponse juste pour single. Si true_false, utilise les choix Vrai et Faux dans cet ordre.
+            6. `montage_notes.source_captions` : si keep_original, retranscris mot pour mot les paroles audibles dans leur langue originale avec les horodatages de chaque phrase (millisecondes, sans chevauchement, 80 signes maximum par segment). Aucun texte seulement visible, aucun commentaire inventé, tableau vide si pas de voix audible ou pour les autres modes.
+            `montage_notes` : mode audio conseillé (`duck_with_cues` si des sons machine/clics comptent, `voiceover_only` si seul le commentaire compte, `keep_original` si la voix du formateur est déjà excellente) + coupes suggérées (temps morts, hésitations, erreurs).
 
+            Contraintes de longueur. {$format}
+            Pour les rappels courts, garde une formulation autonome et précise avec le geste ET son résultat. Nomme chaque repère et chaque exception utile. La voix off doit tenir dans le temps disponible. Un contrôle visuel décrit un indice supplémentaire ou reste vide. Conserve les avertissements présents, sans en inventer. Si le commentaire de l’étape exprime déjà le risque et la conduite à tenir, ne recopie pas cette phrase dans les avertissements de l’étape. Réserve ce champ à un complément utile attesté par la source. Si la source contient un commentaire clair et complet, garde-le avec ses sons et ses sous-titres complets.
             Ne nomme aucun outil technique ni aucun fournisseur d'IA dans tes textes.
             TXT;
     }

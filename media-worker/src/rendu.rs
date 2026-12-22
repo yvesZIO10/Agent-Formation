@@ -97,7 +97,7 @@ pub fn page(chromium: &str, url: &str, sortie: &Sortie, fichier: &Path, hotes: &
 /// Le filtre ffmpeg de l'animation : le passage filmé, à l'échelle du cadre, arrondi par le masque, posé sur le fond.
 pub fn filtre_animation(cadre: Cadre) -> String {
     format!(
-        "[1:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},format=yuva420p[film];\
+        "[1:v]setpts=PTS-STARTPTS,scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},format=yuva420p[film];\
          [2:v]scale={w}:{h},format=gray[masque];\
          [film][masque]alphamerge[arrondi];\
          [0:v][arrondi]overlay={x}:{y}:shortest=1,scale=1280:-2,format=yuv420p[sortie]",

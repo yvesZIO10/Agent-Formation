@@ -6,8 +6,10 @@ import { cn } from '../lib';
 
 const field = 'w-full rounded-[var(--ds-radius-base)] border border-[var(--ds-border)] bg-[var(--ds-surface-2)] text-sm text-[var(--ds-text-primary)] transition-colors duration-[var(--ds-dur-hover)] placeholder:text-[var(--ds-text-muted)] hover:border-[var(--ds-border-strong)] focus-visible:border-[var(--ds-border-strong)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-[var(--ds-danger)]';
 
-export const Input = forwardRef(({ className, ...props }, ref) => (
-    <input ref={ref} className={cn(field, 'h-9 px-3', className)} {...props} />
+// A number always goes through our own field: the arrows of the browser never show, whoever asks for it.
+export const Input = forwardRef(({ className, type, ...props }, ref) => (type === 'number'
+    ? <NumberInput className={className} {...props} />
+    : <input ref={ref} type={type} className={cn(field, 'h-9 px-3', className)} {...props} />
 ));
 Input.displayName = 'Input';
 
@@ -84,7 +86,7 @@ export function NumberInput({ className, value, defaultValue, onChange, min, max
             bump(e.key === 'ArrowUp' ? 1 : -1);
         }
     };
-    const stepper = 'grid size-7 shrink-0 place-items-center rounded-[var(--ds-radius-xs)] text-[var(--ds-text-secondary)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:pointer-events-none disabled:opacity-40';
+    const stepper = 'hit grid size-7 shrink-0 place-items-center rounded-[var(--ds-radius-xs)] text-[var(--ds-text-secondary)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)] disabled:pointer-events-none disabled:opacity-40';
 
     return (
         <div
@@ -117,3 +119,16 @@ export function NumberInput({ className, value, defaultValue, onChange, min, max
         </div>
     );
 }
+
+/** A position on a line. The range field of the browser, wearing our colours (`.ds-slider`). */
+export const Slider = ({ className, value, min = 0, max = 100, ...props }) => (
+    <input
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        className={cn('ds-slider', className)}
+        style={{ '--ds-slider-at': `${((Number(value) - min) / (max - min || 1)) * 100}%` }}
+        {...props}
+    />
+);

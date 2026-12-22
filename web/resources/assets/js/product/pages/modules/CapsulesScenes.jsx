@@ -17,7 +17,7 @@ const STYLES = () => [
     { key: 'line', name: __('Line drawing'), box: 'bg-[#fafaf7]', icon: 'text-[#111]', stroke: 1.25 },
     { key: 'keynote', name: __('Keynote'), box: 'bg-[#171615]', icon: 'text-[var(--ds-brand)] drop-shadow-[0_0_12px_rgba(250,93,25,0.7)]', stroke: 2 },
     { key: 'water', name: __('Watercolour'), box: 'bg-[#f6f1ea] bg-[radial-gradient(circle_at_30%_40%,rgba(90,140,220,.35),transparent_45%),radial-gradient(circle_at_68%_60%,rgba(230,120,150,.3),transparent_45%),radial-gradient(circle_at_50%_25%,rgba(250,190,90,.3),transparent_40%)]', icon: 'text-[#4a5a7a]', stroke: 1.5 },
-    { key: 'brand', name: __('Your style'), box: 'bg-surface', icon: 'text-label-1', stroke: 1.75, brand: true },
+    { key: 'brand', name: __('Your style'), box: 'bg-[var(--ds-surface-1)]', icon: 'text-[var(--ds-text-primary)]', stroke: 1.75, brand: true },
 ];
 
 /** one scene of a capsule, drawn in a style */
@@ -52,18 +52,18 @@ export function ChainSwitch({ page, onSeek }) {
         return () => window.clearTimeout(id);
     }, [seen]);
     return (
-        <section className="bg-surface text-label-1">
+        <section className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             <div className={cn(wrap, 'flex flex-col gap-12')}>
                 <Reveal className="flex flex-col items-start gap-5 lg:flex-row lg:items-end lg:justify-between">
                     <div className="flex max-w-2xl flex-col gap-4">
                         <BracketBadge>{__('Today')}</BracketBadge>
-                        <h2 className={h2}>{__('Four trades, three weeks.')} <span className="text-label-3">{__('For every message.')}</span></h2>
-                        <p className="text-sm leading-7 text-label-2 sm:text-base">{page.problem.join(' ')}</p>
+                        <h2 className={h2}>{__('Four trades, three weeks.')} <span className="text-[var(--ds-text-muted)]">{__('For every message.')}</span></h2>
+                        <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">{page.problem.join(' ')}</p>
                     </div>
                     <label className="flex shrink-0 cursor-pointer items-center gap-3 text-sm font-medium">
-                        <span className={cn('transition-colors', on ? 'text-label-3' : 'text-label-1')}>{__('The usual chain')}</span>
+                        <span className={cn('transition-colors', on ? 'text-[var(--ds-text-muted)]' : 'text-[var(--ds-text-primary)]')}>{__('The usual chain')}</span>
                         <Switch checked={on} onCheckedChange={(v) => { touched.current = true; setOn(v); }} aria-label={__('With Capsules')} />
-                        <span className={cn('transition-colors', on ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{__('With Capsules')}</span>
+                        <span className={cn('transition-colors', on ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{__('With Capsules')}</span>
                     </label>
                 </Reveal>
                 <div ref={ref} className="relative min-h-[260px]">
@@ -72,16 +72,16 @@ export function ChainSwitch({ page, onSeek }) {
                             {roles.map(({ name, Icon }, i) => (
                                 <Reveal key={name} delay={i * 110}>
                                     <div className={cn(card, 'flex flex-col items-center gap-3 p-5')}>
-                                        <Icon className="size-7 text-label-2" strokeWidth={1.5} aria-hidden />
+                                        <Icon className="size-7 text-[var(--ds-text-secondary)]" strokeWidth={1.5} aria-hidden />
                                         <span className="text-sm font-medium">{name}</span>
-                                        <span className={cn(mono, 'text-label-3')}>{__('one person')}</span>
+                                        <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('one person')}</span>
                                     </div>
                                 </Reveal>
                             ))}
                         </div>
                         <div className="flex flex-col gap-2">
-                            <div className="h-2 overflow-hidden rounded-full bg-label-1/10"><div className={cn('h-full bg-label-3', seen && !on && 'al-grow-slow')} /></div>
-                            <div className="grid grid-cols-3 text-center">{[1, 2, 3].map((w) => <span key={w} className={cn(mono, 'text-label-3')}>{__('Week')} {w}</span>)}</div>
+                            <div className="h-2 overflow-hidden rounded-full bg-[var(--ds-text-primary)]/10"><div className={cn('h-full bg-[var(--ds-text-muted)]', seen && !on && 'al-grow-slow')} /></div>
+                            <div className="grid grid-cols-3 text-center">{[1, 2, 3].map((w) => <span key={w} className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('Week')} {w}</span>)}</div>
                         </div>
                     </div>
                     <div className={cn('absolute inset-0 flex items-center justify-center transition-all duration-700 ease-[cubic-bezier(.2,.7,.2,1)]', on ? 'scale-100 opacity-100' : 'pointer-events-none scale-90 opacity-0')} aria-hidden={!on}>
@@ -89,12 +89,12 @@ export function ChainSwitch({ page, onSeek }) {
                             <div className="flex items-center gap-3"><Orb size={36} speaking={on} /><span className="font-medium">{__('One request to the agent')}</span></div>
                             <div className="grid grid-cols-3 gap-2">
                                 {[__('You describe'), __('You approve the script'), __('The film arrives')].map((s, i) => (
-                                    <div key={s} className={cn('flex flex-col items-center gap-2 rounded-xl border border-hairline bg-ground/60 p-3 text-center text-xs font-medium transition-all duration-500 dark:border-white/[0.08]', on ? 'opacity-100' : 'opacity-0')} style={{ transitionDelay: `${300 + i * 160}ms` }}>
+                                    <div key={s} className={cn('flex flex-col items-center gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-0)]/60 p-3 text-center text-xs font-medium transition-all duration-500 dark:border-white/[0.08]', on ? 'opacity-100' : 'opacity-0')} style={{ transitionDelay: `${300 + i * 160}ms` }}>
                                         <span className="flex size-7 items-center justify-center rounded-full bg-[var(--ds-brand)]/10 font-mono text-[var(--ds-brand)]">{i + 1}</span>{s}
                                     </div>
                                 ))}
                             </div>
-                            <p className="text-xs text-label-3">{__('Voice-over, subtitles and editing are done by the agent; you follow each stage.')}</p>
+                            <p className="text-xs text-[var(--ds-text-muted)]">{__('Voice-over, subtitles and editing are done by the agent; you follow each stage.')}</p>
                         </DottedFrameCard>
                     </div>
                 </div>
@@ -120,15 +120,15 @@ export function StylePicker({ page, onSeek }) {
     const pick = (i) => { touched.current = true; setK(i); };
     const st = styles[k];
     return (
-        <section ref={ref} className="bg-surface text-label-1">
+        <section ref={ref} className="bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)]">
             <div className={cn(wrap, 'grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
                 <Reveal className="flex flex-col gap-5">
                     <BracketBadge>{__('Your style')}</BracketBadge>
                     <h2 className={h2}>{__('One style,')} <span className="text-[var(--ds-brand)]">{__('every film keeps it.')}</span></h2>
-                    <p className="text-sm leading-7 text-label-2 sm:text-base">{__('Choose a style from the library, or have one made from your brand: every scene of every capsule follows it.')}</p>
+                    <p className="text-sm leading-7 text-[var(--ds-text-secondary)] sm:text-base">{__('Choose a style from the library, or have one made from your brand: every scene of every capsule follows it.')}</p>
                     <div className="grid grid-cols-2 gap-2">
                         {styles.map((s, i) => (
-                            <div key={s.key} className={cn('flex flex-col gap-2 rounded-xl border p-2 transition-colors', i === k ? 'border-[var(--ds-brand)]/60' : 'border-hairline dark:border-white/[0.08]')}>
+                            <div key={s.key} className={cn('flex flex-col gap-2 rounded-xl border p-2 transition-colors', i === k ? 'border-[var(--ds-brand)]/60' : 'border-[var(--ds-border-divider)] dark:border-white/[0.08]')}>
                                 <Vignette k={0} style={s} />
                                 <Button variant={i === k ? 'secondary' : 'ghost'} size="xs" onClick={() => pick(i)} className={cn('justify-start', i === k && 'text-[var(--ds-brand)]')}>
                                     {i === k && <Check aria-hidden />}{s.name}
@@ -141,7 +141,7 @@ export function StylePicker({ page, onSeek }) {
                 <Reveal delay={150}>
                     <div className={cn(card, 'flex flex-col gap-4 p-5')}>
                         <div className="flex items-center justify-between">
-                            <span className={cn(mono, 'text-label-3')}>{__('Safety · 3 reflexes · 4 scenes')}</span>
+                            <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('Safety · 3 reflexes · 4 scenes')}</span>
                             <Badge className={cn(st.brand && 'bg-[var(--ds-brand)] text-white')}>{st.name}</Badge>
                         </div>
                         <div key={st.key} className="grid grid-cols-2 gap-3">
@@ -152,8 +152,8 @@ export function StylePicker({ page, onSeek }) {
                                 </div>
                             ))}
                         </div>
-                        <ul className="flex flex-wrap gap-2 border-t border-hairline pt-4 dark:border-white/[0.08]">
-                            {page.gives.map((give) => <li key={give} className="inline-flex items-center gap-1.5 text-xs text-label-2"><Check className="size-3 text-[var(--ds-brand)]" aria-hidden />{give}</li>)}
+                        <ul className="flex flex-wrap gap-2 border-t border-[var(--ds-border-divider)] pt-4 dark:border-white/[0.08]">
+                            {page.gives.map((give) => <li key={give} className="inline-flex items-center gap-1.5 text-xs text-[var(--ds-text-secondary)]"><Check className="size-3 text-[var(--ds-brand)]" aria-hidden />{give}</li>)}
                         </ul>
                     </div>
                 </Reveal>
@@ -181,7 +181,7 @@ function DescribeScene({ active }) {
     const [picked, setPicked] = useState(null);
     return (
         <div className={cn(card, 'flex w-full flex-col gap-4 p-5')}>
-            <p className="self-end rounded-2xl bg-fill-2 px-4 py-2.5 text-sm">{ask.slice(0, n)}{n < ask.length && <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[var(--ds-brand)] align-middle" />}</p>
+            <p className="self-end rounded-2xl bg-[var(--ds-fill-nav-active)] px-4 py-2.5 text-sm">{ask.slice(0, n)}{n < ask.length && <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-[var(--ds-brand)] align-middle" />}</p>
             {stage >= 1 && (
                 <div className="al-pop flex items-start gap-3">
                     <Orb size={28} speaking={stage === 1} />
@@ -193,7 +193,7 @@ function DescribeScene({ active }) {
                     </div>
                 </div>
             )}
-            {stage === 2 && <p className="al-pop flex items-center gap-2 text-sm text-label-2"><Sparkles className="size-4 text-[var(--ds-brand)]" aria-hidden />{__('Noted. The script is on its way.')}</p>}
+            {stage === 2 && <p className="al-pop flex items-center gap-2 text-sm text-[var(--ds-text-secondary)]"><Sparkles className="size-4 text-[var(--ds-brand)]" aria-hidden />{__('Noted. The script is on its way.')}</p>}
         </div>
     );
 }
@@ -206,7 +206,7 @@ export function ScriptScene({ active }) {
     return (
         <div className={cn(card, 'flex w-full flex-col gap-4 p-5')}>
             <div className="flex items-center justify-between">
-                <span className={cn(mono, 'text-label-3')}>{__('Script · 4 scenes')}</span>
+                <span className={cn(mono, 'text-[var(--ds-text-muted)]')}>{__('Script · 4 scenes')}</span>
                 <Badge className={cn(state === 'approved' && 'bg-[var(--ds-brand)] text-white')}>{state === 'approved' ? __('Script validated') : __('To approve')}</Badge>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -218,7 +218,7 @@ export function ScriptScene({ active }) {
                 ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-auto text-xs text-label-3">{__('The film is made afterwards, stage by stage.')}</span>
+                <span className="mr-auto text-xs text-[var(--ds-text-muted)]">{__('The film is made afterwards, stage by stage.')}</span>
                 <Button variant="brand" size="sm" disabled={state === 'approved'} onClick={() => setState('approved')}>{state === 'approved' ? <><Check aria-hidden />{__('Script approved')}</> : __('Approve the script')}</Button>
             </div>
         </div>
@@ -244,19 +244,19 @@ function StagesScene({ active }) {
             <ol className="flex flex-col gap-2.5">
                 {stages.map((s, i) => (
                     <li key={s} className="flex items-center gap-2.5 text-sm">
-                        <span className={cn('flex size-5 items-center justify-center rounded-full transition-colors duration-300', i < n ? 'bg-[var(--ds-brand)] text-white' : i === n ? 'bg-[var(--ds-brand)]/20' : 'bg-label-1/10')}>{i < n && <Check className="size-3" aria-hidden />}</span>
-                        <span className={cn(i < n ? 'text-label-1' : i === n ? 'font-medium text-[var(--ds-brand)]' : 'text-label-3')}>{s}</span>
+                        <span className={cn('flex size-5 items-center justify-center rounded-full transition-colors duration-300', i < n ? 'bg-[var(--ds-brand)] text-white' : i === n ? 'bg-[var(--ds-brand)]/20' : 'bg-[var(--ds-text-primary)]/10')}>{i < n && <Check className="size-3" aria-hidden />}</span>
+                        <span className={cn(i < n ? 'text-[var(--ds-text-primary)]' : i === n ? 'font-medium text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{s}</span>
                     </li>
                 ))}
             </ol>
             <div className="flex flex-col gap-3">
                 <Vignette k={Math.min(3, Math.max(0, n - 3))} style={st} big />
-                <div className="h-1.5 overflow-hidden rounded-full bg-label-1/10"><div className="h-full bg-[var(--ds-brand)] transition-all duration-500" style={{ width: `${(n / stages.length) * 100}%` }} /></div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--ds-text-primary)]/10"><div className="h-full bg-[var(--ds-brand)] transition-all duration-500" style={{ width: `${(n / stages.length) * 100}%` }} /></div>
                 <div className="flex gap-1">
-                    {parts.map(([kind, w], i) => <span key={i} className={cn('flex h-7 items-center rounded-md px-1.5 font-mono text-[9px] uppercase tracking-wider', kind === 'anim' ? 'bg-[var(--ds-brand)]/20 text-[var(--ds-brand)]' : 'bg-label-1/10 text-label-2')} style={{ width: `${w}%` }}>{kind === 'anim' ? __('Anim') : __('Screen')}</span>)}
+                    {parts.map(([kind, w], i) => <span key={i} className={cn('flex h-7 items-center rounded-md px-1.5 font-mono text-[9px] uppercase tracking-wider', kind === 'anim' ? 'bg-[var(--ds-brand)]/20 text-[var(--ds-brand)]' : 'bg-[var(--ds-text-primary)]/10 text-[var(--ds-text-secondary)]')} style={{ width: `${w}%` }}>{kind === 'anim' ? __('Anim') : __('Screen')}</span>)}
                 </div>
                 <div className="flex items-center justify-between">
-                    <span className={cn(mono, n >= stages.length ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{n >= stages.length ? __('Delivered') : __('In progress')}</span>
+                    <span className={cn(mono, n >= stages.length ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{n >= stages.length ? __('Delivered') : __('In progress')}</span>
                     <Button variant="ghost" size="xs" onClick={() => setRun((r) => r + 1)}><RotateCcw aria-hidden />{__('Again')}</Button>
                 </div>
             </div>
@@ -276,7 +276,7 @@ function RetouchScene({ active }) {
     }, [phase]);
     return (
         <div className={cn(card, 'flex w-full flex-col gap-4 p-5')}>
-            <p className="self-end rounded-2xl bg-fill-2 px-4 py-2.5 text-sm">{__('Make the logo bigger in the last scene.')}</p>
+            <p className="self-end rounded-2xl bg-[var(--ds-fill-nav-active)] px-4 py-2.5 text-sm">{__('Make the logo bigger in the last scene.')}</p>
             <div className="grid grid-cols-5 gap-2">
                 {[0, 1, 2, 3, 4].map((i) => {
                     const last = i === 4;
@@ -286,7 +286,7 @@ function RetouchScene({ active }) {
                                 <Vignette k={i} style={st} redo={last && phase === 'done' ? 1 : 0} />
                                 {last && phase === 'redoing' && <span className="al-sweep absolute inset-0 rounded-lg bg-gradient-to-r from-transparent via-[var(--ds-brand)]/40 to-transparent" />}
                             </div>
-                            <span className={cn(mono, last ? 'text-[var(--ds-brand)]' : 'text-label-3')}>{last ? (phase === 'done' ? __('Redone') : phase === 'redoing' ? __('In progress') : `${__('Scene')} 5`) : phase === 'idle' ? `${__('Scene')} ${i + 1}` : __('Scene kept')}</span>
+                            <span className={cn(mono, last ? 'text-[var(--ds-brand)]' : 'text-[var(--ds-text-muted)]')}>{last ? (phase === 'done' ? __('Redone') : phase === 'redoing' ? __('In progress') : `${__('Scene')} 5`) : phase === 'idle' ? `${__('Scene')} ${i + 1}` : __('Scene kept')}</span>
                         </div>
                     );
                 })}

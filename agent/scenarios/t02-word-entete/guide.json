@@ -1,0 +1,52 @@
+{
+  "controle": [
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "Confidentiel",
+      "genre": "xml",
+      "gras": false,
+      "partie": "word/header*.xml",
+      "sql": ""
+    },
+    {
+      "absent": false,
+      "cellule": "",
+      "contient": "Rapport mensuel",
+      "genre": "texte",
+      "gras": false,
+      "partie": "",
+      "sql": ""
+    }
+  ],
+  "etapes": [
+    {
+      "action": "double_click",
+      "attendu": "L'onglet « En-tête et pied de page » est affiché dans le ruban et l'étiquette « En-tête » apparaît sur une ligne pointillée sous la zone vide en haut de la page.",
+      "avant": "Word est ouvert sur le document avec le texte « Rapport mensuel » visible, et la marge vide en haut de la page est visible.",
+      "cible": "Marge supérieure vide de la page, au-dessus du texte « Rapport mensuel »",
+      "facultative": false,
+      "source": 1,
+      "valeur": ""
+    },
+    {
+      "action": "type",
+      "attendu": "Le mot « Confidentiel » est affiché en noir dans la zone d'en-tête, au-dessus de la ligne pointillée marquée « En-tête ».",
+      "avant": "L'onglet « En-tête et pied de page » est affiché dans le ruban et l'étiquette « En-tête » est visible sur la ligne pointillée sous la zone vide en haut de la page.",
+      "cible": "",
+      "facultative": false,
+      "source": 2,
+      "valeur": "Confidentiel"
+    },
+    {
+      "action": "key",
+      "attendu": "Le mot « Confidentiel » reste affiché dans l'en-tête, aucune boîte de dialogue n'est ouverte et l'onglet « En-tête et pied de page » reste affiché.",
+      "avant": "Le mot « Confidentiel » est affiché dans la zone d'en-tête au-dessus de la ligne pointillée « En-tête ».",
+      "cible": "",
+      "facultative": false,
+      "source": 3,
+      "valeur": "ctrl+s"
+    }
+  ],
+  "rejouable": true
+}

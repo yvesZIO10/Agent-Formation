@@ -119,7 +119,7 @@ function DataTable({ title, path, filters = [], sorts = [], actions, row, empty,
             )}
             {list.items.length > 0 && (
                 <Card>
-                    <ul className="divide-y divide-border">
+                    <ul className="divide-y divide-[var(--ds-border)]">
                         {list.items.map((item) => (
                             <li key={item.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">{row(item, list)}</li>
                         ))}
@@ -139,14 +139,14 @@ function DataTable({ title, path, filters = [], sorts = [], actions, row, empty,
 const Main = ({ title, href, badges, children }) => (
     <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-            {href ? <Link to={href} className="truncate hover:underline">{title}</Link> : <span className="truncate">{title}</span>}
+            {href ? <Link to={href} className="-my-1.5 truncate py-1.5 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3">{title}</Link> : <span className="truncate">{title}</span>}
             {badges}
         </p>
-        {children && <p className="truncate text-sm text-muted-foreground">{children}</p>}
+        {children && <p className="truncate text-sm text-[var(--ds-text-secondary)]">{children}</p>}
     </div>
 );
 
-const Meta = ({ children }) => <span className="text-sm text-muted-foreground tabular-nums sm:w-36 sm:text-right">{children}</span>;
+const Meta = ({ children }) => <span className="text-sm text-[var(--ds-text-secondary)] tabular-nums sm:w-36 sm:text-right">{children}</span>;
 
 const EditLink = ({ href, label }) => (
     <Button asChild variant="ghost" size="icon" aria-label={label}><Link to={href}><Pencil /></Link></Button>
@@ -267,7 +267,7 @@ export function WorkspacesList() {
                     >
                         {company.owner ? `${company.owner.first_name} ${company.owner.last_name}` : ''}
                     </Main>
-                    <span className="text-sm sm:w-40">{company.subscription ? company.subscription.plan.title : <span className="text-muted-foreground">{__('No subscription')}</span>}</span>
+                    <span className="text-sm sm:w-40">{company.subscription ? company.subscription.plan.title : <span className="text-[var(--ds-text-secondary)]">{__('No subscription')}</span>}</span>
                     <Meta>{dateOf(company.created_at)}</Meta>
                 </>
             )}
@@ -413,7 +413,7 @@ export function CouponsList() {
             sorts={[...sortByDate(), { value: 'title', label: __('Title') }]}
             row={(coupon, list) => (
                 <>
-                    <Main title={coupon.title} href={`/admin/coupons/${coupon.id}`} badges={<code className="rounded-sm bg-fill-2 px-1.5 text-xs">{coupon.code}</code>}>
+                    <Main title={coupon.title} href={`/admin/coupons/${coupon.id}`} badges={<code className="rounded-sm bg-[var(--ds-fill-nav-active)] px-1.5 text-xs">{coupon.code}</code>}>
                         {coupon.discount_type === 'percentage'
                             ? __(':amount % off', { amount: coupon.amount / 100 })
                             : __(':amount off', { amount: price(coupon.amount) })}

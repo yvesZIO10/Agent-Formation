@@ -62,6 +62,17 @@ final class LibraryTest extends AgentTestCase
             array_column($this->json($this->request('GET', "$this->base/library", $this->c->creator))['data'], 'archived'),
             'the latest tutorial first',
         );
+        $first = $this->json($this->request('GET', "$this->base/library?limit=1", $this->c->creator));
+        self::assertSame([$again['request']], array_column($first['data'], 'request_id'));
+        self::assertSame(1, $first['next_offset']);
+        $second = $this->json($this->request('GET', "$this->base/library?limit=1&offset=1", $this->c->creator));
+        self::assertSame([$video['request']], array_column($second['data'], 'request_id'));
+        self::assertNull($second['next_offset']);
+        self::assertTrue($second['data'][0]['archived']);
+        $gallery = $this->json($this->request('GET', "$this->base/library?limit=1&state=archived&q=excel%20FACTURE", $this->c->creator));
+        self::assertSame(1, $gallery['counts']['active']);
+        $gallery = $this->json($this->request('GET', "$this->base/library?limit=1&state=archived&q=excel%20FOURNISSEUR", $this->c->creator));
+        self::assertSame([2, 1, 0, 1, $video['request']], [$gallery['catalogue'], $gallery['total'], $gallery['counts']['active'], $gallery['counts']['archived'], $gallery['data'][0]['request_id']]);
         $back = $this->json($this->request('PATCH', "$this->base/library/{$video['request']}", $this->c->creator, ['archived' => false, 'software_id' => null]))['data'];
         self::assertSame([false, null], [$back['archived'], $back['software']]);
     }

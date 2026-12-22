@@ -1,40 +1,32 @@
 import { __ } from '../base/translate';
 
-/** Six subjects a film often starts from: each fills the request, the format and the length. The film studio makes the film. */
+/** Six subjects a film often starts from: each fills the request; the format and the length stay automatic. The film studio makes the film. */
 export const ARCADE_USE_CASE_PILLS = () => [
     {
         id: 'launch-video',
         templateId: 'launch-video',
         label: 'Vidéo de lancement',
-        aspectRatio: '16:9',
-        durationS: 34,
         creationMode: 'capsule',
-        prompt: 'Crée une vidéo de lancement de 34 secondes sur notre produit en respectant notre Brand Kit : accroche visuelle forte, démonstration animée des bénéfices clés et appel à l\'action final.',
+        prompt: 'Crée une vidéo de lancement de notre produit : accroche visuelle forte, démonstration animée des bénéfices clés et appel à l\'action final.',
     },
     {
         id: 'changelog',
         templateId: 'product-announcement',
-        label: 'Changelog',
-        aspectRatio: '16:9',
-        durationS: 36,
+        label: 'Nouveautés',
         creationMode: 'capsule',
-        prompt: 'Crée une vidéo Changelog annonçant nos dernières nouveautés produit : ce qui change, démonstration rapide des écrans clés et impact concret pour les utilisateurs.',
+        prompt: 'Crée une vidéo de nouveautés annonçant nos dernières nouveautés produit : ce qui change, démonstration rapide des écrans clés et impact concret pour les utilisateurs.',
     },
     {
         id: 'talking-head',
         templateId: 'product-explainer',
         label: 'Présentation guidée',
-        aspectRatio: '16:9',
-        durationS: 50,
         creationMode: 'capsule',
-        prompt: 'Crée une vidéo explicative humaine et rythmée présentant notre produit en 50 secondes, avec narration voix off naturelle, titres clairs et vues produit.',
+        prompt: 'Crée une vidéo explicative humaine et rythmée présentant notre produit, avec narration voix off naturelle, titres clairs et vues produit.',
     },
     {
         id: 'how-to-tutorial',
         templateId: 'prompt-walkthrough',
         label: 'Tutoriel pas à pas',
-        aspectRatio: '16:9',
-        durationS: 41,
         creationMode: 'tutorial',
         prompt: 'Crée un tutoriel pas à pas montrant comment accomplir cette tâche clé dans notre logiciel, étape par étape avec zoom sur les clics et explications claires : ',
     },
@@ -42,8 +34,6 @@ export const ARCADE_USE_CASE_PILLS = () => [
         id: 'article-to-video',
         templateId: 'product-story',
         label: 'Article en vidéo',
-        aspectRatio: '16:9',
-        durationS: 37,
         creationMode: 'capsule',
         prompt: 'Transforme cet article ou cette documentation en une vidéo structurée, visuelle et dynamique résumant les idées principales à retenir : ',
     },
@@ -51,8 +41,6 @@ export const ARCADE_USE_CASE_PILLS = () => [
         id: 'script',
         templateId: 'brand-film',
         label: 'Script',
-        aspectRatio: '16:9',
-        durationS: 43,
         creationMode: 'capsule',
         prompt: 'Rédige puis mets en scène un script vidéo structuré (accroche, démonstration des bénéfices, preuve et conclusion) à partir de ces notes : ',
     },

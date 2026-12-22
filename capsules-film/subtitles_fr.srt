@@ -1,0 +1,27 @@
+1
+00:00:00,300 --> 00:00:03,650
+Pour lundi, il faut une vidéo sur les règles de sécurité.
+
+2
+00:00:03,700 --> 00:00:10,133
+D'habitude : un script, un illustrateur, une voix, un monteur… et 3 semaines.
+
+3
+00:00:10,200 --> 00:00:14,250
+Ici, vous décrivez votre message, et vous choisissez un style.
+
+4
+00:00:14,300 --> 00:00:17,950
+L'agent écrit le scénario, scène par scène, déjà dans ce style.
+
+5
+00:00:18,000 --> 00:00:23,250
+Vous validez : il anime, pose la voix, et assemble le film, étape par étape.
+
+6
+00:00:23,300 --> 00:00:26,250
+Il peut même y intégrer les écrans de vos tutos filmés.
+
+7
+00:00:26,300 --> 00:00:29,950
+Une retouche ? Il refait seulement ce que vous demandez.
