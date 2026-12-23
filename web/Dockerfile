@@ -34,9 +34,7 @@ RUN git clone --depth 1 --branch v1.7.6 https://github.com/ggml-org/whisper.cpp 
     && install -m 0755 /src/build/bin/whisper-cli /usr/local/bin/whisper-cli
 
 # Quantized Q5_1 small model (~190 MB): 2-3x faster on CPU with virtually identical French accuracy.
-RUN mkdir -p /opt/whisper \
-    && curl -fL --retry 3 -o /opt/whisper/ggml-small-q5_1.bin \
-        https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin \
+RUN --mount=type=bind,source=docker/whisper,target=/whisper sh /whisper/fetch.sh /opt/whisper \
     && ln -sf /opt/whisper/ggml-small-q5_1.bin /opt/whisper/ggml-small.bin
 
 # ==============================================================================

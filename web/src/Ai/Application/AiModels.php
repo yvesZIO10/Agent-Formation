@@ -68,31 +68,52 @@ class AiModels
         ));
     }
 
-    /** Public keys and labels shown to clients: the model's own name, never its supplier (the founder, 11/12). */
-    private const PUBLIC_ALIASES = [
-        'claude-haiku-5-5' => ['demobox-fast', 'Haiku 5.5'],
-        'claude-sonnet-5-5' => ['demobox-standard', 'Sonnet 5.5'],
-        'claude-opus-5-5' => ['demobox-deep', 'Opus 5.5'],
-        'claude-fable-5-2' => ['demobox-fable', 'Fable 5.2'],
-    ];
+    /** The places of the picker: the newest version offered of each line takes its own. */
+    private const PLACES = ['haiku' => 'demobox-fast', 'sonnet' => 'demobox-standard', 'opus' => 'demobox-deep', 'fable' => 'demobox-fable'];
 
-    public static function publicKey(AiModelEntity $model): string
+    /**
+     * The models that can converse, by the key clients read: neutral, never the name of a supplier. A thread
+     * that keeps `demobox-standard` follows the newest Sonnet; an older version stays under a key of its own.
+     *
+     * @param list<AiModelEntity> $offered
+     * @return array<string,AiModelEntity> In the order given.
+     */
+    public static function byPublicKey(array $offered): array
     {
-        $key = $model->getModelKey();
-        if (isset(self::PUBLIC_ALIASES[$key])) {
-            return self::PUBLIC_ALIASES[$key][0];
+        $offered = array_filter($offered, static fn(AiModelEntity $m): bool => $m->canConverse());
+        $newest = [];
+        foreach ($offered as $model) {
+            [$line, $version] = self::version($model);
+            if ($line !== null && (!isset($newest[$line]) || version_compare($version, $newest[$line][0], '>'))) {
+                $newest[$line] = [$version, $model];
+            }
         }
 
-        return 'demobox-model-' . substr(sha1($key), 0, 10);
+        $keyed = [];
+        foreach ($offered as $model) {
+            [$line] = self::version($model);
+            $key = $line !== null && $newest[$line][1] === $model
+                ? self::PLACES[$line]
+                : 'demobox-model-' . substr(sha1($model->getModelKey()), 0, 10);
+            $keyed[$key] = $model;
+        }
+
+        return $keyed;
+    }
+
+    /** @return array{?string, string} `claude-haiku-4-5-20251001` is the version 4.5 of the line haiku. */
+    private static function version(AiModelEntity $model): array
+    {
+        $lines = implode('|', array_keys(self::PLACES));
+        if ($model->getProvider() !== 'anthropic' || !preg_match("/\\Aclaude-($lines)-(\\d+(?:-\\d{1,2})?)(?:-\\d{8})?\\z/", $model->getModelKey(), $m)) {
+            return [null, ''];
+        }
+
+        return [$m[1], str_replace('-', '.', $m[2])];
     }
 
     public static function publicLabel(AiModelEntity $model, int $fallbackIndex = 1): string
     {
-        $key = $model->getModelKey();
-        if (isset(self::PUBLIC_ALIASES[$key])) {
-            return self::PUBLIC_ALIASES[$key][1];
-        }
-
         // The model's own name may be shown, its supplier never (the founder, 11/12): « OpenAI: GPT-6.3 Astra »
         // from the catalog reads « GPT-6.3 Astra ».
         $name = trim((string) preg_replace(['/\A[^:]{1,40}:\s*/u', '/\AClaude\s+/iu'], '', $model->getLabel()));
@@ -124,13 +145,14 @@ class AiModels
     /** A model a company may use in its conversation, by its public or internal key: offered, and able to converse. */
     public function forConversation(WorkspaceEntity $workspace, string $key): ?AiModelEntity
     {
-        foreach ($this->offeredTo($workspace, 'llm') as $model) {
-            if (($model->getModelKey() === $key || self::publicKey($model) === $key) && $model->canConverse()) {
+        $offered = self::byPublicKey($this->offeredTo($workspace, 'llm'));
+        foreach ($offered as $model) {
+            if ($model->getModelKey() === $key) {
                 return $model;
             }
         }
 
-        return null;
+        return $offered[$key] ?? null;
     }
 
     /** Adds a model of the OpenRouter catalog; adding it twice returns the first. */

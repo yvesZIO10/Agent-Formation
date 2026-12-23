@@ -1,0 +1,35 @@
+name: Cache Whisper
+
+# Une PR ne lit que son cache et celui de main : ce fichier garde le modèle dans celui de main.
+# GitHub efface un cache inutilisé depuis 7 jours, d'où les deux passages par semaine.
+on:
+  push:
+    branches: [main]
+    paths:
+      - web/docker/whisper/fetch.sh
+      - .github/workflows/whisper-cache.yml
+  schedule:
+    - cron: '17 4 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  modele:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Modèle Whisper, gardé d'une CI à l'autre
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: web/docker/whisper/ggml-small-q5_1.bin
+          key: whisper-${{ hashFiles('web/docker/whisper/fetch.sh') }}
+
+      - name: Modèle Whisper, téléchargé s'il manque
+        run: sh docker/whisper/fetch.sh docker/whisper
