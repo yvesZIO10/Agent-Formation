@@ -1526,7 +1526,7 @@ export function SlidesEditor({
     return (
         <div ref={editorRootRef} className="flex min-h-0 flex-1 flex-col bg-[var(--ds-surface-2)]/45" data-testid="canvas-slides-editor">
             {/* SINGLE UNIFIED CLAUDE SLIDES TOOLBAR (View · + Add · [Undo/Redo] · Play|v · Theme · | · Comments · Share) */}
-            <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/85 px-3 backdrop-blur-sm">
+            <div className="no-scrollbar flex h-11 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/85 px-3 backdrop-blur-sm [&>*]:shrink-0">
                 <div className="flex items-center gap-1">
                     {/* View dropdown */}
                     <DropdownMenu modal={false}>
@@ -1800,10 +1800,10 @@ export function SlidesEditor({
                     </div>
                 </div>
             ) : (
-                <div className="flex min-h-0 flex-1 overflow-hidden">
-                    {/* LEFT FILMSTRIP THUMBNAIL RAIL */}
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
+                    {/* LEFT FILMSTRIP THUMBNAIL RAIL, a row above the slide on a phone */}
                     <div
-                        className="chat-scroll flex w-36 shrink-0 flex-col gap-2.5 overflow-y-auto border-r border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/50 p-2.5 sm:w-44"
+                        className="chat-scroll flex shrink-0 gap-2.5 overflow-x-auto border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)]/50 p-2.5 sm:w-44 sm:flex-col sm:overflow-x-hidden sm:overflow-y-auto sm:border-b-0 sm:border-r"
                         data-testid="slides-filmstrip"
                     >
                         {deck.slides.map((slide, idx) => (
@@ -1820,7 +1820,7 @@ export function SlidesEditor({
                                     setDropSlideIdx(null);
                                 }}
                                 className={cn(
-                                    'group relative flex items-start gap-1.5 rounded-lg p-0.5 transition-colors hover:bg-[var(--ds-tile-halo-hover)]',
+                                    'group relative flex w-32 shrink-0 items-start gap-1.5 rounded-lg p-0.5 sm:w-auto transition-colors hover:bg-[var(--ds-tile-halo-hover)]',
                                     dropSlideIdx === idx && 'bg-[var(--ds-brand)]/10',
                                 )}
                             >
@@ -2005,7 +2005,7 @@ export function SlidesEditor({
                         {/* FLOATING BOTTOM INSERT DOCK (floats cleanly over the canvas — zero footer band!) */}
                         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-4">
                             <div
-                                className="pointer-events-auto inline-flex items-center gap-0.5 rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1 shadow-[var(--ds-shadow-popover)]"
+                                className="no-scrollbar pointer-events-auto inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[var(--ds-radius-menu)] bg-[var(--ds-surface-popover)] p-1 shadow-[var(--ds-shadow-popover)] [&>*]:shrink-0"
                                 role="toolbar"
                                 aria-label={__('Insert into slide')}
                                 data-testid="slides-insert-dock"

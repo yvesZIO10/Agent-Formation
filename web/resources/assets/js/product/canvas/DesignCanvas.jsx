@@ -131,6 +131,7 @@ function CanvasTextBoxEditor({
     comments = null,
     onOpenComment = null,
     onGenerateVisual = null,
+    startPointRef = null,
 }) {
     const updateRef = useRef(onUpdateHtml);
     updateRef.current = onUpdateHtml;
@@ -148,6 +149,8 @@ function CanvasTextBoxEditor({
                 blockquote: false,
                 codeBlock: false,
                 horizontalRule: false,
+                // Else an empty line follows each list, and the caret starts there, out of the list.
+                trailingNode: false,
                 link: { openOnClick: false, autolink: true },
             }),
             Highlight,
@@ -158,6 +161,13 @@ function CanvasTextBoxEditor({
         ],
         content: element.html || '<p></p>',
         autofocus: 'end',
+        // Runs after the autofocus: the caret goes where the text was clicked.
+        onCreate: ({ editor: e }) => {
+            const point = startPointRef?.current;
+            const at = point && e.view.posAtCoords(point);
+            if (at) e.commands.setTextSelection(at.pos);
+            if (startPointRef) startPointRef.current = null;
+        },
         immediatelyRender: true,
         editorProps: {
             attributes: {
@@ -558,7 +568,7 @@ function TableVisual({ element, theme, readOnly, selected, onUpdateCell }) {
                                                 className="w-full bg-transparent outline-none placeholder:opacity-40"
                                             />
                                         ) : (
-                                            <span className="block truncate">{cell}</span>
+                                            <span className="block truncate">{cell || '\u00a0'}</span>
                                         )}
                                     </td>
                                 ))}
@@ -624,6 +634,7 @@ export function DesignCanvas({
     const [scale, setScale] = useState(0.5);
     const [uploadingId, setUploadingId] = useState(null);
     const fileInputRef = useRef(null);
+    const editPointRef = useRef(null);
     const uploadTargetIdRef = useRef(null);
 
     // 60fps local interaction state (never triggers parent re-renders or serialization until pointerup!)
@@ -900,6 +911,7 @@ export function DesignCanvas({
 
         // If already inline-editing this element, let the editor handle pointer events.
         if (editingId === el.id) return;
+        editPointRef.current = { left: event.clientX, top: event.clientY };
         onStopEdit?.();
 
         const targetIds = el.groupId
@@ -1555,6 +1567,7 @@ export function DesignCanvas({
                             {el.type === 'text' && (
                                 isEditing ? (
                                     <CanvasTextBoxEditor
+                                        startPointRef={editPointRef}
                                         element={el}
                                         theme={theme}
                                         onUpdateHtml={(html) => patchSingleElement(el.id, { html }, true)}
@@ -2112,7 +2125,7 @@ export function renderSlidePrintHtml(slide, themeId = 'minimal', { width = SLIDE
             const head = el.headerRow !== false;
             const trs = el.rows.map((r, ri) => {
                 const bgRow = head && ri === 0 ? `background:${theme.surface};font-weight:600;` : '';
-                const tds = r.map((c) => `<td style="border:1px solid ${theme.border};padding:10px 14px;">${escapeHtml(c)}</td>`).join('');
+                const tds = r.map((c) => `<td style="border:1px solid ${theme.border};padding:10px 14px;">${escapeHtml(c) || '&nbsp;'}</td>`).join('');
                 return `<tr style="${bgRow}">${tds}</tr>`;
             }).join('');
             return `<div style="${boxStyle}border:1.5px solid ${theme.border};border-radius:8px;background:${theme.bg};font-size:${el.fontSize || 20}px;color:${theme.text};"><table style="width:100%;height:100%;border-collapse:collapse;table-layout:fixed;"><tbody>${trs}</tbody></table></div>`;
