@@ -12,7 +12,8 @@ import {
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Tooltip } from '../ui/tooltip';
-import { DesignCanvas, renderSlidePrintHtml } from '../canvas/DesignCanvas.jsx';
+import { DesignCanvas } from '../canvas/DesignCanvas.jsx';
+import { renderSlidePrintHtml } from '../canvas/slide-print.js';
 import { CanvasSelectionToolbar } from '../canvas/CanvasSelectionToolbar.jsx';
 import {
     alignElements,

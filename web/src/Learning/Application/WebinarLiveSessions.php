@@ -190,7 +190,7 @@ final class WebinarLiveSessions
         $deckId = Uuid::fromBytes($webinar['deck_kb_item_id'])->toString();
         $wsId = Uuid::fromBytes($webinar['workspace_id'])->toString();
 
-        return $this->deckService->readDeckPdf($wsId, $deckId);
+        return $this->deckService->readDeckPdf($wsId, $deckId, WebinarSchedule::cleanConfig($webinar['webinar_config_json'] ?? null)['deck_version']);
     }
 
     /**

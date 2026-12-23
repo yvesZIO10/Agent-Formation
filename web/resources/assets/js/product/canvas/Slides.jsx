@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { IconArrowDown as ArrowDown, IconArrowRight as ArrowRight, IconArrowUp as ArrowUp, IconCheck as Check, IconChevronDown as ChevronDown, IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight, IconCircle as Circle, IconCopy as Copy, IconDiamond as Diamond, IconFileDownload as FileDown, IconLayoutGrid as Grid2x2, IconHighlight as Highlighter, IconPhoto as ImageIcon, IconPhotoPlus as ImagePlus, IconLayoutGrid as LayoutGrid, IconLink as Link2, IconArrowsMaximize as Maximize2, IconMessage as MessageSquare, IconMinus as Minus, IconDeviceDesktop as Monitor, IconDots as MoreHorizontal, IconPalette as Palette, IconPencil as PenTool, IconPlayerPlay as Play, IconPlus as Plus, IconRectangle as RectangleHorizontal, IconArrowForwardUp as Redo2, IconRepeat as Repeat, IconRotate as RotateCcw, IconLayoutRows as Rows3, IconShare as Share, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconSquare as Square, IconNote as StickyNote, IconTable as TableIcon, IconTrash as Trash2, IconTypography as Type, IconArrowBackUp as Undo2, IconUpload as Upload, IconWand as Wand2, IconX as X, IconBolt as Zap, IconZoomIn as ZoomIn, IconZoomOut as ZoomOut } from '@tabler/icons-react';
+import { IconArrowDown as ArrowDown, IconArrowRight as ArrowRight, IconArrowUp as ArrowUp, IconCheck as Check, IconChevronDown as ChevronDown, IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight, IconCircle as Circle, IconCopy as Copy, IconDiamond as Diamond, IconFileDownload as FileDown, IconLayoutGrid as Grid2x2, IconHighlight as Highlighter, IconPhoto as ImageIcon, IconPhotoPlus as ImagePlus, IconLayoutGrid as LayoutGrid, IconLink as Link2, IconArrowsMaximize as Maximize2, IconMessage as MessageSquare, IconMinus as Minus, IconDeviceDesktop as Monitor, IconDots as MoreHorizontal, IconPalette as Palette, IconPencil as PenTool, IconPlayerPlay as Play, IconPlus as Plus, IconRectangle as RectangleHorizontal, IconArrowForwardUp as Redo2, IconRepeat as Repeat, IconRotate as RotateCcw, IconLayoutRows as Rows3, IconShare as Share, IconAdjustmentsHorizontal as SlidersHorizontal, IconSparkles as Sparkles, IconSquare as Square, IconNote as StickyNote, IconTable as TableIcon, IconTrash as Trash2, IconTypography as Type, IconArrowBackUp as Undo2, IconUpload as Upload, IconWand as Wand2, IconX as X, IconBolt as Zap, IconZoomIn as ZoomIn, IconZoomOut as ZoomOut, IconPresentation as PresentationIcon } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { cn, keysOf } from '../lib';
+import { downloadSlidesPptx } from './slide-export.js';
 import { Keys } from '../ui/keys';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
@@ -17,7 +18,8 @@ import {
 } from '../ui/dropdown-menu';
 import { Input, Label } from '../ui/input';
 import { Tooltip } from '../ui/tooltip';
-import { SlideCanvas, renderSlidePrintHtml } from './SlideCanvas.jsx';
+import { SlideCanvas } from './SlideCanvas.jsx';
+import { renderSlidePrintHtml } from './slide-print.js';
 import { CanvasSelectionToolbar } from './CanvasSelectionToolbar.jsx';
 import { CanvasZoomControl } from './CanvasZoomControl.jsx';
 import {
@@ -368,6 +370,7 @@ export function SlidesEditor({
     aiOpen = false,
     onPresent = null,
     onExportPdf = null,
+    title = '',
     onOpenComments = null,
     commentsOpen = false,
     commentsCount = 0,
@@ -1266,6 +1269,14 @@ export function SlidesEditor({
                         <DropdownMenuItem onSelect={triggerExportPdf} className="whitespace-nowrap">
                             <FileDown className="size-4 shrink-0" />
                             <span className="whitespace-nowrap">{__('Export as PDF (16:9)')}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onSelect={() => downloadSlidesPptx({ content: serializeDeck(deckRef.current), title })}
+                            className="whitespace-nowrap"
+                            data-testid="slides-export-pptx"
+                        >
+                            <PresentationIcon className="size-4 shrink-0" />
+                            <span className="whitespace-nowrap">{__('Export to PowerPoint')}</span>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>

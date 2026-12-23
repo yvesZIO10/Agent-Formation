@@ -93,7 +93,7 @@ class WebinarsRequestHandler extends WorkspaceApi implements RequestHandlerInter
             $kbItemId = is_string($body['kb_item_id'] ?? null) ? trim($body['kb_item_id']) : '';
             $generateScripts = !array_key_exists('generate_scripts', $body) || (bool) $body['generate_scripts'];
             try {
-                $prepared = $this->deckService->prepareDeckFromKbItem($workspace, (string) $wid, $kbItemId, $generateScripts);
+                $prepared = $this->deckService->prepareDeckFromKbItem($workspace, $user, (string) $wid, $kbItemId, $generateScripts);
             } catch (InvalidArgumentException | \RuntimeException $e) {
                 throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::UNPROCESSABLE_ENTITY, errorCode: 'invalid_webinar_deck');
             }

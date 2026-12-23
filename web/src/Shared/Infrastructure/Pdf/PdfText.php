@@ -220,6 +220,56 @@ final class PdfText
     }
 
     /**
+     * The same Markdown as text alone, for the PDF made without Chromium: none of its signs, a line per item or row.
+     */
+    public static function markdownToPlain(string $markdown): string
+    {
+        $text = preg_replace_callback(
+            '/```visual\s*\n([\s\S]*?)```/i',
+            static function (array $m): string {
+                $spec = json_decode(trim($m[1]), true);
+                $title = is_array($spec) && is_string($spec['title'] ?? null) ? trim($spec['title']) : '';
+
+                return "\n\n[Schéma visuel" . ($title !== '' ? " : {$title}" : '') . "]\n\n";
+            },
+            $markdown,
+        ) ?? $markdown;
+        $text = preg_replace('/```mermaid[\s\S]*?```/i', "\n\n[Diagramme]\n\n", $text) ?? $text;
+        $html = self::markdownToEditorialHtml($text);
+        $lists = [];
+        $html = preg_replace_callback(
+            '/<(\/?)(ol|ul|li)\b(?: start="(\d+)")?[^>]*>(?:\s*<p>)?/i',
+            static function (array $m) use (&$lists): string {
+                if ($m[1] !== '') {
+                    if ($m[2] !== 'li') {
+                        array_pop($lists);
+                    }
+
+                    return "\n";
+                }
+                if ($m[2] !== 'li') {
+                    // The next number of an ordered list, null for one with bullets.
+                    $lists[] = $m[2] === 'ol' ? (int) ($m[3] ?? 1) : null;
+
+                    return "\n";
+                }
+                $last = array_key_last($lists);
+
+                return $last === null || $lists[$last] === null ? '• ' : $lists[$last]++ . '. ';
+            },
+            $html,
+        ) ?? $html;
+        $html = preg_replace(
+            ['/<span class="pdf-check pdf-check-on"[\s\S]*?<\/span>\s*/', '/<span class="pdf-check"[\s\S]*?<\/span>\s*/', '/<\/t[hd]>\s*<t[hd]\b[^>]*>/i', '/\s*<\/tr>\s*/i', '/<\/(?:p|h\d|table|blockquote|pre)>|<br\s*\/?>/i'],
+            ['[x] ', '[ ] ', ' · ', "\n", "\n"],
+            $html,
+        ) ?? $html;
+        $lines = array_map('trim', explode("\n", self::decodePlain(strip_tags($html))));
+
+        return trim(preg_replace(['/^• (\[[x ]\] )/m', '/\n{2,}/'], ['$1', "\n"], implode("\n", $lines)) ?? '');
+    }
+
+    /**
      * Inlines the offline self-contained visual diagram renderer IIFE right before `</body>`
      * when the PDF HTML contains `.pdf-visual-source` blocks (zero overhead when absent).
      */

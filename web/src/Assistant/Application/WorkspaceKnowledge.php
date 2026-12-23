@@ -8,6 +8,7 @@ use Agent\Infrastructure\MediaStore;
 use Assistant\Infrastructure\Embeddings;
 use Assistant\Infrastructure\FileTexts;
 use Assistant\Infrastructure\WorkspaceQdrant;
+use Closure;
 use Conversation\Infrastructure\VideoUrlImporter;
 use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
@@ -1036,6 +1037,87 @@ class WorkspaceKnowledge
         if (is_string($storageKey) && $storageKey !== '') {
             $this->deleteBinary($storageKey);
         }
+        $slides = dirname(self::slidesKey((string) $workspace->getId(), $itemId, 0)) . '/';
+        if ($this->store->isConfigured()) {
+            $this->store->deletePrefix($slides);
+        } else {
+            array_map('unlink', glob($this->localPath($slides) . '*.pdf') ?: []);
+        }
+    }
+
+    /** Keeps the printed slides of a published version, for the Agents Live that present it. */
+    public function keepSlides(string $workspaceId, string $itemId, int $version, string $pdf): void
+    {
+        $this->writeBinary(self::slidesKey($workspaceId, $itemId, $version), $pdf, 'application/pdf');
+    }
+
+    public function readSlides(string $workspaceId, string $itemId, int $version): string
+    {
+        return $this->readBinary(self::slidesKey($workspaceId, $itemId, $version));
+    }
+
+    private static function slidesKey(string $workspaceId, string $itemId, int $version): string
+    {
+        return sprintf('workspaces/%s/decks/%s/v%d.pdf', $workspaceId, strtolower($itemId), $version);
+    }
+
+    /**
+     * Reads the pictures a document of the workspace shows, by their address in the app: null for any other address.
+     *
+     * @return Closure(string): ?string
+     */
+    public function documentImages(WorkspaceEntity $workspace): Closure
+    {
+        $workspaceId = (string) $workspace->getId();
+        $widBytes = $workspace->getId()->getValue()->getBytes();
+
+        return function (string $url) use ($workspaceId, $widBytes): ?string {
+            $path = parse_url($url, PHP_URL_PATH);
+            if (!is_string($path) || $path === '') {
+                return null;
+            }
+            // 1. Live SOP captures: /api/workspaces/{wid}/knowledge/captures/{safe}.png
+            if (preg_match('#^/api/workspaces/([^/]+)/knowledge/captures/([a-f0-9]{12}_cap_[a-z0-9_-]{1,64}\.png)$#i', $path, $m) === 1) {
+                if (strtolower($m[1]) !== strtolower($workspaceId)) {
+                    return null;
+                }
+                $key = sprintf('workspaces/%s/captures/%s', $workspaceId, strtolower($m[2]));
+                try {
+                    $bytes = $this->readBinary($key);
+                    if ($bytes !== '') {
+                        return 'data:image/png;base64,' . base64_encode($bytes);
+                    }
+                } catch (Throwable) {
+                    return null;
+                }
+            }
+            // 2. Knowledge Base image assets: /api/workspaces/{wid}/knowledge/items/{kid}/file
+            if (preg_match('#^/api/workspaces/([^/]+)/knowledge/(?:items/)?([0-9a-f-]{36})/file$#i', $path, $m) === 1) {
+                if (strtolower($m[1]) !== strtolower($workspaceId) || !Uuid::isValid($m[2])) {
+                    return null;
+                }
+                $row = $this->db->fetchAssociative(
+                    'SELECT storage_key, mime_type FROM kb_item WHERE id = ? AND workspace_id = ?',
+                    [Uuid::fromString($m[2])->getBytes(), $widBytes],
+                    [ParameterType::BINARY, ParameterType::BINARY],
+                );
+                if (is_array($row) && is_string($row['storage_key'] ?? null) && $row['storage_key'] !== '') {
+                    $mime = strtolower((string) ($row['mime_type'] ?? ''));
+                    if (in_array($mime, ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], true)) {
+                        try {
+                            $bytes = $this->readBinary($row['storage_key']);
+                            if ($bytes !== '') {
+                                return 'data:' . $mime . ';base64,' . base64_encode($bytes);
+                            }
+                        } catch (Throwable) {
+                            return null;
+                        }
+                    }
+                }
+            }
+
+            return null;
+        };
     }
 
     /**
@@ -1081,7 +1163,13 @@ class WorkspaceKnowledge
                     throw new RuntimeException('Vous n’avez pas accès à cet élément.');
                 }
             } elseif (!(bool) ($row['learner_visible'] ?? false)) {
-                throw new RuntimeException('Vous n’avez pas accès à cet élément.');
+                // A picture kept private is still seen where it is published: in the documents this person can read.
+                $shown = $learner !== null && $orgRoles !== null
+                    && str_starts_with((string) ($row['mime_type'] ?? ''), 'image/')
+                    && $this->accessibleLearnerSopIds($workspace, $learner, 'learner', $orgRoles, $itemId) !== [];
+                if (!$shown) {
+                    throw new RuntimeException('Vous n’avez pas accès à cet élément.');
+                }
             }
         }
 
@@ -2196,6 +2284,7 @@ class WorkspaceKnowledge
      * External marketplace buyers (`$workspaceRole === null`) NEVER receive access to internal
      * company SOPs.
      *
+     * @param ?string $showing keeps only the documents whose published text or slides hold this item
      * @return list<string>
      */
     public function accessibleLearnerSopIds(
@@ -2203,6 +2292,7 @@ class WorkspaceKnowledge
         UserEntity $user,
         ?string $workspaceRole,
         OrganizationRoles $orgRoles,
+        ?string $showing = null,
     ): array {
         if ($workspaceRole === null || trim($workspaceRole) === '') {
             return [];
@@ -2211,8 +2301,9 @@ class WorkspaceKnowledge
         $wid = $workspace->getId()->getValue()->getBytes();
         $rows = $this->db->fetchAllAssociative(
             "SELECT id, created_by, learner_visible, published_version FROM kb_item"
-            . " WHERE workspace_id = ? AND kind = 'sop' AND active = 1 AND published_version > 0",
-            [$wid],
+            . " WHERE workspace_id = ? AND kind = 'sop' AND active = 1 AND published_version > 0"
+            . ($showing === null ? '' : ' AND (extracted_text LIKE ? OR published_deck LIKE ?)'),
+            $showing === null ? [$wid] : [$wid, "%$showing/file%", "%$showing%"],
             [ParameterType::BINARY],
         );
 

@@ -9,6 +9,7 @@ use Ai\Application\Agent\AgentToolInterface;
 use Conversation\Application\ConversationTool;
 use Conversation\Domain\Entities\ConversationEntity;
 use InvalidArgumentException;
+use Learning\Application\WebinarDeckService;
 use Learning\Application\Webinars;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
@@ -20,7 +21,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 final class DraftWebinarTool implements ConversationTool, AgentToolInterface
 {
-    public function __construct(private Webinars $webinars)
+    public function __construct(private Webinars $webinars, private WebinarDeckService $decks)
     {
     }
 
@@ -45,6 +46,7 @@ final class DraftWebinarTool implements ConversationTool, AgentToolInterface
                     'agent_mode' => ['type' => 'string', 'enum' => Webinars::AGENT_MODES, 'description' => 'Mode de l’agent Live : sales (démo commerciale), onboarding (instructeur E-learning/SaaS) ou webinar (webinaire deck/lien).'],
                     'stage_type' => ['type' => 'string', 'enum' => Webinars::STAGE_TYPES, 'description' => 'Scène affichée : live_app (logiciel/lien web), pdf_deck (document PDF) ou hybrid (PDF + logiciel).'],
                     'visibility' => ['type' => 'string', 'enum' => Webinars::VISIBILITIES, 'description' => 'public (lien ouvert), workspace (E-learning interne uniquement, défaut pour onboarding) ou both (E-learning + lien SaaS externe).'],
+                    'deck_item_id' => ['type' => 'string', 'description' => 'UUID d’une présentation publiée ou d’un PDF de la base de connaissances : ses diapositives deviennent la scène (mode webinar), et les notes de l’orateur ce que dit l’agent.'],
                     'title' => ['type' => 'string', 'description' => 'Titre accrocheur de la session (max 160 caractères).'],
                     'subtitle' => ['type' => 'string', 'description' => 'Promesse en une phrase pour la page d’accueil.'],
                     'description' => ['type' => 'string', 'description' => 'Description complète affichée sur la page d’inscription.'],
@@ -136,11 +138,23 @@ final class DraftWebinarTool implements ConversationTool, AgentToolInterface
             throw new RuntimeException($e->getMessage(), 0, $e);
         }
 
+        $refused = '';
+        $deckItemId = is_string($input['deck_item_id'] ?? null) ? trim($input['deck_item_id']) : '';
+        if ($deckItemId !== '') {
+            try {
+                $this->decks->prepareDeckFromKbItem($workspace, $user, (string) $webinar['id'], $deckItemId);
+                $webinar = $this->webinars->find($workspace, (string) $webinar['id']) ?? $webinar;
+            } catch (InvalidArgumentException | RuntimeException $e) {
+                // The session exists: the creator is told, and nothing is created twice.
+                $refused = " Son support n'a pas pu être attaché, dis-le au créateur : {$e->getMessage()}";
+            }
+        }
+
         return [
             'webinar' => $webinar,
             'studio_url' => '/app/webinars/' . $webinar['id'],
             'public_url' => $webinar['public_url'],
-            'next' => "Le webinaire « {$webinar['title']} » est prêt dans le Studio Webinaire (/app/webinars/{$webinar['id']}). Le créateur peut ajuster le conducteur, planifier la date, brancher ses outils externes via Composio et répéter avec l'animateur IA.",
+            'next' => "Le webinaire « {$webinar['title']} » est prêt dans le Studio Webinaire (/app/webinars/{$webinar['id']}). Le créateur peut ajuster le conducteur, planifier la date, brancher ses outils externes via Composio et répéter avec l'animateur IA." . $refused,
         ];
     }
 }

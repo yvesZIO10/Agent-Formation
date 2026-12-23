@@ -13,8 +13,8 @@ const STAGE_OPTIONS = () => [
     {
         id: 'pdf_deck',
         icon: FileText,
-        label: __('PDF Deck'),
-        description: __('Upload or pick a PDF presentation — your AI host presents it slide by slide.'),
+        label: __('Presentation or PDF'),
+        description: __('Pick one of your presentations or upload a PDF — your AI host presents it slide by slide.'),
     },
     {
         id: 'live_app',
@@ -53,6 +53,14 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
             || String(it.original_name || '').toLowerCase().endsWith('.pdf'),
     );
 
+    // Only a published one can be shown.
+    const { data: slidesData } = useResource(
+        () => api('GET', `/api/workspaces/${workspace.id}/knowledge?kind=presentation`),
+        `webinar-kb-slides-${workspace.id}`,
+    );
+    const presentations = (slidesData?.data?.items || []).filter((it) => it.published_version > 0);
+    const isPresentation = presentations.some((it) => it.id === meta.deck_kb_item_id);
+
     const stageType = meta.stage_type || 'pdf_deck';
     const needsPdf = stageType === 'pdf_deck' || stageType === 'hybrid';
     const webinarCfg = meta.webinar_config || { deck_pages: [], qa_duration_min: 5, recurrence: { type: 'none', days: [2, 4], time: '17:00', skip_holidays: false } };
@@ -90,8 +98,8 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
             await onReload?.();
             toast.success(
                 deck?.ai_generated
-                    ? __('PDF deck prepared: :n slides extracted and AI speaker script drafted.', { n: deck.page_count })
-                    : __('PDF deck attached: :n slides extracted.', { n: deck?.page_count ?? 1 }),
+                    ? __('Slides ready: :n slide(s), and the speaker script is drafted.', { n: deck.page_count })
+                    : __('Slides ready: :n slide(s).', { n: deck?.page_count ?? 1 }),
             );
         } catch (err) {
             toast.error(humanError(err));
@@ -146,11 +154,12 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                 deck_pages: [],
             },
         }));
-        toast.info(__('PDF detached. Click Save to apply.'));
+        toast.info(__('Slides removed. Click Save to apply.'));
     };
 
     const kbOptions = [
-        { value: '__none__', label: __('Select a PDF from Knowledge Base…') },
+        { value: '__none__', label: __('Choose a presentation or a PDF…') },
+        ...presentations.map((it) => ({ value: it.id, label: `${it.title} (${__('Presentation')}, v${it.published_version})` })),
         ...pdfItems.map((it) => ({
             value: it.id,
             label: `${it.title}${it.original_name && it.original_name !== it.title ? ` (${it.original_name})` : ''}`,
@@ -206,7 +215,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                     <div className="grid gap-3 border-t border-[var(--ds-border-divider)] pt-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('PDF presentation deck')}</p>
+                                <p className="text-sm font-medium text-[var(--ds-text-primary)]">{__('Slides to present')}</p>
                                 <p className="text-xs text-[var(--ds-text-secondary)]">
                                     {__('Uploaded PDFs are automatically indexed in your Knowledge Base so the host answers questions accurately.')}
                                 </p>
@@ -238,7 +247,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
 
                         <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
                             <div className="grid gap-1.5">
-                                <Label htmlFor="wb-kb-pdf">{__('Or pick an existing PDF from Knowledge Base')}</Label>
+                                <Label htmlFor="wb-kb-pdf">{__('Or choose from the knowledge base: a published presentation or a PDF')}</Label>
                                 <Select
                                     id="wb-kb-pdf"
                                     value={meta.deck_kb_item_id || '__none__'}
@@ -265,6 +274,12 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                             )}
                         </div>
 
+                        {isPresentation && (
+                            <p className="text-xs text-[var(--ds-text-secondary)]" data-testid="webinar-presentation-hint">
+                                {__('The host shows the published slides and says your speaker notes. After a new publication, regenerate the script to show the new slides.')}
+                            </p>
+                        )}
+
                         {webinar?.deck_info && meta.deck_kb_item_id && (
                             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 px-3.5 py-2.5 text-xs">
                                 <FileText className="size-4 shrink-0 text-[var(--ds-brand)]" />
@@ -290,7 +305,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                     className="ml-auto text-[var(--ds-danger)]"
                                 >
                                     <X className="size-3.5" />
-                                    {__('Detach PDF')}
+                                    {__('Remove the slides')}
                                 </Button>
                             </div>
                         )}
@@ -315,7 +330,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                 type="number"
                                 min={0}
                                 max={30}
-                                className="w-20"
+                                className="w-28"
                                 value={webinarCfg.qa_duration_min ?? 5}
                                 onChange={(e) => updateWebinarConfig({ qa_duration_min: Math.max(0, Math.min(30, Number(e.target.value) || 0)) })}
                             />
@@ -325,7 +340,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                     {preparing && (
                         <div className="flex items-center gap-2 rounded-xl border border-[var(--ds-brand)]/25 bg-[var(--ds-brand)]/[0.04] px-3.5 py-2.5 text-xs text-[var(--ds-text-primary)]">
                             <Loader2 className="size-4 animate-spin text-[var(--ds-brand)]" />
-                            {__('Extracting PDF pages and drafting slide narration…')}
+                            {__('Preparing the slides and what the host says…')}
                         </div>
                     )}
 
@@ -354,7 +369,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
                                                 type="number"
                                                 min={10}
                                                 max={600}
-                                                className="w-20"
+                                                className="w-28"
                                                 value={dp.duration_sec ?? 40}
                                                 onChange={(e) => updatePage(idx, { duration_sec: Math.max(10, Math.min(600, Number(e.target.value) || 35)) })}
                                                 aria-label={__('Duration (sec)')}

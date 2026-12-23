@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Learning\Application;
 
 use Ai\Application\LlmGateway;
+use Assistant\Application\OrganizationRoles;
+use Assistant\Application\SlideDeck;
 use Assistant\Application\WorkspaceKnowledge;
 use Assistant\Infrastructure\FileTexts;
 use DateTimeImmutable;
@@ -19,12 +21,17 @@ use Ramsey\Uuid\Uuid;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Http\GuardedClientInterface;
+use Shared\Infrastructure\Pdf\PdfText;
+use Shared\Infrastructure\Pdf\StudioPdfRenderer;
 use Throwable;
+use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
 
 /**
- * PDF Deck preparation & streaming service for Webinar mode (Lot 2).
+ * PDF Deck preparation & streaming service for Webinar mode (Lot 2). A presentation of the Knowledge Base is a deck
+ * too: the slides of its published version are printed once, and kept as they were when it was chosen.
  *
  * Reuses `WorkspaceKnowledge` (private object storage + RAG indexing) and `FileTexts::pdf()`
  * (`poppler-utils` `pdftotext` + `pdfinfo`) to:
@@ -42,6 +49,9 @@ final class WebinarDeckService
         private GuardedClientInterface $http,
         private RequestFactoryInterface $requests,
         private StreamFactoryInterface $streams,
+        private StudioPdfRenderer $studioPdf,
+        private OrganizationRoles $orgRoles,
+        private WorkspaceMembershipRepositoryInterface $memberships,
         #[Inject('option.openai.api_key')]
         private ?string $apiKey = null,
         private string $baseUrl = 'https://api.openai.com',
@@ -52,7 +62,7 @@ final class WebinarDeckService
     }
 
     /**
-     * Attaches a Knowledge Base PDF to a webinar, extracts all pages, optionally drafts AI speaker scripts,
+     * Attaches a PDF or a published presentation of the Knowledge Base to a webinar, extracts all pages, optionally drafts AI speaker scripts,
      * and persists `deck_kb_item_id` + `webinar_config_json`.
      *
      * @return array{
@@ -65,6 +75,7 @@ final class WebinarDeckService
      */
     public function prepareDeckFromKbItem(
         WorkspaceEntity $workspace,
+        UserEntity $user,
         string $webinarId,
         string $kbItemId,
         bool $generateScripts = true,
@@ -84,11 +95,12 @@ final class WebinarDeckService
             throw new InvalidArgumentException('Webinaire introuvable.');
         }
 
-        $asset = $this->knowledge->readAssetBinary($workspace, $kbItemId);
+        $presentation = $this->publishedSlides($workspace, $user, $kbItemId);
+        $asset = $presentation ?? $this->knowledge->readAssetBinary($workspace, $kbItemId);
         $isPdf = str_contains(strtolower($asset['mime']), 'pdf')
             || str_ends_with(strtolower($asset['name']), '.pdf');
         if (!$isPdf) {
-            throw new InvalidArgumentException('Sélectionnez un document au format PDF pour la scène de présentation.');
+            throw new InvalidArgumentException('Sélectionnez une présentation publiée ou un document au format PDF pour la scène de présentation.');
         }
 
         $tmp = tempnam(sys_get_temp_dir(), 'wbdeck_') . '.pdf';
@@ -129,11 +141,14 @@ final class WebinarDeckService
             ];
         }
 
+        // The notes of the speaker are what the host says. A page made of several slides could not be told apart.
+        $notes = $presentation !== null && min(WebinarSchedule::MAX_DECK_PAGES, count($presentation['notes'])) === $totalPages ? $presentation['notes'] : [];
+
         $aiGenerated = false;
         $aiScriptsByPage = [];
         $canUseAi = ($this->llm !== null && $this->llm->isConfiguredFor($workspace, LlmGateway::ROLE_FAST))
             || trim((string) $this->apiKey) !== '';
-        if ($generateScripts && $canUseAi) {
+        if ($generateScripts && $canUseAi && ($notes === [] || in_array('', $notes, true))) {
             $aiScriptsByPage = $this->draftScriptsWithAi(
                 $workspace,
                 (string) $row['title'],
@@ -154,13 +169,15 @@ final class WebinarDeckService
                 ? mb_substr(trim($ai['title']), 0, 180)
                 : ($prev && !$generateScripts && trim((string) $prev['title']) !== '' ? (string) $prev['title'] : $rp['title']);
 
-            $script = is_array($ai) && trim($ai['speaker_script']) !== ''
-                ? mb_substr(trim($ai['speaker_script']), 0, 3500)
-                : ($prev && !$generateScripts && trim((string) $prev['speaker_script']) !== ''
-                    ? (string) $prev['speaker_script']
-                    : self::fallbackScript($title, $rp['extracted_text'], $n, $totalPages, (string) ($row['language'] ?: 'fr')));
+            $said = $notes[$n - 1] ?? '';
+            $script = match (true) {
+                !$generateScripts && $prev && trim((string) $prev['speaker_script']) !== '' => (string) $prev['speaker_script'],
+                $said !== '' => mb_substr($said, 0, 3500),
+                is_array($ai) && trim($ai['speaker_script']) !== '' => mb_substr(trim($ai['speaker_script']), 0, 3500),
+                default => self::fallbackScript($title, $rp['extracted_text'], $n, $totalPages, (string) ($row['language'] ?: 'fr')),
+            };
 
-            $dur = is_array($ai)
+            $dur = is_array($ai) && $said === ''
                 ? max(15, min(300, $ai['duration_sec']))
                 : WebinarSchedule::estimateDurationSec($script);
 
@@ -175,6 +192,10 @@ final class WebinarDeckService
 
         $nextCfg = $existingCfg;
         $nextCfg['deck_pages'] = $finalPages;
+        $nextCfg['deck_version'] = $presentation['version'] ?? 0;
+        if ($presentation !== null) {
+            $this->knowledge->keepSlides((string) $workspace->getId(), $kbItemId, $presentation['version'], $asset['bytes']);
+        }
         $cleanCfg = WebinarSchedule::cleanConfig($nextCfg);
 
         $currentStage = Webinars::cleanStageType($row['stage_type'] ?? Webinars::STAGE_PDF_DECK);
@@ -201,16 +222,75 @@ final class WebinarDeckService
     }
 
     /**
+     * The slides of the published version of a presentation, printed (16:9), or null when the item is not one.
+     *
+     * @return array{bytes:string,mime:string,name:string,title:string,version:int,notes:list<string>}|null
+     */
+    private function publishedSlides(WorkspaceEntity $workspace, UserEntity $user, string $itemId): ?array
+    {
+        $row = $this->db->fetchAssociative(
+            "SELECT title, extracted_text, published_deck, published_version, created_by, learner_visible FROM kb_item"
+            . " WHERE id = ? AND workspace_id = ? AND kind = 'sop' AND JSON_UNQUOTE(JSON_EXTRACT(sop_meta, '$.layout')) = 'slides'",
+            [Uuid::fromString($itemId)->getBytes(), $workspace->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY, ParameterType::BINARY],
+        );
+        if ($row === false) {
+            return null;
+        }
+        $version = (int) $row['published_version'];
+        $access = $this->orgRoles->resolveSopAccess(
+            $workspace,
+            $user,
+            $itemId,
+            $this->memberships->roleOf($workspace, $user)?->value,
+            is_string($row['created_by']) ? $row['created_by'] : null,
+            (bool) $row['learner_visible'],
+            $version,
+        );
+        if ($access === 'none') {
+            throw new InvalidArgumentException('Vous n’avez pas accès à cette présentation.');
+        }
+        if ($version < 1) {
+            throw new InvalidArgumentException('Publiez d’abord cette présentation : l’Agent Live montre sa version publiée.');
+        }
+        $design = $row['published_deck'] === null ? null : json_decode((string) $row['published_deck'], true);
+        $title = PdfText::cleanPlain((string) $row['title']);
+
+        return [
+            'bytes' => $this->studioPdf->renderSlides(
+                $title,
+                SlideDeck::join(PdfText::decodeEntities((string) $row['extracted_text']), $row['published_deck']),
+                $this->knowledge->documentImages($workspace),
+            ),
+            'mime' => 'application/pdf',
+            'name' => $title . '.pdf',
+            'title' => $title,
+            'version' => $version,
+            'notes' => array_map(
+                static fn(mixed $slide): string => is_array($slide) && is_string($slide['notes'] ?? null) ? trim($slide['notes']) : '',
+                is_array($design) && is_array($design['slides'] ?? null) ? array_values($design['slides']) : [],
+            ),
+        ];
+    }
+
+    /**
      * Reads raw PDF bytes for an already-authorized webinar context (public token room or workspace rehearsal).
      *
+     * @param int $version The version of a presentation shown when it was chosen, 0 for a PDF
      * @return array{bytes:string,name:string}|null
      */
-    public function readDeckPdf(string $workspaceId, string $deckKbItemId): ?array
+    public function readDeckPdf(string $workspaceId, string $deckKbItemId, int $version = 0): ?array
     {
         if (!Uuid::isValid($workspaceId) || !Uuid::isValid($deckKbItemId)) {
             return null;
         }
         try {
+            if ($version > 0) {
+                return [
+                    'bytes' => $this->knowledge->readSlides($workspaceId, $deckKbItemId, $version),
+                    'name' => 'presentation.pdf',
+                ];
+            }
             $workspace = $this->workspaces->ofId(new Id($workspaceId));
             $asset = $this->knowledge->readAssetBinary($workspace, $deckKbItemId);
             if (!str_contains(strtolower($asset['mime']), 'pdf') && !str_ends_with(strtolower($asset['name']), '.pdf')) {

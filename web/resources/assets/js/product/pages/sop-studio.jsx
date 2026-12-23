@@ -47,6 +47,7 @@ import { Switch } from '../ui/switch';
 import { Tooltip } from '../ui/tooltip';
 import { createDraftQueue } from '../canvas/draft-queue.js';
 import { refreshDeckMarkdown, stripSlideDeckBlock, withDeckOf } from '../canvas/slide-deck.js';
+import { downloadSlidesPdf, downloadSlidesPptx } from '../canvas/slide-export.js';
 import { RoleMentionPicker, roleColorStyle } from './roles';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 
@@ -444,7 +445,7 @@ function PropertiesDialog({
 }
 
 /** Granular Organization Access & Collaborative Sharing Dialog (2 tabs: Share | Export) */
-function ShareAccessDialog({ open, onOpenChange, directory, rules, learnerVisible, onSaveAccess, onToggleLearner, pdfUrl = '', markdown = '' }) {
+function ShareAccessDialog({ open, onOpenChange, directory, rules, learnerVisible, onSaveAccess, onToggleLearner, pdfUrl = '', markdown = '', slides = false }) {
     const [tab, setTab] = useState('share'); // 'share' | 'export'
     const [localRules, setLocalRules] = useState([]);
     const [granteeType, setGranteeType] = useState('role');
@@ -586,6 +587,7 @@ function ShareAccessDialog({ open, onOpenChange, directory, rules, learnerVisibl
                     <div className="grid gap-3 pt-1" data-testid="sop-export-tab-panel">
                         <a
                             href={pdfUrl}
+                            onClick={slides ? (e) => { e.preventDefault(); downloadSlidesPdf(pdfUrl); } : undefined}
                             className="group flex items-center justify-between gap-3 rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-1)] p-4 transition-colors hover:border-[var(--ds-brand)]/40 hover:bg-[var(--ds-fill-ghost-hover)]/50"
                         >
                             <div className="flex min-w-0 items-center gap-3">
@@ -593,8 +595,8 @@ function ShareAccessDialog({ open, onOpenChange, directory, rules, learnerVisibl
                                     <Download className="size-4" />
                                 </span>
                                 <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-[var(--ds-text-primary)]">{__('Export SOP as PDF')}</p>
-                                    <p className="text-xs text-[var(--ds-text-secondary)]">{__('Formatted corporate PDF with cover page, metadata, and structured steps.')}</p>
+                                    <p className="text-sm font-semibold text-[var(--ds-text-primary)]">{slides ? __('Export as PDF (16:9)') : __('Export SOP as PDF')}</p>
+                                    <p className="text-xs text-[var(--ds-text-secondary)]">{slides ? __('One slide per page, as you see it on the screen.') : __('Formatted corporate PDF with cover page, metadata, and structured steps.')}</p>
                                 </div>
                             </div>
                             <ArrowUpRight className="size-4 shrink-0 text-[var(--ds-text-muted)] group-hover:text-[var(--ds-brand)]" />
@@ -1882,7 +1884,9 @@ function SopStudio({ sopId }) {
             tutorial: `Appuie-toi sur notre procédure « ${sopTitle} » (ID: ${sopId}) dans la base de connaissances pour préparer un tutoriel vidéo filmé étape par étape fidèle à nos règles métier et outils.`,
             course: `Appuie-toi sur notre procédure « ${sopTitle} » (ID: ${sopId}) dans la base de connaissances pour concevoir une formation complète avec modules structurés, points de contrôle et quiz de validation.`,
             video: `Appuie-toi sur notre procédure « ${sopTitle} » (ID: ${sopId}) dans la base de connaissances pour créer une capsule vidéo explicative directe et dynamique pour nos équipes.`,
-            webinar: `Appuie-toi sur notre procédure « ${sopTitle} » (ID: ${sopId}) dans la base de connaissances pour préparer une session live interactive / agent de démo 24h/24 capable de guider nos équipes sur ce process.`,
+            webinar: slidesLayout
+                ? `Prépare un webinaire animé par l'agent à partir de notre présentation « ${sopTitle} » (ID: ${sopId}) de la base de connaissances : ses diapositives publiées sont le support montré à l'écran.`
+                : `Appuie-toi sur notre procédure « ${sopTitle} » (ID: ${sopId}) dans la base de connaissances pour préparer une session live interactive / agent de démo 24h/24 capable de guider nos équipes sur ce process.`,
         };
         navigate('/app/chat', { state: { draft: prompts[mode], creationMode: mode } });
     };
@@ -2232,9 +2236,24 @@ function SopStudio({ sopId }) {
                                     <DropdownMenuSeparator />
 
                                     {slidesLayout ? (
-                                        <DropdownMenuItem className="whitespace-nowrap" onSelect={() => exportSlidesPdf()} data-testid="sop-export-slides-pdf">
-                                            <Download /><span>{__('Export as PDF (16:9)')}</span>
-                                        </DropdownMenuItem>
+                                        <>
+                                            <DropdownMenuItem
+                                                className="whitespace-nowrap"
+                                                onSelect={() => (canEdit ? exportSlidesPdf() : downloadSlidesPdf(`${base}/sop/${sopId}/pdf`))}
+                                                data-testid="sop-export-slides-pdf"
+                                            >
+                                                <Download /><span>{__('Export as PDF (16:9)')}</span>
+                                            </DropdownMenuItem>
+                                            {canEdit && (
+                                                <DropdownMenuItem
+                                                    className="whitespace-nowrap"
+                                                    onSelect={() => downloadSlidesPptx({ content: displayedDocMd, title })}
+                                                    data-testid="sop-export-slides-pptx"
+                                                >
+                                                    <Presentation /><span>{__('Export to PowerPoint')}</span>
+                                                </DropdownMenuItem>
+                                            )}
+                                        </>
                                     ) : (
                                         <DropdownMenuItem asChild className="whitespace-nowrap">
                                             <a href={`${base}/sop/${sopId}/pdf`} data-testid="sop-export-pdf">
@@ -2998,6 +3017,7 @@ function SopStudio({ sopId }) {
                                                 setPresenting(true);
                                             }}
                                             onExportPdf={(deck) => exportSlidesPdf(deck)}
+                                            title={title}
                                             onOpenComments={toggleCommentsPane}
                                             commentsOpen={showCommentsPanel}
                                             commentsCount={openCommentsCount}
@@ -3619,6 +3639,7 @@ function SopStudio({ sopId }) {
                     rules={sop.access_rules || []}
                     learnerVisible={learnerVisible}
                     pdfUrl={`${base}/sop/${sopId}/pdf`}
+                    slides={slidesLayout}
                     markdown={displayedMarkdown}
                     onSaveAccess={handleSaveAccess}
                     onToggleLearner={async (checked) => {
@@ -3841,7 +3862,11 @@ export function LearnerSopsPage() {
                     <DropdownMenuItem className="whitespace-nowrap" onSelect={() => copyLink(s.id)}>
                         <Link2 /><span>{__('Copy link')}</span>
                     </DropdownMenuItem>
-                    {!isSlides && (
+                    {isSlides ? (
+                        <DropdownMenuItem className="whitespace-nowrap" onSelect={() => downloadSlidesPdf(`${base}/sop/${s.id}/pdf`)}>
+                            <Download /><span>{__('Export as PDF (16:9)')}</span>
+                        </DropdownMenuItem>
+                    ) : (
                         <DropdownMenuItem asChild className="whitespace-nowrap">
                             <a href={`${base}/sop/${s.id}/pdf`}>
                                 <Download /><span>{__('Export SOP as PDF')}</span>
@@ -3875,16 +3900,15 @@ export function LearnerSopsPage() {
                         copyLink(s.id);
                     }}
                 />
-                {!isSlides && (
-                    <MenuRowItem
-                        icon={Download}
-                        label={__('Export SOP as PDF')}
-                        onClick={() => {
-                            close();
-                            window.location.assign(`${base}/sop/${s.id}/pdf`);
-                        }}
-                    />
-                )}
+                <MenuRowItem
+                    icon={Download}
+                    label={isSlides ? __('Export as PDF (16:9)') : __('Export SOP as PDF')}
+                    onClick={() => {
+                        close();
+                        if (isSlides) downloadSlidesPdf(`${base}/sop/${s.id}/pdf`);
+                        else window.location.assign(`${base}/sop/${s.id}/pdf`);
+                    }}
+                />
             </MenuPanel>
         );
     };

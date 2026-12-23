@@ -444,7 +444,8 @@ final class Webinars
             $types['deck_kb_item_id'] = ParameterType::BINARY;
         }
         if (array_key_exists('webinar_config', $changes)) {
-            $wc = WebinarSchedule::cleanConfig($changes['webinar_config']);
+            // What is not sent stays: a change of the questions time alone would lose the slides.
+            $wc = WebinarSchedule::cleanConfig((is_array($changes['webinar_config']) ? $changes['webinar_config'] : []) + ($current['webinar_config'] ?? []));
             $updates['webinar_config_json'] = json_encode($wc, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
         if (array_key_exists('embed_config', $changes)) {
