@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Ai\Application\AiModels;
-use Ai\Domain\Entities\AiModelEntity;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -30,13 +29,12 @@ class ConversationModelsRequestHandler extends ConversationApi implements Reques
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $workspace = $this->workspace($this->ac, $request);
-        $models = array_values(array_filter($this->models->offeredTo($workspace, 'llm'), static fn(AiModelEntity $m): bool => $m->canConverse()));
 
         $data = [];
-        foreach ($models as $index => $m) {
+        foreach (AiModels::byPublicKey($this->models->offeredTo($workspace, 'llm')) as $key => $m) {
             $data[] = [
-                'key' => AiModels::publicKey($m),
-                'name' => AiModels::publicLabel($m, $index + 1),
+                'key' => $key,
+                'name' => AiModels::publicLabel($m, count($data) + 1),
                 'description' => AiModels::publicDescription($m),
                 'efforts' => $m->getEfforts(),
                 'default_effort' => $m->getDefaultEffort(),

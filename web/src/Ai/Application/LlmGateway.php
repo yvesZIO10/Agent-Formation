@@ -91,6 +91,12 @@ class LlmGateway
             ));
         }
 
+        // The conversation keeps the key of the picker (`demobox-deep`), not the one of the model.
+        $chosen = AiModels::byPublicKey($pool)[trim((string) $overrideKey)] ?? null;
+        if ($chosen !== null) {
+            array_unshift($candidates, $chosen->getModelKey());
+        }
+
         // 1. Prefer exact key match whose provider is actually configured.
         foreach ($candidates as $key) {
             foreach ($pool as $model) {
