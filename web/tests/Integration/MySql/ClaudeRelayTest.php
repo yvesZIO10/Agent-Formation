@@ -167,8 +167,8 @@ final class ClaudeRelayTest extends AgentTestCase
         $this->relay();
         $this->relay($this->messages('claude-sonnet-5-5'));
 
-        // Sonnet 5.5: 1000 x 2 + 200 x 10 + 100 x 0.20 micro-dollars.
-        self::assertSame(201 + 4020, (int) $this->runRow($this->run)['cost_micro_usd']);
+        // Sonnet 5.5: 1000 x 2 + 200 x 10 + 100 x 0.10 micro-dollars.
+        self::assertSame(201 + 4010, (int) $this->runRow($this->run)['cost_micro_usd']);
         self::assertSame(2000, (int) $this->runRow($this->run)['input_tokens']);
     }
 

@@ -12,8 +12,8 @@ use Shared\Domain\ProviderNames;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
- * The models of the platform. Claude is always there, reached at Anthropic;
- * the rest comes from the catalog of OpenRouter, added by the administrator.
+ * The models of the platform. Claude is always there, reached at Anthropic
+ * and kept up to date by `ClaudeCatalog`; the rest comes from the catalog of OpenRouter, added by the administrator.
  */
 class AiModels
 {
@@ -95,7 +95,7 @@ class AiModels
 
         // The model's own name may be shown, its supplier never (the founder, 11/12): « OpenAI: GPT-6.3 Astra »
         // from the catalog reads « GPT-6.3 Astra ».
-        $name = trim((string) preg_replace('/\A[^:]{1,40}:\s*/u', '', $model->getLabel()));
+        $name = trim((string) preg_replace(['/\A[^:]{1,40}:\s*/u', '/\AClaude\s+/iu'], '', $model->getLabel()));
 
         return $name !== '' ? $name : sprintf('DemoBox Modèle #%d', $fallbackIndex);
     }

@@ -132,6 +132,27 @@ class ClaudeRelay
     }
 
     /**
+     * Every model this key can call, newest first: Anthropic's own list, free of charge.
+     *
+     * @return non-empty-list<array<string,mixed>>
+     * @throws ClientExceptionInterface
+     */
+    public function models(): array
+    {
+        $req = $this->requests->createRequest('GET', $this->baseUrl . '/v1/models?limit=1000')
+            ->withHeader('x-api-key', trim((string) $this->apiKey))
+            ->withHeader('anthropic-version', self::API_VERSION);
+        $res = $this->client()->withMaxDuration(30.0)->sendRequest($req);
+        $data = $res->getStatusCode() === 200 ? json_decode((string) $res->getBody(), true)['data'] ?? null : null;
+        $models = is_array($data) ? array_values(array_filter($data, static fn(mixed $m): bool => is_array($m) && is_string($m['id'] ?? null))) : [];
+        if ($models === []) {
+            throw new \RuntimeException('Anthropic did not give its models (HTTP ' . $res->getStatusCode() . ').');
+        }
+
+        return $models;
+    }
+
+    /**
      * Retrieves metadata (`filename`, `mime_type`, `size_bytes`) for a file produced by Anthropic `code_execution`.
      *
      * @return array<string,mixed>

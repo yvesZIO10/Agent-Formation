@@ -57,7 +57,7 @@ class ConversationTurns
     private const MAX_ROUNDS = 40;
 
     /** Anthropic beta headers for native context editing, automatic compaction and Files API downloads. */
-    private const ANTHROPIC_BETAS = ['context-management-2025-06-27', 'compact-2026-01-12', ClaudeRelay::FILES_BETA];
+    private const ANTHROPIC_BETAS = ['context-management-2025-06-27', 'compact-2026-01-12', ClaudeRelay::FILES_BETA, LlmGateway::BINDING_BETA];
 
     /** A turn older than this died with its process: the thread is free again. */
     private const STALE_SECONDS = 1080;
@@ -744,11 +744,11 @@ class ConversationTurns
         $effort = $this->effort($conversation, $model);
         if ($effort !== null) {
             $body['output_config'] = ['effort' => $effort];
-            // Request summarized adaptive thinking on Anthropic direct so thinking streams live
-            // into the activity drawer and prevents silent omitted-thinking HTTP idle timeouts.
-            if (!$openRouter && $effort !== 'none') {
-                $body['thinking'] = ['type' => 'adaptive', 'display' => 'summarized'];
-            }
+        }
+        // Request summarized adaptive thinking on Anthropic direct so thinking streams live
+        // into the activity drawer and prevents silent omitted-thinking HTTP idle timeouts.
+        if (!$openRouter && (($effort !== null && $effort !== 'none') || $model->thinkingOff('disabled') === null)) {
+            $body['thinking'] = LlmGateway::THINKING + ['display' => 'summarized'];
         }
         if ($openRouter) {
             // Only the providers that neither keep nor train on what is sent.

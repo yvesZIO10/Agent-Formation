@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Admin\Api\AiModels;
 
 use Ai\Application\AiModels;
+use Ai\Application\ClaudeCatalog;
 use Ai\Infrastructure\OpenRouterCatalog;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -15,10 +16,12 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Throwable;
 
 /**
  * The catalog of OpenRouter, searched: name, author, id, type. POST reads it
- * again from OpenRouter and refreshes the facts of the models added.
+ * again from OpenRouter and refreshes the facts of the models added, Claude's
+ * from Anthropic.
  */
 #[Route(path: '/catalog', method: RequestMethod::GET)]
 #[Route(path: '/catalog', method: RequestMethod::POST)]
@@ -27,6 +30,7 @@ class AiCatalogApi extends AiModelsApi implements RequestHandlerInterface
     public function __construct(
         private OpenRouterCatalog $catalog,
         private AiModels $models,
+        private ClaudeCatalog $claude,
     ) {
     }
 
@@ -36,6 +40,12 @@ class AiCatalogApi extends AiModelsApi implements RequestHandlerInterface
             if ($request->getMethod() === RequestMethod::POST->value) {
                 $this->catalog->all(refresh: true);
                 $this->models->refreshFromCatalog();
+                try {
+                    $this->claude->sync();
+                } catch (Throwable $e) {
+                    // Without a key, or Anthropic away: the catalog of OpenRouter is still read; the cron tries again.
+                    error_log('Claude catalog: ' . $e->getMessage());
+                }
             }
             $query = $request->getQueryParams();
             $found = $this->catalog->search(
