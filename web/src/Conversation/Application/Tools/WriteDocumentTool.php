@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Assistant\Application\SlideDeck;
 use Conversation\Application\ConversationDocuments;
 use Conversation\Application\ConversationTool;
 use Conversation\Application\DocumentChanged;
@@ -35,6 +36,7 @@ final class WriteDocumentTool implements ConversationTool
             'description' => "Écrit un document en Markdown dans le canevas, à droite du fil : plan, procédure, fiche, courriel, texte à relire. "
                 . "Le créateur le lit, le modifie et l'enregistre. Pour corriger un document du fil, donne son document_id et le texte complet : une nouvelle version est créée. "
                 . "Pour une présentation (diapositives 16:9), mets layout à « slides » : chaque diapositive commence par un titre « # » ou après une ligne « --- » ; peu de texte par diapositive, des listes courtes. "
+                . "Pour changer une présentation déjà écrite (ordre, ajout, suppression, thème, mise en page, fonds, notes), utilise edit_presentation. "
                 . "N'écris pas le document dans ta réponse : une phrase suffit pour dire ce qu'il contient. Le scénario de la demande ne passe pas par cet outil.",
             'input_schema' => [
                 'type' => 'object',
@@ -65,6 +67,8 @@ final class WriteDocumentTool implements ConversationTool
             } else {
                 $document = $this->documents->find($conversation, $id)
                     ?? throw new RuntimeException("Ce fil n'a pas de document {$id}.");
+                // The design of its slides stays: the assistant writes the text alone.
+                $content = SlideDeck::join(SlideDeck::split($content)[0], SlideDeck::split((string) $this->documents->version($document)?->getContent())[1]);
                 if ($layout !== null) {
                     $document->lay($layout);
                 }

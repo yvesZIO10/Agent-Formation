@@ -39,6 +39,7 @@ use Conversation\Application\Tools\ReadDocumentTool;
 use Conversation\Application\Tools\StartChapterReplayTool;
 use Conversation\Application\Tools\StartRecordingTool;
 use Conversation\Application\Tools\StartRehearsalTool;
+use Conversation\Application\Tools\EditPresentationTool;
 use Conversation\Application\Tools\EditVideoTool;
 use Conversation\Application\Tools\Draft2dSceneTool;
 use Conversation\Application\Tools\Draft2dVideoTool;
@@ -95,6 +96,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         StartRecordingTool::class,
         WriteDocumentTool::class,
         ReadDocumentTool::class,
+        EditPresentationTool::class,
         GenerateVisualTool::class,
         InspectRecordedVideoTool::class,
         EditVideoTool::class,

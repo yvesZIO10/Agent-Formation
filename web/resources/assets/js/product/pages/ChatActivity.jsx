@@ -134,6 +134,9 @@ function toolDetail(call) {
             return input.query ? `Domaine « ${input.query} »` : (result.total_endpoints ? `${result.total_endpoints} actions disponibles` : null);
         case 'memory':
             return formatMemoryDetail(input);
+        case 'edit_presentation':
+        case 'edit_slides':
+            return result.summary || null;
         case 'generate_visual':
         case 'insert_visual_diagram':
         case 'insert_sop_visual':

@@ -374,6 +374,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                         'result' => [
                             'summary' => $exec['summary'],
                             'changed_sections' => $exec['changed_sections'],
+                            'slide' => $exec['result']['slide'] ?? null,
                             'sop' => $exec['sop'],
                         ],
                     ],

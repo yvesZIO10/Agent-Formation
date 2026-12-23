@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conversation\Application;
 
+use Assistant\Application\SlideDeck;
 use Conversation\Domain\Entities\ConversationDocumentEntity;
 use Conversation\Domain\Entities\ConversationDocumentVersionEntity;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -21,6 +22,8 @@ class ConversationDocuments
 {
     /** Markdown, in bytes: a long document, not a book. */
     public const MAX_BYTES = 100_000;
+    /** With the design of its slides, which is much heavier than their text. */
+    private const MAX_DESIGNED_BYTES = 512 * 1024;
 
     public function __construct(private EntityManagerInterface $em)
     {
@@ -128,10 +131,12 @@ class ConversationDocuments
         if (!mb_check_encoding($content, 'UTF-8')) {
             throw new InvalidArgumentException('Le document doit être du texte UTF-8.');
         }
-        if (strlen($content) > self::MAX_BYTES) {
+        [$text, $deck] = SlideDeck::split($content);
+        if (strlen($text) > self::MAX_BYTES || strlen($content) > self::MAX_DESIGNED_BYTES) {
             throw new InvalidArgumentException('Le document dépasse ' . (self::MAX_BYTES / 1000) . ' Ko.');
         }
 
-        return $content;
+        // An unreadable design is not kept: the slides are drawn from the text.
+        return $deck === null || SlideDeck::isValid($deck) ? $content : $text;
     }
 }

@@ -10,6 +10,8 @@ const toolLabels = () => ({
     update_scenario: __('Scenario corrected'),
     write_document: __('Document written'),
     read_document: __('Document read'),
+    edit_presentation: 'Présentation modifiée',
+    edit_slides: 'Diapositives modifiées',
     generate_visual: 'Schéma visuel généré',
     insert_visual_diagram: 'Schéma visuel inséré',
     insert_sop_visual: 'Illustration insérée',

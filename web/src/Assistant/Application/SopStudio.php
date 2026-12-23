@@ -56,6 +56,7 @@ final class SopStudio
         'replace_sop_document',
         'insert_sop_visual',
         'insert_visual_diagram',
+        'edit_slides',
     ];
     private const CONFIRMABLE_CROSS_TOOLS = [
         'create_training_request',
@@ -1365,6 +1366,11 @@ MD,
                 ],
             ],
             [
+                'name' => 'edit_slides',
+                'description' => "Dans une présentation, travaille sur les diapositives elles-mêmes : en ajouter à un endroit précis, les réécrire, les déplacer, les dupliquer, les supprimer, changer le thème, la mise en page, le fond, les notes de l'orateur, la place, la taille ou la couleur des éléments. Regroupe tout ce que demande l'utilisateur dans un seul appel.",
+                'input_schema' => SlideEdits::schema(),
+            ],
+            [
                 'name' => 'search_company_knowledge',
                 'description' => 'Recherche dans les autres documents et SOP existants de l\'entreprise pour garantir la cohérence des outils, rôles et règles métier.',
                 'input_schema' => [
@@ -1409,9 +1415,13 @@ CROSS;
 
         $memorySection = trim($memorySummary) !== '' ? "\n" . trim($memorySummary) . "\n" : '';
 
-        [$text] = SlideDeck::split((string) ($sop['draft_markdown'] ?? ''));
-        $slidesRules = ($meta['layout'] ?? 'document') === 'slides'
-            ? "\n- CE DOCUMENT EST UNE PRÉSENTATION en diapositives 16:9 : chaque diapositive commence par un titre « # » ou après une ligne « --- ». `upsert_sop_section` réécrit la diapositive qui porte ce titre ou en ajoute une à la fin ; peu de texte par diapositive, des listes courtes. Le thème, les fonds, les positions et les notes de l'orateur sont gardés par la plateforme : n'en parle pas dans le texte."
+        [$text, $deck] = SlideDeck::split((string) ($sop['draft_markdown'] ?? ''));
+        $isSlides = ($meta['layout'] ?? 'document') === 'slides';
+        $slidesList = $isSlides
+            ? "\n\n<diapositives>\n" . SlideEdits::outline($text, $deck) . "\n</diapositives>"
+            : '';
+        $slidesRules = $isSlides
+            ? "\n- CE DOCUMENT EST UNE PRÉSENTATION en diapositives 16:9 : chaque diapositive commence par un titre « # » ou après une ligne « --- ». Pour l'ordre, l'ajout à un endroit précis, la suppression, le thème, la mise en page, les fonds, les notes de l'orateur, la place, la taille et les couleurs, utilise `edit_slides` : la liste numérotée des diapositives et de leurs éléments est dans <diapositives>. `upsert_sop_section` réécrit la diapositive qui porte ce titre ou en ajoute une à la fin. Peu de texte par diapositive, des listes courtes ; le détail va dans les notes de l'orateur. Ne supprime une diapositive que si l'utilisateur le demande. N'utilise `replace_sop_document` que pour tout réécrire."
             : '';
 
         return <<<TXT
@@ -1435,7 +1445,7 @@ Version publiée actuelle : v{$sop['published_version']} (révision brouillon : 
 
 <document_sop_actuel>
 {$text}
-</document_sop_actuel>
+</document_sop_actuel>{$slidesList}
 TXT;
     }
 
@@ -1505,7 +1515,8 @@ TXT;
         }
 
         // What the tool makes of the text, applied to the text as it is when it is saved: `[text, sections, summary]`.
-        // The design of the slides is not in it.
+        // The design of the slides is not in it, except for `edit_slides`.
+        $shownSlide = null;
         if ($toolName === 'upsert_sop_section') {
             $heading = trim((string) ($input['heading'] ?? ''));
             $body = trim((string) ($input['body_markdown'] ?? ''));
@@ -1581,6 +1592,16 @@ TXT;
                     ? [self::upsertMarkdownSection($text, $targetHeading, $block), [$targetHeading], "Schéma visuel « {$name} » inséré dans le document"]
                     : [($text !== '' ? $text . "\n\n" : '') . $block, [$name], "Schéma visuel « {$name} » inséré dans le document"];
             };
+        } elseif ($toolName === 'edit_slides') {
+            if (!$isSlides) {
+                throw new RuntimeException("Ce document s'affiche en page : edit_slides ne sert que pour une présentation.");
+            }
+            $edit = static function (string $text, ?string $deck) use ($input, &$shownSlide): array {
+                $done = SlideEdits::apply($text, $deck, $input);
+                $shownSlide = $done['slide'];
+
+                return [SlideDeck::join($done['text'], $done['deck']), [$done['summary']], $done['summary']];
+            };
         } elseif ($toolName === 'replace_sop_document') {
             $newMd = trim((string) ($input['content_markdown'] ?? ''));
             if ($newMd === '') {
@@ -1603,7 +1624,10 @@ TXT;
                 throw new RuntimeException("Le document est modifié par quelqu'un d'autre en ce moment. Réessaie dans un instant.");
             }
             $row = $this->requireSopRow($workspace, $itemId);
-            [$markdown, $changed, $summary] = $edit(PdfText::decodeEntities((string) ($row['draft_text'] ?? $row['extracted_text'] ?? '')));
+            [$markdown, $changed, $summary] = $edit(
+                PdfText::decodeEntities((string) ($row['draft_text'] ?? $row['extracted_text'] ?? '')),
+                is_string($row['draft_deck'] ?? null) ? $row['draft_deck'] : null,
+            );
             $updated = $this->saveDraft($workspace, $user, $itemId, ['draft_markdown' => $markdown, 'base_rev' => (int) ($row['draft_rev'] ?? 1)]);
         } while (!empty($updated['conflict']));
         if (($this->readRevisions[$itemId] ?? null) === (int) ($row['draft_rev'] ?? 1)) {
@@ -1614,7 +1638,8 @@ TXT;
             'ok' => true,
             'summary' => $summary,
             'changed_sections' => $changed,
-            'result' => ['summary' => $summary, 'changed_sections' => $changed, 'draft_rev' => $updated['draft_rev'] ?? 1],
+            'result' => ['summary' => $summary, 'changed_sections' => $changed, 'draft_rev' => $updated['draft_rev'] ?? 1]
+                + ($toolName === 'edit_slides' ? ['slide' => $shownSlide, 'slides' => SlideEdits::outline(...SlideDeck::split((string) $updated['draft_markdown']))] : []),
             'sop' => $updated,
         ];
     }
@@ -1755,6 +1780,7 @@ TXT;
                         'tool' => $toolName,
                         'summary' => $summary,
                         'changed_sections' => $changed,
+                        'slide' => $result['result']['slide'] ?? null,
                         'sop' => $freshSop,
                     ]);
                 } elseif ($toolName === 'capture_product_visual') {

@@ -82,6 +82,37 @@ final class ConversationDocumentsTest extends AgentTestCase
         self::assertSame('document', $plain['layout']);
     }
 
+    public function testClaudeWorksOnTheSlidesOfThePresentation(): void
+    {
+        [$doc] = $this->tool(['title' => 'Accueil', 'content' => "# Un\n\nA\n\n---\n\n# Deux\n\nB", 'layout' => 'slides']);
+        [$read] = $this->tool(['document_id' => $doc['id']], name: 'read_document');
+        self::assertSame("Thème : minimal\n1. Un\n2. Deux", $read['slides']);
+
+        [$done, $failed] = $this->tool(['document_id' => $doc['id'], 'theme' => 'dark', 'operations' => [['action' => 'move', 'slide' => 2, 'after' => 0]]], name: 'edit_presentation');
+        self::assertFalse($failed, json_encode($done) ?: '');
+        self::assertSame([$doc['id'], 2, 'slides', "Thème : dark\n1. Deux\n2. Un"], [$done['id'], $done['version'], $done['layout'], $done['slides']]);
+
+        // The design is there for the canvas, never in what Claude reads; a text written again keeps it.
+        $content = fn (): string => $this->json($this->request('GET', $this->path("/documents/{$doc['id']}"), $this->c->creator))['data']['content'];
+        self::assertStringContainsString('"theme":"dark"', $content());
+        [$again] = $this->tool(['document_id' => $doc['id']], name: 'read_document');
+        self::assertSame("# Deux\n\nB\n\n---\n\n# Un\n\nA", $again['content']);
+        $this->tool(['title' => 'Accueil', 'content' => '# Trois', 'document_id' => $doc['id']]);
+        self::assertStringStartsWith("# Trois\n\n<!-- slides-deck:v1\n", $content());
+        self::assertStringContainsString('"theme":"dark"', $content());
+
+        // A design is heavier than a text, an unreadable one is not kept.
+        $heavy = "# Trois\n\n<!-- slides-deck:v1\n" . json_encode(['slides' => [['notes' => str_repeat('a', 200_000)]]]) . "\n-->\n";
+        self::assertSame(200, $this->save($doc['id'], $heavy, 3)->getStatusCode());
+        self::assertSame(200, $this->save($doc['id'], "# Trois\n\n<!-- slides-deck:v1\n{cassé\n-->\n", 4)->getStatusCode());
+        self::assertSame('# Trois', $content());
+
+        [$page] = $this->tool(['title' => 'Fiche', 'content' => 'Un']);
+        [$refused, $failed] = $this->tool(['document_id' => $page['id'], 'theme' => 'dark'], name: 'edit_presentation');
+        self::assertTrue($failed);
+        self::assertStringContainsString('write_document', $refused['error']);
+    }
+
     public function testAnAnswerOpensInTheCanvas(): void
     {
         $note = $this->service(ConversationTurns::class)->note($this->conversation(), "## Les étapes\n\nOuvrir le logiciel.");

@@ -1394,6 +1394,7 @@ class ConversationTurns
             'start_rehearsal' => 'Lancement de la répétition…',
             'write_document' => 'Rédaction du document…',
             'read_document' => 'Lecture du document…',
+            'edit_presentation' => 'Travail sur les diapositives…',
             'find_tutorials' => 'Recherche dans la bibliothèque de tutoriels…',
             'read_course' => 'Lecture de la formation…',
             'manage_course_lessons' => 'Mise à jour du programme de formation…',
