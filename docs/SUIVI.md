@@ -12,7 +12,7 @@ Dernière mise à jour : 23/12/2026 — **Catalogue des modèles Claude automati
   - **À chaque sortie** : la nouvelle version reprend les réglages de la précédente ; les anciennes sont listées mais désactivées ; un modèle retiré se désactive seul ; un modèle sans prix connu attend la lecture suivante.
   - **Modèles 5.6** : acceptés par le chat, même quand l'historique a changé.
   - **Tarifs corrigés** : la lecture du cache de Sonnet 5.5 et d'Opus 5.5 était comptée au double (0,10 $ et 0,20 $ le million de tokens désormais).
-  - ☐ Les modèles par défaut restent en 5.5, à changer dans Réglages → Claude. ☐ L'agent du poste n'accepte encore que Sonnet 5.5 et Haiku 5.5.
+  - ☑ Les modèles par défaut (principal et complexe) sont en Sonnet 5.6, en local et sur la recette (23/12) ; le rapide reste en Haiku 5.5, faute de Haiku 5.6. ☐ L'agent du poste n'accepte encore que Sonnet 5.5 et Haiku 5.5.
 - **Recette produit et interface, huit lots** (☑, fusionné le 22/12, `#402`) : 61 constats relevés le 22/12 sur les six parcours. Les huit lots sont codés et vérifiés à l'écran, sur ordinateur, tablette et mobile, en clair et en sombre. `main` y est intégré.
   - **Double facturation des films corrigée** (`film-studio/cout.mjs`) : le scénario était payé une seconde fois avec le film. Les 15 films concernés sont recrédités en local. Corrigé aussi sur la recette le 22/12. Les films facturés en trop sur la recette (5 débits du 11/12) y sont recrédités le 23/12 : 2 701,82 crédits, vérifiés au jeton près.
   - **Déployé sur la recette le 22/12**, avec `DEMO_BROWSER_SECRET` et `WEBINAR_RELAY_SECRET` en place dans son `.env`.
