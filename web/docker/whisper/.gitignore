@@ -1,0 +1,3 @@
+# The copy the CI puts here from its cache.
+*.bin
+*.part
