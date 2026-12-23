@@ -1,0 +1,16 @@
+/* 16:9 canvas text boxes */
+.slide-tiptap p { margin: 0 0 0.35em; }
+.slide-tiptap p:last-child { margin-bottom: 0; }
+.slide-tiptap ul { list-style-type: disc; padding-left: 1.25em; margin: 0.15em 0; }
+.slide-tiptap ol { list-style-type: decimal; padding-left: 1.35em; margin: 0.15em 0; }
+.slide-tiptap li { margin: 0.22em 0; }
+.slide-tiptap li > p { margin: 0; }
+.slide-tiptap a { text-decoration: underline; text-underline-offset: 2px; }
+.slide-tiptap code { font-family: var(--ds-font-mono); font-size: 0.88em; padding: 0.08em 0.28em; border-radius: 4px; background: var(--ds-fill-secondary); }
+.slide-tiptap .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  opacity: 0.45;
+}

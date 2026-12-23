@@ -37,6 +37,7 @@ final class WebinarSchedule
      *
      * @return array{
      *   deck_pages:list<array{page:int,title:string,extracted_text:string,speaker_script:string,duration_sec:int,audio_key?:?string}>,
+     *   deck_version:int,
      *   qa_duration_min:int,
      *   recurrence:array{type:string,days:list<int>,time:string,skip_holidays:bool},
      *   floor_guardrails:array{hand_raise_enabled:bool,approval_mode:string,max_turn_sec:int,cooldown_sec:int,max_turns_per_attendee:int,silence_cutoff_sec:int,ai_moderation_enabled:bool,broadcast_speaker_audio:bool}
@@ -156,6 +157,8 @@ final class WebinarSchedule
 
         return [
             'deck_pages' => $pages,
+            // The published version of a presentation whose slides are shown, 0 for a PDF.
+            'deck_version' => is_numeric($cfg['deck_version'] ?? null) ? max(0, (int) $cfg['deck_version']) : 0,
             'qa_duration_min' => $qaDuration,
             'recurrence' => [
                 'type' => $recType,

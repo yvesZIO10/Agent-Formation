@@ -9,6 +9,7 @@ use Agent\Application\GuidePages;
 use Agent\Application\GuideTheme;
 use DateTimeImmutable;
 use Learning\Application\DemoBrowserClient;
+use RuntimeException;
 use Throwable;
 use Workspace\Application\BrandKitExtractor;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -193,6 +194,66 @@ final class StudioPdfRenderer
     }
 
     /**
+     * Renders a presentation, one slide a page (16:9), as the editor shows it (`resources/guide/deck.php`). Without
+     * Chromium there is nothing to print: the text of the slides alone is not the presentation.
+     *
+     * @param string $deck The text of the presentation and its design, as the editor holds them
+     * @param callable(string): ?string $imageResolver
+     */
+    public function renderSlides(string $title, string $deck, callable $imageResolver): string
+    {
+        $images = [];
+        preg_match_all('#/api/workspaces/[^/"\s\\\\]+/knowledge/(?:captures/[a-z0-9_-]+\.png|(?:items/)?[0-9a-f-]{36}/file)#i', str_replace('\\/', '/', $deck), $found);
+        foreach (array_unique($found[0]) as $path) {
+            $image = $imageResolver($path);
+            if ($image !== null) {
+                $images[$path] = self::slideImage($image);
+            }
+        }
+
+        try {
+            $script = @file_get_contents(dirname(__DIR__, 4) . '/public/assets/slides-pdf-bundle.iife.js');
+            if ($script === false) {
+                throw new RuntimeException('slides-pdf-bundle.iife.js is missing: npm run build makes it.');
+            }
+
+            return $this->browser->renderPdf([
+                'html' => GuidePages::template('deck', ['doc' => [
+                    'title' => $title,
+                    'data' => json_encode(['deck' => $deck, 'images' => (object) $images], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR),
+                    'script' => str_replace('</script', '<\/script', $script),
+                ]]),
+                'prefer_css_page_size' => true,
+                'display_header_footer' => false,
+            ]);
+        } catch (Throwable $e) {
+            throw new RuntimeException('Le PDF de la présentation est momentanément indisponible. Réessayez dans un instant.', 0, $e);
+        }
+    }
+
+    /** A picture no larger than a slide needs: the renderer takes 25 MB for the whole presentation. */
+    private static function slideImage(string $dataUri): string
+    {
+        $bytes = base64_decode((string) substr($dataUri, (int) strpos($dataUri, ',') + 1), true);
+        $size = $bytes === false || strlen($bytes) < 400_000 ? false : @getimagesizefromstring($bytes);
+        // A picture of more pixels would not fit in memory once opened.
+        if ($bytes === false || $size === false || $size[0] * $size[1] > 40_000_000) {
+            return $dataUri;
+        }
+        $source = @imagecreatefromstring($bytes);
+        $image = $source === false || $size[0] <= 1600 ? $source : imagescale($source, 1600);
+        if ($image === false) {
+            return $dataUri;
+        }
+        imagesavealpha($image, true);
+        ob_start();
+        $done = imagewebp($image, null, 85);
+        $small = (string) ob_get_clean();
+
+        return $done && $small !== '' && strlen($small) < strlen($bytes) ? 'data:image/webp;base64,' . base64_encode($small) : $dataUri;
+    }
+
+    /**
      * Renders a step-by-step software guide using Chromium HTML→PDF (`resources/guide/guide.php`),
      * falling back cleanly to `GuidePdf` if Chromium is unavailable.
      *
@@ -353,25 +414,13 @@ final class StudioPdfRenderer
         foreach ($rawSections as $idx => $sec) {
             $num = $idx + 1;
             $bodyMd = $sec['body'];
-            $plain = preg_replace_callback(
-                '/```visual\s*\n([\s\S]*?)```/i',
-                static function (array $m): string {
-                    $d = json_decode(trim($m[1]), true);
-                    $t = is_array($d) && is_string($d['title'] ?? null) ? trim($d['title']) : '';
-
-                    return $t !== '' ? "[Schéma visuel : {$t}]" : '[Schéma visuel]';
-                },
-                $bodyMd,
-            ) ?? $bodyMd;
-            $plain = trim(preg_replace('/```mermaid[\s\S]*?```/i', '[Diagramme]', $plain) ?? $plain);
-            $plain = str_replace(['**', '__', '`'], '', $plain);
 
             $sections[] = [
                 'number' => $num,
                 'id' => 'sec-' . $num,
                 'heading' => $sec['heading'],
                 'html' => PdfText::markdownToEditorialHtml($bodyMd, $imageResolver),
-                'plain' => $plain,
+                'plain' => PdfText::markdownToPlain($bodyMd),
             ];
         }
 

@@ -102,4 +102,37 @@ MD;
         self::assertStringContainsString('(- Ligne 1)', $pdf);
         self::assertStringContainsString('(- Ligne 2 si > 5 000 ', $pdf);
     }
+
+    public function testMarkdownToPlainKeepsNoSignOfMarkdown(): void
+    {
+        $md = <<<'MD'
+### Règles
+
+> Toujours **vérifier** le _montant_ (`TTC`) &amp; la date.
+
+| Seuil | Validateur |
+| :--- | ---: |
+| <= 5 000 € | Manager |
+
+---
+
+3. Ouvrir
+   - la caisse
+   - le journal
+4. Fermer
+
+- [x] Fait
+- [ ] À faire
+
+```visual
+{"title":"Le parcours","elements":[]}
+```
+MD;
+
+        self::assertSame(
+            "Règles\nToujours vérifier le montant (TTC) & la date.\nSeuil · Validateur\n<= 5 000 € · Manager\n"
+            . "3. Ouvrir\n• la caisse\n• le journal\n4. Fermer\n[x] Fait\n[ ] À faire\n[Schéma visuel : Le parcours]",
+            PdfText::markdownToPlain($md),
+        );
+    }
 }

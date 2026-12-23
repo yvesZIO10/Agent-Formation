@@ -5,6 +5,8 @@
 @import "./design-system/tokens.css";
 /* The motion of the landing page (pages/welcome). */
 @import "./landing.css";
+/* The text of the slides, also in the PDF of the server. */
+@import "./slide-text.css";
 /* Inter Variable: weights 400-600 + optical sizing (14-32) + stylistic sets cv02/cv03/cv04/cv11. */
 @import "@fontsource-variable/inter/standard.css";
 @import "@fontsource-variable/inter/standard-italic.css";
@@ -668,23 +670,6 @@ html.app-shell-locked body {
     transparent 0 7px,
     color-mix(in srgb, var(--ds-text-primary) 6%, transparent) 7px 8px
   );
-}
-
-/* 16:9 canvas text boxes */
-.slide-tiptap p { margin: 0 0 0.35em; }
-.slide-tiptap p:last-child { margin-bottom: 0; }
-.slide-tiptap ul { list-style-type: disc; padding-left: 1.25em; margin: 0.15em 0; }
-.slide-tiptap ol { list-style-type: decimal; padding-left: 1.35em; margin: 0.15em 0; }
-.slide-tiptap li { margin: 0.22em 0; }
-.slide-tiptap li > p { margin: 0; }
-.slide-tiptap a { text-decoration: underline; text-underline-offset: 2px; }
-.slide-tiptap code { font-family: var(--ds-font-mono); font-size: 0.88em; padding: 0.08em 0.28em; border-radius: 4px; background: var(--ds-fill-secondary); }
-.slide-tiptap .is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  float: left;
-  height: 0;
-  pointer-events: none;
-  opacity: 0.45;
 }
 
 /* Infinite notebook page inside Atelier Visuel */

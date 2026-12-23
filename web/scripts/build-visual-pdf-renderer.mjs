@@ -1,18 +1,22 @@
-// Bundles our pure-JS visual engine into a tiny offline IIFE for Chromium PDF exports
-// (`StudioPdfRenderer` inlines `public/assets/visual-pdf-renderer.js` only when a document has ```visual blocks).
+// Bundles our pure-JS engines into offline IIFEs for the Chromium PDF exports of `StudioPdfRenderer`: the diagrams
+// (inlined only when a document has ```visual blocks) and the slides of a presentation.
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
 
 const root = path.resolve(import.meta.dirname, '..');
-const entry = path.join(root, 'resources/assets/js/product/visuals/visual-pdf-renderer.js');
-const outfile = path.join(root, 'public/assets/visual-pdf-bundle.iife.js');
+const visuals = path.join(root, 'resources/assets/js/product/visuals');
+const outdir = path.join(root, 'public/assets');
 
-fs.mkdirSync(path.dirname(outfile), { recursive: true });
+fs.mkdirSync(outdir, { recursive: true });
 
 await build({
-    entryPoints: [entry],
-    outfile,
+    entryPoints: {
+        'visual-pdf-bundle.iife': path.join(visuals, 'visual-pdf-renderer.js'),
+        'slides-pdf-bundle.iife': path.join(visuals, 'slides-pdf-renderer.js'),
+    },
+    outdir,
+    loader: { '.css': 'text' },
     bundle: true,
     format: 'iife',
     platform: 'browser',
@@ -34,5 +38,7 @@ await build({
     ],
 });
 
-const sizeKb = (fs.statSync(outfile).size / 1024).toFixed(1);
-console.log(`build-visual-pdf-renderer: public/assets/visual-pdf-bundle.iife.js (${sizeKb} Ko)`);
+for (const name of ['visual-pdf-bundle.iife.js', 'slides-pdf-bundle.iife.js']) {
+    const sizeKb = (fs.statSync(path.join(outdir, name)).size / 1024).toFixed(1);
+    console.log(`build-visual-pdf-renderer: public/assets/${name} (${sizeKb} Ko)`);
+}

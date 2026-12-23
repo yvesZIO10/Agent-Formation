@@ -1,8 +1,8 @@
-import { DesignCanvas, renderSlidePrintHtml } from './DesignCanvas.jsx';
+import { DesignCanvas } from './DesignCanvas.jsx';
 import { SLIDE_H, SLIDE_W } from './slide-deck.js';
 import { isDarkHexSurface } from '../visuals/visual-dark-adapt.js';
 
-export { DesignCanvas, renderSlidePrintHtml };
+export { DesignCanvas };
 
 /**
  * True 16:9 Slide Canvas powered by the unified 60fps `DesignCanvas` engine.

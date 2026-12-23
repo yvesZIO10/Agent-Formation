@@ -7,8 +7,16 @@ namespace Tests\Integration\MySql;
 use Assistant\Application\SlideDeck;
 use Assistant\Application\SopStudio;
 use Doctrine\DBAL\Schema\Schema;
+use Laminas\Diactoros\Response;
+use Laminas\Diactoros\StreamFactory;
+use Learning\Application\DemoBrowserClient;
+use Learning\Application\WebinarDeckService;
 use Migrations\Version20261223120000;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Log\NullLogger;
+use Ramsey\Uuid\Uuid;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
 
@@ -276,5 +284,137 @@ final class SopPresentationTest extends AgentTestCase
         $design = SlideDeck::split($this->deck())[1];
         self::assertSame(["# Bonjour\n\nTexte\n\n## Ajout", $design, '# Bonjour', '{"slides":[""cassé""]}', 'pending'], array_values($row));
         self::assertSame(["# Bonjour\n\nTexte", $design], $db->fetchNumeric('SELECT content_markdown, deck FROM kb_item_version WHERE item_id = UNHEX(?)', $key));
+    }
+
+    /**
+     * Runs `$do` with a renderer that answers a PDF of `$pages` pages, or is down for 0, and gives the pages it was sent.
+     *
+     * @return list<string>
+     */
+    private function printing(int $pages, callable $do): array
+    {
+        $fake = new class ($pages) implements ClientInterface {
+            /** @var list<string> */
+            public array $html = [];
+
+            public function __construct(private int $pages)
+            {
+            }
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                $this->html[] = json_decode((string) $request->getBody(), true)['html'];
+                $kids = implode(' ', array_map(static fn(int $n): string => ($n + 2) . ' 0 R', range(1, max(1, $this->pages))));
+                $pdf = "%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Count {$this->pages}/Kids[{$kids}]>>\nendobj\n";
+                for ($n = 1; $n <= $this->pages; $n++) {
+                    $pdf .= ($n + 2) . " 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 960 540]>>\nendobj\n";
+                }
+
+                return new Response((new StreamFactory())->createStream($this->pages > 0 ? "{$pdf}trailer\n<</Root 1 0 R>>\n%%EOF" : 'down'), $this->pages > 0 ? 200 : 503);
+            }
+        };
+        $client = $this->service(DemoBrowserClient::class);
+        $http = new \ReflectionProperty(DemoBrowserClient::class, 'http');
+        $real = $http->getValue($client);
+        // Made by the build of the front end, which the image of the tests does not run.
+        $bundle = dirname(__DIR__, 3) . '/public/assets/slides-pdf-bundle.iife.js';
+        $made = !is_file($bundle);
+        if ($made) {
+            @mkdir(dirname($bundle), 0775, true);
+            file_put_contents($bundle, '/* slides */');
+        }
+        $http->setValue($client, $fake);
+        try {
+            $do();
+        } finally {
+            $http->setValue($client, $real);
+            if ($made) {
+                unlink($bundle);
+            }
+        }
+
+        return $fake->html;
+    }
+
+    /** @return array{deck: string, images: array<string, string>} What the page that draws the slides holds. */
+    private static function drawn(string $html): array
+    {
+        self::assertSame(1, preg_match('#id="slides-data">(.*?)</script>#s', $html, $m));
+
+        return json_decode($m[1], true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function testAReaderDownloadsThePublishedSlidesWithTheirPictures(): void
+    {
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $file = tempnam(sys_get_temp_dir(), 'png');
+        file_put_contents($file, $png);
+        $sent = $this->request('POST', "/api/workspaces/{$this->c->id()}/knowledge/files", $this->c->owner, files: ['files' => [new \Laminas\Diactoros\UploadedFile($file, strlen($png), UPLOAD_ERR_OK, 'logo.png', 'image/png')]]);
+        self::assertLessThan(300, $sent->getStatusCode(), (string) $sent->getBody());
+        $image = $this->connection()->fetchOne("SELECT LOWER(BIN_TO_UUID(id)) FROM kb_item WHERE kind = 'image' ORDER BY created_at DESC LIMIT 1");
+        $src = "/api/workspaces/{$this->c->id()}/knowledge/items/{$image}/file";
+
+        $id = $this->presentation($this->deck(html: "<p>Publié </script></p><img src='{$src}'>"));
+        // The picture is seen on the screen by those who read the slides, once they are published, and by nobody else.
+        $picture = fn(): int => $this->request('GET', $src, $this->c->learner)->getStatusCode();
+        self::assertSame(404, $picture());
+        $this->publish($id);
+        self::assertSame(404, $picture());
+        $this->save($id, ['draft_markdown' => $this->deck(html: '<p>Prime secrète</p>')]);
+        $this->request('PUT', $this->base() . "/$id/access", $this->c->owner, ['rules' => [['grantee_type' => 'user', 'grantee_id' => (string) $this->c->learner->getId()->getValue(), 'level' => 'read']]]);
+        self::assertSame(200, $picture());
+
+        $pdf = fn(): ResponseInterface => $this->request('GET', $this->base() . "/$id/pdf", $this->c->learner);
+        [$html] = $this->printing(1, function () use ($pdf): void {
+            $answer = $pdf();
+            self::assertSame(200, $answer->getStatusCode(), (string) $answer->getBody());
+            self::assertStringContainsString('presentation-', $answer->getHeaderLine('Content-Disposition'));
+        });
+        $drawn = self::drawn($html);
+        self::assertStringContainsString('Publié </script>', $drawn['deck']);
+        self::assertStringNotContainsString('secrète', $html);
+        self::assertSame([$src => 'data:image/png;base64,' . base64_encode($png)], $drawn['images']);
+
+        // Without the renderer there is no presentation to give, and never its text in the place of it.
+        $this->printing(0, function () use ($pdf): void {
+            $answer = $pdf();
+            self::assertGreaterThanOrEqual(400, $answer->getStatusCode());
+            self::assertStringContainsString('momentanément indisponible', json_encode($this->json($answer), JSON_UNESCAPED_UNICODE));
+        });
+    }
+
+    public function testAnAgentLiveShowsThePublishedSlidesAndSaysTheirNotes(): void
+    {
+        $id = $this->presentation($this->deck());
+        $webinars = "/api/workspaces/{$this->c->id()}/webinars";
+        $webinar = $this->json($this->request('POST', $webinars, $this->c->creator, ['title' => 'Session', 'agent_mode' => 'webinar']))['data']['id'];
+        $prepare = fn(): ResponseInterface => $this->request('POST', "$webinars/$webinar/deck/prepare", $this->c->creator, ['kb_item_id' => $id]);
+        self::assertStringContainsString('Publiez d’abord', json_encode($this->json($prepare()), JSON_UNESCAPED_UNICODE));
+
+        $this->publish($id);
+        $this->printing(1, function () use ($prepare, $id): void {
+            $answer = $prepare();
+            self::assertSame(200, $answer->getStatusCode(), (string) $answer->getBody());
+            $config = $this->json($answer)['data']['webinar_config'];
+            self::assertSame([1, 1, 'À dire'], [$config['deck_version'], count($config['deck_pages']), $config['deck_pages'][0]['speaker_script']]);
+            self::assertSame($id, $this->json($answer)['data']['deck_kb_item_id']);
+        });
+        // The time of the questions changed alone leaves the slides in place.
+        $changed = $this->json($this->request('PATCH', "$webinars/$webinar", $this->c->creator, ['webinar_config' => ['qa_duration_min' => 9]]))['data']['webinar_config'];
+        self::assertSame([9, 1, 1], [$changed['qa_duration_min'], $changed['deck_version'], count($changed['deck_pages'])]);
+
+        $decks = $this->service(WebinarDeckService::class);
+        $shown = $decks->readDeckPdf($this->c->id(), $id, 1);
+        self::assertStringStartsWith('%PDF-', $shown['bytes'] ?? '');
+        self::assertNull($decks->readDeckPdf($this->c->id(), $id), 'a presentation has no file of its own');
+        self::assertNull($decks->readDeckPdf((string) Uuid::uuid4(), $id, 1));
+
+        // Kept for the owner alone: another creator cannot show it.
+        $this->request('PUT', $this->base() . "/$id/access", $this->c->owner, ['rules' => [['grantee_type' => 'user', 'grantee_id' => (string) $this->c->owner->getId()->getValue(), 'level' => 'read']]]);
+        $this->connection()->executeStatement('UPDATE kb_item SET learner_visible = 0 WHERE id = UNHEX(?)', [str_replace('-', '', $id)]);
+        self::assertStringContainsString('pas accès', json_encode($this->json($prepare()), JSON_UNESCAPED_UNICODE));
+
+        self::assertLessThan(300, $this->request('DELETE', "/api/workspaces/{$this->c->id()}/knowledge/items/$id", $this->c->owner)->getStatusCode());
+        self::assertNull($decks->readDeckPdf($this->c->id(), $id, 1));
     }
 }

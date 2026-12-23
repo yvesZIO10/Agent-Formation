@@ -6,6 +6,7 @@ import { __ } from '../../base/translate';
 import { AudioFile, VideoFile } from '../media/VideoFile.jsx';
 import { ConfirmDialog, EmptyState, LoadError, Loading, NextStep } from '../common';
 import { api, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
+import { downloadSlidesPdf, downloadSlidesPptx } from '../canvas/slide-export.js';
 import { useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
@@ -1468,6 +1469,20 @@ export function KnowledgeBase() {
                                 onClick={() => { close(); window.location.assign(`${base}/sop/${item.id}/pdf`); }}
                             />
                         )}
+                        {kindKey(item) === 'presentation' && (
+                            <MenuRowItem
+                                icon={Download}
+                                label={__('Export as PDF (16:9)')}
+                                onClick={() => { close(); downloadSlidesPdf(`${base}/sop/${item.id}/pdf`); }}
+                            />
+                        )}
+                        {kindKey(item) === 'presentation' && (
+                            <MenuRowItem
+                                icon={Presentation}
+                                label={__('Export to PowerPoint')}
+                                onClick={() => { close(); downloadSlidesPptx({ url: `${base}/sop/${item.id}`, title: item.title }); }}
+                            />
+                        )}
                         {item.has_file && item.file_url && (
                             <MenuRowItem
                                 icon={Download}
@@ -1495,6 +1510,13 @@ export function KnowledgeBase() {
                                 icon={Download}
                                 label={__('Export SOP as PDF')}
                                 onClick={() => { close(); window.location.assign(`${base}/sop/${item.id}/pdf`); }}
+                            />
+                        )}
+                        {kindKey(item) === 'presentation' && (
+                            <MenuRowItem
+                                icon={Download}
+                                label={__('Export as PDF (16:9)')}
+                                onClick={() => { close(); downloadSlidesPdf(`${base}/sop/${item.id}/pdf`); }}
                             />
                         )}
                         {item.has_file && item.file_url && (
@@ -1558,6 +1580,16 @@ export function KnowledgeBase() {
                                 </a>
                             </DropdownMenuItem>
                         )}
+                        {kindKey(item) === 'presentation' && (
+                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => downloadSlidesPdf(`${base}/sop/${item.id}/pdf`)}>
+                                <Download /><span>{__('Export as PDF (16:9)')}</span>
+                            </DropdownMenuItem>
+                        )}
+                        {kindKey(item) === 'presentation' && (
+                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => downloadSlidesPptx({ url: `${base}/sop/${item.id}`, title: item.title })}>
+                                <Presentation /><span>{__('Export to PowerPoint')}</span>
+                            </DropdownMenuItem>
+                        )}
                         {item.has_file && item.file_url && (
                             <DropdownMenuItem asChild className="whitespace-nowrap">
                                 <a href={`${item.file_url}?download=1`} download={item.original_name || true}>
@@ -1589,6 +1621,11 @@ export function KnowledgeBase() {
                                 <a href={`${base}/sop/${item.id}/pdf`}>
                                     <Download /><span>{__('Export SOP as PDF')}</span>
                                 </a>
+                            </DropdownMenuItem>
+                        )}
+                        {kindKey(item) === 'presentation' && (
+                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => downloadSlidesPdf(`${base}/sop/${item.id}/pdf`)}>
+                                <Download /><span>{__('Export as PDF (16:9)')}</span>
                             </DropdownMenuItem>
                         )}
                         {item.has_file && item.file_url && (

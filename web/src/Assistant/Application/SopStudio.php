@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Assistant\Application;
 
 use Agent\Infrastructure\ClaudeRelay;
-use Agent\Infrastructure\MediaStore;
 use Ai\Application\Agent\AgentContext;
 use Ai\Application\Agent\AgentRuntime;
 use Ai\Application\Agent\CapabilityProfile;
@@ -72,7 +71,6 @@ final class SopStudio
         private Connection $db,
         private WorkspaceKnowledge $knowledge,
         private StudioPdfRenderer $studioPdf,
-        private MediaStore $store,
         private OrganizationRoles $orgRoles,
         private LlmGateway $llm,
         private AgentRuntime $runtime,
@@ -1200,55 +1198,15 @@ MD,
             }
         }
 
-        $workspaceId = (string) $workspace->getId();
-        $widBytes = $workspace->getId()->getValue()->getBytes();
-        $imageResolver = function (string $url) use ($workspaceId, $widBytes): ?string {
-            $path = parse_url($url, PHP_URL_PATH);
-            if (!is_string($path) || $path === '') {
-                return null;
-            }
-            // 1. Live SOP captures: /api/workspaces/{wid}/knowledge/captures/{safe}.png
-            if (preg_match('#^/api/workspaces/([^/]+)/knowledge/captures/([a-f0-9]{12}_cap_[a-z0-9_-]{1,64}\.png)$#i', $path, $m) === 1) {
-                if (strtolower($m[1]) !== strtolower($workspaceId)) {
-                    return null;
-                }
-                $key = sprintf('workspaces/%s/captures/%s', $workspaceId, strtolower($m[2]));
-                try {
-                    $bytes = $this->store->read($key);
-                    if ($bytes !== '') {
-                        return 'data:image/png;base64,' . base64_encode($bytes);
-                    }
-                } catch (Throwable) {
-                    return null;
-                }
-            }
-            // 2. Knowledge Base image assets: /api/workspaces/{wid}/knowledge/{kid}/file
-            if (preg_match('#^/api/workspaces/([^/]+)/knowledge/([0-9a-f-]{36})/file$#i', $path, $m) === 1) {
-                if (strtolower($m[1]) !== strtolower($workspaceId) || !Uuid::isValid($m[2])) {
-                    return null;
-                }
-                $row = $this->db->fetchAssociative(
-                    'SELECT storage_key, mime_type FROM kb_item WHERE id = ? AND workspace_id = ?',
-                    [Uuid::fromString($m[2])->getBytes(), $widBytes],
-                    [ParameterType::BINARY, ParameterType::BINARY],
-                );
-                if (is_array($row) && is_string($row['storage_key'] ?? null) && $row['storage_key'] !== '') {
-                    $mime = strtolower((string) ($row['mime_type'] ?? ''));
-                    if (in_array($mime, ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], true)) {
-                        try {
-                            $bytes = $this->store->read($row['storage_key']);
-                            if ($bytes !== '') {
-                                return 'data:' . $mime . ';base64,' . base64_encode($bytes);
-                            }
-                        } catch (Throwable) {
-                            return null;
-                        }
-                    }
-                }
-            }
-
-            return null;
-        };
+        $slug = preg_replace('/[^a-z0-9]+/i', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $title) ?: 'sop') ?: 'sop';
+        $slug = trim(strtolower($slug), '-');
+        $images = $this->knowledge->documentImages($workspace);
+        if (($meta['layout'] ?? '') === 'slides') {
+            return [
+                'filename' => sprintf('presentation-%s-%s.pdf', $slug ?: 'diapositives', strtolower($verLabel)),
+                'bytes' => $this->studioPdf->renderSlides($title, $markdown, $images),
+            ];
+        }
 
         $bytes = $this->studioPdf->renderSop(
             $workspace,
@@ -1258,11 +1216,8 @@ MD,
             $tags,
             $verLabel,
             $isPublished,
-            $imageResolver,
+            $images,
         );
-
-        $slug = preg_replace('/[^a-z0-9]+/i', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $title) ?: 'sop') ?: 'sop';
-        $slug = trim(strtolower($slug), '-');
 
         return [
             'filename' => sprintf('sop-%s-%s.pdf', $slug ?: 'process', strtolower($verLabel)),

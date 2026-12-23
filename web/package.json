@@ -30,6 +30,7 @@
     "vite-plugin-full-reload": "^1.2.0"
   },
   "overrides": {
+    "image-size": "^2.4.0",
     "remarkable": {
       "argparse": "^2.0.1"
     },
@@ -77,6 +78,7 @@
     "mermaid": "^12.3.0",
     "morphdom": "^2.7.5",
     "pdfjs-dist": "^6.5.438",
+    "pptxgenjs": "4.0.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "7.18.7",
