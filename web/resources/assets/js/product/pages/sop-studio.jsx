@@ -45,7 +45,8 @@ import { Badge } from '../ui/misc';
 import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { Tooltip } from '../ui/tooltip';
-import { refreshDeckMarkdown, stripSlideDeckBlock } from '../canvas/slide-deck.js';
+import { createDraftQueue } from '../canvas/draft-queue.js';
+import { refreshDeckMarkdown, stripSlideDeckBlock, withDeckOf } from '../canvas/slide-deck.js';
 import { RoleMentionPicker, roleColorStyle } from './roles';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 
@@ -833,7 +834,7 @@ function VersionDiffDialog({ open, onOpenChange, versions, currentDraft, base, s
 
     const activeVersion = versions.find((v) => v.version_number === selectedVer) || versions[0] || null;
     const diffLines = useMemo(
-        () => (activeVersion ? computeLineDiff(activeVersion.content_markdown, currentDraft) : []),
+        () => (activeVersion ? computeLineDiff(stripSlideDeckBlock(activeVersion.content_markdown), stripSlideDeckBlock(currentDraft)) : []),
         [activeVersion, currentDraft],
     );
 
@@ -929,7 +930,7 @@ function VersionDiffDialog({ open, onOpenChange, versions, currentDraft, base, s
                                             {row.line || ' '}
                                         </div>
                                     )) : (
-                                        <pre className="whitespace-pre-wrap text-[var(--ds-text-primary)]">{activeVersion.content_markdown}</pre>
+                                        <pre className="whitespace-pre-wrap text-[var(--ds-text-primary)]">{stripSlideDeckBlock(activeVersion.content_markdown)}</pre>
                                     )}
                                 </div>
                             </div>
@@ -950,7 +951,12 @@ function VersionDiffDialog({ open, onOpenChange, versions, currentDraft, base, s
  *   `Lecture / Modifier` segmented pill, 1 quiet `Publier` pill + clean `...` menu).
  */
 export function SopStudioPage() {
-    const { id: sopId } = useParams();
+    const { id } = useParams();
+    // One page per document: what is still to be saved in one never mixes with the next.
+    return <SopStudio key={id} sopId={id} />;
+}
+
+function SopStudio({ sopId }) {
     const location = useLocation();
     const navigate = useNavigate();
     const { workspace, user, role, view } = useSession();
@@ -1019,8 +1025,6 @@ export function SopStudioPage() {
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
 
-    const saveTimerRef = useRef(null);
-    const savingInFlightRef = useRef(false);
     const noteTimerRef = useRef(null);
     const streamAbortRef = useRef(null);
     const viewportRef = useRef(null);
@@ -1169,9 +1173,9 @@ export function SopStudioPage() {
         if (deleting) return;
         setDeleting(true);
         try {
-            clearTimeout(saveTimerRef.current);
             if (isVoiceActiveHere) voice.stop();
             await api('DELETE', `${base}/sop/${sopId}`);
+            queue.clear();
             toast.success(__('SOP deleted.'));
             setDeleteOpen(false);
             const dest = location.state?.from === '/app/sops' || location.pathname.startsWith('/app/sops/')
@@ -1185,8 +1189,45 @@ export function SopStudioPage() {
         }
     };
 
-    const syncSopState = useCallback((next, { bumpEditor = false, highlight = null } = {}) => {
+    const sendDraft = async (patch, force) => {
+        const res = await api('PATCH', `${base}/sop/${sopId}`, { ...patch, light: true, ...(force ? { force: true } : { base_rev: draftRevRef.current }) });
+        // Without the history and the thread, which a save does not change.
+        setSop((prev) => ({ ...prev, ...res.data }));
+        if (res.data?.draft_rev) {
+            draftRevRef.current = res.data.draft_rev;
+        }
+        setConflictInfo(null);
+    };
+    const onSaveError = (err) => {
+        if (err?.status === 409 && err.data?.sop) {
+            setConflictInfo({ updatedBy: err.data.draft_updated_by || __('a collaborator'), serverSop: err.data.sop });
+            return;
+        }
+        toast.error(humanError(err));
+    };
+    const [queue] = useState(() => createDraftQueue({ send: sendDraft, onState: setSaveState, onError: onSaveError }));
+
+    /** Saves now, with what was still waiting. False when it is not on the server. */
+    const persistDraft = useCallback((patch, options) => {
+        queue.push(patch);
+        return queue.flush(options);
+    }, [queue]);
+
+    // `remote`: a state made elsewhere (the assistant, someone else). It never takes the place of a text not saved yet.
+    const syncSopState = useCallback((next, { bumpEditor = false, highlight = null, remote = false } = {}) => {
         if (!next) return;
+        if (remote && queue.dirty) {
+            if (Array.isArray(next.messages)) {
+                setMessages(next.messages);
+            }
+            if (Array.isArray(next.versions)) {
+                setSop((prev) => ({ ...prev, versions: next.versions, published_version: next.published_version }));
+            }
+            if (Number(next.draft_rev || 0) > draftRevRef.current && String(next.draft_markdown || '') !== draftMdRef.current) {
+                setConflictInfo({ updatedBy: next.draft_updated_by || __('a collaborator'), serverSop: next });
+            }
+            return;
+        }
         setSop(next);
         if (next.draft_rev) {
             draftRevRef.current = next.draft_rev;
@@ -1213,7 +1254,7 @@ export function SopStudioPage() {
             clearTimeout(noteTimerRef.current);
             noteTimerRef.current = setTimeout(() => setLiveNote(null), 5000);
         }
-    }, []);
+    }, [queue]);
 
     useEffect(() => {
         if (data && initializedIdRef.current !== `${data.id}:${view || role}`) {
@@ -1229,18 +1270,25 @@ export function SopStudioPage() {
         }
     }, [data, view, role, syncSopState]);
 
-    useEffect(() => () => {
-        clearTimeout(saveTimerRef.current);
-        clearTimeout(noteTimerRef.current);
-        streamAbortRef.current?.abort();
-    }, []);
+    useEffect(() => {
+        const warn = (e) => {
+            if (queue.dirty) e.preventDefault();
+        };
+        window.addEventListener('beforeunload', warn);
+        return () => {
+            window.removeEventListener('beforeunload', warn);
+            queue.flush();
+            clearTimeout(noteTimerRef.current);
+            streamAbortRef.current?.abort();
+        };
+    }, [queue]);
 
     // Live collaborative presence & sync heartbeat (3.5s)
     useEffect(() => {
         if (!sopId || !sop) return undefined;
         let cancelled = false;
         const poll = async () => {
-            if (cancelled || document.visibilityState === 'hidden' || savingInFlightRef.current || saveTimerRef.current) return;
+            if (cancelled || document.visibilityState === 'hidden' || queue.busy) return;
             const sentRev = draftRevRef.current;
             try {
                 const res = await api(
@@ -1256,14 +1304,16 @@ export function SopStudioPage() {
                     // when the server revision is our own save or matches our current local draft.
                     const serverRev = Number(res.data.sop.draft_rev || 0);
                     const serverMd = String(res.data.sop.draft_markdown || '');
-                    if (savingInFlightRef.current || serverRev <= draftRevRef.current || serverMd === String(draftMdRef.current || '')) {
+                    if (queue.busy || serverRev <= draftRevRef.current || serverMd === String(draftMdRef.current || '')) {
                         if (serverRev > draftRevRef.current) {
                             draftRevRef.current = serverRev;
                         }
                         return;
                     }
-                    const recentlyTyped = Date.now() - lastLocalEditAtRef.current < 2500;
-                    if (docMode === 'read' || !recentlyTyped) {
+                    if (!queue.dirty && docMode !== 'read' && Date.now() - lastLocalEditAtRef.current < 2500) {
+                        return; // Between two words: the next beat brings it.
+                    }
+                    if (!queue.dirty) {
                         syncSopState(res.data.sop, { bumpEditor: true });
                         if (res.data.draft_updated_by) {
                             setLiveNote(__('Updated by :name', { name: res.data.draft_updated_by }));
@@ -1287,52 +1337,23 @@ export function SopStudioPage() {
             cancelled = true;
             clearInterval(timer);
         };
-    }, [base, sopId, Boolean(sop), docMode, syncSopState]);
+    }, [base, sopId, Boolean(sop), docMode, queue, syncSopState]);
 
-    const persistDraft = useCallback(async (patch, { force = false } = {}) => {
-        if (!sopId) return;
-        savingInFlightRef.current = true;
-        setSaveState('saving');
-        try {
-            const payload = force ? { ...patch, force: true } : { ...patch, base_rev: draftRevRef.current };
-            const res = await api('PATCH', `${base}/sop/${sopId}`, payload);
-            setSop(res.data);
-            if (res.data?.draft_rev) {
-                draftRevRef.current = res.data.draft_rev;
-            }
-            setConflictInfo(null);
-            setSaveState('saved');
-        } catch (err) {
-            if (err?.status === 409 && err?.data?.sop) {
-                setConflictInfo({
-                    updatedBy: err.data.draft_updated_by || __('a collaborator'),
-                    serverSop: err.data.sop,
-                });
-                setSaveState('dirty');
-                return;
-            }
-            setSaveState('dirty');
-            toast.error(humanError(err));
-        } finally {
-            savingInFlightRef.current = false;
-        }
-    }, [base, sopId]);
-
+    const slidesLayout = meta?.layout === 'slides';
     const handleEditorChange = useCallback((nextDocMd) => {
-        const fullMd = String(nextDocMd || '');
+        const next = String(nextDocMd || '');
+        // The page shows the text alone: the design of the slides stays with it.
+        const fullMd = slidesLayout ? next : withDeckOf(next, draftMdRef.current);
         // Ignore initial TipTap normalization updates right when switching into Modify mode.
         if (Date.now() - editOpenedAtRef.current < 400 || fullMd === draftMdRef.current) {
             return;
         }
         lastLocalEditAtRef.current = Date.now();
+        // At once: a save asked before the next render takes this text.
+        draftMdRef.current = fullMd;
         setDraftMd(fullMd);
-        setSaveState('dirty');
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = setTimeout(() => {
-            saveTimerRef.current = null;
-            persistDraft({ draft_markdown: fullMd });
-        }, 1000);
-    }, [persistDraft]);
+        queue.push({ draft_markdown: fullMd });
+    }, [queue, slidesLayout]);
 
     const handleCreateRoleInline = useCallback(async (roleName) => {
         try {
@@ -1394,6 +1415,7 @@ export function SopStudioPage() {
             onEvent: (event, payload) => {
                 if (event === 'tool-result' && payload?.result?.sop) {
                     syncSopState(payload.result.sop, {
+                        remote: true,
                         bumpEditor: true,
                         highlight: payload.result.changed_sections || [payload.result.summary],
                     });
@@ -1442,7 +1464,7 @@ export function SopStudioPage() {
             });
             setPendingConfirmations((prev) => prev.filter((c) => c.id !== item.id));
             if (res.data?.sop) {
-                syncSopState(res.data.sop, { bumpEditor: false });
+                syncSopState(res.data.sop, { bumpEditor: false, remote: true });
             }
             if (confirmed) {
                 toast.success(res.data?.summary || __('Action executed.'));
@@ -1482,6 +1504,8 @@ export function SopStudioPage() {
         let updatedDuringStream = false;
 
         try {
+            // The assistant works on what is on the screen.
+            await queue.flush();
             const headers = requestHeaders({
                 Accept: 'text/event-stream',
                 'Content-Type': 'application/json',
@@ -1543,6 +1567,7 @@ export function SopStudioPage() {
                 } else if (evType === 'sop-updated' && payload?.sop) {
                     updatedDuringStream = true;
                     syncSopState(payload.sop, {
+                        remote: true,
                         bumpEditor: true,
                         highlight: payload.changed_sections || (payload.summary ? [payload.summary] : []),
                     });
@@ -1566,6 +1591,7 @@ export function SopStudioPage() {
                     }
                     if (payload.sop) {
                         syncSopState(payload.sop, {
+                            remote: true,
                             bumpEditor: (payload.changed_sections || []).length > 0 && !updatedDuringStream,
                             highlight: payload.changed_sections || [],
                         });
@@ -1593,13 +1619,13 @@ export function SopStudioPage() {
             if (!receivedDone) {
                 const refreshed = await api('GET', `${base}/sop/${sopId}`);
                 if (refreshed?.data) {
-                    syncSopState(refreshed.data, { bumpEditor: false });
+                    syncSopState(refreshed.data, { bumpEditor: false, remote: true });
                 }
             }
         } catch (err) {
             if (err?.name === 'AbortError') {
                 api('GET', `${base}/sop/${sopId}`)
-                    .then((r) => r?.data && syncSopState(r.data, { bumpEditor: false }))
+                    .then((r) => r?.data && syncSopState(r.data, { bumpEditor: false, remote: true }))
                     .catch(() => {});
             } else {
                 toast.error(humanError(err));
@@ -1619,18 +1645,23 @@ export function SopStudioPage() {
     const handlePublish = async (changelog) => {
         setPublishing(true);
         try {
-            await persistDraft({
+            const saved = await persistDraft({
                 title: title.trim() || 'Procédure',
                 sop_meta: meta,
                 tags: tagsInput.split(',').map((t) => t.trim()).filter(Boolean),
                 learner_visible: learnerVisible,
-                draft_markdown: draftMd,
+                draft_markdown: draftMdRef.current,
             });
+            if (!saved) {
+                // Never publish something else than what is on the screen: the banner or the message says why.
+                setPublishOpen(false);
+                return;
+            }
             const res = await api('POST', `${base}/sop/${sopId}/publish`, {
                 changelog,
                 source: isVoiceActiveHere ? 'live_interview' : 'manual',
             });
-            syncSopState(res.data, { bumpEditor: false });
+            syncSopState(res.data, { bumpEditor: false, remote: true });
             setShownVersion('draft');
             setPublishOpen(false);
             toast.success(__('Version v:n published and indexed in Knowledge Base RAG.', { n: res.data.published_version }));
@@ -1643,6 +1674,7 @@ export function SopStudioPage() {
 
     const handleRestore = async (versionNumber, publishImmediately = false) => {
         try {
+            if (!(await queue.flush())) return;
             const res = await api('POST', `${base}/sop/${sopId}/versions/${versionNumber}/restore`, {
                 publish: publishImmediately,
             });
@@ -1655,13 +1687,13 @@ export function SopStudioPage() {
     };
 
     const handleSaveProperties = async (patch) => {
-        await persistDraft(patch);
+        const saved = await persistDraft(patch);
         setMeta(patch.sop_meta);
         setTagsInput((patch.tags || []).join(', '));
         if (Object.prototype.hasOwnProperty.call(patch, 'learner_visible')) {
             setLearnerVisible(Boolean(patch.learner_visible));
         }
-        toast.success(__('Saved'));
+        if (saved) toast.success(__('Saved'));
     };
 
     const handleInsertImage = async (e) => {
@@ -1676,7 +1708,8 @@ export function SopStudioPage() {
             const res = await upload(`${base}/files`, form);
             const item = res.data?.[0];
             if (item?.file_url) {
-                const nextMd = `${draftMd.trim()}\n\n![${item.title || file.name}](${item.file_url})\n`;
+                const current = draftMdRef.current;
+                const nextMd = withDeckOf(`${stripSlideDeckBlock(current)}\n\n![${item.title || file.name}](${item.file_url})\n`, current);
                 syncSopState({ ...sop, draft_markdown: nextMd, title, sop_meta: meta, learner_visible: learnerVisible }, { bumpEditor: true });
                 persistDraft({ draft_markdown: nextMd });
                 toast.success(__('Screenshot added to Knowledge Base and inserted into SOP.'));
@@ -1716,7 +1749,8 @@ export function SopStudioPage() {
                 toast.error(__('The selected file is empty.'));
                 return;
             }
-            const nextMd = draftMd.trim() ? `${draftMd.trim()}\n\n${text}` : text;
+            const current = draftMdRef.current;
+            const nextMd = current.trim() ? withDeckOf(`${stripSlideDeckBlock(current)}\n\n${stripSlideDeckBlock(text)}`, current) : text;
             const cleanBaseName = file.name.replace(/\.[^.]+$/, '').trim();
             const nextTitle = (!title || untitled(title)) && cleanBaseName ? cleanBaseName : title;
             setTitle(nextTitle);
@@ -1747,12 +1781,14 @@ export function SopStudioPage() {
             title,
             learner_visible: learnerVisible,
         }, { bumpEditor: true });
-        await persistDraft({
+        const saved = await persistDraft({
             draft_markdown: nextMd,
+            // The design of the replaced text goes with it.
+            draft_deck: null,
             sop_meta: nextMeta,
             tags: nextTags,
         });
-        toast.success(__('Template applied: :name', { name: tpl.name }));
+        if (saved) toast.success(__('Template applied: :name', { name: tpl.name }));
     };
 
     const handleDeleteTemplate = async (e, tpl) => {
@@ -1766,7 +1802,6 @@ export function SopStudioPage() {
         }
     };
 
-    const slidesLayout = meta?.layout === 'slides';
     // Shown as a page or as slides: lossless switch preserving all live visual diagrams in both directions!
     const setLayout = async (layout) => {
         if ((meta?.layout || 'document') === layout) return;
@@ -2508,6 +2543,7 @@ export function SopStudioPage() {
                                 size="xs"
                                 variant="outline"
                                 onClick={() => {
+                                    queue.clear();
                                     syncSopState(conflictInfo.serverSop, { bumpEditor: true });
                                     setConflictInfo(null);
                                 }}
@@ -2562,8 +2598,9 @@ export function SopStudioPage() {
                                     if (!canEdit) return;
                                     e.target.style.height = 'auto';
                                     e.target.style.height = `${e.target.scrollHeight}px`;
-                                    setTitle(e.target.value.replace(/\r?\n/g, ' '));
-                                    setSaveState('dirty');
+                                    const typed = e.target.value.replace(/\r?\n/g, ' ');
+                                    setTitle(typed);
+                                    if (typed.trim()) queue.push({ title: typed.trim() });
                                 }}
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') {
@@ -2675,7 +2712,7 @@ export function SopStudioPage() {
                                     if (!remaining) {
                                         applyTemplate(tpl);
                                     } else {
-                                        const appended = `${draftMdRef.current.trimEnd()}\n\n${tpl.markdown.trimStart()}`;
+                                        const appended = withDeckOf(`${stripSlideDeckBlock(draftMdRef.current)}\n\n${stripSlideDeckBlock(tpl.markdown).trimStart()}`, draftMdRef.current);
                                         applyTemplate({ ...tpl, markdown: appended });
                                     }
                                 }
@@ -2931,8 +2968,6 @@ export function SopStudioPage() {
                                             comments={openComments}
                                             onOpenComment={openCommentFromPage}
                                             onSave={() => {
-                                                clearTimeout(saveTimerRef.current);
-                                                saveTimerRef.current = null;
                                                 persistDraft({
                                                     title: title.trim() || 'Nouvelle présentation',
                                                     draft_markdown: draftMdRef.current,
@@ -2966,8 +3001,6 @@ export function SopStudioPage() {
                                         content={draftDocMd}
                                         onChange={handleEditorChange}
                                         onSave={() => {
-                                            clearTimeout(saveTimerRef.current);
-                                            saveTimerRef.current = null;
                                             persistDraft({
                                                 title: title.trim() || 'Nouvelle procédure',
                                                 draft_markdown: draftMdRef.current,

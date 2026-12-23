@@ -153,7 +153,7 @@ class WorkspaceKnowledge
             . ' i.synced_at, i.created_at, i.updated_at,'
             . ' COALESCE(LENGTH(i.extracted_text), 0) AS text_length,'
             . $previewExpr
-            . " CASE WHEN i.kind = 'sop' AND i.draft_text IS NOT NULL AND i.draft_text != COALESCE(i.extracted_text, '') THEN 1 ELSE 0 END AS has_unpublished_changes,"
+            . " CASE WHEN i.kind = 'sop' AND i.draft_text IS NOT NULL AND (i.draft_text != COALESCE(i.extracted_text, '') OR NOT (i.draft_deck <=> i.published_deck)) THEN 1 ELSE 0 END AS has_unpublished_changes,"
             . ' u.first_name AS creator_first, u.last_name AS creator_last'
             . ' FROM kb_item i LEFT JOIN user u ON u.id = i.created_by'
             . ' WHERE i.workspace_id = ?';
@@ -864,7 +864,7 @@ class WorkspaceKnowledge
 
         $row = $this->db->fetchAssociative(
             'SELECT i.*, COALESCE(LENGTH(i.extracted_text), 0) AS text_length,'
-            . " CASE WHEN i.kind = 'sop' AND i.draft_text IS NOT NULL AND i.draft_text != COALESCE(i.extracted_text, '') THEN 1 ELSE 0 END AS has_unpublished_changes,"
+            . " CASE WHEN i.kind = 'sop' AND i.draft_text IS NOT NULL AND (i.draft_text != COALESCE(i.extracted_text, '') OR NOT (i.draft_deck <=> i.published_deck)) THEN 1 ELSE 0 END AS has_unpublished_changes,"
             . ' u.first_name AS creator_first, u.last_name AS creator_last,'
             . ' f.name AS folder_name'
             . ' FROM kb_item i'
@@ -1977,7 +1977,7 @@ class WorkspaceKnowledge
             'height' => $row['height'] === null ? null : (int) $row['height'],
             'text_length' => (int) ($row['text_length'] ?? 0),
             'tags' => self::decodeTags($row['tags'] ?? null),
-            'sop_meta' => self::decodeJsonAssoc($row['sop_meta'] ?? null),
+            'sop_meta' => self::readerMeta(self::decodeJsonAssoc($row['sop_meta'] ?? null)),
             'published_version' => (int) ($row['published_version'] ?? 0),
             'learner_visible' => (bool) ($row['learner_visible'] ?? false),
             'has_unpublished_changes' => (bool) ($row['has_unpublished_changes'] ?? false),
@@ -2008,7 +2008,6 @@ class WorkspaceKnowledge
      */
     private static function extractPreviewLines(string $source, string $fallbackDescription = ''): array
     {
-        $source = (string) preg_replace('/\n?<!--\s*slides-deck:v1\s*\n[\s\S]*?(?:\n-->|$)\s*/', '', $source);
         $raw = trim($source) !== '' ? $source : $fallbackDescription;
         if (trim($raw) === '') {
             return [];
@@ -2124,7 +2123,7 @@ class WorkspaceKnowledge
             'description' => $r['description'] === null ? null : (string) $r['description'],
             'folder_name' => $r['folder_name'] === null ? null : (string) $r['folder_name'],
             'tags' => self::decodeTags($r['tags'] ?? null),
-            'sop_meta' => self::decodeJsonAssoc($r['sop_meta'] ?? null),
+            'sop_meta' => self::readerMeta(self::decodeJsonAssoc($r['sop_meta'] ?? null)),
             'published_version' => (int) $r['published_version'],
             'updated_at' => (string) ($r['synced_at'] ?: $r['updated_at']),
         ], $rows);
@@ -2149,7 +2148,7 @@ class WorkspaceKnowledge
         $wid = $workspace->getId()->getValue()->getBytes();
         $iid = Uuid::fromString($itemId)->getBytes();
         $row = $this->db->fetchAssociative(
-            'SELECT i.id, i.title, i.description, i.extracted_text, i.tags, i.sop_meta, i.published_version, i.learner_visible, i.created_by, i.synced_at, i.updated_at,'
+            'SELECT i.id, i.title, i.description, i.extracted_text, i.published_deck, i.tags, i.sop_meta, i.published_version, i.learner_visible, i.created_by, i.synced_at, i.updated_at,'
             . ' f.name AS folder_name'
             . ' FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id AND f.workspace_id = i.workspace_id'
             . " WHERE i.id = ? AND i.workspace_id = ? AND i.kind = 'sop' AND i.active = 1 AND i.published_version > 0",
@@ -2182,9 +2181,9 @@ class WorkspaceKnowledge
             'title' => (string) $row['title'],
             'description' => $row['description'] === null ? null : (string) $row['description'],
             'folder_name' => $row['folder_name'] === null ? null : (string) $row['folder_name'],
-            'content_markdown' => (string) ($row['extracted_text'] ?? ''),
+            'content_markdown' => SlideDeck::join((string) ($row['extracted_text'] ?? ''), $row['published_deck'] ?? null),
             'tags' => self::decodeTags($row['tags'] ?? null),
-            'sop_meta' => self::decodeJsonAssoc($row['sop_meta'] ?? null),
+            'sop_meta' => self::readerMeta(self::decodeJsonAssoc($row['sop_meta'] ?? null)),
             'published_version' => (int) $row['published_version'],
             'updated_at' => (string) ($row['synced_at'] ?: $row['updated_at']),
         ];
@@ -2334,6 +2333,20 @@ class WorkspaceKnowledge
         }
 
         return $sections;
+    }
+
+    /**
+     * The settings of a document for someone who reads it: without the working boards of its authors, their drafts and
+     * the text they started from.
+     *
+     * @param array<string,mixed> $meta
+     * @return array<string,mixed>
+     */
+    public static function readerMeta(array $meta): array
+    {
+        unset($meta['visual_boards']);
+
+        return $meta;
     }
 
     /** @return array<string,mixed> */

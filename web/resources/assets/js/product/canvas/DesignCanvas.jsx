@@ -2027,7 +2027,8 @@ export function renderSlidePrintHtml(slide, themeId = 'minimal', { width = SLIDE
         if (el.type === 'text') {
             if (isRichHtmlEmpty(el.html)) return '';
             const color = resolveTextColor(el, theme);
-            const font = resolveFontFamily(el, theme);
+            // The quotes of a font name would close the attribute, and lose the size and the weight written after it.
+            const font = escapeHtml(resolveFontFamily(el, theme));
             const lh = el.fontSize >= 48 ? 1.12 : el.fontSize >= 32 ? 1.2 : 1.42;
             const bgCss = el.bgColor ? `background:${el.bgColor};border-radius:${el.borderRadius || 0}px;` : '';
             return `<div class="slide-tiptap" style="${boxStyle}${bgCss}display:flex;flex-direction:column;justify-content:${justifyForValign(el.valign)};text-align:${el.align || 'left'};color:${color};font-family:${font};font-size:${el.fontSize || 24}px;font-weight:${el.fontWeight || '400'};line-height:${lh};padding:${el.padding ?? 8}px;">${sanitizeSlideHtml(el.html)}</div>`;
@@ -2080,7 +2081,7 @@ export function renderSlidePrintHtml(slide, themeId = 'minimal', { width = SLIDE
             const iconHtml = iconEntry
                 ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="${escapeHtml(iconColor)}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">${iconEntry.paths.map((p) => `<path d="${p}" />`).join('')}</svg>`
                 : '';
-            const font = el.fontFamily === 'hand' ? HAND_FONT : theme.bodyFont;
+            const font = escapeHtml(el.fontFamily === 'hand' ? HAND_FONT : theme.bodyFont);
             const txtColor = resolveContrastTextColor(el.textColor, fill, theme);
             const dir = el.iconSide === 'left' ? 'row' : el.iconSide === 'right' ? 'row-reverse' : 'column';
             const align = el.iconSide === 'left' || el.iconSide === 'right' ? 'left' : 'center';
@@ -2088,7 +2089,7 @@ export function renderSlidePrintHtml(slide, themeId = 'minimal', { width = SLIDE
                 ? `<div style="position:absolute;inset:0;display:flex;flex-direction:${dir};align-items:center;justify-content:center;gap:10px;padding:${el.shape === 'pill' ? '2px 6px' : '12px 16px'};text-align:${align};color:${txtColor};font-family:${font};${el.shape === 'pill' ? 'white-space:nowrap;' : ''}">${iconHtml}<div>${el.text ? `<div style="font-size:${el.fontSize || 22}px;font-weight:600;line-height:1.24;">${escapeHtml(el.text)}</div>` : ''}${el.subtitle ? `<div style="margin-top:4px;font-size:${el.subtitleSize || 15}px;opacity:0.75;line-height:1.3;">${escapeHtml(el.subtitle)}</div>` : ''}</div></div>`
                 : '';
             const badgeHtml = el.badge
-                ? `<span style="position:absolute;right:10px;top:10px;display:inline-grid;min-width:24px;place-items:center;border-radius:999px;padding:2px 6px;font-size:11px;font-weight:700;line-height:1;background:${escapeHtml(el.badgeColor ? `${el.badgeColor}20` : 'rgba(24,24,27,0.08)')};color:${escapeHtml(el.badgeColor || txtColor)};font-family:${theme.bodyFont};">${escapeHtml(el.badge)}</span>`
+                ? `<span style="position:absolute;right:10px;top:10px;display:inline-grid;min-width:24px;place-items:center;border-radius:999px;padding:2px 6px;font-size:11px;font-weight:700;line-height:1;background:${escapeHtml(el.badgeColor ? `${el.badgeColor}20` : 'rgba(24,24,27,0.08)')};color:${escapeHtml(el.badgeColor || txtColor)};font-family:${escapeHtml(theme.bodyFont)};">${escapeHtml(el.badge)}</span>`
                 : '';
             return `<div style="${boxStyle}opacity:${el.opacity ?? 1};overflow:visible;"><svg width="${el.w}" height="${el.h}" viewBox="0 0 ${el.w} ${el.h}" style="overflow:visible;">${shapeSvg}</svg>${labelHtml}${badgeHtml}</div>`;
         }
@@ -2120,5 +2121,5 @@ export function renderSlidePrintHtml(slide, themeId = 'minimal', { width = SLIDE
         return '';
     }).join('');
 
-    return `<section class="slides-print-page" style="position:relative;width:${width}px;height:${height}px;overflow:hidden;background:${bg};color:${theme.text};font-family:${theme.bodyFont};">${connectorLayer}${body}</section>`;
+    return `<section class="slides-print-page" style="position:relative;width:${width}px;height:${height}px;overflow:hidden;background:${bg};color:${theme.text};font-family:${escapeHtml(theme.bodyFont)};">${connectorLayer}${body}</section>`;
 }

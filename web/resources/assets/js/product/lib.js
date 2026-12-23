@@ -13,7 +13,7 @@ boot.locales = Object.values(boot.locales);
 export class ApiError extends Error {
     constructor(status, data = {}, retryAfter = null) {
         super(data.message || `HTTP ${status}`);
-        Object.assign(this, { status, code: data.code, param: data.param, retryAfter });
+        Object.assign(this, { status, code: data.code, param: data.param, retryAfter, data: data.data });
     }
 }
 

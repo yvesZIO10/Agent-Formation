@@ -13,9 +13,39 @@ import {
     duplicateSlide,
     parseDeck,
     refreshDeckMarkdown,
+    sanitizeSlideHtml,
     serializeDeck,
+    slideToMarkdown,
+    splitDeckBlock,
+    stripHtmlTags,
     stripSlideDeckBlock,
+    withDeckOf,
 } from './slide-deck.js';
+import { markdown } from './extensions.js';
+import { renderVisualSvgString } from '../visuals/visual-svg.js';
+
+/** The same presentation as saved before the text was noted with the design. */
+function unsigned(raw) {
+    const { markdown, json } = splitDeckBlock(raw);
+    const deck = JSON.parse(json);
+    delete deck.md;
+    deck.slides.forEach((s) => { delete s.md; });
+    return `${markdown}\n\n<!-- slides-deck:v1\n${JSON.stringify(deck)}\n-->\n`;
+}
+
+/** Three designed slides: a dark theme, a moved title, notes, a background, an empty slide. */
+function designed() {
+    const deck = parseDeck('# Accueil\n\n---\n\n# Mode "expert"\n\n- Cliquer sur "Valider"\n- Si a < b, arrêter\n\n---\n\n# Fin\n\nMerci');
+    deck.theme = 'dark';
+    deck.slides[1].notes = 'Note orale';
+    deck.slides[1].bg = '#0f172a';
+    deck.slides[1].elements[0].x = 333;
+    deck.slides[2].elements[0].x = 444;
+    deck.slides.splice(1, 0, createSlideFromLayout('blank'));
+    return parseDeck(serializeDeck(deck));
+}
+const boxes = (slide) => slide.elements.map((e) => [e.id, e.x, e.y, e.w, e.h]);
+const said = (slide) => slide.elements.map((e) => stripHtmlTags(e.html)).join(' | ');
 
 test('empty content parses into an empty deck for the Claude Slides starter picker', () => {
     const deck = parseDeck('');
@@ -171,7 +201,7 @@ test('lossless bidirectional Presentation <-> Document round-trip preserves atom
     assert.ok(visSlide.elements.some((e) => e.id === reConn.fromId) && visSlide.elements.some((e) => e.id === reConn.toId));
 
     // 3. Legacy deck markdown refresh upgrades old flattened text using embedded slides-deck JSON
-    const legacyBroken = `Remerciement et soutien\n\n01\n\n${serialized.slice(serialized.indexOf('<!-- slides-deck:v1'))}`;
+    const legacyBroken = `Remerciement et soutien\n\n01\n\n${unsigned(serialized).slice(unsigned(serialized).indexOf('<!-- slides-deck:v1'))}`;
     const refreshed = refreshDeckMarkdown(legacyBroken);
     assert.ok(stripSlideDeckBlock(refreshed).includes('```visual\n'), 'Legacy deck markdown refreshes into live ```visual block on switch');
 
@@ -181,4 +211,132 @@ test('lossless bidirectional Presentation <-> Document round-trip preserves atom
     assert.equal(switched.elements.filter((e) => e.type === 'connector').length, 1, 'Connectors preserved on layout change');
     assert.ok(switched.elements.some((e) => e.id === 't1' && e.groupId === 'card_1'), 'Card 1 atomic text preserved intact');
     assert.ok(switched.elements.some((e) => e.id === 't2' && e.groupId === 'card_2'), 'Card 2 atomic text preserved intact');
+});
+
+test('the design is read wherever its block stands, and a text written after it is one more slide', () => {
+    const before = designed();
+    const after = parseDeck(`${serializeDeck(before).trim()}\n\n---\n\n# Ajout\n\nTexte ajouté`);
+    assert.equal(after.theme, 'dark');
+    assert.deepEqual(after.slides.slice(0, 4), before.slides);
+    assert.equal(after.slides.length, 5);
+    assert.match(said(after.slides[4]), /Ajout.*Texte ajouté/);
+    assert.equal(splitDeckBlock('# A\n\n<!-- slides-deck:v1\n{"slides":[').markdown, '# A', 'a block cut short never shows');
+});
+
+test('an edit in the page keeps the look of every slide, through the real document editor', () => {
+    const before = designed();
+    const raw = serializeDeck(before);
+    const page = markdown();
+    const opened = page.serialize(page.parse(raw));
+    assert.deepEqual(parseDeck(withDeckOf(opened, raw)), before, 'opening and leaving the page changes nothing');
+
+    const edited = parseDeck(withDeckOf(opened.replace('arrêter', 'arrêter **tout de suite**'), raw));
+    assert.equal(edited.slides.length, 4);
+    assert.deepEqual([edited.slides[0], edited.slides[1], edited.slides[3]], [before.slides[0], before.slides[1], before.slides[3]]);
+    assert.deepEqual(boxes(edited.slides[2]), boxes(before.slides[2]));
+    assert.deepEqual([edited.slides[2].bg, edited.slides[2].notes], ['#0f172a', 'Note orale']);
+    assert.match(edited.slides[2].elements[1].html, /arrêter <strong>tout de suite<\/strong>/);
+    assert.equal(edited.slides[2].elements[0].html, before.slides[2].elements[0].html);
+
+    const titled = parseDeck(withDeckOf(opened.replace('# Fin', '# Conclusion'), raw));
+    assert.equal(titled.slides[3].elements[0].x, 444);
+    assert.match(said(titled.slides[3]), /Conclusion \| Merci/);
+
+    const removed = parseDeck(withDeckOf(opened.replace(/# Mode[\s\S]*?arrêter\n+---\n+/, ''), raw));
+    assert.deepEqual(removed.slides.map((s) => s.id), [before.slides[0].id, before.slides[1].id, before.slides[3].id]);
+    assert.equal(withDeckOf('  ', raw), '', 'an emptied page keeps no slide');
+});
+
+test('a slide of several boxes keeps each text in its box, and takes a picture or a table changed in the page', () => {
+    const slide = {
+        ...createSlideFromLayout('two-columns'),
+        elements: [
+            createTextElement({ id: 'h', slot: 'heading', x: 10, y: 10, html: '<p>Titre</p>' }),
+            createTextElement({ id: 'l', x: 20, y: 200, html: '<p>Gauche un</p><p>Gauche deux</p>' }),
+            createTextElement({ id: 'r', x: 700, y: 210, html: '<ul><li><p>Droite</p></li></ul>' }),
+            createTableElement(2, 2, { id: 't', x: 30, y: 500, rows: [['A | B', 'C'], ['1', '2']] }),
+        ],
+    };
+    const raw = serializeDeck({ version: 1, theme: 'sage', slides: [slide] });
+    const text = stripSlideDeckBlock(raw).replace('Gauche deux', 'Gauche deux bis').replace('| 1 | 2 |', '| 1 | 3 |');
+    const next = parseDeck(withDeckOf(`${text}\n\n![Écran](/img/a.png)`, raw)).slides[0];
+    const by = (id) => next.elements.find((e) => e.id === id);
+    assert.equal(stripHtmlTags(by('l').html), 'Gauche un\nGauche deux bis');
+    assert.equal(by('r').html, slide.elements[2].html);
+    assert.deepEqual(by('t').rows, [['A | B', 'C'], ['1', '3']]);
+    assert.equal(by('t').x, 30);
+    assert.equal(next.elements.filter((e) => e.type === 'image' && e.src === '/img/a.png').length, 1);
+});
+
+test('a presentation saved before keeps its design, edited or not', () => {
+    const before = designed();
+    const old = unsigned(serializeDeck(before));
+    assert.deepEqual(parseDeck(old), before);
+    const shorter = old.replace('- Si a < b, arrêter\n', '');
+    assert.deepEqual(parseDeck(shorter), before, 'a text that said less than its slides is not an edit');
+    const added = parseDeck(old.replace('Merci', 'Merci à tous'));
+    assert.deepEqual(added.slides.slice(0, 3), before.slides.slice(0, 3));
+    assert.match(said(added.slides[3]), /Merci à tous/);
+    assert.equal(added.slides[3].elements[0].x, 444);
+});
+
+test('the text of a slide says everything the slide says', () => {
+    const slide = createSlideFromLayout('title-body', {
+        headingHtml: '<p>Titre</p><p>Seconde ligne</p>',
+        bodyHtml: '<p>Intro importante</p><ul><li><p><strong>Gras</strong> et <a href="https://ex.com">lien</a></p></li><li><p>Deux</p></li></ul><p>Conclusion</p><p># pas un titre</p><p>---</p>',
+    });
+    const md = slideToMarkdown(slide);
+    assert.equal(md, '# Titre\n\nSeconde ligne\n\nIntro importante\n\n- **Gras** et [lien](https://ex.com)\n- Deux\n\nConclusion\n\n\\# pas un titre\n\n\\---');
+    assert.equal(parseDeck(md).slides.length, 1);
+    const image = { ...createSlideFromLayout('blank'), elements: [
+        createTextElement({ html: '<p>Sur-titre</p>', x: 80, y: 20 }), createTextElement({ slot: 'title', html: '<p>Titre</p>', x: 80, y: 300 }),
+    ] };
+    assert.equal(slideToMarkdown(image), '# Titre\n\nSur-titre', 'the title opens the slide, it does not start another one');
+});
+
+test('nothing written in a slide runs in the browser of the reader', () => {
+    for (const evil of [
+        '<img src="x"onerror=alert(1)>', '<img/src=x/onerror=alert(1)>', '<svg/onload=alert(1)>', '<svg><script>alert(1)</script></svg>',
+        '<p onclick=alert(1)>x</p>', '<p/onclick=alert(1)>x</p>', '<scr<script></script>ipt>alert(1)</script>', '<img src=x onerror=alert(1)//',
+        '<a href=javascript:alert(1)>x</a>', '<a href="java&#115;cript:alert(1)">x</a>', '<a href="java\tscript:alert(1)">x</a>',
+        '<a href="//evil.example">x</a>', '<a title="href=/ok" href="data:text/html,x">x</a>', '<p style="background:url(//e)">x</p>',
+        '<a href="https://ok.example/&quot; onmouseover=&quot;alert(1)">x</a>', '<iframe src=//e>', '<math><a xlink:href="javascript:alert(1)">x',
+    ]) {
+        const tags = sanitizeSlideHtml(evil).match(/<[^>]*>?/g) || [];
+        for (const tag of tags) {
+            assert.match(tag, /^<\/?(p|a|strong|em|ul|ol|li|span)>$|^<a href="(https?:\/\/|\/(?!\/)|#)[^"<>]*" target="_blank" rel="noopener noreferrer">$/, `${evil} => ${tag}`);
+        }
+    }
+    const kept = '<p><strong>Gras</strong> <em>ital</em> <u>u</u> <mark>m</mark> &lt;b&gt;</p><ul><li><p>a<br>b</p></li></ul>';
+    assert.equal(sanitizeSlideHtml(kept), kept);
+    assert.equal(sanitizeSlideHtml('a < b'), 'a &lt; b');
+
+    const deck = parseDeck(`x\n\n<!-- slides-deck:v1\n${JSON.stringify({ slides: [{ bg: '#fff"><img src=x onerror=alert(1)>', elements: [
+        { type: 'text', html: 'x', color: 'red;"><img>', bgColor: 'url(//e)', customFontFamily: 'Inter"><img src=x>', fontWeight: '400"><img>' },
+        { type: 'shape', fill: '"/><script>', stroke: '#fa5d19' },
+    ] }] })}\n-->`);
+    assert.equal(deck.slides[0].bg, null);
+    assert.deepEqual([deck.slides[0].elements[0].color, deck.slides[0].elements[0].bgColor, deck.slides[0].elements[0].fontWeight], [null, null, '400']);
+    assert.ok(!/[<>;]/.test(deck.slides[0].elements[0].customFontFamily));
+    assert.notEqual(deck.slides[0].elements[1].fill, '"/><script>');
+    assert.equal(deck.slides[0].elements[1].stroke, '#fa5d19');
+});
+
+test('a drawing cannot carry markup either, in a slide, a document or the chat', () => {
+    const evil = '9"><img src=x onerror=alert(1)>';
+    const element = { shape: 'pill', text: 'x', icon: null, html: '<p>x</p>', points: [[0, 0], [1, 1]], rows: [['x']], src: '/a.png' };
+    for (const key of ['x', 'w', 'x1', 'fontSize', 'fontWeight', 'strokeWidth', 'opacity', 'borderRadius', 'padding', 'subtitleSize', 'fill', 'stroke', 'color', 'textColor', 'bgColor', 'badge', 'customFontFamily', 'src', 'align', 'id']) {
+        for (const type of ['shape', 'text', 'icon', 'image', 'connector', 'freehand', 'table']) {
+            const svg = renderVisualSvgString({ title: 'x', elements: [{ ...element, w: 100, h: 50, type, [key]: evil }, { ...element, type: 'shape', shape: 'rounded', subtitle: 'y', w: 90, h: 90, sketch: true, [key]: evil }] });
+            assert.ok(!svg.includes('<img'), `${type}.${key}`);
+        }
+    }
+});
+
+test('a list inside a list stays one when its slide is edited in the page', () => {
+    const html = '<ol><li><p>un</p><ul><li><p>sous</p></li></ul></li><li><p>deux</p></li></ol>';
+    const raw = serializeDeck({ theme: 'dark', slides: [createSlideFromLayout('bullets', { headingHtml: '<p>Fin</p>', bulletsHtml: html })] });
+    const page = markdown();
+    const text = page.serialize(page.parse(raw)).replace('un', 'un bis');
+    assert.equal(parseDeck(withDeckOf(text, raw)).slides[0].elements[1].html, html.replace('un', 'un bis'));
 });

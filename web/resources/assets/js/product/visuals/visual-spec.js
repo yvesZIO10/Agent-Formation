@@ -81,6 +81,31 @@ export function makeVisualItemId() {
     return `vi_${Date.now().toString(36)}_${seq.toString(36)}`;
 }
 
+const COLOR_KEYS = ['fill', 'stroke', 'color', 'bgColor', 'textColor', 'iconColor', 'badgeColor'];
+const NUMBER_KEYS = ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2', 'zIndex', 'strokeWidth', 'opacity', 'borderRadius', 'fontSize', 'subtitleSize', 'padding'];
+
+/** A color, or null: it is written into the markup of the slides, the printed page and the drawings. */
+export function safeColor(value) {
+    return typeof value === 'string' && /^[#\w\s(),.%/-]{1,80}$/.test(value) && !/url|expression/i.test(value) ? value : null;
+}
+
+/** An element whose colors, sizes and fonts are ones: a drawing can be written by anyone invited to edit the document. */
+export function safeElementValues(el) {
+    if (!el || typeof el !== 'object') return el;
+    const out = { ...el };
+    for (const key of COLOR_KEYS) {
+        if (out[key] !== undefined && out[key] !== null) out[key] = safeColor(out[key]);
+    }
+    for (const key of NUMBER_KEYS) {
+        if (out[key] === undefined || out[key] === null) continue;
+        if (Number.isFinite(Number(out[key]))) out[key] = Number(out[key]);
+        else delete out[key];
+    }
+    if (typeof out.customFontFamily === 'string') out.customFontFamily = out.customFontFamily.replace(/[<>{};()\\]/g, '');
+    if (out.fontWeight !== undefined && !/^\w{1,12}$/.test(String(out.fontWeight))) delete out.fontWeight;
+    return out;
+}
+
 /** Normalize any partial or AI-generated visual object into a clean, safe VisualSpec v1. */
 export function normalizeVisualSpec(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
