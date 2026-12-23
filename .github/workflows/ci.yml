@@ -49,7 +49,7 @@ jobs:
         run: docker compose --profile test run --rm --no-deps --entrypoint vendor/bin/phpcs test
 
       - name: phpstan, sans erreur nouvelle par rapport à la référence
-        run: docker compose --profile test run --rm --no-deps --entrypoint vendor/bin/phpstan test analyse --no-progress --memory-limit=1G
+        run: docker compose --profile test run --rm --no-deps --entrypoint vendor/bin/phpstan test analyse --no-progress --memory-limit=3G
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
