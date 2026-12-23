@@ -50,6 +50,7 @@ final readonly class CapabilityProfile
                 'replace_sop_document',
                 'insert_sop_visual',
                 'insert_visual_diagram',
+                'edit_slides',
                 'search_company_knowledge',
             ],
         );
@@ -70,6 +71,7 @@ final readonly class CapabilityProfile
                 'replace_sop_document',
                 'insert_sop_visual',
                 'insert_visual_diagram',
+                'edit_slides',
                 'search_company_knowledge',
                 // Cross-module composable superpowers
                 'memory',

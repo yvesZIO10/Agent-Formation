@@ -113,6 +113,34 @@ final class SopPresentationTest extends AgentTestCase
         self::assertSame('', $this->read($id)['draft_markdown']);
     }
 
+    public function testTheAssistantWorksOnTheSlidesThemselves(): void
+    {
+        $id = $this->presentation($this->deck());
+        $owner = $this->em()->find(UserEntity::class, $this->c->owner->getId());
+        $done = $this->service(SopStudio::class)->executeTool($this->c->workspace, $owner, $id, 'edit_slides', ['theme' => 'sage', 'operations' => [
+            ['action' => 'add', 'after' => 0, 'content_markdown' => "# Ouverture\n\nPour commencer", 'notes' => 'Saluer'],
+            ['action' => 'update', 'slide' => 1, 'title' => 'Bonjour', 'background' => '#0f172a'],
+        ]]);
+        self::assertSame(1, $done['result']['slide']);
+        self::assertStringContainsString('2. Bonjour', $done['result']['slides']);
+
+        $read = $this->read($id);
+        [$text, $deck] = SlideDeck::split($read['draft_markdown']);
+        self::assertSame("# Ouverture\n\nPour commencer\n\n---\n\n# Bonjour\n\nTexte", rtrim($text));
+        $design = json_decode((string) $deck, true);
+        self::assertSame(['sage', 'Saluer', '#0f172a', 333], [$design['theme'], $design['slides'][0]['notes'], $design['slides'][1]['bg'], $design['slides'][1]['elements'][0]['x']]);
+        self::assertSame('<p>dit &quot;oui&quot; &amp; non</p>', $design['slides'][1]['elements'][0]['html']);
+
+        $prompt = SopStudio::interviewerPrompt($read);
+        self::assertStringContainsString("<diapositives>\nThème : sage\n1. Ouverture\n   notes : Saluer\n2. Bonjour", $prompt);
+
+        // A page has no slides to move.
+        $this->save($id, ['sop_meta' => ['layout' => 'document']]);
+        self::assertStringNotContainsString('<diapositives>', SopStudio::interviewerPrompt($this->read($id)));
+        $this->expectException(RuntimeException::class);
+        $this->tool($id, 'edit_slides', ['theme' => 'dark']);
+    }
+
     public function testTheAssistantWritesOnTheSlidesWithoutTouchingTheirDesign(): void
     {
         $text = "# Bonjour\n\nTexte\n\n---\n\n# Contrôle\n\nAvant";

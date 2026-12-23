@@ -79,6 +79,7 @@ const SOP_TOOL_FOCUS = {
     replace_sop_document: 'Refonte complète de la procédure…',
     insert_sop_visual: 'Insertion du visuel dans le document…',
     insert_visual_diagram: 'Génération du schéma visuel…',
+    edit_slides: 'Travail sur les diapositives…',
     capture_product_visual: 'Capture en direct de l’écran produit…',
     search_knowledge_base: 'Recherche dans la base de connaissances…',
     search_company_knowledge: 'Recherche dans la base de connaissances…',
@@ -1213,8 +1214,10 @@ function SopStudio({ sopId }) {
         return queue.flush(options);
     }, [queue]);
 
+    const slidesKeepRef = useRef(null);
     // `remote`: a state made elsewhere (the assistant, someone else). It never takes the place of a text not saved yet.
-    const syncSopState = useCallback((next, { bumpEditor = false, highlight = null, remote = false } = {}) => {
+    // `slide`: the slide the assistant worked on, shown; what it did can be undone.
+    const syncSopState = useCallback((next, { bumpEditor = false, highlight = null, remote = false, slide = undefined } = {}) => {
         if (!next) return;
         if (remote && queue.dirty) {
             if (Array.isArray(next.messages)) {
@@ -1241,6 +1244,9 @@ function SopStudio({ sopId }) {
             setMessages(next.messages);
         }
         if (bumpEditor) {
+            if (slide !== undefined && slidesKeepRef.current) {
+                slidesKeepRef.current = { ...slidesKeepRef.current, undoable: true, index: slide ? slide - 1 : slidesKeepRef.current.index };
+            }
             setEditorRevision((r) => r + 1);
             setShownVersion('draft');
         }
@@ -1418,6 +1424,7 @@ function SopStudio({ sopId }) {
                         remote: true,
                         bumpEditor: true,
                         highlight: payload.result.changed_sections || [payload.result.summary],
+                        slide: payload.result.slide ?? null,
                     });
                 } else if (event === 'user-message' && payload?.text) {
                     setMessages((prev) => [
@@ -1570,6 +1577,7 @@ function SopStudio({ sopId }) {
                         remote: true,
                         bumpEditor: true,
                         highlight: payload.changed_sections || (payload.summary ? [payload.summary] : []),
+                        slide: payload.slide ?? null,
                     });
                 } else if (evType === 'confirmation' && payload?.name) {
                     setPendingConfirmations((prev) => {
@@ -1595,6 +1603,14 @@ function SopStudio({ sopId }) {
                             bumpEditor: (payload.changed_sections || []).length > 0 && !updatedDuringStream,
                             highlight: payload.changed_sections || [],
                         });
+                        // The slides the assistant wrote are drawn here: saved so, it sees and moves their elements next time.
+                        const text = String(payload.sop.draft_markdown || '');
+                        const drawn = payload.sop.sop_meta?.layout === 'slides' ? refreshDeckMarkdown(text) : text;
+                        if (drawn !== text && !queue.dirty) {
+                            draftMdRef.current = drawn;
+                            setDraftMd(drawn);
+                            queue.push({ draft_markdown: drawn }, 0);
+                        }
                     }
                 } else if (evType === 'error') {
                     toast.error(payload?.message || __('Something went wrong on our side. Try again in a moment.'));
@@ -2988,6 +3004,7 @@ function SopStudio({ sopId }) {
                                             onShare={canManageSop ? () => setShareOpen(true) : null}
                                             shareCount={sop.access_rules?.length || 0}
                                             viewMenuExtra={slidesViewMenuItems}
+                                            keepRef={slidesKeepRef}
                                         />
                                     ) : (
                                     <DocumentEditor

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Assistant\Application\SlideDeck;
+use Assistant\Application\SlideEdits;
 use Conversation\Application\ConversationDocuments;
 use Conversation\Application\ConversationTool;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -55,6 +57,10 @@ final class ReadDocumentTool implements ConversationTool
         $document = $this->documents->find($conversation, $id) ?? throw new RuntimeException("Ce fil n'a pas de document {$id}.");
         $version = $this->documents->version($document) ?? throw new RuntimeException("Ce fil n'a pas de document {$id}.");
 
-        return ConversationDocuments::view($version);
+        [$text, $deck] = SlideDeck::split($version->getContent());
+
+        // The design is not a text to read: the slides are listed instead, as edit_presentation names them.
+        return ['content' => $text] + ConversationDocuments::view($version, withContent: false)
+            + ($document->getLayout() === 'slides' ? ['slides' => SlideEdits::outline($text, $deck)] : []);
     }
 }

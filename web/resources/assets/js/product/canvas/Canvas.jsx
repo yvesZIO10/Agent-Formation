@@ -1,11 +1,11 @@
-import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
-import { IconBook as BookOpen, IconCheck as Check, IconChevronDown as ChevronDown, IconCopy as Copy, IconDownload as Download, IconFileText as FileText, IconMovie as Film, IconSchool as GraduationCap, IconHistory as History, IconPhoto as ImageIcon, IconChecklist as ListChecks, IconLoader2 as Loader2, IconArrowsMaximize as Maximize2, IconMessage as MessageSquare, IconArrowsMinimize as Minimize2, IconMinus as Minus, IconDots as MoreHorizontal, IconPencil as Pencil, IconPlayerPlay as Play, IconArrowForwardUp as Redo2, IconSparkles as Sparkles, IconTable as TableIcon, IconTrash as Trash2, IconTypography as Type, IconArrowBackUp as Undo2, IconX as X, IconBolt as Zap } from '@tabler/icons-react';
+import { IconBook as BookOpen, IconCheck as Check, IconChevronDown as ChevronDown, IconCopy as Copy, IconDownload as Download, IconFileText as FileText, IconMovie as Film, IconSchool as GraduationCap, IconHistory as History, IconPhoto as ImageIcon, IconChecklist as ListChecks, IconLoader2 as Loader2, IconArrowsMaximize as Maximize2, IconMessage as MessageSquare, IconArrowsMinimize as Minimize2, IconMinus as Minus, IconDots as MoreHorizontal, IconPencil as Pencil, IconPlayerPlay as Play, IconPresentation as Presentation, IconArrowForwardUp as Redo2, IconSparkles as Sparkles, IconTable as TableIcon, IconTrash as Trash2, IconTypography as Type, IconArrowBackUp as Undo2, IconX as X, IconBolt as Zap } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
-import { announceCreditsExhausted, api, cn, humanError, isCreditsExhaustedCode, keysOf, requestHeaders } from '../lib';
+import { announceCreditsExhausted, api, cn, humanError, isCreditsExhaustedCode, keysOf, requestHeaders, upload } from '../lib';
 import { Keys } from '../ui/keys';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, ImageView } from '../ui/dialog';
@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { CommentMarks, commentMarksKey } from './comment-marks.js';
 import { markdown, wordExtensions } from './extensions.js';
 import { BLOCKS, BlockHandle, BubbleBar, RoleMention, SlashCommand } from './menus.jsx';
-import { refreshDeckMarkdown, stripSlideDeckBlock } from './slide-deck.js';
+import { stripSlideDeckBlock, withDeckOf } from './slide-deck.js';
 import { VisualCodeBlock } from '../visuals/visual-code-block.jsx';
 import { VisualStudioView } from '../visuals/VisualStudioView.jsx';
 import { serializeVisualJson } from '../visuals/visual-spec.js';
@@ -35,6 +35,10 @@ const md = markdown();
 
 // The player and hls.js come with the first video, not with the canvas.
 const VideoSteps = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.VideoSteps })));
+// The slides and their drawing come with the first presentation.
+const SlidesEditor = lazy(() => import('./Slides.jsx').then((m) => ({ default: m.SlidesEditor })));
+const SlidesView = lazy(() => import('./Slides.jsx').then((m) => ({ default: m.SlidesView })));
+const Presenter = lazy(() => import('./Slides.jsx').then((m) => ({ default: m.Presenter })));
 
 function sourceLabel(source) {
     return {
@@ -836,9 +840,9 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
         return {
             title: typeof live.input.title === 'string' ? live.input.title : '',
             content: typeof live.input.content === 'string' ? live.input.content : '',
-            layout: live.input.layout === 'slides' ? 'slides' : 'document',
+            layout: live.input.layout || (live.input.document_id && live.input.document_id === target?.id ? view?.layout : null),
         };
-    }, [live, draft === null]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [live, draft === null, view?.layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // For the scenario, the button says when the save also rehearses.
     const gesturesChanged = useMemo(() => {
@@ -910,6 +914,32 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
         setMode('read');
         setDraft(null);
     });
+
+    // Shown as a page or as slides: the same text, no new version.
+    const slides = !scenario && !isVideo && view?.layout === 'slides';
+    const [presenting, setPresenting] = useState(null);
+    const lay = async (layout) => {
+        if (view.layout === layout) return;
+        try {
+            await api('PUT', `${base}/documents/${target.id}`, { layout });
+            await load();
+        } catch (e) {
+            toast.error(humanError(e));
+        }
+    };
+    const exportSlidesPdf = async (deck = view.content) => (await import('./Slides.jsx')).printSlides(deck);
+    const uploadSlideImage = async (file) => {
+        try {
+            const form = new FormData();
+            form.append('files[]', file, file.name);
+            form.append('title', `${view.title} — ${file.name}`);
+            const { data: files } = await upload(`/api/workspaces/${workspace.id}/knowledge/files`, form);
+            return files?.[0]?.file_url || '';
+        } catch (e) {
+            toast.error(humanError(e));
+            return '';
+        }
+    };
 
     const copy = async () => {
         try {
@@ -1128,6 +1158,11 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}
+                {slides && !writing && !editing && (
+                    <IconButton size="sm" label={__('Present')} onClick={() => setPresenting(0)} data-testid="canvas-present">
+                        <Play stroke={1.5} />
+                    </IconButton>
+                )}
                 {!isVideo && view && !writing && (editing ? (
                     <>
                         <IconButton size="sm" label={__('Reading')} onClick={leave} data-testid="canvas-read">
@@ -1142,7 +1177,11 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                         size="sm"
                         label={view.editable ? __('Modify') : (view.note || __('An earlier version, read only.'))}
                         disabled={!view.editable}
-                        onClick={() => setMode('edit')}
+                        onClick={() => {
+                            setMode('edit');
+                            // The slides and their thumbnails need the room.
+                            if (slides) setWide(true);
+                        }}
                         data-testid="canvas-edit"
                     >
                         <Pencil stroke={1.5} />
@@ -1161,7 +1200,21 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                         <DropdownMenuContent align="end" className="w-56">
                             <DropdownMenuItem onSelect={copy} data-testid="canvas-copy-btn"><Copy stroke={1.5} />{__('Copy the text')}</DropdownMenuItem>
                             <DropdownMenuItem onSelect={download}><Download stroke={1.5} />{__('Download (.md)')}</DropdownMenuItem>
+                            {slides && !editing && (
+                                <DropdownMenuItem onSelect={() => exportSlidesPdf()} data-testid="canvas-slides-pdf"><Download stroke={1.5} />{__('Export as PDF (16:9)')}</DropdownMenuItem>
+                            )}
                             <DropdownMenuSeparator />
+                            {!scenario && !editing && (
+                                <>
+                                    {[['document', FileText, __('Document')], ['slides', Presentation, __('Presentation')]].map(([key, Icon, label]) => (
+                                        <DropdownMenuItem key={key} onSelect={() => lay(key)} data-testid={`canvas-layout-${key}`}>
+                                            <Icon stroke={1.5} />{label}
+                                            {view.layout === key && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
+                                        </DropdownMenuItem>
+                                    ))}
+                                    <DropdownMenuSeparator />
+                                </>
+                            )}
                             <DropdownMenuItem onSelect={() => setWide((w) => !w)} className="hidden md:flex">
                                 {wide ? <Minimize2 stroke={1.5} /> : <Maximize2 stroke={1.5} />}{wide ? __('Narrow the canvas') : __('Widen the canvas')}
                             </DropdownMenuItem>
@@ -1225,7 +1278,9 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 {__('The assistant is writing…')}
                             </p>
                             <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-                                <Page content={writing.content} />
+                                {writing.layout === 'slides'
+                                    ? <Suspense fallback={null}><SlidesView content={writing.content} /></Suspense>
+                                    : <Page content={writing.content} />}
                             </div>
                         </>
                     ) : !view ? (
@@ -1243,13 +1298,27 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 </>
                             )}
                         </div>
+                    ) : editing && slides ? (
+                        <Suspense fallback={null}>
+                            <SlidesEditor
+                                key={target.id}
+                                content={view.content}
+                                onChange={setDraft}
+                                onSave={() => draft !== null && save(draft)}
+                                workspaceId={workspace.id}
+                                docKey={`conv:${target.id}`}
+                                assist={assist}
+                                onUploadImage={uploadSlideImage}
+                                onExportPdf={exportSlidesPdf}
+                            />
+                        </Suspense>
                     ) : editing ? (
                         <DocumentEditor
                             key={`${target.kind}-${target.id}`}
                             workspaceId={workspace.id}
                             docKey={`conv:${target.id}`}
-                            content={refreshDeckMarkdown(view.content)}
-                            onChange={(next, changed) => setDraft(changed ? next : null)}
+                            content={stripSlideDeckBlock(view.content)}
+                            onChange={(next, changed) => setDraft(changed ? (scenario ? next : withDeckOf(next, view.content)) : null)}
                             assist={assist}
                             scenario={scenario}
                         />
@@ -1265,7 +1334,9 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                                 </div>
                             )}
                             <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-                                <Page content={refreshDeckMarkdown(view.content)} onZoom={setZoom} onQuoteToChat={onQuoteToChat} />
+                                {slides
+                                    ? <Suspense fallback={null}><SlidesView content={view.content} onPresentSlide={setPresenting} /></Suspense>
+                                    : <Page content={stripSlideDeckBlock(view.content)} onZoom={setZoom} onQuoteToChat={onQuoteToChat} />}
                             </div>
                         </>
                     )}
@@ -1274,6 +1345,9 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
 
             {zoom && <ImageView src={zoom} onClose={() => setZoom(null)} />}
 
+            {presenting !== null && slides && (
+                <Suspense fallback={null}><Presenter content={view.content} start={presenting} onClose={() => setPresenting(null)} /></Suspense>
+            )}
             {unsavedDialog}
             <Dialog open={deleteDocOpen} onOpenChange={(v) => !v && setDeleteDocOpen(false)}>
                 <DialogContent

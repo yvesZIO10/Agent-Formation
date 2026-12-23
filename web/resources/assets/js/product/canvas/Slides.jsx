@@ -374,9 +374,13 @@ export function SlidesEditor({
     onShare = null,
     shareCount = 0,
     viewMenuExtra = null,
+    keepRef = null,
 }) {
     const [deck, setDeck] = useState(() => parseDeck(content));
-    const [activeIndex, setActiveIndex] = useState(0);
+    // `keepRef`: what stays when the editor is opened again on another state of the same presentation: the slide shown
+    // and, after a change of the assistant (`undoable`), the slides before it, for Undo.
+    const [kept] = useState(() => keepRef?.current || {});
+    const [activeIndex, setActiveIndex] = useState(() => Math.max(0, Math.min(kept.index ?? 0, deck.slides.length - 1)));
     const [selectedIds, setSelectedIds] = useState([]);
     const [editingId, setEditingId] = useState(null);
     const [activeEditor, setActiveEditor] = useState(null);
@@ -396,13 +400,17 @@ export function SlidesEditor({
     const [visualStudio, setVisualStudio] = useState(null); // { initialText, initialSpec, targetElementId, autoGenerate } | null
 
     // Undo / Redo history stack for deck mutations
-    const historyRef = useRef({ past: [], future: [] });
-    const [histFlags, setHistFlags] = useState({ canUndo: false, canRedo: false });
+    const historyRef = useRef(null);
+    historyRef.current ??= { past: kept.undoable && kept.deck ? [...kept.past.slice(-49), kept.deck] : [], future: [] };
+    const [histFlags, setHistFlags] = useState({ canUndo: historyRef.current.past.length > 0, canRedo: false });
 
     const deckRef = useRef(deck);
     deckRef.current = deck;
     const activeIndexRef = useRef(activeIndex);
     activeIndexRef.current = activeIndex;
+    useEffect(() => {
+        if (keepRef) keepRef.current = { deck, index: activeIndex, past: historyRef.current.past, undoable: false };
+    }, [keepRef, deck, activeIndex]);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
     const onSaveRef = useRef(onSave);

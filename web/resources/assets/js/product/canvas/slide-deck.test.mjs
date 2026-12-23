@@ -156,6 +156,54 @@ test('switching layouts preserves existing text content and extra shapes', () =>
     assert.ok(asTwoCols.elements.find((e) => e.slot === 'col-right')?.html.includes('Étape 2'));
 });
 
+test('a change of layout drops neither a column nor a picture', () => {
+    const [slide] = parseDeck('# Titre\n\nTexte\n\n![Vue](/vue.png)').slides;
+    const columns = createSlideFromLayout('two-columns', { headingHtml: '<p>Titre</p>', leftHtml: '<p>Gauche</p>', rightHtml: '<p>Droite</p>' });
+    for (const layout of ['title', 'title-body', 'bullets', 'two-columns', 'image-caption']) {
+        assert.match(said(applyLayoutToSlide(columns, layout)), /Titre[\s\S]*Gauche[\s\S]*Droite/, layout);
+        const next = applyLayoutToSlide(slide, layout);
+        assert.equal(next.elements.filter((e) => e.src === '/vue.png').length, 1, layout);
+        const image = next.elements.find((e) => e.type === 'image');
+        assert.ok(next.elements.every((e) => e === image || e.x + e.w <= image.x || e.y + e.h <= image.y || e.y >= image.y + image.h), `${layout}: no text under the picture`);
+    }
+});
+
+test('what the assistant wrote and laid out is drawn, the slides around it do not move', () => {
+    const before = designed();
+    const { json } = splitDeckBlock(serializeDeck(before));
+    // As SlideEdits.php leaves it: a slide moved first, two written, one laid out.
+    const deck = JSON.parse(json);
+    const [home, empty, expert, end] = deck.slides;
+    const diagram = '# Schéma\n\nAvant\n\n```visual\n{"title":"Flux","items":[{"label":"A"},{"label":"B"}]}\n```';
+    deck.slides = [
+        end,
+        { id: 'neuf', layout: 'blank', bg: '#0f172a', notes: 'À dire', text: '# Neuf\n\n- Un\n- Deux', looks: [{ on: 'title', fontSize: 60, color: '#ff0000' }, { on: '__proto__', x: 1 }] },
+        { ...home, relayout: 'bullets' },
+        empty,
+        { id: 'flux', layout: 'blank', bg: null, notes: '', text: diagram },
+        expert,
+    ];
+    deck.md = '';
+    const chunks = Object.fromEntries(stripSlideDeckBlock(serializeDeck(before)).split('\n\n---\n\n').map((c) => [c.split('\n')[0], c]));
+    const [accueil, mode, fin] = Object.values(chunks);
+    const raw = `${[fin, deck.slides[1].text, accueil, diagram, mode].join('\n\n---\n\n')}\n\n<!-- slides-deck:v1\n${JSON.stringify(deck)}\n-->\n`;
+
+    const after = parseDeck(raw);
+    assert.deepEqual(after.slides.map((s) => s.id === empty.id ? 'vide' : said(s).split(' | ')[0]).slice(0, 5), ['Fin', 'Neuf', 'Accueil', 'vide', 'Schéma']);
+    assert.deepEqual(after.slides[0], before.slides[3]);
+    assert.deepEqual(after.slides.at(-1), before.slides[2]);
+    const neuf = after.slides[1];
+    assert.deepEqual([neuf.id, neuf.bg, neuf.notes, neuf.layout, neuf.elements[0].fontSize, neuf.elements[0].color], ['neuf', '#0f172a', 'À dire', 'bullets', 60, '#ff0000']);
+    assert.equal(after.slides[2].layout, 'bullets');
+    assert.equal(after.slides.length, 7, 'the diagram has a slide of its own');
+    // Saved by the editor, nothing is left to draw and it reads back the same.
+    const saved = refreshDeckMarkdown(raw);
+    assert.doesNotMatch(saved, /"relayout"|"looks"|"text":"# /);
+    assert.deepEqual(parseDeck(saved).slides.map(said), after.slides.map(said));
+    // Its text edited before it was drawn is what is drawn.
+    assert.match(said(parseDeck(raw.replace('- Un\n- Deux', '- Trois')).slides[1]), /Neuf[\s\S]*Trois/);
+});
+
 test('duplicateSlide creates fresh IDs without mutating the original', () => {
     const s1 = createSlideFromLayout('title', { titleHtml: '<p>Original</p>' });
     const s2 = duplicateSlide(s1);

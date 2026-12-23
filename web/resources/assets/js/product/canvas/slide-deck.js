@@ -740,8 +740,17 @@ export function applyLayoutToSlide(slide, nextLayout) {
     const leftText = bySlot('col-left') || bodyText || null;
     const rightText = bySlot('col-right') || otherTexts.find((t) => t !== leftText) || null;
     const primaryImage = images.find((i) => i.slot === 'image') || images[0] || null;
+    // The pictures the new layout has no box for stay; the one of « image-caption » goes to the right, off the text.
+    const pictures = images
+        .filter((el) => el.src && !(nextLayout === 'image-caption' && el === primaryImage))
+        .map((el) => (el.slot === 'image' ? { ...el, slot: null, x: 644, y: 176, w: 552, h: 460, fit: 'contain' } : el));
 
-    const nonEmptyHtml = (el) => (el && !isRichHtmlEmpty(el.html) ? el.html : '');
+    const used = new Set();
+    const nonEmptyHtml = (el) => {
+        if (!el || isRichHtmlEmpty(el.html)) return '';
+        used.add(el);
+        return el.html;
+    };
 
     let next;
     if (nextLayout === 'title') {
@@ -777,7 +786,7 @@ export function applyLayoutToSlide(slide, nextLayout) {
     } else if (nextLayout === 'two-columns') {
         let leftHtml = nonEmptyHtml(leftText);
         let rightHtml = nonEmptyHtml(rightText);
-        if (leftHtml && !rightHtml) {
+        if (leftHtml && !rightHtml && !pictures.length) {
             const plain = stripHtmlTags(leftHtml).split('\n').filter(Boolean);
             if (plain.length >= 2) {
                 const mid = Math.ceil(plain.length / 2);
@@ -793,6 +802,7 @@ export function applyLayoutToSlide(slide, nextLayout) {
             leftHtml,
             rightHtml,
         });
+        if (pictures.length && !rightHtml) next.elements = next.elements.filter((el) => el.slot !== 'col-right');
     } else if (nextLayout === 'image-caption') {
         next = createSlideFromLayout('image-caption', {
             id: slide.id,
@@ -806,6 +816,19 @@ export function applyLayoutToSlide(slide, nextLayout) {
     } else {
         next = createSlideFromLayout(nextLayout, { id: slide.id, bg: slide.bg, notes: slide.notes });
     }
+
+    // A text the new layout has no box for goes on in the last one.
+    const left = texts.filter((el) => !used.has(el) && !isRichHtmlEmpty(el.html));
+    const lastText = next.elements.findLast((el) => el.type === 'text');
+    if (left.length && lastText) {
+        const parts = [lastText.html, ...left.filter((el) => el !== primaryTitle).map((el) => el.html)].filter((html) => !isRichHtmlEmpty(html));
+        lastText.html = [...(left.includes(primaryTitle) ? [primaryTitle.html] : []), ...parts].join('');
+    }
+    for (const box of next.elements.filter((el) => el.type === 'text')) {
+        const beside = pictures.find((el) => el.x > box.x + 240 && el.x < box.x + box.w && el.y < box.y + box.h && box.y < el.y + el.h);
+        if (beside) box.w = beside.x - box.x - 24;
+    }
+    extras.push(...pictures);
 
     if (extras.length > 0) {
         const baseZ = next.elements.length;
@@ -1312,8 +1335,35 @@ function normalizeDeck(raw) {
         bg: s?.bg ? safeColor(s.bg) : null,
         notes: typeof s?.notes === 'string' ? s.notes : '',
         elements: Array.isArray(s?.elements) ? s.elements.map((el, idx) => normalizeSceneElement(el, idx)) : [],
+        // Left to draw by the assistant (`SlideEdits.php`): `drawSlide` does it, no slide read has them.
+        ...(typeof s?.text === 'string' && s.text.trim() && !Array.isArray(s.elements) ? { text: s.text } : {}),
+        ...(ALL_LAYOUT_KEYS.includes(s?.relayout) ? { relayout: s.relayout } : {}),
+        ...(Array.isArray(s?.looks) ? { looks: s.looks } : {}),
     }));
     return { version: 1, theme, slides };
+}
+
+/** The parts of a slide the assistant names without an id. */
+const SLIDE_PARTS = {
+    title: (el) => ['title', 'heading'].includes(el.slot),
+    body: (el) => ['body', 'subtitle', 'col-left', 'caption'].includes(el.slot),
+    image: (el) => el.type === 'image',
+    table: (el) => el.type === 'table',
+};
+
+/** A slide the assistant wrote or laid out, drawn: it only knows its text, its layout and the look of its parts. */
+function drawSlide({ text, relayout, looks, ...slide }, index) {
+    const slides = [slide];
+    if (text) {
+        const [first, ...more] = markdownChunkToSlides(text, index);
+        slides.splice(0, 1, { ...first, id: slide.id, bg: slide.bg || first.bg, notes: slide.notes }, ...more);
+    }
+    if (relayout) slides[0] = applyLayoutToSlide(slides[0], relayout);
+    for (const { on, ...look } of (looks || []).filter((l) => l && Object.hasOwn(SLIDE_PARTS, l.on))) {
+        const part = slides.flatMap((s) => s.elements).find(SLIDE_PARTS[on]);
+        if (part) Object.assign(part, normalizeSceneElement({ ...part, ...look, id: part.id, type: part.type }));
+    }
+    return slides;
 }
 
 /**
@@ -1329,7 +1379,8 @@ export function parseDeck(raw) {
         try {
             const parsed = JSON.parse(json);
             if (parsed && typeof parsed === 'object' && Array.isArray(parsed.slides)) {
-                return reconcileDeck(normalizeDeck(parsed), parsed, markdown);
+                const deck = reconcileDeck(normalizeDeck(parsed), parsed, markdown);
+                return { ...deck, slides: deck.slides.flatMap(drawSlide) };
             }
         } catch {
             // Fall through to Markdown hydration if metadata JSON was truncated.
@@ -1440,9 +1491,9 @@ const plainWords = (text) => String(text || '').toLowerCase().replace(/[^\p{L}\p
 
 /** Everything a slide says, for a presentation saved before the prints existed. */
 function slideWords(slide) {
-    return plainWords((slide.elements || []).map((el) => [
+    return plainWords([slide.text, ...(slide.elements || []).map((el) => [
         stripHtmlTags(el.html), el.text, el.subtitle, el.alt, (el.rows || []).flat().join(' '),
-    ].join(' ')).join(' '));
+    ].join(' '))].join(' '));
 }
 
 const saysNothingMore = (chunk, words) => markdownLines(chunk).every((l) => l.kind !== 'text' || words.includes(plainWords(l.raw)));
@@ -1457,9 +1508,9 @@ function reconcileDeck(deck, stored, markdown) {
 
     // The slides the text cannot show (an empty one) are not compared: they stay after the one they follow.
     const seen = deck.slides
-        .map((slide, index) => ({ slide, index, md: slideToMarkdown(slide, { themeId: deck.theme }) }))
+        .map((slide, index) => ({ slide, index, md: slide.text ?? slideToMarkdown(slide, { themeId: deck.theme }) }))
         .filter((s) => s.md.trim())
-        .map((s) => ({ ...s, print: signed ? stored.slides[s.index]?.md : null, words: signed ? '' : slideWords(s.slide) }));
+        .map((s) => ({ ...s, print: s.slide.text ? digest(s.slide.text) : (signed ? stored.slides[s.index]?.md : null), words: signed ? '' : slideWords(s.slide) }));
     const texts = chunks.map((text) => ({ text, print: digest(text), title: markdownLines(text)[0]?.key || '' }));
     const eq = (s, t) => (signed ? s.print === t.print : saysNothingMore(t.text, s.words));
 
@@ -1496,6 +1547,7 @@ function reconcileDeck(deck, stored, markdown) {
  * their place and their style. A diagram added to a slide comes as a slide of its own, as in any Markdown.
  */
 function updateSlide(slide, text, index, themeId) {
+    if (slide.text) return [{ ...slide, text }];
     const items = slideItems(slide, { themeId }).map((item) => ({ ...item, lines: markdownLines(item.md), next: [] }));
     const now = markdownLines(text);
     let elements = [...slide.elements];

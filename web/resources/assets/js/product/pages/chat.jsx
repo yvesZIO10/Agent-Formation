@@ -1047,7 +1047,8 @@ const PAGE_TOOLS = { open_questions: () => __('See the questions'), who_is_late:
 const COURSE_CARDS = ['build_course', 'publish_course', 'write_quiz', 'set_course_rules'];
 
 /** The tools whose work opens in the canvas: a card in the thread, as « File created » in Avatawork. */
-const CANVAS_TOOLS = ['write_document', 'update_scenario'];
+const DOCUMENT_TOOLS = ['write_document', 'edit_presentation'];
+const CANVAS_TOOLS = [...DOCUMENT_TOOLS, 'update_scenario'];
 
 /** The tools that leave a course or a live agent behind them: its card opens it in the canvas. */
 const OBJECT_TOOLS = { build_course: 'course', publish_course: 'course', manage_course_lessons: 'course', draft_webinar: 'webinar' };
@@ -1144,7 +1145,7 @@ function DocumentCard({ call, onOpen }) {
         : running
             ? __('Being written…')
             : [
-                scenario ? 'Scénario' : 'Page',
+                scenario ? 'Scénario' : (call.result?.layout === 'slides' ? __('Presentation') : 'Page'),
                 // The first says nothing, and would stay written once the document has moved on.
                 call.result?.version > 1 ? __('Version :n', { n: call.result.version }) : null,
                 size ? `${(size / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} ko` : null,
@@ -1167,6 +1168,8 @@ function DocumentCard({ call, onOpen }) {
 
     const excerpt = cleanExcerptLines(call.input?.summary)
         || cleanExcerptLines(call.result?.excerpt)
+        // The slides of a presentation the assistant changed: « 2. Étapes — bullets, fond #fff ».
+        || cleanExcerptLines((call.result?.slides || '').match(/^\d+\. .+$/gm)?.map((l) => l.replace(/^\d+\. | — [a-z-]+(, .*)?$/g, '')).join('\n'))
         || cleanExcerptLines(call.input?.content);
 
     return (
@@ -3192,7 +3195,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 if (type === 'tool-result') {
                     setRan((n) => n + 1);
                 }
-                if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
+                if (type === 'tool-result' && data.status === 'done' && DOCUMENT_TOOLS.includes(data.name) && data.result?.id) {
                     onOpen?.({ kind: 'document', id: data.result.id }, true);
                 }
                 if (type === 'tool-result' && VIDEO_TOOLS.includes(data.name)) {
@@ -3723,7 +3726,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 if (type === 'tool-result' || type === 'confirmation') {
                     setRan((n) => n + 1);
                 }
-                if (type === 'tool-result' && data.status === 'done' && data.name === 'write_document' && data.result?.id) {
+                if (type === 'tool-result' && data.status === 'done' && DOCUMENT_TOOLS.includes(data.name) && data.result?.id) {
                     onOpen?.({ kind: 'document', id: data.result.id }, true);
                 }
                 if (type === 'tool-result' && data.status === 'done' && data.name === 'update_scenario') {
@@ -3919,7 +3922,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     );
 
     const latestDocument = messages.flatMap((message) => message.tool_calls || [])
-        .findLast((call) => call.name === 'write_document' && call.status === 'done' && call.result?.id);
+        .findLast((call) => DOCUMENT_TOOLS.includes(call.name) && call.status === 'done' && call.result?.id);
     const toggleCanvas = () => onCanvas(latestDocument?.result.id);
     const docCount = messages.reduce(
         (acc, m) => acc + (m.tool_calls || []).filter((c) => c.status === 'done' && CANVAS_TOOLS.includes(c.name)).length,
