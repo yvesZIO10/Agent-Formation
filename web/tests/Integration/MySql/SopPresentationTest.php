@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MySql;
 
+use Assistant\Application\SlideDeck;
+use Assistant\Application\SopStudio;
+use Doctrine\DBAL\Schema\Schema;
+use Migrations\Version20261223120000;
+use Psr\Log\NullLogger;
+use RuntimeException;
+use User\Domain\Entities\UserEntity;
+
 /**
  * « Créer une présentation » in the knowledge base: a document of the SOP editor read as 16:9 slides;
  * the layout is kept in its settings and can be switched back to a page.
@@ -32,5 +40,213 @@ final class SopPresentationTest extends AgentTestCase
         self::assertSame('document', $this->json($this->request('GET', "$base/$id", $this->c->owner))['data']['sop_meta']['layout']);
 
         self::assertSame('document', $this->json($this->request('GET', "$base/$sop", $this->c->owner))['data']['sop_meta']['layout'], 'a SOP stays a page');
+    }
+
+    private function base(): string
+    {
+        return "/api/workspaces/{$this->c->id()}/knowledge/sop";
+    }
+
+    /** What the editor sends: the text, then its design. */
+    private function deck(string $markdown = "# Bonjour\n\nTexte", string $html = '<p>dit &quot;oui&quot; &amp; non</p>'): string
+    {
+        return SlideDeck::join($markdown, (string) json_encode(
+            ['theme' => 'dark', 'slides' => [['notes' => 'À dire', 'elements' => [['type' => 'text', 'html' => $html, 'x' => 333]]]]],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        ));
+    }
+
+    private function presentation(string $markdown): string
+    {
+        $id = $this->json($this->request('POST', $this->base(), $this->c->owner, ['layout' => 'slides']))['data']['id'];
+        $this->save($id, ['draft_markdown' => $markdown]);
+
+        return $id;
+    }
+
+    /**
+     * @param array<string,mixed> $patch
+     * @return array<string,mixed>
+     */
+    private function save(string $id, array $patch, int $status = 200): array
+    {
+        $response = $this->request('PATCH', $this->base() . "/$id", $this->c->owner, $patch);
+        self::assertSame($status, $response->getStatusCode(), (string) $response->getBody());
+
+        return $this->json($response)['data'];
+    }
+
+    /** @return array<string,mixed> */
+    private function read(string $id, ?UserEntity $who = null): array
+    {
+        return $this->json($this->request('GET', $this->base() . "/$id", $who ?? $this->c->owner))['data'];
+    }
+
+    private function publish(string $id): void
+    {
+        $response = $this->request('POST', $this->base() . "/$id/publish", $this->c->owner, []);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+    }
+
+    /** @param array<string,mixed> $input */
+    private function tool(string $id, string $name, array $input): void
+    {
+        $owner = $this->em()->find(UserEntity::class, $this->c->owner->getId());
+        $this->service(SopStudio::class)->executeTool($this->c->workspace, $owner, $id, $name, $input);
+    }
+
+    public function testTheDesignSurvivesASaveWhateverItsTextHolds(): void
+    {
+        $id = $this->presentation($this->deck());
+        self::assertSame($this->deck(), $this->read($id)['draft_markdown']);
+
+        $row = $this->connection()->fetchAssociative('SELECT draft_text, draft_deck FROM kb_item WHERE id = UNHEX(?)', [str_replace('-', '', $id)]);
+        self::assertSame("# Bonjour\n\nTexte", $row['draft_text']);
+        self::assertSame(SlideDeck::split($this->deck())[1], $row['draft_deck']);
+
+        // A text sent alone leaves the design, an unreadable design does not replace the good one, an emptied document has none.
+        $this->save($id, ['draft_markdown' => '# Autre']);
+        self::assertSame($this->deck('# Autre'), $this->read($id)['draft_markdown']);
+        $this->save($id, ['draft_markdown' => "# Autre\n\n<!-- slides-deck:v1\n{\"slides\": [cassé\n-->\n"]);
+        self::assertSame($this->deck('# Autre'), $this->read($id)['draft_markdown']);
+        $this->save($id, ['draft_markdown' => '']);
+        self::assertSame('', $this->read($id)['draft_markdown']);
+    }
+
+    public function testTheAssistantWritesOnTheSlidesWithoutTouchingTheirDesign(): void
+    {
+        $text = "# Bonjour\n\nTexte\n\n---\n\n# Contrôle\n\nAvant";
+        $id = $this->presentation($this->deck($text));
+
+        $this->tool($id, 'upsert_sop_section', ['heading' => 'Contrôle', 'body_markdown' => 'Après']);
+        self::assertSame($this->deck("# Bonjour\n\nTexte\n\n---\n\n# Contrôle\n\nAprès"), $this->read($id)['draft_markdown']);
+
+        $this->tool($id, 'upsert_sop_section', ['heading' => 'Bilan', 'body_markdown' => 'Fini']);
+        $this->tool($id, 'append_sop_step', ['step_title' => 'Relire', 'details' => 'Deux fois', 'section_heading' => 'Bilan']);
+        [$markdown, $deck] = SlideDeck::split($this->read($id)['draft_markdown']);
+        self::assertSame(SlideDeck::split($this->deck())[1], $deck);
+        $slides = SlideDeck::slides($markdown);
+        self::assertCount(3, $slides, $markdown);
+        self::assertStringStartsWith('# Bilan', $slides[2]);
+        self::assertStringContainsString('Relire', $slides[2]);
+
+        $this->tool($id, 'replace_sop_document', ['content_markdown' => '# Tout neuf']);
+        self::assertSame($this->deck('# Tout neuf'), $this->read($id)['draft_markdown']);
+
+        $prompt = SopStudio::interviewerPrompt($this->read($id));
+        self::assertStringNotContainsString('slides-deck', $prompt);
+        self::assertStringContainsString('PRÉSENTATION', $prompt);
+    }
+
+    public function testOnlyTheTextIsIndexed(): void
+    {
+        $id = $this->presentation($this->deck());
+        $this->publish($id);
+        $passages = $this->connection()->fetchFirstColumn('SELECT body FROM kb_chunk WHERE item_id = UNHEX(?)', [str_replace('-', '', $id)]);
+        self::assertNotSame([], $passages);
+        self::assertStringNotContainsString('"elements"', implode("\n", $passages));
+
+        $read = $this->read($id);
+        self::assertSame($this->deck(), $read['published_markdown']);
+        self::assertFalse($read['has_unpublished_changes']);
+        $this->save($id, ['draft_markdown' => $this->deck(html: '<p>déplacé</p>')]);
+        self::assertTrue($this->read($id)['has_unpublished_changes'], 'a design changed alone is a change');
+    }
+
+    public function testAVersionComesBackWithItsOwnDesign(): void
+    {
+        $id = $this->presentation('# Page simple');
+        $this->publish($id);
+        $this->save($id, ['draft_markdown' => $this->deck()]);
+        $this->publish($id);
+
+        $restore = fn(int $version) => $this->request('POST', $this->base() . "/$id/versions/$version/restore", $this->c->owner, [])->getStatusCode();
+        self::assertSame(200, $restore(1));
+        self::assertSame('# Page simple', $this->read($id)['draft_markdown']);
+        self::assertSame(200, $restore(2));
+        self::assertSame($this->deck(), $this->read($id)['draft_markdown']);
+    }
+
+    public function testTwoSavesFromTheSameRevisionNeverEraseEachOther(): void
+    {
+        $id = $this->presentation('# Départ');
+        $rev = $this->read($id)['draft_rev'];
+        $light = $this->save($id, ['draft_markdown' => '# Awa', 'base_rev' => $rev, 'light' => true]);
+        self::assertSame($rev + 1, $light['draft_rev']);
+        self::assertArrayNotHasKey('versions', $light);
+        self::assertArrayNotHasKey('messages', $light);
+
+        $conflict = $this->save($id, ['draft_markdown' => '# Binta', 'base_rev' => $rev], 409);
+        self::assertSame('# Awa', $conflict['sop']['draft_markdown']);
+        self::assertSame('# Awa', $this->read($id)['draft_markdown']);
+        $this->save($id, ['draft_markdown' => '# Binta', 'force' => true]);
+        self::assertSame('# Binta', $this->read($id)['draft_markdown']);
+
+        // The assistant rewrites the whole document from the one it was given: not over a newer one.
+        $studio = $this->service(SopStudio::class);
+        $given = new \ReflectionProperty(SopStudio::class, 'readRevisions');
+        $given->setValue($studio, [$id => $rev]);
+        try {
+            $this->tool($id, 'replace_sop_document', ['content_markdown' => '# Agent']);
+            self::fail('An older document must not replace a newer one.');
+        } catch (RuntimeException) {
+            self::assertSame('# Binta', $this->read($id)['draft_markdown']);
+        } finally {
+            $given->setValue($studio, []);
+        }
+    }
+
+    public function testAReaderNeverSeesWhatIsNotPublished(): void
+    {
+        $id = $this->presentation("# Bonjour\n\nTexte publié");
+        // A board without its proportions used to make the save fail.
+        $board = ['id' => 'b1', 'name' => 'Planche secrète', 'sourceText' => 'source confidentielle', 'contentMarkdown' => 'x'];
+        $this->save($id, ['learner_visible' => true, 'sop_meta' => ['layout' => 'slides', 'visual_boards' => [$board]]]);
+        $this->publish($id);
+        self::assertSame('16:9', $this->read($id)['sop_meta']['visual_boards'][0]['aspectRatio']);
+        $this->save($id, ['draft_markdown' => "# Bonjour\n\nPrime de 900 000"]);
+
+        $learner = $this->c->learner;
+        $granted = $this->request('PUT', $this->base() . "/$id/access", $this->c->owner, ['rules' => [['grantee_type' => 'user', 'grantee_id' => (string) $learner->getId()->getValue(), 'level' => 'read']]]);
+        self::assertSame(200, $granted->getStatusCode(), (string) $granted->getBody());
+
+        $comments = $this->base() . "/$id/comments";
+        foreach (['Prime de 900 000' => 'Trop ?', 'Texte **publié**' => 'Bien', '' => 'Merci'] as $quote => $body) {
+            self::assertLessThan(300, $this->request('POST', $comments, $this->c->owner, ['body' => $body, 'quote' => (string) $quote])->getStatusCode());
+        }
+        $seen = fn(array $threads): array => array_column($threads, 'body');
+        self::assertEqualsCanonicalizing(['Bien', 'Merci'], $seen($this->json($this->request('GET', $comments, $learner))['data']));
+        $answered = $this->json($this->request('POST', $comments, $learner, ['body' => 'Question']))['data'];
+        self::assertEqualsCanonicalizing(['Bien', 'Merci', 'Question'], $seen($answered['comments']));
+        self::assertCount(4, $this->json($this->request('GET', $comments, $this->c->owner))['data']);
+
+        $portal = "/api/workspaces/{$this->c->id()}/learner/sops";
+        foreach ([$this->base() . "/$id", $portal, "$portal/$id"] as $path) {
+            $answer = $this->request('GET', $path, $learner);
+            self::assertSame(200, $answer->getStatusCode(), $path);
+            self::assertStringContainsString('Bonjour', (string) $answer->getBody(), $path);
+            self::assertStringNotContainsString('confidentielle', (string) $answer->getBody(), $path);
+            self::assertStringNotContainsString('900 000', (string) $answer->getBody(), $path);
+        }
+    }
+
+    public function testTheDesignsAlreadyStoredMoveToTheirColumn(): void
+    {
+        $id = $this->presentation('# Départ');
+        $this->publish($id);
+        $key = [str_replace('-', '', $id)];
+        $db = $this->connection();
+        // As stored before: a good design, one broken by a save, and a text written after the design.
+        $broken = "# Bonjour\n\n<!-- slides-deck:v1\n{\"slides\":[\"\"cassé\"\"]}\n-->";
+        $db->executeStatement('UPDATE kb_item SET draft_text = ?, extracted_text = ? WHERE id = UNHEX(?)', [rtrim($this->deck()) . "\n\n## Ajout", $broken, ...$key]);
+        $db->executeStatement('UPDATE kb_item_version SET content_markdown = ? WHERE item_id = UNHEX(?)', [$this->deck(), ...$key]);
+
+        require_once __DIR__ . '/../../../migrations/Version20261223120000.php';
+        (new Version20261223120000($db, new NullLogger()))->postUp(new Schema());
+
+        $row = $db->fetchAssociative('SELECT draft_text, draft_deck, extracted_text, published_deck, rag_status FROM kb_item WHERE id = UNHEX(?)', $key);
+        $design = SlideDeck::split($this->deck())[1];
+        self::assertSame(["# Bonjour\n\nTexte\n\n## Ajout", $design, '# Bonjour', '{"slides":[""cassé""]}', 'pending'], array_values($row));
+        self::assertSame(["# Bonjour\n\nTexte", $design], $db->fetchNumeric('SELECT content_markdown, deck FROM kb_item_version WHERE item_id = UNHEX(?)', $key));
     }
 }

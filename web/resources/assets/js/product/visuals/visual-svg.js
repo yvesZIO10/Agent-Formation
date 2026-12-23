@@ -30,6 +30,7 @@ import {
     computeTightVisualFrame,
 } from '../canvas/scene-geometry.js';
 import { getTheme, sanitizeSlideHtml } from '../canvas/slide-deck.js';
+import { safeElementValues } from './visual-spec.js';
 
 const HAND_FONT = '"Caveat", "Patrick Hand", "Comic Sans MS", "Segoe Print", cursive, sans-serif';
 
@@ -163,7 +164,7 @@ export function renderElementsSvgString(rawSpec, { transparentBg = false, darkUi
     const theme = getTheme(adaptDark || explicitDark ? 'dark' : 'minimal');
     const dims = canvasDimensions(spec.aspectRatio || '16:9');
 
-    const rawElements = Array.isArray(spec.elements) ? spec.elements : [];
+    const rawElements = Array.isArray(spec.elements) ? spec.elements.map(safeElementValues) : [];
     const elements = adaptDark
         ? rawElements.map((el) => adaptElementForDarkUi(el, { cardDarkBg: '#2e2e2b' }))
         : rawElements;

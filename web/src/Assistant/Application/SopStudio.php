@@ -64,6 +64,9 @@ final class SopStudio
         'draft_webinar',
     ];
 
+    /** @var array<string,int> The revision the assistant has in front of it, by document. */
+    private array $readRevisions = [];
+
     public function __construct(
         private Connection $db,
         private WorkspaceKnowledge $knowledge,
@@ -458,6 +461,10 @@ MD,
         $draftMarkdown = is_string($input['content_markdown'] ?? null) && trim($input['content_markdown']) !== ''
             ? trim($input['content_markdown'])
             : $tpl['markdown'];
+        [$draftMarkdown, $draftDeck] = SlideDeck::split($draftMarkdown);
+        if ($draftDeck !== null && !SlideDeck::isValid($draftDeck)) {
+            $draftDeck = null;
+        }
 
         $wid = $workspace->getId()->getValue()->getBytes();
         $folderBytes = $folderId !== null && Uuid::isValid($folderId) ? Uuid::fromString($folderId)->getBytes() : null;
@@ -480,9 +487,10 @@ MD,
             'title' => $title,
             'description' => $description,
             'mime_type' => 'text/markdown',
-            'size_bytes' => strlen($draftMarkdown),
+            'size_bytes' => strlen($draftMarkdown) + strlen((string) $draftDeck),
             'extracted_text' => '',
             'draft_text' => $draftMarkdown,
+            'draft_deck' => $draftDeck,
             'tags' => json_encode($tags, JSON_UNESCAPED_UNICODE),
             'sop_meta' => json_encode($sopMeta, JSON_UNESCAPED_UNICODE),
             'rag_status' => 'ready',
@@ -586,6 +594,7 @@ MD,
 
     /**
      * Loads the complete SOP Studio state: item, draft, published text, version history, and interview thread.
+     * `$light` leaves out the history and the thread, which an automatic save does not change.
      *
      * @return array<string,mixed>
      */
@@ -595,6 +604,7 @@ MD,
         bool $isCreator = true,
         string $access = 'manage',
         ?UserEntity $learner = null,
+        bool $light = false,
     ): array {
         $row = $this->requireSopRow($workspace, $itemId);
         $wid = $workspace->getId()->getValue()->getBytes();
@@ -605,15 +615,17 @@ MD,
         if (!$isCreator) {
             $item['chunks'] = [];
         }
-        $publishedMarkdown = PdfText::decodeEntities((string) ($row['extracted_text'] ?? ''));
-        $rawDraft = PdfText::decodeEntities((string) ($row['draft_text'] ?? $row['extracted_text'] ?? ''));
+        $publishedMarkdown = SlideDeck::join(PdfText::decodeEntities((string) ($row['extracted_text'] ?? '')), $row['published_deck'] ?? null);
+        $rawDraft = $row['draft_text'] === null
+            ? $publishedMarkdown
+            : SlideDeck::join(PdfText::decodeEntities((string) $row['draft_text']), $row['draft_deck'] ?? null);
         // Read-only learners see ONLY the published version (falling back to draft only if explicitly shared pre-publish with empty extracted_text).
         $draftMarkdown = $readerOnly && trim($publishedMarkdown) !== '' ? $publishedMarkdown : $rawDraft;
         $publishedVersion = (int) ($row['published_version'] ?? 0);
         $hasUnpublished = $readerOnly ? false : ($publishedVersion === 0 || trim($rawDraft) !== trim($publishedMarkdown));
 
-        $versions = $isCreator ? $this->db->fetchAllAssociative(
-            'SELECT v.id, v.version_number, v.status, v.title, v.content_markdown, v.sop_meta, v.changelog, v.source, v.created_at,'
+        $versions = $isCreator && !$light ? $this->db->fetchAllAssociative(
+            'SELECT v.id, v.version_number, v.status, v.title, v.content_markdown, v.deck, v.sop_meta, v.changelog, v.source, v.created_at,'
             . ' u.first_name, u.last_name'
             . ' FROM kb_item_version v LEFT JOIN user u ON u.id = v.created_by'
             . ' WHERE v.item_id = ? AND v.workspace_id = ? ORDER BY v.version_number DESC LIMIT 50',
@@ -621,21 +633,23 @@ MD,
             [ParameterType::BINARY, ParameterType::BINARY],
         ) : [];
 
-        $messages = $isCreator ? $this->db->fetchAllAssociative(
+        $messages = $isCreator && !$light ? $this->db->fetchAllAssociative(
             'SELECT id, role, content, ops_json, created_at FROM kb_sop_message'
             . ' WHERE item_id = ? AND workspace_id = ? ORDER BY created_at ASC, id ASC LIMIT 120',
             [$iid, $wid],
             [ParameterType::BINARY, ParameterType::BINARY],
         ) : [];
 
-        return [
+        $meta = WorkspaceKnowledge::decodeJsonAssoc($row['sop_meta'] ?? null);
+
+        $state = [
             'item' => $item,
             'id' => $itemId,
             'title' => PdfText::cleanPlain((string) $row['title']),
             'description' => $row['description'] === null ? null : PdfText::cleanPlain((string) $row['description']),
             'folder_id' => $row['folder_id'] === null ? null : Uuid::fromBytes($row['folder_id'])->toString(),
             'tags' => WorkspaceKnowledge::decodeJsonAssoc($row['tags'] ?? null),
-            'sop_meta' => self::normalizeMeta(WorkspaceKnowledge::decodeJsonAssoc($row['sop_meta'] ?? null)),
+            'sop_meta' => self::normalizeMeta($readerOnly ? WorkspaceKnowledge::readerMeta($meta) : $meta),
             'draft_markdown' => $draftMarkdown,
             'published_markdown' => $publishedMarkdown,
             'published_version' => $publishedVersion,
@@ -653,7 +667,7 @@ MD,
                 'version_number' => (int) $v['version_number'],
                 'status' => (string) $v['status'],
                 'title' => PdfText::cleanPlain((string) $v['title']),
-                'content_markdown' => PdfText::decodeEntities((string) $v['content_markdown']),
+                'content_markdown' => SlideDeck::join(PdfText::decodeEntities((string) $v['content_markdown']), $v['deck'] ?? null),
                 'sop_meta' => self::normalizeMeta(WorkspaceKnowledge::decodeJsonAssoc($v['sop_meta'] ?? null)),
                 'changelog' => $v['changelog'] === null ? null : (string) $v['changelog'],
                 'source' => (string) $v['source'],
@@ -669,15 +683,26 @@ MD,
             ], $messages),
             'templates' => $isCreator ? self::templates() : [],
         ];
+        if ($light) {
+            // Left out, not empty: the editor keeps the ones it has.
+            unset($state['versions'], $state['messages'], $state['templates']);
+        }
+
+        return $state;
     }
 
     /**
      * Auto-saves the working draft & metadata WITHOUT polluting Qdrant (RAG stays synced to the published version).
      *
+     * The draft moves by one revision at a time: of two saves that read the same one, the second is refused when it
+     * says what it starts from (`base_rev`), and starts again from the new one when it does not.
+     *
+     * `draft_markdown` without a design leaves the one of the slides as it is (`draft_deck: null` removes it).
+     *
      * @param array<string,mixed> $patch
      * @return array<string,mixed>
      */
-    public function saveDraft(WorkspaceEntity $workspace, UserEntity $user, string $itemId, array $patch): array
+    public function saveDraft(WorkspaceEntity $workspace, UserEntity $user, string $itemId, array $patch, bool $light = false, int $attempts = 5): array
     {
         $row = $this->requireSopRow($workspace, $itemId);
         $wid = $workspace->getId()->getValue()->getBytes();
@@ -687,12 +712,7 @@ MD,
         if (isset($patch['base_rev']) && is_numeric($patch['base_rev']) && empty($patch['force'])) {
             $baseRev = (int) $patch['base_rev'];
             if ($baseRev > 0 && $baseRev < $currentRev) {
-                return [
-                    'conflict' => true,
-                    'server_rev' => $currentRev,
-                    'draft_updated_by' => $row['draft_updated_by'] !== null ? (string) $row['draft_updated_by'] : null,
-                    'sop' => $this->get($workspace, $itemId),
-                ];
+                return $this->conflict($workspace, $itemId, $row);
             }
         }
 
@@ -754,22 +774,55 @@ MD,
             }
         }
         if (array_key_exists('draft_markdown', $patch) || array_key_exists('content_markdown', $patch)) {
-            $md = PdfText::decodeEntities((string) ($patch['draft_markdown'] ?? $patch['content_markdown'] ?? ''));
-            if (strlen($md) > self::MAX_CONTENT_BYTES) {
+            // The entities are those of the text: decoded in the design, a quote would close a string of its JSON.
+            [$md, $deck] = SlideDeck::split((string) ($patch['draft_markdown'] ?? $patch['content_markdown'] ?? ''));
+            $md = PdfText::decodeEntities($md);
+            if ($deck !== null && SlideDeck::isValid($deck)) {
+                $updates['draft_deck'] = $deck;
+            } elseif (trim($md) === '' || (array_key_exists('draft_deck', $patch) && $patch['draft_deck'] === null)) {
+                $updates['draft_deck'] = null;
+            }
+            $size = strlen($md) + strlen((string) (array_key_exists('draft_deck', $updates) ? $updates['draft_deck'] : ($row['draft_deck'] ?? '')));
+            if ($size > self::MAX_CONTENT_BYTES) {
                 throw new RuntimeException('Le document SOP dépasse la limite de 512 Ko.');
             }
             $updates['draft_text'] = $md;
-            $updates['size_bytes'] = strlen($md);
+            $updates['size_bytes'] = $size;
         }
 
-        $this->db->update(
+        $saved = $this->db->update(
             'kb_item',
             $updates,
-            ['id' => $iid, 'workspace_id' => $wid],
-            $types + ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY],
+            ['id' => $iid, 'workspace_id' => $wid, 'draft_rev' => $currentRev],
+            $types + ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'draft_rev' => ParameterType::INTEGER],
         );
+        if ($saved === 0) {
+            // Someone saved between the reading and the writing.
+            if (isset($patch['base_rev']) && empty($patch['force'])) {
+                return $this->conflict($workspace, $itemId, $this->requireSopRow($workspace, $itemId));
+            }
+            if ($attempts <= 1) {
+                throw new RuntimeException("Le document est modifié par quelqu'un d'autre en ce moment. Réessayez dans un instant.");
+            }
 
-        return $this->get($workspace, $itemId);
+            return $this->saveDraft($workspace, $user, $itemId, $patch, $light, $attempts - 1);
+        }
+
+        return $this->get($workspace, $itemId, light: $light);
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @return array<string,mixed>
+     */
+    private function conflict(WorkspaceEntity $workspace, string $itemId, array $row): array
+    {
+        return [
+            'conflict' => true,
+            'server_rev' => (int) ($row['draft_rev'] ?? 1),
+            'draft_updated_by' => $row['draft_updated_by'] !== null ? (string) $row['draft_updated_by'] : null,
+            'sop' => $this->get($workspace, $itemId),
+        ];
     }
 
     /**
@@ -841,7 +894,6 @@ MD,
                 continue;
             }
             $rawPreview = (string) ($r['preview_source'] ?? '');
-            $rawPreview = (string) preg_replace('/\n?<!--\s*slides-deck:v1\s*\n[\s\S]*?(?:\n-->|$)\s*/', '', $rawPreview);
             $cleanMd = (string) preg_replace('/```[\s\S]*?```/', '', $rawPreview);
             $previewLines = [];
             foreach (preg_split('/\r?\n/', $cleanMd) ?: [] as $rawLine) {
@@ -870,7 +922,7 @@ MD,
                 'description' => $r['description'] === null ? null : (string) $r['description'],
                 'folder_name' => $r['folder_name'] === null ? null : (string) $r['folder_name'],
                 'tags' => WorkspaceKnowledge::decodeJsonAssoc($r['tags'] ?? null),
-                'sop_meta' => self::normalizeMeta(WorkspaceKnowledge::decodeJsonAssoc($r['sop_meta'] ?? null)),
+                'sop_meta' => self::normalizeMeta(WorkspaceKnowledge::readerMeta(WorkspaceKnowledge::decodeJsonAssoc($r['sop_meta'] ?? null))),
                 'published_version' => (int) ($r['published_version'] ?? 0),
                 'learner_visible' => (bool) ($r['learner_visible'] ?? false),
                 'is_mine' => $isMine,
@@ -993,66 +1045,76 @@ MD,
         ?string $changelog = null,
         string $source = 'manual',
     ): array {
-        $row = $this->requireSopRow($workspace, $itemId);
         $wid = $workspace->getId()->getValue()->getBytes();
         $iid = Uuid::fromString($itemId)->getBytes();
 
-        $draft = trim(PdfText::decodeEntities((string) ($row['draft_text'] ?? '')));
-        if ($draft === '') {
-            throw new RuntimeException('Le brouillon du SOP est vide : rédigez au moins une section avant de publier.');
-        }
+        $row = $this->db->transactional(function () use ($workspace, $user, $itemId, $changelog, $source, $wid, $iid): array {
+            // Read and published in one go: a save made meanwhile waits, and is a draft of the next version.
+            $this->db->executeQuery('SELECT id FROM kb_item WHERE id = ? AND workspace_id = ? FOR UPDATE', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]);
+            $row = $this->requireSopRow($workspace, $itemId);
 
-        $maxVer = (int) $this->db->fetchOne(
-            'SELECT COALESCE(MAX(version_number), 0) FROM kb_item_version WHERE item_id = ? AND workspace_id = ?',
-            [$iid, $wid],
-            [ParameterType::BINARY, ParameterType::BINARY],
-        );
-        $nextVer = $maxVer + 1;
-        $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
-        $cleanLog = $changelog !== null && trim($changelog) !== ''
-            ? mb_substr(trim($changelog), 0, 500)
-            : ($nextVer === 1 ? 'Version initiale publiée' : "Mise à jour v{$nextVer}");
-        $cleanSource = in_array($source, ['live_interview', 'chat_refine', 'manual', 'restore'], true) ? $source : 'manual';
+            $draft = trim(PdfText::decodeEntities((string) ($row['draft_text'] ?? '')));
+            $deck = $row['draft_deck'] ?? null;
+            if ($draft === '' && $deck === null) {
+                throw new RuntimeException('Le brouillon du SOP est vide : rédigez au moins une section avant de publier.');
+            }
 
-        // Mark all older versions archived so exactly one version is `published`.
-        $this->db->executeStatement(
-            "UPDATE kb_item_version SET status = 'archived' WHERE item_id = ? AND workspace_id = ? AND status = 'published'",
-            [$iid, $wid],
-            [ParameterType::BINARY, ParameterType::BINARY],
-        );
+            $maxVer = (int) $this->db->fetchOne(
+                'SELECT COALESCE(MAX(version_number), 0) FROM kb_item_version WHERE item_id = ? AND workspace_id = ?',
+                [$iid, $wid],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
+            $nextVer = $maxVer + 1;
+            $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
+            $cleanLog = $changelog !== null && trim($changelog) !== ''
+                ? mb_substr(trim($changelog), 0, 500)
+                : ($nextVer === 1 ? 'Version initiale publiée' : "Mise à jour v{$nextVer}");
+            $cleanSource = in_array($source, ['live_interview', 'chat_refine', 'manual', 'restore'], true) ? $source : 'manual';
 
-        $verId = Uuid::uuid7();
-        $this->db->insert('kb_item_version', [
-            'id' => $verId->getBytes(),
-            'workspace_id' => $wid,
-            'item_id' => $iid,
-            'version_number' => $nextVer,
-            'status' => 'published',
-            'title' => (string) $row['title'],
-            'content_markdown' => $draft,
-            'sop_meta' => $row['sop_meta'],
-            'changelog' => $cleanLog,
-            'source' => $cleanSource,
-            'created_by' => $user->getId()->getValue()->getBytes(),
-            'created_at' => $now,
-        ], [
-            'id' => ParameterType::BINARY,
-            'workspace_id' => ParameterType::BINARY,
-            'item_id' => ParameterType::BINARY,
-            'created_by' => ParameterType::BINARY,
-        ]);
+            // Mark all older versions archived so exactly one version is `published`.
+            $this->db->executeStatement(
+                "UPDATE kb_item_version SET status = 'archived' WHERE item_id = ? AND workspace_id = ? AND status = 'published'",
+                [$iid, $wid],
+                [ParameterType::BINARY, ParameterType::BINARY],
+            );
 
-        // Promote published Markdown into `extracted_text` and trigger section-level RAG indexing.
-        $this->db->update('kb_item', [
-            'extracted_text' => $draft,
-            'draft_text' => $draft,
-            'size_bytes' => strlen($draft),
-            'published_version' => $nextVer,
-            'content_hash' => hash('sha256', $draft),
-            'rag_status' => 'pending',
-            'synced_at' => $now,
-            'updated_at' => $now,
-        ], ['id' => $iid, 'workspace_id' => $wid], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+            $verId = Uuid::uuid7();
+            $this->db->insert('kb_item_version', [
+                'id' => $verId->getBytes(),
+                'workspace_id' => $wid,
+                'item_id' => $iid,
+                'version_number' => $nextVer,
+                'status' => 'published',
+                'title' => (string) $row['title'],
+                'content_markdown' => $draft,
+                'deck' => $deck,
+                'sop_meta' => $row['sop_meta'],
+                'changelog' => $cleanLog,
+                'source' => $cleanSource,
+                'created_by' => $user->getId()->getValue()->getBytes(),
+                'created_at' => $now,
+            ], [
+                'id' => ParameterType::BINARY,
+                'workspace_id' => ParameterType::BINARY,
+                'item_id' => ParameterType::BINARY,
+                'created_by' => ParameterType::BINARY,
+            ]);
+
+            // Promote published Markdown into `extracted_text` and trigger section-level RAG indexing.
+            $this->db->update('kb_item', [
+                'extracted_text' => $draft,
+                'published_deck' => $deck,
+                'draft_text' => $draft,
+                'size_bytes' => strlen($draft) + strlen((string) $deck),
+                'published_version' => $nextVer,
+                'content_hash' => hash('sha256', $draft . $deck),
+                'rag_status' => 'pending',
+                'synced_at' => $now,
+                'updated_at' => $now,
+            ], ['id' => $iid, 'workspace_id' => $wid], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+
+            return $row;
+        });
 
         if ((bool) $row['active']) {
             $this->knowledge->reindexPublicItem($workspace, $itemId);
@@ -1078,7 +1140,7 @@ MD,
         $iid = Uuid::fromString($itemId)->getBytes();
 
         $ver = $this->db->fetchAssociative(
-            'SELECT title, content_markdown, sop_meta FROM kb_item_version WHERE item_id = ? AND workspace_id = ? AND version_number = ?',
+            'SELECT title, content_markdown, deck, sop_meta FROM kb_item_version WHERE item_id = ? AND workspace_id = ? AND version_number = ?',
             [$iid, $wid, $versionNumber],
             [ParameterType::BINARY, ParameterType::BINARY, ParameterType::INTEGER],
         );
@@ -1088,7 +1150,9 @@ MD,
 
         $this->saveDraft($workspace, $user, $itemId, [
             'title' => (string) $ver['title'],
-            'draft_markdown' => (string) $ver['content_markdown'],
+            'draft_markdown' => SlideDeck::join((string) $ver['content_markdown'], $ver['deck'] ?? null),
+            // A version without slides comes back without the design of today.
+            'draft_deck' => null,
             'sop_meta' => WorkspaceKnowledge::decodeJsonAssoc($ver['sop_meta'] ?? null),
         ]);
 
@@ -1345,6 +1409,11 @@ CROSS;
 
         $memorySection = trim($memorySummary) !== '' ? "\n" . trim($memorySummary) . "\n" : '';
 
+        [$text] = SlideDeck::split((string) ($sop['draft_markdown'] ?? ''));
+        $slidesRules = ($meta['layout'] ?? 'document') === 'slides'
+            ? "\n- CE DOCUMENT EST UNE PRÉSENTATION en diapositives 16:9 : chaque diapositive commence par un titre « # » ou après une ligne « --- ». `upsert_sop_section` réécrit la diapositive qui porte ce titre ou en ajoute une à la fin ; peu de texte par diapositive, des listes courtes. Le thème, les fonds, les positions et les notes de l'orateur sont gardés par la plateforme : n'en parle pas dans le texte."
+            : '';
+
         return <<<TXT
 Tu es l'architecte SOP en direct de DemoBox. Ta mission : interviewer l'utilisateur pour transformer son savoir métier oral ou écrit en une procédure opérationnelle standard (SOP) irréprochable, illustrée, actionnable et prête à former ses équipes.
 
@@ -1358,14 +1427,14 @@ Tu es l'architecte SOP en direct de DemoBox. Ta mission : interviewer l'utilisat
 - Ne supprime jamais des détails déjà validés par l'utilisateur quand tu mets à jour une section : enrichis-les ou peaufine-les proprement.
 - Si l'utilisateur demande de peaufiner tout le document, réorganise-le clairement avec `replace_sop_document`.
 - Vérifie les outils et procédures déjà présents dans l'entreprise via `search_company_knowledge` ou `search_knowledge_base` si un doute existe.
-- Ne publie jamais tout seul : quand le SOP est complet, propose simplement à l'utilisateur de cliquer sur « Publier » pour enregistrer la version et l'indexer dans le RAG.{$oralRules}{$crossModuleBlock}{$memorySection}
+- Ne publie jamais tout seul : quand le SOP est complet, propose simplement à l'utilisateur de cliquer sur « Publier » pour enregistrer la version et l'indexer dans le RAG.{$slidesRules}{$oralRules}{$crossModuleBlock}{$memorySection}
 
 # État actuel du SOP en cours de rédaction
 Métadonnées : {$metaSummary}
 Version publiée actuelle : v{$sop['published_version']} (révision brouillon : {$sop['draft_rev']})
 
 <document_sop_actuel>
-{$sop['draft_markdown']}
+{$text}
 </document_sop_actuel>
 TXT;
     }
@@ -1384,10 +1453,8 @@ TXT;
         array $input,
     ): array {
         $sop = $this->get($workspace, $itemId);
-        $markdown = (string) $sop['draft_markdown'];
         $meta = is_array($sop['sop_meta']) ? $sop['sop_meta'] : [];
-        $changed = [];
-        $summary = '';
+        $isSlides = ($meta['layout'] ?? 'document') === 'slides';
 
         if ($toolName === 'search_company_knowledge' || $toolName === 'search_knowledge_base') {
             $q = trim((string) ($input['query'] ?? ''));
@@ -1437,15 +1504,20 @@ TXT;
             ];
         }
 
+        // What the tool makes of the text, applied to the text as it is when it is saved: `[text, sections, summary]`.
+        // The design of the slides is not in it.
         if ($toolName === 'upsert_sop_section') {
             $heading = trim((string) ($input['heading'] ?? ''));
             $body = trim((string) ($input['body_markdown'] ?? ''));
             if ($heading === '' || $body === '') {
                 throw new RuntimeException('heading et body_markdown sont requis.');
             }
-            $markdown = self::upsertMarkdownSection($markdown, $heading, $body);
-            $changed[] = $heading;
-            $summary = "Section « {$heading} » mise à jour";
+            $write = static fn(string $text): string => self::upsertMarkdownSection($text, $heading, $body);
+            $edit = static fn(string $text): array => [
+                $isSlides ? SlideDeck::editSlide($text, $heading, $write) : $write($text),
+                [$heading],
+                "Section « {$heading} » mise à jour",
+            ];
         } elseif ($toolName === 'append_sop_step') {
             $stepTitle = trim((string) ($input['step_title'] ?? ''));
             $details = trim((string) ($input['details'] ?? ''));
@@ -1453,9 +1525,14 @@ TXT;
             if ($stepTitle === '') {
                 throw new RuntimeException('step_title est requis.');
             }
-            [$markdown, $resolvedHeading] = self::appendStepToMarkdown($markdown, $stepTitle, $details, $targetHeading);
-            $changed[] = $resolvedHeading;
-            $summary = "Étape « {$stepTitle} » ajoutée";
+            $edit = static function (string $text) use ($isSlides, $stepTitle, $details, $targetHeading): array {
+                [$next, $heading] = self::appendStepToMarkdown($text, $stepTitle, $details, $targetHeading);
+                if ($isSlides) {
+                    $next = SlideDeck::editSlide($text, $heading, static fn(string $slide): string => self::appendStepToMarkdown($slide, $stepTitle, $details, $heading)[0]);
+                }
+
+                return [$next, [$heading], "Étape « {$stepTitle} » ajoutée"];
+            };
         } elseif ($toolName === 'insert_sop_visual') {
             $imageUrl = self::validateVisualUrl(trim((string) ($input['image_url'] ?? '')));
             $caption = trim((string) ($input['caption'] ?? 'Capture produit'));
@@ -1464,9 +1541,14 @@ TXT;
                 $caption = 'Capture produit';
             }
             $targetHeading = trim((string) ($input['section_heading'] ?? ''));
-            [$markdown, $resolvedHeading] = self::appendVisualToMarkdown($markdown, $imageUrl, $caption, $targetHeading);
-            $changed[] = $resolvedHeading;
-            $summary = "Visuel « {$caption} » inséré dans « {$resolvedHeading} »";
+            $edit = static function (string $text) use ($isSlides, $imageUrl, $caption, $targetHeading): array {
+                [$next, $heading] = self::appendVisualToMarkdown($text, $imageUrl, $caption, $targetHeading);
+                if ($isSlides) {
+                    $next = SlideDeck::editSlide($text, $heading, static fn(string $slide): string => self::appendVisualToMarkdown($slide, $imageUrl, $caption, $heading)[0]);
+                }
+
+                return [$next, [$heading], "Visuel « {$caption} » inséré dans « {$heading} »"];
+            };
         } elseif ($toolName === 'insert_visual_diagram') {
             $spec = $this->visualGenerator->generate($workspace, $input);
             if (($input['palette'] ?? 'brand-kit') === 'brand-kit' && $workspace->getBrandKit()) {
@@ -1487,35 +1569,46 @@ TXT;
             }
             $json = json_encode($spec, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $block = "```visual\n{$json}\n```";
-            $isSlides = ($meta['layout'] ?? 'document') === 'slides';
-            if ($isSlides) {
-                $markdown = self::appendVisualSlideToDeckMarkdown($markdown, $spec, $block);
-                $changed[] = (string) ($spec['title'] ?? 'Schéma visuel');
-                $summary = 'Schéma visuel « ' . ($spec['title'] ?? 'Schéma') . ' » ajouté en diapositive';
-            } else {
-                $targetHeading = trim((string) ($input['section_heading'] ?? ''));
-                if ($targetHeading !== '') {
-                    $markdown = self::upsertMarkdownSection($markdown, $targetHeading, $block);
-                    $changed[] = $targetHeading;
-                } else {
-                    $markdown = trim($markdown) !== '' ? trim($markdown) . "\n\n" . $block : $block;
-                    $changed[] = (string) ($spec['title'] ?? 'Schéma visuel');
+            $name = (string) ($spec['title'] ?? 'Schéma');
+            $targetHeading = trim((string) ($input['section_heading'] ?? ''));
+            $edit = static function (string $text) use ($isSlides, $block, $name, $targetHeading): array {
+                $text = trim($text);
+                if ($isSlides) {
+                    return [($text !== '' ? $text . "\n\n---\n\n" : '') . $block, [$name], "Schéma visuel « {$name} » ajouté en diapositive"];
                 }
-                $summary = 'Schéma visuel « ' . ($spec['title'] ?? 'Schéma') . ' » inséré dans le document';
-            }
+
+                return $targetHeading !== ''
+                    ? [self::upsertMarkdownSection($text, $targetHeading, $block), [$targetHeading], "Schéma visuel « {$name} » inséré dans le document"]
+                    : [($text !== '' ? $text . "\n\n" : '') . $block, [$name], "Schéma visuel « {$name} » inséré dans le document"];
+            };
         } elseif ($toolName === 'replace_sop_document') {
             $newMd = trim((string) ($input['content_markdown'] ?? ''));
             if ($newMd === '') {
                 throw new RuntimeException('content_markdown est requis.');
             }
-            $markdown = $newMd;
-            $changed[] = '__all__';
-            $summary = 'Document SOP raffiné dans son ensemble';
+            $known = $this->readRevisions[$itemId] ?? null;
+            if ($known !== null && (int) ($sop['draft_rev'] ?? 1) > $known) {
+                throw new RuntimeException("Le document vient d'être modifié pendant que tu l'écrivais. Repars de sa version actuelle, qui t'est donnée, pour ne rien effacer.");
+            }
+            [$newMd] = SlideDeck::split($newMd);
+            $edit = static fn(string $text): array => [$newMd, ['__all__'], 'Document SOP raffiné dans son ensemble'];
         } else {
             throw new RuntimeException("Outil SOP inconnu : {$toolName}");
         }
 
-        $updated = $this->saveDraft($workspace, $user, $itemId, ['draft_markdown' => $markdown]);
+        // Someone may write at the same time: the tool starts again from their text instead of erasing it.
+        $attempts = 5;
+        do {
+            if ($attempts-- === 0) {
+                throw new RuntimeException("Le document est modifié par quelqu'un d'autre en ce moment. Réessaie dans un instant.");
+            }
+            $row = $this->requireSopRow($workspace, $itemId);
+            [$markdown, $changed, $summary] = $edit(PdfText::decodeEntities((string) ($row['draft_text'] ?? $row['extracted_text'] ?? '')));
+            $updated = $this->saveDraft($workspace, $user, $itemId, ['draft_markdown' => $markdown, 'base_rev' => (int) ($row['draft_rev'] ?? 1)]);
+        } while (!empty($updated['conflict']));
+        if (($this->readRevisions[$itemId] ?? null) === (int) ($row['draft_rev'] ?? 1)) {
+            $this->readRevisions[$itemId] = (int) $updated['draft_rev'];
+        }
 
         return [
             'ok' => true,
@@ -1628,7 +1721,12 @@ TXT;
 
         $run = $this->runtime->run($context, $profile, $messages, [
             'system' => self::interviewerPrompt($sop, false, $memorySummary),
-            'transform_system' => fn(): string => self::interviewerPrompt($this->get($workspace, $itemId), false, $memorySummary),
+            'transform_system' => function () use ($workspace, $itemId, $memorySummary): string {
+                $current = $this->get($workspace, $itemId);
+                $this->readRevisions[$itemId] = (int) $current['draft_rev'];
+
+                return self::interviewerPrompt($current, false, $memorySummary);
+            },
             'max_tokens' => 4096,
             'should_stop' => $shouldStop !== null ? Closure::fromCallable($shouldStop) : null,
             'on_tool_result' => function (string $toolUseId, string $toolName, array $result, bool $failed) use ($workspace, $itemId, $emit, &$appliedOps, &$allChanged): void {
@@ -2047,10 +2145,12 @@ TXT;
 
     /**
      * Lists collaborative comment threads (top-level comments with nested `replies[]`) for a SOP.
+     * `$reader`, someone who only reads the published version, does not get the threads on a passage they cannot read:
+     * those quote a draft.
      *
      * @return list<array<string,mixed>>
      */
-    public function listComments(WorkspaceEntity $workspace, string $itemId): array
+    public function listComments(WorkspaceEntity $workspace, string $itemId, ?UserEntity $reader = null): array
     {
         if (!Uuid::isValid($itemId)) {
             return [];
@@ -2100,6 +2200,15 @@ TXT;
             if ($item['parent_id'] === null) {
                 $threads[] = $item;
             }
+        }
+        if ($reader !== null) {
+            $me = $reader->getId()->getValue()->toString();
+            $plain = static fn(string $text): string => (string) preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($text));
+            $published = $plain((string) ($this->requireSopRow($workspace, $itemId)['extracted_text'] ?? ''));
+            $threads = array_values(array_filter(
+                $threads,
+                static fn(array $t): bool => $t['user_id'] === $me || $t['quote'] === null || str_contains($published, $plain($t['quote'])),
+            ));
         }
 
         return array_reverse($threads);
@@ -2317,7 +2426,7 @@ TXT;
                     'scope' => 'document',
                     'contentMarkdown' => mb_substr((string) ($b['contentMarkdown'] ?? ''), 0, 180000),
                     'sourceText' => mb_substr((string) ($b['sourceText'] ?? ''), 0, 6000),
-                    'aspectRatio' => in_array($b['aspectRatio'] ?? '16:9', ['16:9', '4:3', '1:1'], true)
+                    'aspectRatio' => in_array($b['aspectRatio'] ?? null, ['16:9', '4:3', '1:1'], true)
                         ? (string) $b['aspectRatio']
                         : '16:9',
                     'background' => is_string($b['background'] ?? null) ? mb_substr($b['background'], 0, 32) : '#ffffff',
@@ -2332,47 +2441,7 @@ TXT;
         return $meta;
     }
 
-    /**
-     * Appends a new 16:9 visual slide cleanly to a presentation Markdown string,
-     * preserving and updating any embedded `<!-- slides-deck:v1 ... -->` JSON deck.
-     *
-     * @param array<string,mixed> $spec
-     */
-    private static function appendVisualSlideToDeckMarkdown(string $markdown, array $spec, string $visualBlock): string
-    {
-        $deckRe = '/\n?<!--\s*slides-deck:v1\s*\n([\s\S]*?)\n-->\s*$/';
-        if (preg_match($deckRe, $markdown, $m) === 1) {
-            $readable = trim((string) preg_replace($deckRe, '', $markdown));
-            $nextReadable = $readable !== '' ? $readable . "\n\n---\n\n" . $visualBlock : $visualBlock;
-            $deck = json_decode($m[1], true);
-            if (is_array($deck) && is_array($deck['slides'] ?? null)) {
-                $deck['slides'][] = [
-                    'id' => 'sld_' . bin2hex(random_bytes(5)),
-                    'layout' => 'blank',
-                    'bg' => null,
-                    'notes' => '',
-                    'elements' => [[
-                        'id' => 'vis_' . bin2hex(random_bytes(5)),
-                        'type' => 'visual',
-                        'slot' => null,
-                        'x' => 80,
-                        'y' => 45,
-                        'w' => 1120,
-                        'h' => 630,
-                        'zIndex' => 1,
-                        'spec' => $spec,
-                    ]],
-                ];
-                $json = str_replace('-->', '--\\u003e', (string) json_encode($deck, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-                return $nextReadable . "\n\n<!-- slides-deck:v1\n{$json}\n-->\n";
-            }
-        }
-
-        $trimmed = trim($markdown);
-        return $trimmed !== '' ? $trimmed . "\n\n---\n\n" . $visualBlock : $visualBlock;
-    }
-
-    private static function normalizeHeadingKey(string $heading): string
+    public static function normalizeHeadingKey(string $heading): string
     {
         $ascii = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $heading) ?: $heading;
         return trim(strtolower(preg_replace('/[^a-z0-9]+/i', ' ', $ascii) ?? $ascii));

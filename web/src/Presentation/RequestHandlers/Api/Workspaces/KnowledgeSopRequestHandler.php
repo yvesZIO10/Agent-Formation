@@ -302,12 +302,15 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                 return new JsonResponse(['data' => ['text' => $text]]);
             }
 
+            // Who only reads does not see the discussions about a draft.
+            $reader = !$isCreator && $access === 'read' ? $user : null;
             if ($method === RequestMethod::GET->value && str_ends_with($path, '/comments')) {
-                return new JsonResponse(['data' => $this->sop->listComments($workspace, $kid)]);
+                return new JsonResponse(['data' => $this->sop->listComments($workspace, $kid, $reader)]);
             }
 
             if ($method === RequestMethod::POST->value && str_ends_with($path, '/comments')) {
                 $res = $this->sop->createComment($workspace, $user, $kid, $body);
+                $res['comments'] = $this->sop->listComments($workspace, $kid, $reader);
 
                 return new JsonResponse(['data' => $res], StatusCode::CREATED);
             }
@@ -316,11 +319,13 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
             if ($cid !== '' && str_contains($path, '/comments/')) {
                 if ($method === RequestMethod::PATCH->value) {
                     $res = $this->sop->updateComment($workspace, $user, $kid, $cid, $body, $access);
+                    $res['comments'] = $this->sop->listComments($workspace, $kid, $reader);
 
                     return new JsonResponse(['data' => $res]);
                 }
                 if ($method === RequestMethod::DELETE->value) {
                     $res = $this->sop->deleteComment($workspace, $user, $kid, $cid, $access);
+                    $res['comments'] = $this->sop->listComments($workspace, $kid, $reader);
 
                     return new JsonResponse(['data' => $res]);
                 }
@@ -401,7 +406,9 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                 if (!$isCreator) {
                     unset($body['learner_visible'], $body['folder_id'], $body['pinned']);
                 }
-                $saved = $this->sop->saveDraft($workspace, $user, $kid, $body);
+                // The editor keeps the history and the thread it has: a save each second does not carry them.
+                $light = !empty($body['light']);
+                $saved = $this->sop->saveDraft($workspace, $user, $kid, $body, $light);
                 if (!empty($saved['conflict'])) {
                     if (isset($saved['sop']) && is_array($saved['sop'])) {
                         $saved['sop']['my_access'] = $access;
@@ -410,7 +417,7 @@ class KnowledgeSopRequestHandler extends ConversationApi implements RequestHandl
                     return new JsonResponse(['data' => $saved], StatusCode::CONFLICT);
                 }
                 if (!$isCreator) {
-                    $saved = $this->sop->get($workspace, $kid, false, $access, $user);
+                    $saved = $this->sop->get($workspace, $kid, false, $access, $user, $light);
                 }
                 $saved['my_access'] = $access;
 

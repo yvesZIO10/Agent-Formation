@@ -1,11 +1,11 @@
 import { splitSlides } from './slide-split.js';
-import { normalizeVisualSpec, parseVisualJson, serializeVisualMarkdown } from '../visuals/visual-spec.js';
+import { normalizeVisualSpec, parseVisualJson, safeColor, safeElementValues, serializeVisualMarkdown } from '../visuals/visual-spec.js';
 
 export const SLIDE_W = 1280;
 export const SLIDE_H = 720;
 
-const DECK_BLOCK_RE = /\n?<!--\s*slides-deck:v1\s*\n([\s\S]*?)\n-->\s*$/;
-const DECK_BLOCK_ANY_RE = /\n?<!--\s*slides-deck:v1\s*\n[\s\S]*?\n-->\s*/g;
+const DECK_OPEN_RE = /\n?<!--[ \t]*slides-deck:v1[ \t]*\n/;
+const DECK_CLOSE = '\n-->';
 const OUTSIDE_IMAGE_RE = /^!\[([^\]]*)\]\(([^)]+)\)$/;
 
 export const SLIDE_THEMES = {
@@ -152,23 +152,51 @@ export function isRichHtmlEmpty(html) {
     return stripHtmlTags(html).trim().length === 0;
 }
 
+const SAFE_TAGS = new Set(['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'code', 'mark', 'span', 'a', 'ul', 'ol', 'li', 'sub', 'sup']);
+const DROPPED_WITH_CONTENT_RE = /<(script|style|iframe|object|embed|form|template|noscript|textarea|title|svg|math)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
+const HTML_TOKEN_RE = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:"[^"]*"|'[^']*'|[^"'<>])*)>|<|[^<]+/g;
+
+/** The address of a link once its entities are read, or null when it is not one a slide may open. */
+function safeHref(attrs) {
+    const m = String(attrs || '').match(/(?:^|[\s"'/])href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i);
+    if (!m) return null;
+    const url = (m[1] ?? m[2] ?? m[3] ?? '')
+        .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(Math.min(parseInt(h, 16), 0x10ffff)))
+        .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Math.min(Number(d), 0x10ffff)))
+        .replace(/&quot;/gi, '"')
+        .replace(/&amp;/gi, '&')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\u0000-\u0020]/g, '');
+    return /^(https?:\/\/|mailto:|tel:|\/(?![/\\])|#)/i.test(url) ? url : null;
+}
+
 /**
- * Lightweight allowlist sanitizer for slide text HTML (used in read-only canvas & PDF print).
- * Strips scripts, iframes, style attributes, event handlers, and unsafe URLs.
+ * Allowlist sanitizer of the text of a slide (reading, PDF print, SVG). A presentation can be written by anyone invited
+ * to edit it: no markup of the source is copied. The allowed tags are written again without their attributes, a link
+ * keeps its address when it is a safe one, and any other `<` is shown as text.
  */
 export function sanitizeSlideHtml(html) {
-    let out = String(html || '');
-    out = out.replace(/<(script|style|iframe|object|embed|form)[^>]*>[\s\S]*?<\/\1>/gi, '');
-    out = out.replace(/<(script|style|iframe|object|embed|form)[^>]*\/?>/gi, '');
-    out = out.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-    out = out.replace(/\sstyle\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
-    out = out.replace(/href\s*=\s*(["'])\s*(?:javascript|data|vbscript):[^"']*\1/gi, 'href="#"');
-    return out;
+    return String(html || '')
+        .replace(DROPPED_WITH_CONTENT_RE, '')
+        .replace(HTML_TOKEN_RE, (token, closing, name, attrs) => {
+            if (token === '<') return '&lt;';
+            if (name === undefined) return token.startsWith('<') ? '' : token;
+            const tag = name.toLowerCase();
+            if (!SAFE_TAGS.has(tag)) return '';
+            if (closing) return tag === 'br' ? '' : `</${tag}>`;
+            if (tag !== 'a') return `<${tag}>`;
+            const href = safeHref(attrs);
+            return href === null ? '<a>' : `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">`;
+        });
 }
 
 /** Convert simple inline Markdown (`**bold**`, `*italic*`, `` `code` ``, `[text](url)`) to safe HTML. */
 function inlineMdToHtml(line) {
-    let s = escapeHtml(line);
+    const escaped = [];
+    let s = escapeHtml(String(line ?? '').replace(/\\([\\`*_{}[\]()#+\-.!|~>])/g, (_, c) => {
+        escaped.push(c);
+        return `\u0001${escaped.length - 1}\u0002`;
+    }));
     s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
@@ -178,49 +206,58 @@ function inlineMdToHtml(line) {
         const safeUrl = /^(https?:\/\/|mailto:|\/|#)/i.test(url.trim()) ? url.trim() : '#';
         return `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noreferrer">${label}</a>`;
     });
-    return s;
+    // eslint-disable-next-line no-control-regex
+    return s.replace(/\u0001(\d+)\u0002/g, (_, n) => escapeHtml(escaped[Number(n)]));
 }
 
 /** Convert plain text or simple markdown paragraphs/lists to clean HTML for a text box. */
 export function textLinesToHtml(lines, { asBullets = false } = {}) {
     const clean = (Array.isArray(lines) ? lines : String(lines || '').split('\n'))
-        .map((l) => String(l || '').trim())
+        .map((l) => String(l || '').trimEnd())
         .filter(Boolean);
     if (!clean.length) return '';
 
     if (asBullets) {
-        const items = clean.map((l) => l.replace(/^([-*+]|\d+\.)\s+/, '').trim()).filter(Boolean);
+        const items = clean.map((l) => l.trim().replace(/^([-*+]|\d+\.)\s+/, '').trim()).filter(Boolean);
         return items.length ? `<ul>${items.map((it) => `<li><p>${inlineMdToHtml(it)}</p></li>`).join('')}</ul>` : '';
     }
 
     const blocks = [];
-    let listType = null;
-    let listItems = [];
-    const flushList = () => {
-        if (!listType || !listItems.length) return;
-        blocks.push(`<${listType}>${listItems.map((it) => `<li><p>${inlineMdToHtml(it)}</p></li>`).join('')}</${listType}>`);
-        listType = null;
-        listItems = [];
+    // The open lists, the outer one first: an item set further to the right than the last one opens a list inside it.
+    const open = [];
+    const close = (depth) => {
+        while (open.length > depth) {
+            const list = open.pop();
+            const html = `<${list.type}>${list.items.map((it) => `<li>${it}</li>`).join('')}</${list.type}>`;
+            if (open.length) {
+                const outer = open[open.length - 1].items;
+                outer[outer.length - 1] += html;
+            } else {
+                blocks.push(html);
+            }
+        }
     };
 
     for (const line of clean) {
-        const bullet = line.match(/^[-*+]\s+(.*)$/);
-        const ordered = line.match(/^\d+\.\s+(.*)$/);
-        if (bullet) {
-            if (listType && listType !== 'ul') flushList();
-            listType = 'ul';
-            listItems.push(bullet[1]);
-        } else if (ordered) {
-            if (listType && listType !== 'ol') flushList();
-            listType = 'ol';
-            listItems.push(ordered[1]);
-        } else {
-            flushList();
-            const heading = line.replace(/^#{1,6}\s+/, '');
-            blocks.push(`<p>${inlineMdToHtml(heading)}</p>`);
+        const item = line.match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+        if (!item) {
+            close(0);
+            blocks.push(`<p>${inlineMdToHtml(line.trim().replace(/^#{1,6}\s+/, ''))}</p>`);
+            continue;
         }
+        const indent = item[1].length;
+        const type = /\d/.test(item[2]) ? 'ol' : 'ul';
+        while (open.length > 1 && indent < open[open.length - 1].indent) close(open.length - 1);
+        const list = open[open.length - 1];
+        if (!list || indent > list.indent + 1) {
+            open.push({ type, indent, items: [] });
+        } else if (list.type !== type) {
+            close(open.length - 1);
+            open.push({ type, indent, items: [] });
+        }
+        open[open.length - 1].items.push(`<p>${inlineMdToHtml(item[3])}</p>`);
     }
-    flushList();
+    close(0);
     return blocks.join('');
 }
 
@@ -780,14 +817,38 @@ export function applyLayoutToSlide(slide, nextLayout) {
     return next;
 }
 
+/**
+ * The readable Markdown of a presentation and its design, apart. The design is found wherever it stands: text written
+ * after it is text, not the loss of the design.
+ */
+export function splitDeckBlock(raw) {
+    let text = String(raw || '').replace(/\r\n/g, '\n');
+    let json = null;
+    for (let open = text.match(DECK_OPEN_RE); open; open = text.match(DECK_OPEN_RE)) {
+        const start = open.index + open[0].length;
+        const end = text.indexOf(DECK_CLOSE, start);
+        json = text.slice(start, end < 0 ? undefined : end);
+        const after = end < 0 ? '' : text.slice(end + DECK_CLOSE.length).replace(/^[ \t]*\n/, '');
+        text = `${text.slice(0, open.index).trimEnd()}${after.trim() ? `\n\n${after}` : ''}`;
+    }
+    return { markdown: text.trimEnd(), json };
+}
+
 /** Remove the embedded `<!-- slides-deck:v1 ... -->` metadata block from Markdown text. */
 export function stripSlideDeckBlock(raw) {
-    return String(raw || '').replace(DECK_BLOCK_ANY_RE, '').trimEnd();
+    return splitDeckBlock(raw).markdown;
+}
+
+/** The text as edited in the page, still carrying the design of its slides: going back to slides finds it again. */
+export function withDeckOf(markdown, previous) {
+    const { json } = splitDeckBlock(previous);
+    const text = stripSlideDeckBlock(markdown);
+    return json === null || !text.trim() ? text : `${text}\n\n<!-- slides-deck:v1\n${json}\n-->\n`;
 }
 
 /** Parse a Markdown table block into a 2D array of cell strings. */
 function parseMarkdownTable(lines) {
-    const parseRow = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+    const parseRow = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
     const rows = [];
     for (let i = 0; i < lines.length; i += 1) {
         if (i === 1 && /^\s*\|?[\s:-]+(?:\|[\s:-]+)*\|?\s*$/.test(lines[i])) {
@@ -1015,12 +1076,12 @@ export function markdownChunkToSlide(chunk, index = 0) {
             bulletCount += 1;
         }
         nonEmptyBodyCount += 1;
-        bodyLines.push(trimmed);
+        bodyLines.push(lines[i].trimEnd());
     }
 
     // 1. Image + caption slide (image with at most 1 short caption/heading)
     if (images.length > 0 && nonEmptyBodyCount <= 1 && tableLines.length === 0) {
-        const caption = bodyLines[0] || heading || images[0].alt || '';
+        const caption = bodyLines[0]?.trim() || heading || images[0].alt || '';
         return createSlideFromLayout('image-caption', {
             imageSrc: images[0].src,
             imageAlt: images[0].alt,
@@ -1033,7 +1094,7 @@ export function markdownChunkToSlide(chunk, index = 0) {
     if (index === 0 && heading && bulletCount === 0 && nonEmptyBodyCount <= 1 && images.length === 0 && tableLines.length === 0) {
         return createSlideFromLayout('title', {
             titleHtml: `<p>${inlineMdToHtml(heading)}</p>`,
-            subtitleHtml: bodyLines[0] ? `<p>${inlineMdToHtml(bodyLines[0])}</p>` : '',
+            subtitleHtml: bodyLines[0] ? `<p>${inlineMdToHtml(bodyLines[0].trim())}</p>` : '',
         });
     }
 
@@ -1112,7 +1173,8 @@ export function markdownChunkToSlide(chunk, index = 0) {
 }
 
 /** Normalize a single scene element so both Slides and Atelier Visuel share identical validation. */
-export function normalizeSceneElement(el, idx = 0) {
+export function normalizeSceneElement(source, idx = 0) {
+    const el = safeElementValues(source);
     const base = {
         id: typeof el?.id === 'string' && el.id ? el.id : makeId('el'),
         x: Number.isFinite(Number(el?.x)) ? Number(el.x) : 80,
@@ -1247,7 +1309,7 @@ function normalizeDeck(raw) {
     const slides = rawSlides.map((s) => ({
         id: typeof s?.id === 'string' && s.id ? s.id : makeId('sld'),
         layout: ALL_LAYOUT_KEYS.includes(s?.layout) ? s.layout : 'blank',
-        bg: typeof s?.bg === 'string' && s.bg ? s.bg : null,
+        bg: s?.bg ? safeColor(s.bg) : null,
         notes: typeof s?.notes === 'string' ? s.notes : '',
         elements: Array.isArray(s?.elements) ? s.elements.map((el, idx) => normalizeSceneElement(el, idx)) : [],
     }));
@@ -1256,32 +1318,30 @@ function normalizeDeck(raw) {
 
 /**
  * Parse a document content string into a structured Slide Deck.
- * - If `<!-- slides-deck:v1 ... -->` is present, restores the exact slide canvas model.
+ * - With a design (`<!-- slides-deck:v1 ... -->`), the exact slides, and in them what the text says since: a page edited
+ *   in Document mode or by the assistant changes its words, not the look of the presentation.
  * - If empty, returns `{ version: 1, theme: 'minimal', slides: [] }` so the Claude Slides empty picker shows.
  * - If plain Markdown (e.g. written by AI or switched from Document mode), auto-hydrates 16:9 slides.
  */
 export function parseDeck(raw) {
-    const str = String(raw || '');
-    const match = str.match(DECK_BLOCK_RE);
-    if (match) {
+    const { markdown, json } = splitDeckBlock(raw);
+    if (json !== null) {
         try {
-            const parsed = JSON.parse(match[1]);
+            const parsed = JSON.parse(json);
             if (parsed && typeof parsed === 'object' && Array.isArray(parsed.slides)) {
-                return normalizeDeck(parsed);
+                return reconcileDeck(normalizeDeck(parsed), parsed, markdown);
             }
         } catch {
             // Fall through to Markdown hydration if metadata JSON was truncated.
         }
     }
 
-    const stripped = stripSlideDeckBlock(str).trim();
-    if (!stripped) {
+    if (!markdown.trim()) {
         return { version: 1, theme: 'minimal', slides: [] };
     }
 
-    const chunks = splitSlides(stripped).filter((c) => c.trim().length > 0);
     const slides = [];
-    for (const chunk of chunks) {
+    for (const chunk of splitSlides(markdown).filter((c) => c.trim().length > 0)) {
         slides.push(...markdownChunkToSlides(chunk, slides.length));
     }
     return {
@@ -1291,39 +1351,335 @@ export function parseDeck(raw) {
     };
 }
 
+/** The lines of a Markdown text that carry something, a table or a diagram as one. `key` ignores how it is written. */
+function markdownLines(text) {
+    const out = [];
+    const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+        const raw = lines[i].trim();
+        if (!raw) continue;
+        if (/^```visual\b/.test(raw)) {
+            const body = [];
+            for (i += 1; i < lines.length && !/^\s*```\s*$/.test(lines[i]); i += 1) body.push(lines[i]);
+            const spec = body.join('\n');
+            out.push({ kind: 'visual', raw: spec, key: `visual:${spec.replace(/\s+/g, '')}` });
+        } else if (raw.startsWith('|') && raw.endsWith('|')) {
+            const rows = [raw];
+            while (i + 1 < lines.length && /^\s*\|.*\|\s*$/.test(lines[i + 1])) rows.push(lines[(i += 1)].trim());
+            out.push({ kind: 'table', raw: rows, key: `table:${JSON.stringify(parseMarkdownTable(rows).map((r) => r.map(lineKey)))}` });
+        } else {
+            out.push({ kind: OUTSIDE_IMAGE_RE.test(raw) ? 'image' : 'text', raw, line: lines[i], key: lineKey(raw) });
+        }
+    }
+    return out;
+}
+
+function lineKey(line) {
+    let s = line;
+    for (let pass = 0; pass < 3; pass += 1) {
+        s = s.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&(?:#0*39|#x0*27|apos);/gi, "'").replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&');
+    }
+    return s
+        .replace(/^[*+]\s+/, '- ')
+        .replace(/^(\d+)[.)]\s+/, '1. ')
+        .replace(/\\([\\`*_{}[\]()#+\-.!|~>])/g, '$1')
+        .replace(/\\$/, '')
+        .replace(/__/g, '**')
+        .replace(/(^|[^\w])_([^_]+)_(?!\w)/g, '$1*$2*')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+/** A short print of what a text says, kept with the design: when it no longer matches, the text was edited since. */
+function digest(text) {
+    const str = splitSlides(text).map((c) => markdownLines(c).map((l) => l.key).join('\n')).join('\n---\n');
+    let a = 0xdeadbeef;
+    let b = 0x41c6ce57;
+    for (let i = 0; i < str.length; i += 1) {
+        const ch = str.charCodeAt(i);
+        a = Math.imul(a ^ ch, 2654435761);
+        b = Math.imul(b ^ ch, 1597334677);
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
+/** Two lists side by side: runs of `{ a, b, same }` (indexes), in order, from their longest common part. */
+function align(a, b, eq) {
+    const len = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+    for (let i = a.length - 1; i >= 0; i -= 1) {
+        for (let j = b.length - 1; j >= 0; j -= 1) {
+            len[i][j] = eq(a[i], b[j]) ? len[i + 1][j + 1] + 1 : Math.max(len[i + 1][j], len[i][j + 1]);
+        }
+    }
+    const runs = [];
+    const differ = () => {
+        if (!runs.length || runs[runs.length - 1].same) runs.push({ a: [], b: [], same: false });
+        return runs[runs.length - 1];
+    };
+    let i = 0;
+    let j = 0;
+    while (i < a.length || j < b.length) {
+        if (i < a.length && j < b.length && eq(a[i], b[j])) {
+            runs.push({ a: [i], b: [j], same: true });
+            i += 1;
+            j += 1;
+        } else if (j >= b.length || (i < a.length && len[i + 1][j] >= len[i][j + 1])) {
+            differ().a.push(i);
+            i += 1;
+        } else {
+            differ().b.push(j);
+            j += 1;
+        }
+    }
+    return runs;
+}
+
+const plainWords = (text) => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/** Everything a slide says, for a presentation saved before the prints existed. */
+function slideWords(slide) {
+    return plainWords((slide.elements || []).map((el) => [
+        stripHtmlTags(el.html), el.text, el.subtitle, el.alt, (el.rows || []).flat().join(' '),
+    ].join(' ')).join(' '));
+}
+
+const saysNothingMore = (chunk, words) => markdownLines(chunk).every((l) => l.kind !== 'text' || words.includes(plainWords(l.raw)));
+
+function reconcileDeck(deck, stored, markdown) {
+    const chunks = splitSlides(markdown).filter((c) => c.trim());
+    if (!chunks.length || !deck.slides.length) return deck;
+    const signed = typeof stored.md === 'string';
+    if (signed ? stored.md === digest(markdown) : saysNothingMore(markdown, deck.slides.map(slideWords).join(' '))) {
+        return deck;
+    }
+
+    // The slides the text cannot show (an empty one) are not compared: they stay after the one they follow.
+    const seen = deck.slides
+        .map((slide, index) => ({ slide, index, md: slideToMarkdown(slide, { themeId: deck.theme }) }))
+        .filter((s) => s.md.trim())
+        .map((s) => ({ ...s, print: signed ? stored.slides[s.index]?.md : null, words: signed ? '' : slideWords(s.slide) }));
+    const texts = chunks.map((text) => ({ text, print: digest(text), title: markdownLines(text)[0]?.key || '' }));
+    const eq = (s, t) => (signed ? s.print === t.print : saysNothingMore(t.text, s.words));
+
+    const hidden = deck.slides.map((slide, index) => index).filter((i) => !seen.some((s) => s.index === i));
+    const out = [];
+    const showHiddenBefore = (index) => {
+        while (hidden.length && hidden[0] < index) out.push(deck.slides[hidden.shift()]);
+    };
+    for (const run of align(seen, texts, eq)) {
+        if (run.same) {
+            showHiddenBefore(seen[run.a[0]].index);
+            out.push(seen[run.a[0]].slide);
+            continue;
+        }
+        // Edited slides: one for one when the count is the same, else those that kept their title.
+        const left = [...run.a];
+        run.b.forEach((j, k) => {
+            let from = run.a.length === run.b.length ? run.a[k] : left.find((i) => markdownLines(seen[i].md)[0]?.key === texts[j].title);
+            if (from !== undefined) {
+                left.splice(left.indexOf(from), 1);
+                showHiddenBefore(seen[from].index);
+                out.push(...updateSlide(seen[from].slide, texts[j].text, out.length, deck.theme));
+            } else {
+                out.push(...markdownChunkToSlides(texts[j].text, out.length));
+            }
+        });
+    }
+    showHiddenBefore(Infinity);
+    return { ...deck, slides: out };
+}
+
 /**
- * Re-serialize an existing deck Markdown string so its human-readable top half stays
- * 100% synced (including live ```visual blocks for diagrams) when switching Slides -> Document.
+ * The slide with the words of an edited text: an element whose text did not move keeps everything, the others keep
+ * their place and their style. A diagram added to a slide comes as a slide of its own, as in any Markdown.
+ */
+function updateSlide(slide, text, index, themeId) {
+    const items = slideItems(slide, { themeId }).map((item) => ({ ...item, lines: markdownLines(item.md), next: [] }));
+    const now = markdownLines(text);
+    let elements = [...slide.elements];
+    const removed = new Set();
+    const changes = new Map();
+    const topZ = () => Math.max(0, ...elements.map((e) => e.zIndex || 0)) + 1;
+    const rebuild = () => {
+        const [first, ...rest] = markdownChunkToSlides(text, index);
+        return [{ ...first, id: slide.id, bg: slide.bg || first.bg, notes: slide.notes }, ...rest];
+    };
+
+    // Text, line by line: each new line goes to the box of the line it replaces, or of the one before it.
+    const emptyBox = (slots) => {
+        const el = elements.find((e) => e.type === 'text' && isRichHtmlEmpty(e.html) && slots.includes(e.slot) && !items.some((i) => i.els[0] === e));
+        if (!el) return null;
+        const item = { kind: 'text', els: [el], lines: [], next: [] };
+        items.push(item);
+        return item;
+    };
+    const nowText = now.filter((l) => l.kind === 'text');
+    let titleItem = items.find((i) => i.heading) || null;
+    if (nowText.length && /^#{1,3}\s/.test(nowText[0].raw)) {
+        titleItem = titleItem || emptyBox(['title', 'heading']);
+        if (!titleItem) return rebuild();
+        titleItem.next.push(nowText.shift());
+    }
+    const oldText = items.filter((i) => i.kind === 'text').flatMap((item) => item.lines.filter((_, n) => !(item.heading && n === 0)).map((l) => ({ ...l, item })));
+    const waiting = [];
+    let last = null;
+    for (const run of align(oldText, nowText, (a, b) => a.key === b.key)) {
+        run.b.forEach((j, k) => {
+            const item = run.a.length ? oldText[run.a[Math.min(k, run.a.length - 1)]].item : last;
+            if (item) {
+                item.next.push(...waiting.splice(0), nowText[j]);
+                last = item;
+            } else {
+                waiting.push(nowText[j]);
+            }
+        });
+        if (run.a.length) last = oldText[run.a[run.a.length - 1]].item;
+    }
+    if (waiting.length) {
+        const box = emptyBox(['body', 'col-left', 'col-right', 'subtitle', 'caption']) || (items.filter((i) => i.kind === 'text' && !i.heading)[0] ?? null);
+        if (!box) return rebuild();
+        box.next.push(...waiting);
+    }
+    for (const item of items.filter((i) => i.kind === 'text')) {
+        const [el] = item.els;
+        if (!item.next.length) {
+            if (item.lines.length) removed.add(el.id);
+        } else if (item.next.map((l) => l.key).join('\n') !== item.lines.map((l) => l.key).join('\n')) {
+            changes.set(el.id, { html: textLinesToHtml(item.next.map((l) => l.line)) });
+        }
+    }
+
+    // Pictures, tables and diagrams: those that did not change first, the others in order.
+    const extraSlides = [];
+    for (const kind of ['image', 'table', 'visual']) {
+        const olds = items.filter((i) => i.kind === kind);
+        const news = now.filter((l) => l.kind === kind).filter((l) => {
+            const at = olds.findIndex((o) => o.lines[0]?.key === l.key);
+            if (at >= 0) olds.splice(at, 1);
+            return at < 0;
+        });
+        for (const line of news) {
+            const old = olds.shift();
+            if (kind === 'visual') {
+                const drawn = visualFenceToSlide(line.raw);
+                if (!old) {
+                    extraSlides.push(drawn);
+                    continue;
+                }
+                const gone = new Set(old.els.map((e) => e.id));
+                elements = [...elements.filter((e) => !gone.has(e.id)), ...drawn.elements];
+            } else if (kind === 'table') {
+                const rows = parseMarkdownTable(line.raw);
+                if (old) {
+                    changes.set(old.els[0].id, { rows });
+                } else {
+                    elements.push(createTableElement(rows.length, rows[0].length, { x: 84, y: 372, w: 1112, h: 280, zIndex: topZ(), rows, headerRow: true }));
+                }
+            } else {
+                const [, alt, src] = line.raw.match(OUTSIDE_IMAGE_RE);
+                if (!/^(\/|https?:\/\/|data:image\/)/i.test(src.trim())) continue;
+                if (old) {
+                    changes.set(old.els[0].id, { src: src.trim(), alt });
+                } else {
+                    for (const e of elements) {
+                        if (e.type === 'text' && ['body', 'col-left'].includes(e.slot) && e.x + e.w > 620) changes.set(e.id, { ...changes.get(e.id), w: Math.max(240, 620 - e.x) });
+                    }
+                    elements.push(createImageElement({ x: 644, y: 176, w: 552, h: 460, zIndex: topZ(), src: src.trim(), alt, fit: 'contain' }));
+                }
+            }
+        }
+        for (const old of olds) old.els.forEach((e) => removed.add(e.id));
+    }
+
+    return [{
+        ...slide,
+        elements: elements.filter((e) => !removed.has(e.id)).map((e) => (changes.has(e.id) ? { ...e, ...changes.get(e.id) } : e)),
+    }, ...extraSlides];
+}
+
+/**
+ * A presentation saved before its text was complete, with the text as it is written today. One saved since is returned
+ * as it is: its text may have been edited, and is the one to read.
  */
 export function refreshDeckMarkdown(raw) {
     const str = String(raw || '');
-    if (!DECK_BLOCK_RE.test(str)) return str;
-    return serializeDeck(parseDeck(str));
+    const { json } = splitDeckBlock(str);
+    if (json === null || /"md":"[0-9a-z]+"\}$/.test(json.trim())) return str;
+    return serializeDeck(parseDeck(str)) || str;
 }
 
 /** Convert rich HTML of a text box to clean readable Markdown for RAG / Document fallback. */
 function textHtmlToMarkdown(html, { isHeading = false } = {}) {
-    const raw = String(html || '').trim();
-    if (!raw) return '';
-    // Handle unordered & ordered list items cleanly
-    const liMatches = [...raw.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)];
-    if (liMatches.length > 0) {
-        const isOrdered = /<ol[\s>]/i.test(raw);
-        return liMatches
-            .map((m, idx) => {
-                const txt = stripHtmlTags(m[1]).replace(/\n+/g, ' ').trim();
-                return txt ? (isOrdered ? `${idx + 1}. ${txt}` : `- ${txt}`) : '';
-            })
-            .filter(Boolean)
-            .join('\n');
+    const lines = [];
+    const lists = [];
+    const marks = [];
+    let line = '';
+    let bullet = null;
+    const MARKS = { strong: '**', b: '**', em: '*', i: '*', s: '~~', del: '~~', code: '`' };
+    const flush = () => {
+        const text = line.trim();
+        line = '';
+        marks.forEach((m) => { m.at = 0; });
+        if (!text) return;
+        const depth = Math.max(0, lists.length - 1);
+        // A line that would read as a title, a break between slides or a code block is text.
+        const safe = /^(#{1,6}\s|(?:-{3,}|\*{3,}|_{3,})\s*$|```|~~~)/.test(text) ? `\\${text}` : text;
+        lines.push({ text: `${'   '.repeat(depth)}${bullet ?? ''}${bullet === null ? safe : text}`, list: lists.length > 0 });
+        if (bullet !== null) bullet = '';
+    };
+    const wrap = (at, open, close) => {
+        const inner = line.slice(at);
+        if (!inner.trim()) return;
+        const [, before, body, after] = inner.match(/^(\s*)([\s\S]*?)(\s*)$/);
+        line = `${line.slice(0, at)}${before}${open}${body}${close}${after}`;
+    };
+    for (const token of sanitizeSlideHtml(html).match(/<[^>]+>|[^<]+/g) || []) {
+        const tag = token.match(/^<(\/?)([a-z0-9]+)/);
+        if (!tag) {
+            line += decodeText(token).replace(/\s+/g, ' ');
+        } else if (tag[2] === 'ul' || tag[2] === 'ol') {
+            flush();
+            if (tag[1]) lists.pop();
+            else lists.push({ ordered: tag[2] === 'ol', n: 0 });
+        } else if (tag[2] === 'li') {
+            flush();
+            const list = lists[lists.length - 1];
+            if (!tag[1] && list) {
+                list.n += 1;
+                bullet = list.ordered ? `${list.n}. ` : '- ';
+            } else {
+                bullet = null;
+            }
+        } else if (tag[2] === 'p' || tag[2] === 'br') {
+            flush();
+        } else if (MARKS[tag[2]] || tag[2] === 'a') {
+            if (!tag[1]) {
+                marks.push({ tag: tag[2], at: line.length, href: tag[2] === 'a' ? decodeText(token.match(/href="([^"]*)"/)?.[1] || '') : null });
+            } else {
+                const at = marks.map((m) => m.tag).lastIndexOf(tag[2]);
+                if (at >= 0) {
+                    const [mark] = marks.splice(at, 1);
+                    if (mark.tag !== 'a') wrap(mark.at, MARKS[mark.tag], MARKS[mark.tag]);
+                    else if (mark.href) wrap(mark.at, '[', `](${mark.href.replace(/[()\s]/g, encodeURIComponent)})`);
+                }
+            }
+        }
     }
-    const plain = stripHtmlTags(raw);
-    if (!plain) return '';
-    if (isHeading) {
-        const firstLine = plain.split('\n')[0].trim();
-        return firstLine ? `# ${firstLine}` : '';
-    }
-    return plain;
+    flush();
+    if (isHeading && lines.length && !lines[0].list) lines[0].text = `# ${lines[0].text.replace(/^\\/, '')}`;
+    return lines.map((l, i) => (i === 0 ? l.text : `${l.list && lines[i - 1].list ? '\n' : '\n\n'}${l.text}`)).join('');
+}
+
+function decodeText(text) {
+    return String(text || '')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/gi, '&');
 }
 
 function isGraphicElement(el) {
@@ -1395,14 +1751,14 @@ function buildVisualSpecFromSlideElements(clusterElements, { darkSlide = false }
     });
 }
 
-/** Render a single slide to clean human-readable Markdown (used for RAG, previews, and lossless Document view). */
-export function slideToMarkdown(slide, { themeId = 'minimal' } = {}) {
+/** What a slide says, element by element: `{ kind, els, md, heading }`, the title first, then from top to bottom. */
+function slideItems(slide, { themeId = 'minimal' } = {}) {
     const els = slide.elements || [];
     const darkSlide = slide.bg ? isDarkHexColor(slide.bg) : themeId === 'dark';
 
     const graphicEls = els.filter(isGraphicElement);
     const consumedIds = new Set();
-    const renderItems = []; // { y, x, md }
+    const renderItems = []; // { y, x, kind, els, md, heading }
 
     // If the slide contains any graphic elements (grouped, card-grouped, or fully dissociated),
     // keep the entire spatial diagram together as ONE live editable ```visual block so arrows,
@@ -1420,7 +1776,7 @@ export function slideToMarkdown(slide, { themeId = 'minimal' } = {}) {
         const minY = Math.min(...visualCluster.map((m) => (m.type === 'connector' ? Math.min(m.y1, m.y2) : m.y)));
         const minX = Math.min(...visualCluster.map((m) => (m.type === 'connector' ? Math.min(m.x1, m.x2) : m.x)));
         const spec = buildVisualSpecFromSlideElements(visualCluster, { darkSlide });
-        renderItems.push({ y: minY, x: minX, md: serializeVisualMarkdown(spec) });
+        renderItems.push({ y: minY, x: minX, kind: 'visual', els: visualCluster, md: serializeVisualMarkdown(spec) });
     }
 
     // Regular slide content (slot headings/body prose, standalone images, tables, legacy visual blocks)
@@ -1434,27 +1790,32 @@ export function slideToMarkdown(slide, { themeId = 'minimal' } = {}) {
             const isHeading = !usedHeading && (el.slot === 'title' || el.slot === 'heading' || el.fontSize >= 40);
             const md = textHtmlToMarkdown(el.html, { isHeading });
             if (md) {
-                if (isHeading) usedHeading = true;
-                renderItems.push({ y: el.y, x: el.x, md });
+                const heading = isHeading && md.startsWith('# ');
+                if (heading) usedHeading = true;
+                renderItems.push({ y: el.y, x: el.x, kind: 'text', els: [el], md, heading });
             }
         } else if (el.type === 'image' && el.src) {
-            renderItems.push({ y: el.y, x: el.x, md: `![${el.alt || 'Image'}](${el.src})` });
+            renderItems.push({ y: el.y, x: el.x, kind: 'image', els: [el], md: `![${(el.alt || 'Image').replace(/[[\]\n]/g, ' ')}](${el.src})` });
         } else if (el.type === 'visual' && el.spec) {
-            renderItems.push({ y: el.y, x: el.x, md: serializeVisualMarkdown(el.spec) });
+            renderItems.push({ y: el.y, x: el.x, kind: 'visual', els: [el], md: serializeVisualMarkdown(el.spec) });
         } else if (el.type === 'table' && Array.isArray(el.rows) && el.rows.length) {
             const cols = Math.max(1, ...el.rows.map((r) => r.length));
-            const formatRow = (r) => `| ${Array.from({ length: cols }, (_, i) => String(r[i] ?? '').replace(/\|/g, '\\|')).join(' | ')} |`;
+            const formatRow = (r) => `| ${Array.from({ length: cols }, (_, i) => String(r[i] ?? '').replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|')).join(' | ')} |`;
             const sep = `| ${Array.from({ length: cols }, () => '---').join(' | ')} |`;
             const lines = [formatRow(el.rows[0]), sep, ...el.rows.slice(1).map(formatRow)];
-            renderItems.push({ y: el.y, x: el.x, md: lines.join('\n') });
+            renderItems.push({ y: el.y, x: el.x, kind: 'table', els: [el], md: lines.join('\n') });
         }
     }
 
+    // The title opens the slide, wherever it is drawn: in Markdown a title after something starts another slide.
     return renderItems
-        .sort((a, b) => (a.y - b.y) || (a.x - b.x))
-        .map((item) => item.md)
-        .filter(Boolean)
-        .join('\n\n');
+        .filter((item) => item.md)
+        .sort((a, b) => (Number(Boolean(b.heading)) - Number(Boolean(a.heading))) || (a.y - b.y) || (a.x - b.x));
+}
+
+/** Render a single slide to clean human-readable Markdown (used for RAG, previews, and lossless Document view). */
+export function slideToMarkdown(slide, options = {}) {
+    return slideItems(slide, options).map((item) => item.md).join('\n\n');
 }
 
 /**
@@ -1467,13 +1828,17 @@ export function serializeDeck(deck) {
     if (normalized.slides.length === 0) {
         return '';
     }
-    const readable = normalized.slides
-        .map((s) => slideToMarkdown(s, { themeId: normalized.theme }))
-        .filter((s) => s.trim().length > 0)
-        .join('\n\n---\n\n');
+    const texts = normalized.slides.map((s) => slideToMarkdown(s, { themeId: normalized.theme }));
+    const readable = texts.filter((s) => s.trim().length > 0).join('\n\n---\n\n');
+    // What the text says is noted with the design: read again, an edit made in the text alone is seen.
+    const signed = {
+        ...normalized,
+        slides: normalized.slides.map((s, i) => (texts[i].trim() ? { ...s, md: digest(texts[i]) } : s)),
+        md: digest(readable),
+    };
 
     // Escape any accidental `-->` inside user text so the HTML comment stays valid.
-    const json = JSON.stringify(normalized).replace(/-->/g, '--\\u003e');
+    const json = JSON.stringify(signed).replace(/-->/g, '--\\u003e');
     return `${readable ? `${readable}\n\n` : ''}<!-- slides-deck:v1\n${json}\n-->\n`;
 }
 
