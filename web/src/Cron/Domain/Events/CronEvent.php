@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cron\Domain\Events;
 
+use Ai\Application\ClaudeCatalog;
 use Assistant\Application\KnowledgeIndex;
 use Assistant\Application\UnansweredQuestions;
 use Billing\Application\Services\LiveVoices;
@@ -63,6 +64,8 @@ use Learning\Application\Reminders;
 #[Listener(ChargeStorage::class)]
 // The live voices whose screen went silent, or past their cap: paid up to now and hung up (audit sécurité du 11/12).
 #[Listener(LiveVoices::class)]
+// The new Claude models, from Anthropic's own list, four times a day.
+#[Listener(ClaudeCatalog::class)]
 // The serious errors, in one e-mail every 15 minutes at most (mise en service pilote, PR 4).
 #[Listener(SendAlerts::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker

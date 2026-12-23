@@ -132,6 +132,8 @@ class OpenRouterCatalog
                 'completion' => (string) ($m['pricing']['completion'] ?? '0'),
                 'image' => (string) ($m['pricing']['image'] ?? '0'),
                 'request' => (string) ($m['pricing']['request'] ?? '0'),
+                'cache_read' => $m['pricing']['input_cache_read'] ?? null,
+                'cache_write' => $m['pricing']['input_cache_write'] ?? null,
             ],
             'tools' => in_array('tools', $params, true),
             'messages_api' => in_array('/api/v1/messages', $endpoints, true),

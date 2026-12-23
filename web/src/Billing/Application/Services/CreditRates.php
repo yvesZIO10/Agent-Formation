@@ -21,7 +21,7 @@ use Throwable;
  * 100 % of margin, cost × (1 + m) from 100 %; credits = price × credits per dollar. A line can carry its own margin,
  * a cost typed by the founder, or a price frozen in credits that no later cost moves. Every change is journaled.
  *
- * The costs come from three places: the catalog of OpenRouter (refreshed after a day), the grid below (the prices
+ * The costs come from three places: the catalog of OpenRouter (refreshed after a day; the new Claude models too), the grid below (the prices
  * written in the code, with the day they were read), and the settings (Composio). A line whose cost is the real
  * cost billed by the provider (video, music, films) costs 1 $ the dollar: only its margin counts.
  */
@@ -39,7 +39,7 @@ final class CreditRates
     private const GRID = [
         'anthropic/claude-sonnet-5-5:input' => ['text', 'Claude Sonnet 5.5 — entrée', self::MILLION, 'tokens', 2.0, '2026-11-02'],
         'anthropic/claude-sonnet-5-5:output' => ['text', 'Claude Sonnet 5.5 — sortie', self::MILLION, 'tokens', 10.0, '2026-11-02'],
-        'anthropic/claude-sonnet-5-5:cache_read' => ['text', 'Claude Sonnet 5.5 — cache lu', self::MILLION, 'tokens', 0.2, '2026-11-02'],
+        'anthropic/claude-sonnet-5-5:cache_read' => ['text', 'Claude Sonnet 5.5 — cache lu', self::MILLION, 'tokens', 0.1, '2026-12-23'],
         'anthropic/claude-sonnet-5-5:cache_write' => ['text', 'Claude Sonnet 5.5 — cache écrit', self::MILLION, 'tokens', 2.5, '2026-11-02'],
         'anthropic/claude-haiku-5-5:input' => ['text', 'Claude Haiku 5.5 — entrée', self::MILLION, 'tokens', 0.1, '2026-11-02'],
         'anthropic/claude-haiku-5-5:output' => ['text', 'Claude Haiku 5.5 — sortie', self::MILLION, 'tokens', 0.5, '2026-11-02'],
@@ -47,7 +47,7 @@ final class CreditRates
         'anthropic/claude-haiku-5-5:cache_write' => ['text', 'Claude Haiku 5.5 — cache écrit', self::MILLION, 'tokens', 0.125, '2026-11-02'],
         'anthropic/claude-opus-5-5:input' => ['text', 'Claude Opus 5.5 — entrée', self::MILLION, 'tokens', 4.0, '2026-11-02'],
         'anthropic/claude-opus-5-5:output' => ['text', 'Claude Opus 5.5 — sortie', self::MILLION, 'tokens', 20.0, '2026-11-02'],
-        'anthropic/claude-opus-5-5:cache_read' => ['text', 'Claude Opus 5.5 — cache lu', self::MILLION, 'tokens', 0.4, '2026-11-02'],
+        'anthropic/claude-opus-5-5:cache_read' => ['text', 'Claude Opus 5.5 — cache lu', self::MILLION, 'tokens', 0.2, '2026-12-23'],
         'anthropic/claude-opus-5-5:cache_write' => ['text', 'Claude Opus 5.5 — cache écrit', self::MILLION, 'tokens', 5.0, '2026-11-02'],
         'anthropic/claude-fable-5-2:input' => ['text', 'Claude Fable 5.2 — entrée', self::MILLION, 'tokens', 8.0, '2026-12-11'],
         'anthropic/claude-fable-5-2:output' => ['text', 'Claude Fable 5.2 — sortie', self::MILLION, 'tokens', 40.0, '2026-12-11'],
@@ -350,6 +350,21 @@ final class CreditRates
             $checked = null;
         }
         foreach ($this->models->all() as $model) {
+            // The Claude models that came after the grid (`ClaudeCatalog`), at the prices of the catalog.
+            if ($model->getProvider() === 'anthropic' && !isset($lines['anthropic/' . $model->getModelKey() . ':input'])) {
+                foreach (['prompt' => ['input', 'entrée'], 'completion' => ['output', 'sortie'], 'cache_read' => ['cache_read', 'cache lu'], 'cache_write' => ['cache_write', 'cache écrit']] as $part => [$name, $word]) {
+                    $price = $model->getFacts()['prices'][$part] ?? null;
+                    $lines['anthropic/' . $model->getModelKey() . ':' . $name] = [
+                        'group' => 'text',
+                        'label' => $model->getLabel() . ' — ' . $word,
+                        'size' => self::MILLION,
+                        'unit' => 'tokens',
+                        'cost' => is_numeric($price) ? (float) $price * self::MILLION : null,
+                        'source' => is_numeric($price) ? 'openrouter' : 'missing',
+                        'checked' => $checked,
+                    ];
+                }
+            }
             if ($model->getProvider() !== 'openrouter' || $model->getType() !== 'llm') {
                 continue;
             }

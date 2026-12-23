@@ -152,6 +152,20 @@ class AiModelEntity
             && !in_array('image', (array) ($this->facts['output'] ?? []), true);
     }
 
+    /**
+     * The thinking to ask for when the caller wants none: each Claude has its own way to turn it off, and some have
+     * none. Null: it cannot be turned off. Before the first reading of the catalog, what the caller wanted.
+     */
+    public function thinkingOff(string $wanted): ?string
+    {
+        $types = $this->facts['thinking'] ?? null;
+        if (!is_array($types)) {
+            return $wanted;
+        }
+
+        return array_values(array_intersect([$wanted, 'disabled', 'between_tools'], $types))[0] ?? null;
+    }
+
     /** @return list<string> */
     public function supportedEfforts(): array
     {

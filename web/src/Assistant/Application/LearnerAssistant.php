@@ -92,8 +92,9 @@ final class LearnerAssistant
     public function settings(): array
     {
         $set = Certificates::platform($this->db, 'assistant');
-        $model = in_array($set['model'] ?? null, self::MODELS, true) ? $set['model'] : self::DEFAULTS['model'];
-        $complex = in_array($set['model_complex'] ?? null, self::MODELS, true) ? $set['model_complex'] : self::DEFAULTS['model_complex'];
+        // Checked against the enabled models when saved; the gateway falls back if one is gone since.
+        $model = trim((string) ($set['model'] ?? '')) ?: self::DEFAULTS['model'];
+        $complex = trim((string) ($set['model_complex'] ?? '')) ?: self::DEFAULTS['model_complex'];
         $limit = is_numeric($set['daily_limit'] ?? null) ? max(1, (int) $set['daily_limit']) : self::DEFAULTS['daily_limit'];
 
         return ['model' => $model, 'model_complex' => $complex, 'daily_limit' => $limit];

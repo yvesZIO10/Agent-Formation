@@ -12,14 +12,14 @@ use Doctrine\ORM\EntityManagerInterface;
 class RunUsage
 {
     /**
-     * Micro-dollars per million tokens, first-party prices known on 02/11/2026.
+     * Micro-dollars per million tokens, first-party prices known on 23/12/2026.
      * Cache writes at 1.25x the input are supposed, as in the agent.
      */
     private const PRICES = [
         'claude-sonnet-5-5' => [
             'input' => 2_000_000,
             'output' => 10_000_000,
-            'cache_read' => 200_000,
+            'cache_read' => 100_000,
             'cache_write' => 2_500_000,
         ],
         'claude-haiku-5-5' => [

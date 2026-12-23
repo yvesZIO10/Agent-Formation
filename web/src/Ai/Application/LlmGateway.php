@@ -29,6 +29,13 @@ class LlmGateway
     public const DEFAULT_FAST = 'claude-haiku-5-5';
     public const DEFAULT_COMPLEX = 'claude-sonnet-5-5';
 
+    /** The newest models refuse a thread whose past changed since they thought; this has the API drop that thinking instead. */
+    public const BINDING_BETA = 'thinking-binding-controls-2026-08-01';
+    public const THINKING = ['type' => 'adaptive', 'block_binding' => ['prefix_mismatch_behavior' => 'drop_block']];
+
+    /** Room for a thinking that cannot be turned off, on top of the answer the caller sized. */
+    private const THINKING_ROOM = 4096;
+
     public function __construct(
         private ClaudeRelay $relay,
         private AiModels $models,
@@ -168,7 +175,7 @@ class LlmGateway
         }
 
         $body = $this->buildPayload($model, $messages, $options, false);
-        $betas = $openRouter ? [] : (array) ($options['betas'] ?? []);
+        $betas = $openRouter ? [] : [...(array) ($options['betas'] ?? []), ...(isset($body['thinking']['block_binding']) ? [self::BINDING_BETA] : [])];
         $response = $this->relay->send(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $betas, $openRouter);
         if ($response->getStatusCode() !== 200) {
             $decodedErr = json_decode((string) $response->getBody(), true);
@@ -224,7 +231,7 @@ class LlmGateway
         }
 
         $body = $this->buildPayload($model, $messages, $options, true);
-        $betas = $openRouter ? [] : (array) ($options['betas'] ?? []);
+        $betas = $openRouter ? [] : [...(array) ($options['betas'] ?? []), ...(isset($body['thinking']['block_binding']) ? [self::BINDING_BETA] : [])];
         $response = $this->relay->stream(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $openRouter, $betas);
         if ($response->getStatusCode() !== 200) {
             $decodedErr = json_decode($response->body(), true);
@@ -329,12 +336,25 @@ class LlmGateway
             $body['tools'] = $options['tools'];
         }
 
-        if (!$openRouter && isset($options['thinking']) && is_array($options['thinking'])) {
-            $body['thinking'] = $options['thinking'];
-        }
-
         if (isset($options['output_config']) && is_array($options['output_config'])) {
             $body['output_config'] = $options['output_config'];
+        }
+
+        if (!$openRouter) {
+            $thinking = is_array($options['thinking'] ?? null) ? $options['thinking'] : null;
+            if (in_array($thinking['type'] ?? null, ['disabled', 'between_tools'], true)) {
+                $off = $model->thinkingOff((string) $thinking['type']);
+                $thinking = $off === null ? self::THINKING : ['type' => $off];
+                if ($off === null) {
+                    $body['output_config'] = ($body['output_config'] ?? []) + ['effort' => 'low'];
+                    $body['max_tokens'] += self::THINKING_ROOM;
+                }
+            } elseif ($model->thinkingOff('disabled') === null) {
+                $thinking = ($thinking ?? []) + self::THINKING;
+            }
+            if ($thinking !== null) {
+                $body['thinking'] = $thinking;
+            }
         }
 
         if (!$openRouter && isset($options['context_management']) && is_array($options['context_management'])) {

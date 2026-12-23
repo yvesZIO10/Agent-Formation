@@ -47,8 +47,8 @@ final class CreditMeterTest extends HttpTestCase
         $answer = $this->relay($claude)->send('{"model":"claude-sonnet-5-5","messages":[]}');
 
         self::assertSame('Bonjour', json_decode($answer->getBody()->getContents(), true)['content'][0]['text'], 'the caller still reads the whole answer');
-        // Sonnet at 20 %: 2.5 credits a thousand tokens in, 12.5 out, 0.25 read from the cache.
-        self::assertSame([['kind' => 'text', 'reference' => 'claude-sonnet-5-5', 'amount' => -7.5, 'creator' => 1]], $this->entries());
+        // Sonnet at 20 %: 2.5 credits a thousand tokens in, 12.5 out, 0.125 read from the cache.
+        self::assertSame([['kind' => 'text', 'reference' => 'claude-sonnet-5-5', 'amount' => -6.25, 'creator' => 1]], $this->entries());
     }
 
     public function testAStreamedAnswerIsPaidWhenItIsRead(): void

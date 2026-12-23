@@ -1557,12 +1557,6 @@ const OPENAI_VIDEO_VISION_MODELS = [
     ['gpt-6.3-astra', 'gpt-6.3-astra (Recommandé)'],
 ];
 
-const ANTHROPIC_VIDEO_VISION_MODELS = [
-    ['claude-sonnet-5-5', 'claude-sonnet-5-5 (Recommandé)'],
-    ['claude-opus-5-5', 'claude-opus-5-5 (Approfondi)'],
-    ['claude-fable-5-2', 'claude-fable-5-2 (Créatif / complexe)'],
-];
-
 function VideoVisionSettingsForm({ data, reload }) {
     const resolved = data?.video_vision || {};
     const storedProvider = read(data.options, 'video_vision.provider');
@@ -1586,7 +1580,7 @@ function VideoVisionSettingsForm({ data, reload }) {
 
     const presetsFor = (prov) => {
         if (prov === 'openai') return OPENAI_VIDEO_VISION_MODELS;
-        if (prov === 'anthropic') return ANTHROPIC_VIDEO_VISION_MODELS;
+        if (prov === 'anthropic') return (data?.ai_models || []).filter((m) => m.provider === 'anthropic').map((m) => [m.value, m.label]);
         if (prov === 'openrouter') {
             return (data?.ai_video_readers || []).map((m) => [m.value, m.label]);
         }
@@ -1597,7 +1591,7 @@ function VideoVisionSettingsForm({ data, reload }) {
         setProvider(next);
         setCustomModel('');
         const list = presetsFor(next);
-        setModel(list[0]?.[0] || '');
+        setModel((list.find(([value]) => value === 'claude-sonnet-5-5') || list[0])?.[0] || '');
     };
 
     const activeModel = (customModel.trim() || model || '').trim();
