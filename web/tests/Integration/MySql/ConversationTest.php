@@ -385,13 +385,33 @@ final class ConversationTest extends HttpTestCase
         $model->offerTo([(string) $this->a->subscription->getPlan()->getPlan()?->getId()]);
         $this->em()->flush();
         $listed = $this->json($this->request('GET', $models, $this->a->creator))['data'];
-        self::assertSame([AiModels::publicKey($model), ['low', 'medium', 'high']], [$listed[4]['key'], $listed[4]['efforts']]);
+        self::assertSame([array_key_first(AiModels::byPublicKey([$model])), ['low', 'medium', 'high']], [$listed[4]['key'], $listed[4]['efforts']]);
         self::assertStringNotContainsString('openai', $listed[4]['key']);
 
         $model = $this->em()->find(AiModelEntity::class, $model->getId());
         $model->configure(null, null, false, null, null, null);
         $this->em()->flush();
         self::assertCount(4, $this->json($this->request('GET', $models, $this->a->creator))['data'], 'A model turned off leaves every plan.');
+    }
+
+    public function testTheModelChosenInThePickerIsTheOneThatAnswers(): void
+    {
+        $sonnet = new AiModelEntity('anthropic', 'claude-sonnet-5-6', 'llm', 'Claude Sonnet 5.6', ['tools' => true, 'messages_api' => true]);
+        $sonnet->configure(null, null, true, ['low', 'medium', 'high'], 'medium', 19);
+        $this->em()->persist($sonnet);
+        $this->em()->flush();
+        $id = $this->thread();
+        $this->answers([$this->text('Un.'), $this->text('Deux.')]);
+
+        foreach (['demobox-deep', 'demobox-standard'] as $key) {
+            self::assertSame(202, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Bonjour', 'model' => $key])->getStatusCode());
+            $this->service(AfterResponse::class)->run();
+        }
+
+        self::assertSame(
+            ['claude-opus-5-5', 'claude-sonnet-5-6'],
+            array_map(static fn(array $sent): string => json_decode($sent['body'], true)['model'], $this->streamed()),
+        );
     }
 
     public function testAnotherModelDoesNotGetTheReasoningOfThePreviousOne(): void
