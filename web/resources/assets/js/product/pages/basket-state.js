@@ -43,7 +43,7 @@ async function visitorBasket(ids) {
     return { courses, total: courses.reduce((sum, c) => sum + c.price, 0) };
 }
 
-async function load() {
+export async function load() {
     if (!boot.signed_in) {
         return publish(await visitorBasket(kept()));
     }

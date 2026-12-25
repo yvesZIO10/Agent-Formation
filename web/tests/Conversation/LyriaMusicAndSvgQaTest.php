@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Tests\Conversation;
 
 use Agent\Application\MusicAnalyzer;
-use Agent\Application\VoiceProcessor;
 use Agent\Infrastructure\MusicGenerator;
 use Conversation\Application\ConversationTurns;
-use Conversation\Application\Tools\Draft2dVideoTool;
 use Conversation\Application\Tools\GenerateMusicTool;
 use Conversation\Infrastructure\ConversationModuleBootstrapper;
 use Laminas\Diactoros\RequestFactory;
@@ -42,7 +40,11 @@ final class LyriaMusicAndSvgQaTest extends TestCase
             }
         }
 
-        $wav = (new VoiceProcessor())->encodeWavMono($sr, $samples);
+        $pcm = '';
+        foreach ($samples as $v) {
+            $pcm .= pack('s', (int) round($v * 32767));
+        }
+        $wav = 'RIFF' . pack('V', 36 + strlen($pcm)) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, 1, $sr, $sr * 2, 2, 16) . 'data' . pack('V', strlen($pcm)) . $pcm;
         $info = (new MusicAnalyzer())->analyzeBytes($wav, 'wav');
 
         self::assertEqualsWithDelta(16.0, $info['duration_s'], 0.05);
@@ -118,18 +120,6 @@ final class LyriaMusicAndSvgQaTest extends TestCase
         self::assertSame($fakeMp3, $res['bytes']);
     }
 
-    public function testComputeOffsetAlignsDropCleanly(): void
-    {
-        // Drop at 12.40s, target at 5.18s -> slice starts at 7.22s
-        self::assertEqualsWithDelta(7.22, GenerateMusicTool::computeOffset(12.40, 5.18, 124.0, 30.7), 0.001);
-        // No target -> start at 0
-        self::assertSame(0.0, GenerateMusicTool::computeOffset(10.0, null, 120.0, 30.0));
-        // Drop earlier than target -> bar-aligned shift >= 0
-        $shifted = GenerateMusicTool::computeOffset(3.0, 5.0, 120.0, 30.0);
-        self::assertGreaterThanOrEqual(0.0, $shifted);
-        self::assertLessThan(4.0, $shifted);
-    }
-
     public function testContactSheetPreservesSquareAspectAndSupports12FramesPerSheet(): void
     {
         if (!function_exists('imagecreatetruecolor')) {
@@ -161,16 +151,8 @@ final class LyriaMusicAndSvgQaTest extends TestCase
         self::assertLessThan(1.40, $ratio);
     }
 
-    public function testToolsRegistrationAndSchemaSupportLyriaAnd24Frames(): void
+    public function testTheMusicToolIsGivenToTheAgent(): void
     {
         self::assertContains(GenerateMusicTool::class, ConversationModuleBootstrapper::TOOLS);
-
-        $rc = new \ReflectionClass(Draft2dVideoTool::class);
-        /** @var Draft2dVideoTool $tool */
-        $tool = $rc->newInstanceWithoutConstructor();
-        $props = (array) ($tool->definition()['input_schema']['properties'] ?? []);
-        self::assertArrayHasKey('music_target_drop_s', $props);
-        self::assertArrayHasKey('music_offset_s', $props);
-        self::assertSame(24, $props['preview_times']['maxItems'] ?? null);
     }
 }

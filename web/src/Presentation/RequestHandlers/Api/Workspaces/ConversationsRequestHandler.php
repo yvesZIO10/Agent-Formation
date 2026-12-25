@@ -47,7 +47,7 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
 
             $repo = $this->em->getRepository(ConversationEntity::class);
             $threads = $repo->findBy(
-                ['workspace' => $workspace, 'owner' => $user],
+                ['workspace' => $workspace, 'owner' => $user, 'delegatedBy' => null],
                 ['pinnedAt' => 'DESC', 'updatedAt' => 'DESC'],
                 $limit + 1,
                 $offset,
@@ -119,7 +119,7 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
                        AND LOWER(CAST(m.content AS CHAR)) LIKE ?
                      ORDER BY m.position DESC LIMIT 1) AS matched_content
              FROM conversation c
-             WHERE c.workspace_id = ? AND c.owner_id = ?
+             WHERE c.workspace_id = ? AND c.owner_id = ? AND c.delegated_by_id IS NULL
                AND (LOWER(c.title) LIKE ? OR EXISTS (
                     SELECT 1 FROM conversation_message m2
                     WHERE m2.conversation_id = c.id AND m2.role IN ('user','assistant')

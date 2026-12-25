@@ -113,7 +113,7 @@ class ConversationGeneratedFileRequestHandler extends ConversationApi implements
         return new Response($stream, StatusCode::OK, [
             'Content-Type' => $inline ? $mime : 'application/octet-stream',
             'Content-Length' => (string) strlen($bytes),
-            'Content-Disposition' => ($inline ? 'inline' : 'attachment') . '; filename="' . $safeName . '"',
+            'Content-Disposition' => sprintf('%s; filename="%s"; filename*=UTF-8\'\'%s', $inline ? 'inline' : 'attachment', preg_replace('/[^\x20-\x7E]/', '_', $safeName), rawurlencode($safeName)),
             'Cache-Control' => 'private, max-age=3600',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox",

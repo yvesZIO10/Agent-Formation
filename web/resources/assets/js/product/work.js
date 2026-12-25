@@ -1,7 +1,7 @@
 import { describeVideo } from './media/progress.js';
 import { ACTIVE } from './request-status.js';
 
-/** The groups of « En cours », in the order they are read: what waits for the creator comes first. */
+/** The groups of « En cours », in the order they are read: what waits for the creator comes first, what is for later last. */
 export const GROUPS = [
     ['you', 'À vous de jouer'],
     ['working', 'En fabrication'],
@@ -21,7 +21,7 @@ export function describeWork(line, { question = '', said = (request) => request.
     const seen = describeVideo(p, { startedAt: p?.since ? now - (p.now - p.since) * 1000 : null, now });
     const title = (request?.title || video?.title || line.title || 'Conversation sans titre').trim();
     const canvas = video ? { kind: 'video', mediaId: video.id } : request?.version ? { kind: 'scenario' } : null;
-    const base = { id: line.id, title, canvas: null, picture: video?.poster_url || p?.film?.pictures?.at(-1) || video?.preview_url || null, film: null, steps: [], active: 0 };
+    const base = { id: line.id, running, title, canvas: null, picture: video?.poster_url || p?.film?.pictures?.at(-1) || video?.preview_url || null, film: null, steps: [], active: 0 };
     if (line.question) {
         return { ...base, group: 'you', text: `Votre accord est attendu${question ? ` : ${question}` : ''}`, action: 'Répondre' };
     }
@@ -33,6 +33,15 @@ export function describeWork(line, { question = '', said = (request) => request.
     }
     if (!video && ['proposed', 'validated'].includes(request?.status) && !running) {
         return { ...base, group: 'you', text: said(request), action: request.status === 'proposed' ? 'Relire' : 'Lancer', canvas: request.status === 'proposed' ? canvas : null };
+    }
+    if (line.held) {
+        return {
+            ...base,
+            title: (line.title || title).trim(),
+            group: 'you',
+            text: line.held === 'budget' ? 'L’agent a atteint la limite de crédits de ce travail. Ce qui est fait est gardé.' : 'En pause. Ce qui est fait est gardé.',
+            action: line.held === 'budget' ? 'Continuer' : 'Reprendre',
+        };
     }
     if (seen && ['working', 'waiting'].includes(seen.state) && p.phase !== 'documents') {
         return { ...base, group: 'working', text: [seen.title, seen.line].filter(Boolean).join('. '), action: 'Suivre', canvas, film: p.phase === 'film' ? video.id : null, steps: seen.steps, active: seen.active };

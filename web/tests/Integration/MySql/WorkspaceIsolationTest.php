@@ -269,6 +269,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'GET /api/workspaces/[uuid:id]/forbidden-actions',
         'PUT /api/workspaces/[uuid:id]/forbidden-actions/[a:software]',
         'GET /api/workspaces/[uuid:id]/work',
+        'GET /api/workspaces/[uuid:id]/agent-actions',
+        'GET /api/workspaces/[uuid:id]/agent-settings',
+        'PUT /api/workspaces/[uuid:id]/agent-settings',
         'GET /api/workspaces/[uuid:id]/conversations',
         'POST /api/workspaces/[uuid:id]/conversations',
         'GET /api/workspaces/[uuid:id]/conversations/[uuid:cid]',
@@ -291,7 +294,9 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/files',
         'POST /api/workspaces/[uuid:id]/conversations/transcriptions',
         'DELETE /api/workspaces/[uuid:id]/conversations/[uuid:cid]',
-        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/stop',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/[stop|pause|resume:action]',
+        'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/seen',
+        'DELETE /api/workspaces/[uuid:id]/schedules/[uuid:sid]',
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/regenerate',
         'PATCH /api/workspaces/[uuid:id]/conversations/[uuid:cid]/messages/[uuid:mid]',
         'POST /api/workspaces/[uuid:id]/conversations/[uuid:cid]/voice/session',
@@ -1153,7 +1158,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         $tables = [
             'workspace_membership', 'workspace_invitation', 'team', 'team_membership', 'subscription', '`order`', 'workspace_usage', 'file',
             'workstation', 'workstation_pairing_code', 'training_request', 'agent_run', 'agent_forbidden_actions',
-            'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment',
+            'conversation_folder', 'conversation', 'conversation_message', 'conversation_tool_call', 'conversation_event', 'conversation_attachment', 'conversation_work',
             'conversation_document', 'conversation_document_version', 'media_asset', 'tutorial', 'software', 'category', 'course', 'course_section', 'lesson', 'course_file', 'lesson_resource', 'enrollment', 'lesson_progress', 'lesson_note', 'quiz', 'quiz_question', 'quiz_attempt', 'learning_path', 'learning_path_item', 'assignment', 'assignment_notice', 'notification', 'quiz_attempt_grant', 'reminder_rule', 'reminder_log', 'certificate_template', 'certificate', 'course_announcement', 'course_question', 'course_answer', 'course_review', 'content_report', 'moderation_log', 'listing', 'purchase_item', 'listing_coupon', 'payout', 'payout_account',
         ];
         foreach ($tables as $table) {

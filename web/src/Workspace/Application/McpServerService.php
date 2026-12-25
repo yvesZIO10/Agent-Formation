@@ -419,7 +419,8 @@ final class McpServerService
         $limit = max(1, min(12, (int) ($args['limit'] ?? 6)));
         $kind = is_string($args['kind'] ?? null) ? $args['kind'] : null;
 
-        $res = $this->knowledge->search($workspace, $query, ['kind' => $kind], $limit);
+        // The key of the company, made by those who manage it: they read every process.
+        $res = $this->knowledge->search($workspace, $query, null, ['kind' => $kind], $limit);
 
         return [
             'query' => $query,

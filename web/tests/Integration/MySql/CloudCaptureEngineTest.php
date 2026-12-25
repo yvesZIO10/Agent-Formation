@@ -23,6 +23,7 @@ use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Conversation\Application\Tools\StartRecordingTool;
 use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Application\EngagingGesture;
 use Doctrine\DBAL\ParameterType;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 use Workspace\Domain\ValueObjects\Name;
@@ -304,6 +305,50 @@ final class CloudCaptureEngineTest extends PaystackTestCase
         self::assertSame('Bouton fantôme', $res['failed_step_label']);
         self::assertStringContainsString('introuvable', (string) $res['reason']);
         self::assertSame(CloudBrowserSessionEntity::STATUS_ACTIVE, $session->getStatus());
+    }
+
+    /** Only the film makes the step that nothing undoes: its creator has validated it. */
+    public function testARehearsalStopsBeforeTheStepThatEngages(): void
+    {
+        $session = $this->createActiveSession($this->company, 'app.exemple.ci', 'https://app.exemple.ci/messages');
+        $http = new class ($this->service(ResponseFactoryInterface::class), $this->service(StreamFactoryInterface::class)) implements ClientInterface {
+            /** @var list<array<string,mixed>> */
+            public array $sent = [];
+
+            public function __construct(private ResponseFactoryInterface $responses, private StreamFactoryInterface $streams)
+            {
+            }
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                $this->sent[] = $asked = (array) json_decode((string) $request->getBody(), true);
+                $stopped = $asked['mode'] === 'record' ? [] : ['stopped_before' => ['step' => 2, 'label' => 'Bouton Envoyer', 'says' => 'Envoyer']];
+
+                return $this->responses->createResponse(200)->withHeader('Content-Type', 'application/json')
+                    ->withBody($this->streams->createStream(json_encode(['ok' => true, 'guide' => ['steps' => []], 'duration_ms' => 1000] + $stopped, JSON_THROW_ON_ERROR)));
+            }
+        };
+        $steps = [
+            ['action' => 'type', 'cible' => 'Message', 'valeur' => 'Bonjour'],
+            ['action' => 'left_click', 'cible' => 'Bouton Envoyer', 'irreversible' => true],
+            ['action' => 'wait'],
+        ];
+        $play = fn(string $mode, array $steps): array => $this->makeRunner($http)
+            ->run($this->company->workspace, $session, $mode, ['steps' => $steps], null, $this->company->creator);
+        $actions = static fn(array $sent): array => array_column($sent['steps'], 'action');
+
+        $rehearsed = $play(CloudCaptureRunner::MODE_REHEARSE, $steps);
+        self::assertSame(['type', 'hover'], $actions($http->sent[0]), 'the button is looked for, not pressed');
+        self::assertSame(EngagingGesture::words(), $http->sent[0]['engaging']);
+        self::assertSame(['step' => 2, 'label' => 'Bouton Envoyer', 'says' => 'Envoyer', 'steps_after' => 1], $rehearsed['stopped_before']);
+
+        // An address that acts as soon as it is opened, a key that sends: neither.
+        $play(CloudCaptureRunner::MODE_EXPLORE, [['action' => 'navigate', 'url' => 'https://app.exemple.ci/logout']]);
+        $play(CloudCaptureRunner::MODE_REHEARSE, [['action' => 'press_key', 'key' => 'Enter', 'irreversible' => true]]);
+        self::assertSame([['wait'], ['wait']], array_map($actions, array_slice($http->sent, 1)));
+
+        self::assertNull($play(CloudCaptureRunner::MODE_RECORD, $steps)['stopped_before']);
+        self::assertSame(['type', 'left_click', 'wait'], $actions($http->sent[3]), 'the film does it all');
     }
 
     public function testPlanEntitlementAndCrossTenantIsolationAreEnforced(): void

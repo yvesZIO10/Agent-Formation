@@ -5,6 +5,9 @@ import { useSyncExternalStore } from 'react';
  * (`progress`, MediaPlayback::progress), both show, at the same moment and in the same words.
  */
 
+/** Media were gathered for a film nobody asked yet: there is no video to follow. */
+export const onlyGathered = (video) => Boolean(video?.is_2d && !video.is_film && video.status === 'uploading');
+
 /** What the film studio goes through (FilmJobs::STEPS), in the creator's words. */
 export const FILM_STEPS = {
     plan: 'Scénario',

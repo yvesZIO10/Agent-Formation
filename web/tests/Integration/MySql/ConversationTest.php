@@ -13,8 +13,6 @@ use Conversation\Application\ConversationTurns;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Infrastructure\AfterResponse;
 use Conversation\Infrastructure\Whisper;
-use Laminas\Diactoros\StreamFactory;
-use Laminas\Diactoros\UploadedFile;
 use ZipArchive;
 use ReflectionProperty;
 use User\Domain\Entities\UserEntity;
@@ -24,82 +22,17 @@ use User\Domain\Entities\UserEntity;
  * streams (tests/fake-claude.php). The turn runs after the response, as in
  * production; nobody reads the events while it runs: a closed tab.
  */
-final class ConversationTest extends HttpTestCase
+final class ConversationTest extends ConversationTestCase
 {
-    private const KEY = 'sk-ant-only-for-the-fake-server';
-    private const OPENROUTER_KEY = 'sk-or-only-for-the-fake-server';
-
-    /** @var resource|null */
-    private static $server = null;
-    private static string $stateFile = '';
-    private static string $url = '';
-
-    private Company $a;
-
-    private string $base;
-
-    /** @var list<array<string,mixed>> What the fake tools received. */
-    private array $calls = [];
-
-    public static function setUpBeforeClass(): void
-    {
-        self::$stateFile = (string) tempnam(sys_get_temp_dir(), 'claude');
-        $port = 20000 + getmypid() % 1000;
-        self::$url = 'http://127.0.0.1:' . $port;
-        self::$server = proc_open(
-            ['php', '-S', '127.0.0.1:' . $port, dirname(__DIR__, 2) . '/fake-claude.php'],
-            [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
-            $pipes,
-            null,
-            ['FAKE_CLAUDE_STATE' => self::$stateFile, 'PATH' => getenv('PATH')],
-        );
-        for ($try = 0; $try < 100 && @fsockopen('127.0.0.1', $port) === false; $try++) {
-            usleep(50_000);
-        }
-    }
-
-    public static function tearDownAfterClass(): void
-    {
-        proc_terminate(self::$server);
-        proc_close(self::$server);
-        unlink(self::$stateFile);
-    }
-
-    /** @var array<string,\Conversation\Application\ConversationTool> */
-    private array $realTools = [];
-
     protected function setUp(): void
     {
         parent::setUp();
-        file_put_contents(self::$stateFile, '{}');
-        $_ENV['ENVIRONMENT'] = 'dev';
-        $_ENV['MCP_CONNECTIONS_ALLOW_PRIVATE'] = '1';
-        // The audit trail reads its keyring on first use.
-        $_ENV['AUDIT_LOG_HMAC_KEYS'] = json_encode(['1' => base64_encode(str_repeat('k', 32))]);
-        $_ENV['AUDIT_LOG_HMAC_CURRENT_VERSION'] = '1';
-        $this->relayTo(self::$url, self::KEY);
-
-        $this->a = $this->company('alpha');
-        $this->base = "/api/workspaces/{$this->a->id()}/conversations";
-        $toolbox = $this->service(ConversationToolbox::class);
-        // The real tools come back after: the other suites use them.
-        $this->realTools = (new ReflectionProperty(ConversationToolbox::class, 'tools'))->getValue($toolbox);
-        $toolbox->register($this->tool('start_recording'));
-        $toolbox->register($this->tool('get_job_status'));
         // ffmpeg and whisper-cli stand in a script: known, quick, offline.
         $fake = dirname(__DIR__, 2) . '/fake-whisper.sh';
         $whisper = $this->service(Whisper::class);
         foreach (['binary' => $fake, 'ffmpeg' => $fake, 'model' => $fake] as $property => $value) {
             (new ReflectionProperty(Whisper::class, $property))->setValue($whisper, $value);
         }
-    }
-
-    protected function tearDown(): void
-    {
-        (new ReflectionProperty(ConversationToolbox::class, 'tools'))->setValue($this->service(ConversationToolbox::class), $this->realTools);
-        $this->relayTo('https://api.anthropic.com', null);
-        unset($_ENV['ENVIRONMENT'], $_ENV['MCP_CONNECTIONS_ALLOW_PRIVATE'], $_ENV['AUDIT_LOG_HMAC_KEYS'], $_ENV['AUDIT_LOG_HMAC_CURRENT_VERSION']);
-        parent::tearDown();
     }
 
     public function testTheAnswerIsStreamedAndKeptWithoutAnyTabOpen(): void
@@ -225,10 +158,36 @@ final class ConversationTest extends HttpTestCase
 
         self::assertSame([], $this->calls);
         $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
-        self::assertSame('cancelled', $thread['messages'][1]['tool_calls'][0]['status']);
+        self::assertSame('pending', $thread['messages'][1]['tool_calls'][0]['status'], 'the card is still there to click');
+        $told = json_decode($this->streamed()[1]['body'], true)['messages'][2]['content'];
+        self::assertStringContainsString('ne vaut pas le clic', $told[0]['content']);
+        self::assertSame('Oui, je confirme, lance-le.', $told[1]['text']);
+        self::assertSame('complete', array_last($this->events($id))['data']['status']);
+
+        $this->answers([$this->text('Il est lancé.')]);
         $late = $this->request('POST', "$this->base/$id/tool-calls/{$card['tool_call_id']}", $this->a->creator, ['decision' => 'confirm']);
-        self::assertSame(409, $late->getStatusCode());
-        self::assertSame([], $this->calls);
+        self::assertSame(202, $late->getStatusCode());
+        self::assertCount(1, $this->calls);
+    }
+
+    /** A row bigger than the sort buffer of MySQL by default (256 KB) closed the whole thread. */
+    public function testAThreadFullOfWebPagesStillOpens(): void
+    {
+        $id = $this->thread();
+        $page = static fn(string $u): array => ['type' => 'web_search_tool_result', 'tool_use_id' => $u, 'content' => [['type' => 'web_search_result', 'title' => 'Prix', 'url' => 'https://example.test/' . $u, 'encrypted_content' => str_repeat('x', 700_000), 'page_age' => null]]];
+        $search = static fn(string $u): array => ['type' => 'server_tool_use', 'id' => $u, 'name' => 'web_search', 'input' => ['query' => 'prix']];
+        $this->answers([
+            $this->answer([$search('srvtoolu_1'), $page('srvtoolu_1'), ['type' => 'text', 'text' => 'Voici les prix.']], 'end_turn'),
+            $this->text('Oui, vérifiés.'),
+        ]);
+        $this->say($id, 'Compare les prix');
+        $this->say($id, 'Tu es sûr ?');
+
+        $thread = $this->request('GET', "$this->base/$id", $this->a->creator);
+        self::assertSame(200, $thread->getStatusCode());
+        self::assertSame(['Compare les prix', 'Voici les prix.', 'Tu es sûr ?', 'Oui, vérifiés.'], array_column($this->json($thread)['messages'], 'text'));
+        // Whatever index the database picks: a sort of heavy rows passes on the connection of the application.
+        self::assertCount(2, $this->connection()->fetchFirstColumn("SELECT j FROM (SELECT JSON_OBJECT('t', REPEAT('x', 1000000)) AS j, 2 AS p UNION ALL SELECT JSON_OBJECT('t', 'y'), 1) t ORDER BY p"));
     }
 
     public function testNobodyElseCanReadOrClickTheThread(): void
@@ -283,7 +242,7 @@ final class ConversationTest extends HttpTestCase
         self::assertSame(['toolu_1', 'update_scenario'], [$drafts[0]['data']['tool_use_id'], $drafts[0]['data']['name']]);
         self::assertStringStartsWith($drafts[0]['data']['partial'], (string) json_encode($steps), 'what is written so far, never more');
         self::assertLessThan(array_search('tool-call', $types, true), array_search('tool-input-delta', $types, true));
-        self::assertSame([['name' => 'update_scenario', 'input' => $steps]], $this->calls, 'run once, with the whole input');
+        self::assertEquals([['name' => 'update_scenario', 'input' => $steps]], $this->calls, 'run once, with the whole input');
 
         $sent = json_decode($this->streamed()[0]['body'], true);
         $tools = array_column($sent['tools'], null, 'name');
@@ -352,7 +311,7 @@ final class ConversationTest extends HttpTestCase
         $request = $this->streamed()[0];
         $body = json_decode($request['body'], true);
         self::assertSame(['/v1/messages', 'Bearer ' . self::OPENROUTER_KEY, ''], [$request['path'], $request['authorization'], $request['api_key']], 'The key of OpenRouter, never that of Anthropic.');
-        self::assertSame(['openai/gpt-test', ['effort' => 'high'], ['data_collection' => 'deny']], [$body['model'], $body['output_config'], $body['provider']]);
+        self::assertSame(['openai/gpt-test', ['effort' => 'high'], ['data_collection' => 'deny'], $id], [$body['model'], $body['output_config'], $body['provider'], $body['session_id']]);
         $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
         self::assertSame(['openai/gpt-test', 'high'], [$thread['model'], $thread['effort']]);
     }
@@ -479,11 +438,15 @@ final class ConversationTest extends HttpTestCase
         $content = json_decode($this->streamed()[0]['body'], true)['messages'][0]['content'];
         $all = json_encode($content, JSON_UNESCAPED_UNICODE);
         self::assertStringContainsString('Le fournisseur Dupont, facture 42.', $all);
-        self::assertSame([base64_encode($png)], array_column(array_column(array_filter($content, static fn($b) => $b['type'] === 'image'), 'source'), 'data'));
+        // Read where the provider keeps it, instead of being sent again at every answer.
+        $held = $this->held();
+        $image = array_find($content, static fn(array $b): bool => $b['type'] === 'image')['source'];
+        self::assertSame(['file', base64_encode($png)], [$image['type'], $held[$image['file_id']]['contents']]);
+        self::assertSame(['notes.txt', 'ecran.png', 'procedure.docx', 'archive.bin'], array_column($held, 'name'), 'the sandbox has them too, but for the sounds');
+        self::assertSame(array_keys($held), array_values(array_column(array_filter($content, static fn(array $b): bool => $b['type'] === 'container_upload'), 'file_id')));
         self::assertStringContainsString('Ouvrir le module Achats.', $all);
         self::assertStringContainsString('Bonjour, ceci est la transcription de test.', $all);
-        self::assertStringContainsString('ne peut pas être lu', $all);
-        self::assertSame('Voici les fichiers', end($content)['text']);
+        self::assertSame('Voici les fichiers', $content[count($content) - 2]['text'], 'the files, the words about them, then the moment');
 
         $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
         self::assertSame(['notes.txt', 'ecran.png', 'procedure.docx', 'consigne.wav', 'archive.bin'], array_column($thread['messages'][0]['files'], 'name'));
@@ -563,25 +526,6 @@ final class ConversationTest extends HttpTestCase
         self::assertSame('Créer un tableau dans Word', $this->json($this->request('GET', "$this->base/$id", $this->a->creator))['title'], 'named once');
     }
 
-    public function testStopKeepsWhatWasWrittenAndFreesTheThread(): void
-    {
-        $id = $this->thread();
-        $this->answers([$this->text(str_repeat('Une très longue réponse. ', 30))]);
-        $this->world(['slow' => 0.0]);
-        $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Parle longtemps']);
-        // The stop is asked before the turn reads its first pieces.
-        self::assertSame(202, $this->request('POST', "$this->base/$id/stop", $this->a->creator)->getStatusCode());
-        $this->service(AfterResponse::class)->run();
-
-        $events = $this->events($id);
-        self::assertSame('stopped', end($events)['data']['status']);
-        $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
-        self::assertFalse($thread['running']);
-        self::assertSame('stopped', $thread['messages'][1]['status']);
-        self::assertStringStartsWith('Une t', $thread['messages'][1]['text']);
-        self::assertLessThan(strlen(str_repeat('Une très longue réponse. ', 30)), strlen($thread['messages'][1]['text']));
-    }
-
     public function testRegenerateAnswersTheLastWordsAgain(): void
     {
         $id = $this->thread();
@@ -619,34 +563,6 @@ final class ConversationTest extends HttpTestCase
         self::assertSame(404, $this->request('GET', "$this->base/$first", $this->a->creator)->getStatusCode());
     }
 
-    public function testOneTurnAtATime(): void
-    {
-        $id = $this->thread();
-        $this->answers([$this->text('Première réponse.')]);
-        self::assertSame(202, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un'])->getStatusCode());
-
-        // The first turn has not run yet: Claude is still answering.
-        $second = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Deux']);
-
-        self::assertSame(409, $second->getStatusCode());
-        $this->service(AfterResponse::class)->run();
-        self::assertCount(1, $this->streamed());
-    }
-
-    public function testAnAnswerCutShortSaysSoAndFreesTheThread(): void
-    {
-        $id = $this->thread();
-        $this->answers([$this->text('Une réponse coupée')]);
-        $this->world(['cut' => true]);
-
-        $this->say($id, 'Bonjour');
-
-        $events = $this->events($id);
-        self::assertStringContainsString('arrêtée avant la fin', $this->only($events, 'error')['message']);
-        self::assertSame('failed', end($events)['data']['status']);
-        self::assertFalse($this->json($this->request('GET', "$this->base/$id", $this->a->creator))['running']);
-    }
-
     public function testACompanyWithoutSubscriptionCannotTalk(): void
     {
         $id = $this->thread();
@@ -658,19 +574,6 @@ final class ConversationTest extends HttpTestCase
 
         self::assertSame(422, $sent->getStatusCode());
         self::assertSame([], $this->streamed());
-    }
-
-    private function drop(string $thread, string $name, string $contents): string
-    {
-        $response = $this->request('POST', "$this->base/$thread/files", $this->a->creator, [], [], ['file' => $this->upload($name, $contents)]);
-        self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
-
-        return $this->json($response)['id'];
-    }
-
-    private function upload(string $name, string $contents): UploadedFile
-    {
-        return new UploadedFile((new StreamFactory())->createStream($contents), strlen($contents), UPLOAD_ERR_OK, $name);
     }
 
     private function docx(string $text): string
@@ -685,178 +588,5 @@ final class ConversationTest extends HttpTestCase
         unlink($path);
 
         return $contents;
-    }
-
-    private function thread(): string
-    {
-        $created = $this->request('POST', $this->base, $this->a->creator, []);
-        self::assertSame(201, $created->getStatusCode(), (string) $created->getBody());
-
-        return $this->json($created)['id'];
-    }
-
-    private function say(string $id, string $text): \Psr\Http\Message\ResponseInterface
-    {
-        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => $text]);
-        self::assertSame(202, $sent->getStatusCode(), (string) $sent->getBody());
-        $this->service(AfterResponse::class)->run();
-
-        return $sent;
-    }
-
-    /**
-     * @param array<string,string> $headers
-     * @return list<array{seq:int,type:string,data:array<string,mixed>}>
-     */
-    private function events(string $id, array $headers = []): array
-    {
-        $response = $this->request('GET', "$this->base/$id/events?wait=0", $this->a->creator, [], $headers);
-        self::assertSame(200, $response->getStatusCode());
-        self::assertStringStartsWith('text/event-stream', $response->getHeaderLine('Content-Type'));
-
-        $events = [];
-        foreach (array_filter(explode("\n\n", (string) $response->getBody())) as $frame) {
-            preg_match('/^id: (\d+)\nevent: ([\w-]+)\ndata: (.*)$/s', $frame, $m);
-            $events[] = ['seq' => (int) $m[1], 'type' => $m[2], 'data' => json_decode($m[3], true)];
-        }
-
-        return $events;
-    }
-
-    /** @param list<array{seq:int,type:string,data:array<string,mixed>}> $events */
-    private function streamedText(array $events): string
-    {
-        return implode('', array_map(
-            static fn(array $e): string => $e['data']['text'],
-            array_values(array_filter($events, static fn(array $e): bool => $e['type'] === 'text-delta')),
-        ));
-    }
-
-    /**
-     * @param list<array{seq:int,type:string,data:array<string,mixed>}> $events
-     * @return array<string,mixed>
-     */
-    private function only(array $events, string $type): array
-    {
-        $found = array_values(array_filter($events, static fn(array $e): bool => $e['type'] === $type));
-        self::assertCount(1, $found, $type);
-
-        return $found[0]['data'];
-    }
-
-    private function tool(string $name): ConversationTool
-    {
-        $calls = &$this->calls;
-
-        return new class ($name, $calls) implements ConversationTool {
-            /** @param list<array<string,mixed>> $calls */
-            public function __construct(private string $name, private array &$calls)
-            {
-            }
-
-            public function name(): string
-            {
-                return $this->name;
-            }
-
-            public function definition(): array
-            {
-                return ['name' => $this->name, 'description' => 'Outil de test', 'input_schema' => ['type' => 'object']];
-            }
-
-            public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
-            {
-                $this->calls[] = ['name' => $this->name, 'input' => $input];
-
-                return ['ok' => true];
-            }
-        };
-    }
-
-    /** @return array<string,mixed> */
-    private function text(string $text): array
-    {
-        return $this->answer([['type' => 'text', 'text' => $text]], 'end_turn');
-    }
-
-    /**
-     * @param array<string,mixed> $input
-     * @return array<string,mixed>
-     */
-    private function toolUse(string $id, string $name, array $input): array
-    {
-        return $this->answer([
-            ['type' => 'text', 'text' => 'Je prépare cela.'],
-            ['type' => 'tool_use', 'id' => $id, 'name' => $name, 'input' => $input],
-        ], 'tool_use');
-    }
-
-    /**
-     * @param list<array<string,mixed>> $content
-     * @return array<string,mixed>
-     */
-    private function answer(array $content, string $stop): array
-    {
-        return [
-            'id' => 'msg_fake',
-            'type' => 'message',
-            'role' => 'assistant',
-            'content' => $content,
-            'stop_reason' => $stop,
-            'usage' => ['input_tokens' => 500, 'output_tokens' => 50],
-        ];
-    }
-
-    /** @param list<array<string,mixed>> $answers */
-    private function answers(array $answers): void
-    {
-        $this->world(['answers' => $answers]);
-    }
-
-    /** @param array<string,mixed> $changes */
-    private function world(array $changes): void
-    {
-        file_put_contents(self::$stateFile, json_encode(array_replace(
-            json_decode((string) file_get_contents(self::$stateFile), true) ?: [],
-            $changes,
-        )));
-    }
-
-    /** @return list<array<string,mixed>> Every request, the short ones aside included. */
-    private function received(): array
-    {
-        return (json_decode((string) file_get_contents(self::$stateFile), true) ?: [])['requests'] ?? [];
-    }
-
-    /** @return list<array<string,mixed>> The turns of Claude only: streamed requests. */
-    private function streamed(): array
-    {
-        return array_values(array_filter(
-            $this->received(),
-            static fn(array $r): bool => (json_decode($r['body'], true)['stream'] ?? false) === true,
-        ));
-    }
-
-    private function relayTo(string $url, ?string $key): void
-    {
-        $relay = $this->service(ClaudeRelay::class);
-        (new ReflectionProperty(ClaudeRelay::class, 'baseUrl'))->setValue($relay, $url);
-        (new ReflectionProperty(ClaudeRelay::class, 'apiKey'))->setValue($relay, $key);
-        (new ReflectionProperty(ClaudeRelay::class, 'openRouterUrl'))->setValue($relay, $url);
-        (new ReflectionProperty(ClaudeRelay::class, 'openRouterKey'))->setValue($relay, self::OPENROUTER_KEY);
-    }
-
-    /** A model of OpenRouter able to converse, added by the administrator, offered to every plan. */
-    private function openRouterModel(): AiModelEntity
-    {
-        $model = new AiModelEntity('openrouter', 'openai/gpt-test', 'llm', 'GPT Test', [
-            'id' => 'openai/gpt-test', 'name' => 'GPT Test', 'type' => 'llm', 'tools' => true, 'messages_api' => true,
-            'reasoning' => ['supported_efforts' => ['low', 'medium', 'high'], 'default_effort' => 'medium'],
-        ]);
-        $model->configure(null, null, true, null, null, 100);
-        $this->em()->persist($model);
-        $this->em()->flush();
-
-        return $model;
     }
 }

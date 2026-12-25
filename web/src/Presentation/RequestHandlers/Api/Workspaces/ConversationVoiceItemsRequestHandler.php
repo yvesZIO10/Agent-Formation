@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Conversation\Application\ConversationTurns;
+use Conversation\Application\ConversationWorks;
 use Conversation\Domain\ValueObjects\MessageRole;
 use Conversation\Infrastructure\LiveSessions;
 use Doctrine\ORM\EntityManagerInterface;
@@ -31,6 +32,7 @@ class ConversationVoiceItemsRequestHandler extends ConversationApi implements Re
         private Validator $validator,
         private EntityManagerInterface $em,
         private ConversationTurns $turns,
+        private ConversationWorks $works,
         private LiveSessions $sessions,
     ) {
     }
@@ -48,7 +50,8 @@ class ConversationVoiceItemsRequestHandler extends ConversationApi implements Re
         ]);
         $body = $request->getParsedBody();
 
-        if (!$this->turns->claimWithRetry($conversation)) {
+        // Not while the agent works here, or is about to: what the voice says would land inside its answers.
+        if (!$this->works->lockAtRest($conversation)) {
             throw $this->busy();
         }
         try {
@@ -61,7 +64,7 @@ class ConversationVoiceItemsRequestHandler extends ConversationApi implements Re
                 (int) ($body->output_tokens ?? 0),
             );
         } finally {
-            $this->turns->release($conversation);
+            $this->works->unlock($conversation);
         }
 
         return new JsonResponse(['message_id' => (string) $message->getId()], StatusCode::CREATED);

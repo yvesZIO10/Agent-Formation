@@ -897,6 +897,8 @@ const PAGES = () => ({
                     { key: 'ai.model_primary', type: 'select', label: __('Primary model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('Powers Creator Chat, SOP Studio, Post-Production and Live Agent preparation (Anthropic or OpenRouter).') },
                     { key: 'ai.model_fast', type: 'select', label: __('Fast model'), default: 'claude-haiku-5-5', options: (ctx) => aiModelOptions(ctx).filter((m) => !String(m.value).startsWith('claude-fable')), hint: __('Powers short titles, slide scripts, clustering, context compaction and fast helper tasks.') },
                     { key: 'ai.model_complex', type: 'select', label: __('Complex reasoning model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('Used when an AI surface escalates multi-source or deep synthesis tasks.') },
+                    { key: 'ai.model_advisor', type: 'select', label: __('Adviser'), default: 'auto', options: (ctx) => [{ value: 'auto', label: __('The newest Opus') }, { value: 'none', label: __('No adviser') }, ...aiModelOptions(ctx).filter((m) => /^claude-(sonnet|opus|fable)-/.test(m.value))], hint: __('Asked for a second opinion by the agent of the chat before a big job, or when it is stuck. It must be stronger than the model of the conversation; otherwise nobody is asked. Its tokens are charged at its own price.') },
+                    { key: 'ai.work_budget', type: 'number', min: 20, max: 100000, step: 50, label: 'Limite par travail, en crédits', placeholder: '500', hint: 'Ce que l’agent peut dépenser pour une demande sans signe de son créateur. Arrivé là, il remet ce qui est fait et propose de continuer. Vide : 500. Chaque entreprise peut choisir la sienne dans ses paramètres.' },
                 ],
             },
             {
@@ -1932,6 +1934,47 @@ function KnowledgeCard() {
     );
 }
 
+/** The emergency stop of the agents, for every company, and whether their workers keep up. */
+function AgentsCard() {
+    const { data, error, reload } = useResource(() => adminApi('GET', '/agents'), 'agents');
+    const start = useSubmit(async () => {
+        await adminApi('POST', '/agents/start');
+        toast.success('Les agents peuvent de nouveau travailler.');
+        await reload();
+    });
+    const a = data?.data;
+    return (
+        <Card data-testid="agents-status">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-1">
+                <h2 className="font-semibold">Agents</h2>
+                {a && (a.stopped_at
+                    ? <Button size="sm" busy={start.busy} onClick={() => start.submit()} data-testid="agents-start">Relancer les agents</Button>
+                    : (
+                        <ConfirmDialog
+                            trigger={<Button size="sm" variant="outline" className="text-[var(--ds-danger)]" data-testid="agents-stop">Tout arrêter</Button>}
+                            title="Arrêter les agents de toutes les entreprises ?"
+                            description="Arrêt d’urgence : en quelques secondes, plus aucun agent ne travaille (discussions, tâches programmées, voix, agents sur les PC), jusqu’à ce que vous les relanciez. Les vidéos déjà en fabrication vont à leur fin, et l’assistant des apprenants continue de répondre."
+                            confirm="Tout arrêter"
+                            onConfirm={async () => {
+                                await adminApi('POST', '/agents/stop');
+                                toast.success('Les agents sont arrêtés.');
+                                await reload();
+                            }}
+                        />
+                    ))}
+            </div>
+            {(error || start.error) && <div className="p-4"><LoadError error={start.error || error} retry={reload} /></div>}
+            {a && (
+                <ul className="divide-y divide-[var(--ds-border)]">
+                    <Check label="Agents de la plateforme" ok={!a.stopped_at} text={a.stopped_at ? 'Arrêtés' : 'En service'} hint={a.stopped_at ? `Depuis le ${dateTimeOf(Date.parse(a.stopped_at) / 1000)}. Les travaux arrêtés se reprennent un par un, avec « Reprendre ».` : null} />
+                    <Check label="Entreprises qui ont arrêté le leur" ok={a.companies === 0 ? true : null} text={String(a.companies)} />
+                    <Check label="Travaux en retard" ok={a.late === 0} text={String(a.late)} hint={a.late > 0 ? 'Ils attendent un agent depuis plus d’une minute. Voir le nombre d’agents (AGENT_WORKERS) et le journal du serveur.' : null} />
+                </ul>
+            )}
+        </Card>
+    );
+}
+
 export function StatusScreen() {
     const { data, error, loading, reload } = useResource(() => adminApi('GET', '/status'));
     const clear = useSubmit(async () => {
@@ -1986,6 +2029,7 @@ export function StatusScreen() {
                     </Card>
                     <VideosCard videos={data.videos} />
                     {data.films && <FilmsCard films={data.films} />}
+                    <AgentsCard />
                     <KnowledgeCard />
                     {data.integrations && (
                         <Card data-testid="integrations-status">

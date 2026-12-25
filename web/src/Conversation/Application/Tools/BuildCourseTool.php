@@ -40,10 +40,10 @@ final class BuildCourseTool extends TrainingTool implements AgentToolInterface
     {
         return [
             'name' => $this->name(),
-            'description' => "Propose de créer une formation complète, en brouillon, avec tout son programme : sections, tutos/vidéos déjà prêts de la bibliothèque (`find_tutorials`), Agents Live d'onboarding ou webinaires (`webinar`), fiches écrites (`text`), quiz (`quiz`), liens (`link`) ET leçons « à produire » (`planned`) pour les vidéos pas encore tournées ou créées. "
-                . "Pour chaque objectif, relie la règle à un exemple résolu et à une preuve de maîtrise. Pour le quiz, invente un cas de transfert avec des données différentes des exemples fournis, des choix plausibles et une correction motivée. Ne crée pas de règle métier supplémentaire. "
-                . "Les leçons « à produire » apparaissent clairement dans le programme et bloquent la publication tant qu'elles ne sont pas remplies au fil de l'eau (via `manage_course_lessons`). "
-                . "Une carte apparaît dans le fil : seul le clic du créateur crée la formation, jamais une réponse écrite. La publication reste une décision séparée (`publish_course`).",
+            'description' => "Crée une formation complète, en brouillon : ses sections et leurs leçons, faites de tutos et de vidéos de la bibliothèque, d'Agents Live, de fiches écrites, de quiz, de liens, et de leçons « à produire » (`planned`) pour ce qui n'existe pas encore. Le programme s'affiche sur une carte, que le créateur valide. "
+                . "Regarde d'abord ce qui existe avec find_tutorials. "
+                . "Chaque objectif relie la règle à un exemple résolu et à une preuve de maîtrise. Un quiz propose un cas nouveau, avec d'autres données que les exemples, des choix plausibles et une correction motivée. N'ajoute pas de règle métier que les sources ne donnent pas. "
+                . "Une leçon « à produire » bloque la publication tant qu'elle n'est pas remplie. Pour compléter ou changer une formation qui existe, utilise manage_course_lessons ; publier est une autre décision (publish_course).",
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre de la formation, ' . CourseEntity::TITLE_MAX . ' caractères au plus.'],
                 'subtitle' => ['type' => 'string', 'description' => 'Une phrase qui dit pour qui et pourquoi.'],

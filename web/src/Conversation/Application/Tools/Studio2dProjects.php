@@ -40,6 +40,7 @@ final class Studio2dProjects
         $linkedFilmed = null;
 
         if ($existing !== null && $existing->getSoftware() !== TrainingSoftware::ANIMATION_2D) {
+            TrainingTool::oneAtATime($playback, $conversation);
             $filmedAsset = $playback->ofRequest($existing);
             $linkedFilmed = [
                 'request_id' => (string) $existing->getId(),

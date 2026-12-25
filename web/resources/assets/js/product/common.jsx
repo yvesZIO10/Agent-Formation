@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { IconArrowUpRight as ArrowUpRight, IconChevronDown as ChevronDown, IconAlertCircle as CircleAlert, IconShieldOff as ShieldOff } from '@tabler/icons-react';
+import { IconArrowUpRight as ArrowUpRight, IconChevronDown as ChevronDown, IconAlertCircle as CircleAlert, IconHandStop as HandStop, IconShieldOff as ShieldOff } from '@tabler/icons-react';
 import { __ } from '../base/translate';
 import { humanError, cn, useSubmit } from './lib';
 import { Button } from './ui/button';
@@ -10,10 +10,24 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Input, Label, NumberInput } from './ui/input';
 import { SearchBar } from './components/ui/Controls';
 import { Select } from './ui/select';
-import { Alert, Card, Skeleton } from './ui/misc';
+import { Alert, Card, Skeleton, badgeLink } from './ui/misc';
 import { Tooltip } from './ui/tooltip';
 
 const folded = (text) => (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** The emergency stop is on (AgentLimits): who holds it, and the way to lift it for who may. */
+export function AgentStopped({ by, manager = false, className }) {
+    return (
+        <div role="status" data-testid="agent-stopped" className={cn('flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[var(--ds-radius-card)] border border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)] px-3 py-2.5 text-[13px] leading-5', className)}>
+            <HandStop stroke={1.5} className="size-[18px] shrink-0 text-[var(--ds-danger)]" aria-hidden />
+            <p className="min-w-[220px] flex-1 text-[var(--ds-text-secondary)]">
+                <span className="font-medium text-[var(--ds-text-primary)]">{by === 'platform' ? 'L’agent est arrêté par l’équipe de la plateforme.' : 'L’agent est arrêté pour toute l’entreprise.'}</span>
+                {' '}Vos conversations et vos contenus restent accessibles.
+            </p>
+            {by === 'company' && manager && <Link to="/app/company?tab=agent" className={cn(badgeLink, 'ml-[30px] sm:ml-0')}>Relancer l’agent</Link>}
+        </div>
+    );
+}
 
 /**
  * The search and the sort of a list that may grow long (courses, tutorials, people…): one grammar for all of them.

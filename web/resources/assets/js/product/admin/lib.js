@@ -75,7 +75,6 @@ export const PLAN_CONFIG_DEFAULTS = {
         },
         capabilities: {
             video_vision: true,
-            film_studio: true,
             media_generation: true,
             voice_mode: true,
             mirror_n1: true,
@@ -116,7 +115,6 @@ export const PLAN_CONFIG_DEFAULTS = {
         },
         capabilities: {
             video_vision: true,
-            film_studio: true,
             media_generation: true,
             voice_mode: true,
             mirror_n1: true,
@@ -157,7 +155,6 @@ export const PLAN_CONFIG_DEFAULTS = {
         },
         capabilities: {
             video_vision: true,
-            film_studio: true,
             media_generation: true,
             voice_mode: true,
             mirror_n1: true,
@@ -227,7 +224,6 @@ export const planCapabilityGroups = () => [
         title: __('AI Production & Simulations'),
         items: [
             { key: 'video_vision', label: __('AI Video Vision'), hint: __('Native audio + fine gesture video analysis for automatic training dossiers.') },
-            { key: 'film_studio', label: __('2D Film Studio'), hint: __('Server-side 2D lesson rendering, voice-over and encrypted HLS montage.') },
             { key: 'media_generation', label: __('AI Visuals & Slides'), hint: __('Generate diagrams, illustrations and branded slide decks with AI.') },
             { key: 'voice_mode', label: __('Live voice mode'), hint: __('Real-time voice conversation in Creator Chat and Learner Assistant.') },
             { key: 'mirror_n1', label: __('Mirror N1'), hint: __('Interactive guided mirror replays.'), requires: 'courses' },

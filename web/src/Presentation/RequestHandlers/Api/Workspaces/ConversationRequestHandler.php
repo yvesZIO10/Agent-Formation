@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Conversation\Application\ConversationAttachments;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
+use Conversation\Application\ConversationWorks;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
+use Conversation\Domain\ValueObjects\WorkStatus;
+use Conversation\Infrastructure\AfterResponse;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
@@ -29,7 +33,10 @@ class ConversationRequestHandler extends ConversationApi implements RequestHandl
         private WorkspaceAccessControl $ac,
         private EntityManagerInterface $em,
         private ConversationTurns $turns,
+        private ConversationWorks $works,
         private ConversationEvents $events,
+        private ConversationAttachments $attachments,
+        private AfterResponse $after,
         private Validator $validator,
     ) {
     }
@@ -40,10 +47,18 @@ class ConversationRequestHandler extends ConversationApi implements RequestHandl
         $conversation = $this->conversation($this->em, $request, $workspace);
 
         if ($request->getMethod() === RequestMethod::DELETE->value) {
-            if ($conversation->getTurnStartedAt() !== null && !$this->turns->claim($conversation)) {
+            // Held while it goes: no process may start its work in between.
+            if (!$this->works->lockAtRest($conversation)) {
                 throw $this->busy();
             }
-            $this->em->remove($conversation);
+            $files = $this->attachments->of($conversation);
+            try {
+                $this->em->remove($conversation);
+                $this->em->flush();
+            } finally {
+                $this->works->unlock($conversation);
+            }
+            $this->after->later(fn() => $this->attachments->erase($files));
 
             return new EmptyResponse();
         }
@@ -70,6 +85,14 @@ class ConversationRequestHandler extends ConversationApi implements RequestHandl
             return new JsonResponse(ConversationResource::summary($conversation));
         }
 
+        // The work first: said running while its last events are still to come, never over while it goes on.
+        $running = $this->works->isActive($conversation);
+        $work = $this->works->last($conversation);
+        if ($work !== null && $work['status'] === WorkStatus::FAILED) {
+            $work['problem'] = $this->events->problem($conversation);
+        } elseif ($work !== null && $work['status'] === WorkStatus::STOPPED) {
+            $work['by'] = $this->events->stoppedBy($conversation);
+        }
         // Messages first, the last event after: an answer finished in between is whole and
         // ended before that event; one still written shows its text up to it, then reads on.
         $messages = $this->turns->messages($conversation);
@@ -91,6 +114,8 @@ class ConversationRequestHandler extends ConversationApi implements RequestHandl
             fn(string $messageId): string => $this->events->textSoFar($conversation, $messageId, $last),
             $files,
             fn(string $messageId): string => $this->events->thinkingSoFar($conversation, $messageId, $last),
+            $work,
+            $running,
         ));
     }
 }

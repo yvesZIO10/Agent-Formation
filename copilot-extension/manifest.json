@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DemoBox Copilote",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Aide contextuelle pas à pas sur les outils autorisés par votre entreprise, capture d'onglet créateur et pilotage d'onglets groupés DemoBox.",
   "permissions": [
     "storage",

@@ -46,7 +46,6 @@ final class PlanEntitlements
 
     // --- AI, production & enterprise capabilities ---
     public const FEATURE_VIDEO_VISION = 'video_vision';
-    public const FEATURE_FILM_STUDIO = 'film_studio';
     public const FEATURE_MEDIA_GENERATION = 'media_generation';
     public const FEATURE_VOICE_MODE = 'voice_mode';
     public const FEATURE_MIRROR_N1 = 'mirror_n1';
@@ -87,7 +86,6 @@ final class PlanEntitlements
     /** @var list<string> */
     public const CAPABILITIES = [
         self::FEATURE_VIDEO_VISION,
-        self::FEATURE_FILM_STUDIO,
         self::FEATURE_MEDIA_GENERATION,
         self::FEATURE_VOICE_MODE,
         self::FEATURE_MIRROR_N1,
@@ -127,7 +125,6 @@ final class PlanEntitlements
         self::FEATURE_COPILOT_WEB,
         self::FEATURE_COPILOT_DESKTOP,
         self::FEATURE_VIDEO_VISION,
-        self::FEATURE_FILM_STUDIO,
         self::FEATURE_MEDIA_GENERATION,
         self::FEATURE_VOICE_MODE,
         self::FEATURE_MIRROR_N1,
@@ -197,7 +194,6 @@ final class PlanEntitlements
     private const CAPABILITY_DEFAULTS = [
         self::TIER_STANDARD => [
             self::FEATURE_VIDEO_VISION => true,
-            self::FEATURE_FILM_STUDIO => true,
             self::FEATURE_MEDIA_GENERATION => true,
             self::FEATURE_VOICE_MODE => true,
             self::FEATURE_MIRROR_N1 => true,
@@ -214,7 +210,6 @@ final class PlanEntitlements
         ],
         self::TIER_PRO => [
             self::FEATURE_VIDEO_VISION => true,
-            self::FEATURE_FILM_STUDIO => true,
             self::FEATURE_MEDIA_GENERATION => true,
             self::FEATURE_VOICE_MODE => true,
             self::FEATURE_MIRROR_N1 => true,
@@ -231,7 +226,6 @@ final class PlanEntitlements
         ],
         self::TIER_ENTERPRISE => [
             self::FEATURE_VIDEO_VISION => true,
-            self::FEATURE_FILM_STUDIO => true,
             self::FEATURE_MEDIA_GENERATION => true,
             self::FEATURE_VOICE_MODE => true,
             self::FEATURE_MIRROR_N1 => true,

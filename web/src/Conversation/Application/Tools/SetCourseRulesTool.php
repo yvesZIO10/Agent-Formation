@@ -44,9 +44,8 @@ final class SetCourseRulesTool extends TrainingTool implements ConfirmedWhen
     {
         return [
             'name' => $this->name(),
-            'description' => "Active ou coupe le déblocage progressif d'une formation : activé, une leçon ne s'ouvre qu'une fois la précédente terminée, et un quiz qu'une fois réussi. "
-                . "Sur une formation publiée, une carte apparaît : seul le clic du créateur l'applique, jamais une réponse écrite. Sur un brouillon, c'est fait tout de suite. "
-                . "L'identifiant de la formation vient de find_tutorials.",
+            'description' => "Active ou coupe le déblocage progressif d'une formation : une leçon ne s'ouvre qu'une fois la précédente terminée, et un quiz qu'une fois réussi. "
+                . "L'identifiant de la formation vient de find_tutorials. Sur un brouillon, c'est fait tout de suite ; sur une formation publiée, une carte demande le clic du créateur.",
             'input_schema' => $this->schema([
                 'course' => ['type' => 'string', 'description' => "L'identifiant de la formation."],
                 'progressive' => ['type' => 'boolean', 'description' => 'true : déblocage progressif ; false : toutes les leçons ouvertes.'],

@@ -37,9 +37,8 @@ final class PostAnnouncementTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Publie une annonce dans une formation : tous ses inscrits la reçoivent par la cloche et par un e-mail. "
-                . "Une carte apparaît toujours : seul le clic du créateur publie, jamais une réponse écrite. "
-                . "Le texte est en Markdown, court et clair ; pas de réponse sous une annonce. La formation vient de find_tutorials.",
+            'description' => 'Publie une annonce dans une formation : tous ses inscrits la reçoivent par la cloche et par e-mail, sans pouvoir y répondre. Une carte demande toujours le clic du créateur. '
+                . 'Écris-la en Markdown, courte et claire. La formation vient de find_tutorials.',
             'input_schema' => $this->schema([
                 'course' => ['type' => 'string', 'description' => "L'identifiant de la formation."],
                 'title' => ['type' => 'string', 'description' => "Le titre de l'annonce, 200 caractères au plus."],

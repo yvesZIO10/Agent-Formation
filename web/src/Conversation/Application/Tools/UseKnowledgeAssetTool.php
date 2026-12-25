@@ -49,10 +49,8 @@ final class UseKnowledgeAssetTool extends TrainingTool implements AgentToolInter
     {
         return [
             'name' => $this->name(),
-            'description' => "Exploite les documents et assets visuels/médias de la Base de connaissances de l'entreprise dans tes créations : "
-                . "(1) `list_assets` pour lister les logos, captures produit, photos et médias disponibles ; "
-                . "(2) `read` pour lire le texte complet d'un document, d'une note ou d'une URL indexée ; "
-                . "(3) `import_to_video` pour copier 1 à 24 vrais assets visuels/audio/vidéo de l'entreprise directement dans le dossier `assets/` du projet vidéo en cours (`make_film`).",
+            'description' => 'Emploie un élément de la base de connaissances : `list_assets` donne les logos, captures, photos et médias ; `read` lit en entier un document, une note ou une page ; `import_to_video` ajoute de 1 à 24 visuels, sons ou vidéos au film en préparation dans ce fil. '
+                . 'Pour chercher par sujet, utilise search_knowledge_base.',
             'input_schema' => $this->schema([
                 'action' => [
                     'type' => 'string',
@@ -115,6 +113,7 @@ final class UseKnowledgeAssetTool extends TrainingTool implements AgentToolInter
         if ($action === 'list_assets') {
             $assets = $this->knowledge->listActiveAssets(
                 $workspace,
+                $user,
                 is_string($input['folder_id'] ?? null) ? $input['folder_id'] : null,
                 is_string($input['tag'] ?? null) ? $input['tag'] : null,
             );
@@ -130,7 +129,7 @@ final class UseKnowledgeAssetTool extends TrainingTool implements AgentToolInter
             if ($itemId === '') {
                 throw new RuntimeException('Précise `item_id` pour lire un élément de la base de connaissances.');
             }
-            $item = $this->knowledge->getItem($workspace, $itemId);
+            $item = $this->knowledge->getItem($workspace, $itemId, $user);
             $text = (string) ($item['extracted_text'] ?? '');
             $truncated = false;
             if (mb_strlen($text) > 24000) {
@@ -169,7 +168,7 @@ final class UseKnowledgeAssetTool extends TrainingTool implements AgentToolInter
             }
 
             $title = is_string($input['title'] ?? null) && trim($input['title']) !== ''
-                ? mb_substr(trim($input['title']), 0, Draft2dVideoTool::TITLE_MAX)
+                ? mb_substr(trim($input['title']), 0, MakeFilmTool::TITLE_MAX)
                 : 'Film animé';
             $resolved = Studio2dProjects::ensure($this->em, $this->playback, $workspace, $user, $conversation, $title);
             $media = $resolved['asset'];
@@ -184,7 +183,7 @@ final class UseKnowledgeAssetTool extends TrainingTool implements AgentToolInter
             $previewKeys = [];
             $usedNames = [];
             foreach ($ids as $idx => $itemId) {
-                $bin = $this->knowledge->readAssetBinary($workspace, $itemId);
+                $bin = $this->knowledge->readAssetBinary($workspace, $itemId, $user);
                 if (!in_array($bin['kind'], ['image', 'audio', 'video'], true)) {
                     continue;
                 }

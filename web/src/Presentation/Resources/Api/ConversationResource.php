@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Resources\Api;
 
+use Conversation\Application\ConversationToolbox;
 use Conversation\Application\Tools\UpdateProgressTool;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationFolderEntity;
@@ -11,6 +12,7 @@ use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
 use Conversation\Domain\ValueObjects\MessageRole;
 use Conversation\Domain\ValueObjects\MessageStatus;
+use Conversation\Domain\ValueObjects\WorkStatus;
 use DateTimeInterface;
 
 /**
@@ -60,6 +62,7 @@ final class ConversationResource
      * @param callable(string):string $textSoFar The text written so far of an answer still streaming.
      * @param array<string,list<array<string,mixed>>> $files The files of each message, by its id.
      * @param (callable(string):string)|null $thinkingSoFar The thinking written so far while streaming.
+     * @param array{status:WorkStatus,credits:float,limit:?float,unseen:bool,problem?:?string,by?:?string}|null $work The latest work of the agent in this thread (ConversationWorks::last).
      * @return array<string,mixed>
      */
     public static function thread(
@@ -71,22 +74,29 @@ final class ConversationResource
         callable $textSoFar,
         array $files = [],
         ?callable $thinkingSoFar = null,
+        ?array $work = null,
+        bool $running = false,
     ): array {
         $byMessage = [];
         foreach ($calls as $call) {
             $byMessage[(string) $call->getMessage()->getId()][] = $callView($call);
         }
 
-        $visible = array_values(array_filter($messages, static fn(ConversationMessageEntity $m): bool => !$m->isToolResults()));
+        // Neither what only the agent reads, nor an answer it left empty because it had nothing to add.
+        $visible = array_values(array_filter($messages, static fn(ConversationMessageEntity $m): bool => !$m->isToolResults()
+            && $m->getRole() !== MessageRole::SYSTEM
+            && !($m->getRole() === MessageRole::ASSISTANT && $m->getStatus() === MessageStatus::COMPLETE && $m->getContent() === [])));
         $workspaceId = (string) $conversation->getWorkspace()->getId();
         $conversationId = (string) $conversation->getId();
+        $brought = array_map('strval', array_column(array_merge(...array_values($files)), 'produced_as'));
 
         return [
             ...self::summary($conversation),
-            'running' => $conversation->getTurnStartedAt() !== null,
+            'running' => $running,
+            'work' => $work === null ? null : ['status' => $work['status']->value, 'credits' => $work['credits'], 'limit' => $work['limit'], 'unseen' => $work['unseen'], 'problem' => $work['problem'] ?? null, 'by' => $work['by'] ?? null],
             // A tab reads the events after this one: nothing shown twice, nothing missed.
             'last_event' => $lastEvent,
-            'messages' => array_map(static function (ConversationMessageEntity $m) use ($byMessage, $files, $textSoFar, $thinkingSoFar, $workspaceId, $conversationId): array {
+            'messages' => array_map(static function (ConversationMessageEntity $m) use ($byMessage, $files, $brought, $textSoFar, $thinkingSoFar, $workspaceId, $conversationId): array {
                 $id = (string) $m->getId();
                 $streaming = $m->getStatus() === MessageStatus::STREAMING;
                 $blocks = $m->getContent();
@@ -127,24 +137,22 @@ final class ConversationResource
                     'model' => $m->getModel(),
                     'text' => $streaming
                         ? $textSoFar($id)
-                        : implode('', array_map(
-                            static fn(array $block): string => ($block['type'] ?? '') === 'text' ? (string) ($block['text'] ?? '') : '',
-                            $blocks,
-                        )),
+                        : ConversationMessageEntity::words($blocks),
                     'thinking' => $streaming
                         ? ($thinkingSoFar !== null ? $thinkingSoFar($id) : '')
                         : $meta['thinking'],
                     'citations' => $meta['citations'],
                     'compacted' => $meta['compacted'],
-                    'generated_files' => self::generatedFileViews($workspaceId, $conversationId, $meta['generated_files']),
+                    'generated_files' => self::generatedFileViews($workspaceId, $conversationId, $meta['generated_files'], $m->getRole() === MessageRole::ASSISTANT ? $files[$id] ?? [] : [], $brought),
                     'progress' => $progress,
                     'tool_calls' => $toolCalls,
-                    'files' => $files[$id] ?? [],
+                    'files' => $m->getRole() === MessageRole::USER ? $files[$id] ?? [] : [],
                     'feedback' => $m->getFeedback(),
                     // Written by the platform when the agent finishes (ConversationTurns::note): no model wrote it.
                     'note' => $m->getRole() === MessageRole::ASSISTANT && $m->getModel() === null && $m->getStatus() === MessageStatus::COMPLETE,
                     'created_at' => $m->getCreatedAt()->format(DateTimeInterface::ATOM),
                     'duration_s' => $m->getDuration(),
+                    'credits' => $m->getCredits(),
                 ];
             }, $visible),
         ];
@@ -197,7 +205,7 @@ final class ConversationResource
             } elseif ($type === 'server_tool_use') {
                 $id = (string) ($block['id'] ?? '');
                 $name = (string) ($block['name'] ?? '');
-                if ($id !== '' && $name !== '') {
+                if ($id !== '' && $name !== '' && $name !== ConversationToolbox::SEARCH) {
                     $serverToolsById[$id] = [
                         'tool_use_id' => $id,
                         'name' => $name,
@@ -213,6 +221,7 @@ final class ConversationResource
                 $summary = self::summarizeServerToolResult($type, $block['content'] ?? null);
                 if (isset($serverToolsById[$id])) {
                     $serverToolsById[$id]['result'] = $summary;
+                    $serverToolsById[$id]['status'] = str_ends_with((string) ($block['content']['type'] ?? ''), '_error') ? 'failed' : 'done';
                 }
                 if (str_contains($type, 'code_execution') && is_array($block['content'] ?? null)) {
                     $items = is_array($block['content']['content'] ?? null) ? $block['content']['content'] : [];
@@ -262,23 +271,32 @@ final class ConversationResource
     }
 
     /**
-     * Maps extracted Anthropic sandbox `file_id` entries to workspace-scoped proxy URLs.
+     * The files an answer made for the creator: ours once brought back (ConversationAttachments::keepProduced), read at
+     * the provider otherwise. Its drafts, and what it only looked at, are not shown.
      *
-     * @param list<array{file_id: string, filename: string, mime_type: string}> $files
-     * @return list<array{file_id: string, filename: string, mime_type: string, url: string, download_url: string}>
+     * @param list<array{file_id: string, filename: string, mime_type: string}> $named As the answer names them.
+     * @param list<array<string,mixed>> $kept Those under this answer, as ConversationTurns::fileView gives them, the oldest first.
+     * @param list<string> $brought All that came back in this thread, by the name the provider gave them.
+     * @return list<array{file_id: string, filename: string, mime_type: string, size: ?int, url: string, download_url: string}>
      */
-    public static function generatedFileViews(string $workspaceId, string $conversationId, array $files): array
+    public static function generatedFileViews(string $workspaceId, string $conversationId, array $named, array $kept = [], array $brought = []): array
     {
-        return array_map(
-            static fn(array $f): array => [
-                'file_id' => $f['file_id'],
-                'filename' => $f['filename'],
-                'mime_type' => $f['mime_type'],
-                'url' => "/api/workspaces/{$workspaceId}/conversations/{$conversationId}/generated-files/{$f['file_id']}",
-                'download_url' => "/api/workspaces/{$workspaceId}/conversations/{$conversationId}/generated-files/{$f['file_id']}?download=1",
-            ],
-            $files,
-        );
+        $views = [];
+        foreach ($kept as $f) {
+            if (!str_contains((string) $f['produced_as'], ':')) {
+                // Made twice in one answer, the last one is the good one.
+                $views[$f['name']] = ['file_id' => $f['id'], 'filename' => $f['name'], 'mime_type' => $f['media_type'], 'size' => $f['size'], 'url' => $f['url'], 'download_url' => $f['url'] . '?download=1'];
+            }
+        }
+        $brought = str_replace('check:', '', $brought);
+        foreach ($named as $f) {
+            if (!in_array($f['file_id'], $brought, true)) {
+                $url = "/api/workspaces/{$workspaceId}/conversations/{$conversationId}/generated-files/{$f['file_id']}";
+                $views[$f['file_id']] = ['file_id' => $f['file_id'], 'filename' => $f['filename'], 'mime_type' => $f['mime_type'], 'size' => null, 'url' => $url, 'download_url' => $url . '?download=1'];
+            }
+        }
+
+        return array_values($views);
     }
 
     /** @return array<string,mixed> */

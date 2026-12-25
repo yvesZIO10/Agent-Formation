@@ -49,8 +49,9 @@ final class GetJobStatusTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Lit l'état de la demande de ce fil : statut, version en cours du scénario et ses étapes, si elle a été répétée, "
-                . "l'étape où en est l'agent, et la raison du dernier échec ; une fois la vidéo prête, ce que sa voix dit (voice_over). "
+            'description' => "Lit l'état de la demande de ce fil : où elle en est (state), version en cours du scénario et ses étapes, si elle a été répétée, "
+                . "l'étape où en est l'agent, et la raison du dernier échec ; une fois la vidéo prête, ce que sa voix dit (voice_over) ; "
+                . "pour un film, ce qui a été demandé à l'atelier et le scénario qu'il a écrit (film). "
                 . 'Appelle-le avant de présenter ou de corriger le scénario ou la vidéo.',
             'input_schema' => $this->schema(),
         ];
@@ -86,7 +87,17 @@ final class GetJobStatusTool extends TrainingTool
             ];
         }
 
-        return $this->requests->progress($request) + $extra;
+        $film = $asset?->getNarration()['film'] ?? null;
+        if (is_array($film)) {
+            // What was asked of the studio and the scenario it wrote: one is checked against the other.
+            $extra['film'] = array_filter(['brief' => $film['brief'] ?? null, 'scenario' => $film['plan']['text'] ?? null]);
+        }
+
+        $seen = $this->requests->progress($request);
+        // The status of a film is the one of a request no workstation makes: it says nothing of the film.
+        $codes = $asset?->is2d() ? array_diff_key($seen, ['status' => 1]) : $seen;
+
+        return ['state' => MediaPlayback::inWords($seen['status'], $seen['video'], $seen['reason'])] + $codes + $extra;
     }
 
     /**

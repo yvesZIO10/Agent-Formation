@@ -25,3 +25,6 @@ parameters:
         -
             message: '#^Property Agent\\Domain\\Entities\\\w+\:\:\$\w+ is never read, only written\.$#'
             path: src/Agent/Domain/Entities/*
+        -
+            message: '#^Property Conversation\\Domain\\Entities\\ConversationWorkEntity\:\:\$\w+ is never read, only written\.$#'
+            path: src/Conversation/Domain/Entities/ConversationWorkEntity.php

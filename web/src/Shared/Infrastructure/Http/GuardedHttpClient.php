@@ -14,6 +14,7 @@ use Psr\Http\Message\UriFactoryInterface;
 use Psr\Http\Message\UriInterface;
 use Shared\Infrastructure\Http\Exceptions\OutboundRequestException;
 use Shared\Infrastructure\Http\Exceptions\RedirectRejectedException;
+use Shared\Infrastructure\Http\Exceptions\RequestInterrupted;
 use Shared\Infrastructure\Http\Exceptions\ResponseTooLargeException;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -67,6 +68,9 @@ final class GuardedHttpClient implements GuardedClientInterface
         'X-Api-Key',
     ];
 
+    /** @var (\Closure():bool)|null */
+    private static ?\Closure $abandon = null;
+
     private readonly HttpClientInterface $http;
 
     private bool $httpsOnly = false;
@@ -81,6 +85,17 @@ final class GuardedHttpClient implements GuardedClientInterface
         private readonly UriFactoryInterface $uris,
     ) {
         $this->http = HttpClient::create();
+    }
+
+    /**
+     * Asked while any request of this process waits or reads, at least once a second: true abandons it with a
+     * {@see RequestInterrupted}. How a stop reaches a work in the middle of a long call, whichever tool makes it.
+     *
+     * @param (\Closure():bool)|null $asked
+     */
+    public static function abandonWhen(?\Closure $asked): void
+    {
+        self::$abandon = $asked;
     }
 
     #[Override]
@@ -210,6 +225,9 @@ final class GuardedHttpClient implements GuardedClientInterface
                 int $received,
                 int $expected
             ) use ($max): void {
+                if (self::$abandon !== null && (self::$abandon)()) {
+                    throw new RequestInterrupted();
+                }
                 // Checked against the declared length as soon as the headers
                 // arrive, so an oversized body is refused before any of it is
                 // read. What actually arrives is counted as it is read.
@@ -253,16 +271,16 @@ final class GuardedHttpClient implements GuardedClientInterface
 
     /**
      * Turn a transport failure into one of this client's exceptions,
-     * keeping the size-limit refusal intact when that is what aborted it.
+     * keeping the size-limit refusal or the stop intact when that is what aborted it.
      *
      * @internal Shared with StreamedResponse.
      */
     public static function translate(TransportExceptionInterface $e): OutboundRequestException
     {
-        $tooLarge = self::findCause($e, ResponseTooLargeException::class);
+        $ours = self::findCause($e, ResponseTooLargeException::class) ?? self::findCause($e, RequestInterrupted::class);
 
-        if ($tooLarge !== null) {
-            return $tooLarge;
+        if ($ours !== null) {
+            return $ours;
         }
 
         return new OutboundRequestException(

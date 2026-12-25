@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Conversation\Application\AppApiPolicy;
 use Conversation\Application\ConversationAttachments;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Infrastructure\ConversationModuleBootstrapper;
+use Easy\Router\Mapper\AttributeMapper;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -38,7 +40,7 @@ final class ConversationToolsTest extends AgentTestCase
     public function testTheSixToolsAreThereAndOnlyValidatingAndRecordingWaitForAClick(): void
     {
         $toolbox = $this->service(ConversationToolbox::class);
-        $names = array_column($toolbox->definitions(), 'name');
+        $names = array_column($toolbox->definitions(sandbox: true), 'name');
 
         foreach (['create_training_request', 'get_job_status', 'update_scenario', 'start_rehearsal', 'validate_scenario', 'start_recording'] as $tool) {
             self::assertContains($tool, $names);
@@ -49,6 +51,64 @@ final class ConversationToolsTest extends AgentTestCase
         self::assertFalse($toolbox->needsConfirmation('update_scenario'), 'a correction is rehearsed without a click');
         self::assertFalse($toolbox->needsConfirmation('start_rehearsal'));
         self::assertFalse($toolbox->needsConfirmation('create_training_request'));
+    }
+
+    public function testTheInstructionsAndTheToolsOnlyNameToolsThatExist(): void
+    {
+        $tools = $this->service(ConversationToolbox::class)->definitions(sandbox: true);
+        $names = array_column($tools, 'name');
+        $dir = dirname(__DIR__, 3);
+        $prompts = implode("\n", array_map(static fn(string $f): string => (string) file_get_contents("$dir/resources/prompts/$f.md"), ['createur', 'createur-bac-a-sable', 'delegue', 'relecture']));
+        preg_match_all('/`([a-z0-9]+(?:_[a-z0-9]+)+)`/', $prompts, $said);
+        self::assertSame([], array_values(array_diff($said[1], $names, ['code_execution', 'web_search', 'web_fetch', ConversationToolbox::SEARCH])));
+
+        // A tool nobody is offered is dead code: it goes, as the first engine of films did.
+        $dead = [];
+        foreach (glob("$dir/src/Conversation/Application/Tools/*Tool.php") ?: [] as $file) {
+            preg_match("/function name\\(\\): string\\s*\\{\\s*return '([a-z0-9_]+)'/", (string) file_get_contents($file), $match);
+            if (isset($match[1]) && !in_array($match[1], $names, true)) {
+                $dead[] = $match[1];
+            }
+        }
+        self::assertSame([], $dead);
+        self::assertSame(0, preg_match('/\b(?:search_style_references|prepare_voiceover|draft_2d_scene|draft_2d_video|render_2d_video)\b/', (string) json_encode($tools), $found), $found[0] ?? '');
+    }
+
+    public function testAnActionOfTheApplicationIsFoundByTheWordsOfTheCreator(): void
+    {
+        $found = fn(string $query): array => array_map(
+            static fn(array $action): string => "{$action['method']} {$action['path']}",
+            $this->call('list_app_endpoints', ['query' => $query])[0]['endpoints'] ?? [],
+        );
+        foreach (['membres', 'Retirer un membre', 'users'] as $query) {
+            self::assertContains('DELETE /api/workspaces/{workspace}/users/[uuid:uid]', $found($query), $query);
+        }
+        self::assertContains('GET /api/workspaces/{workspace}/roles', $found('membres'), 'where the people are read');
+        self::assertContains('PUT /api/workspaces/{workspace}/appearance', $found('couleurs'));
+        self::assertNotContains('GET /api/workspaces/{workspace}/replays', $found('rôle'), 'a word is not looked for inside another one');
+        self::assertArrayHasKey('teams', $this->call('list_app_endpoints', ['query' => 'xylophone'])[0]['domains'], 'nothing found: the overview');
+
+        $unnamed = [];
+        foreach ($this->service(AttributeMapper::class) as $route) {
+            [$method, $path] = [strtoupper($route->method->value), (string) $route->path];
+            if (in_array($method, AppApiPolicy::ALLOWED_METHODS, true) && AppApiPolicy::isDiscoverableTemplate($method, $path, false) && AppApiPolicy::about($method, $path) === '') {
+                $unnamed[] = "{$method} {$path}";
+            }
+        }
+        self::assertSame([], $unnamed, 'name them in AppApiPolicy::LABELS: the agent looks for an action by this name');
+    }
+
+    public function testAnActionThatDoesNotExistIsSaidSoWithoutACard(): void
+    {
+        $thread = $this->em()->find(ConversationEntity::class, new Id($this->thread));
+        foreach (['GET' => 'users', 'DELETE' => 'invitations'] as $method => $what) {
+            $input = ['method' => $method, 'path' => "/api/workspaces/{workspace}/{$what}"];
+            self::assertFalse($this->service(ConversationToolbox::class)->needsConfirmation('call_app_api', $thread, $input), 'no click that leads nowhere');
+            [$result, $failed] = $this->call('call_app_api', $input);
+            self::assertTrue($failed);
+            self::assertStringContainsString('list_app_endpoints', (string) json_encode($result));
+            self::assertStringNotContainsString('n’existe plus', (string) json_encode($result, JSON_UNESCAPED_UNICODE), 'it never existed');
+        }
     }
 
     public function testFromTheRequestToTheRecordingInOneThread(): void

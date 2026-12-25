@@ -50,10 +50,9 @@ final class InspectRecordedVideoTool implements ConversationTool, AgentToolInter
     {
         return [
             'name' => $this->name(),
-            'description' => "Inspecte une vidéo tutorielle enregistrée (celle du fil en cours, ou un tutoriel/asset précis de la bibliothèque) : "
-                . "retourne ses chapitres horodatés, les coordonnées normalisées [x, y] de chaque clic, le scénario de chaque étape, "
-                . "la télémétrie sanitisée éventuelle, l'état de la voix off, les effets visuels déjà posés, et les captures réelles "
-                . "visibles par Vision. Appelle cet outil avant de décider ou d'ajuster des effets visuels avec edit_video.",
+            'description' => "Regarde une vidéo filmée, celle de ce fil ou un tuto de la bibliothèque : chapitres horodatés, place de chaque clic, texte de la voix, effets déjà posés, et de vraies images de l'écran. "
+                . 'Appelle-le avant de régler un effet visuel avec edit_video, ou pour savoir ce que la vidéo montre à un moment précis. '
+                . "Pour juger la qualité d'ensemble (son, synchronisation, lisibilité), c'est watch_video en mode `qa`.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => (object) [

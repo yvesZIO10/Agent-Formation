@@ -38,9 +38,8 @@ final class StartChapterReplayTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Met en file le ré-enregistrement sélectif d'un ou plusieurs chapitres modifiés d'un tutoriel filmé, "
-                . "sans refilmer les chapitres intacts. Peut confirmer un diff existant (replay_id) ou démarrer directement sur un tutoriel (request_id + steps). "
-                . 'Les formations publiées gardent la version actuelle tant que le créateur ne valide pas la nouvelle.',
+            'description' => "Refait filmer seulement les étapes d'un tuto qui ont changé, sans toucher aux autres : après une vérification (`replay_id`), ou directement (`request_id` et `steps`). "
+                . 'Les formations publiées gardent la vidéo actuelle tant que le créateur ne prend pas la nouvelle.',
             'input_schema' => $this->schema([
                 'replay_id' => ['type' => 'string', 'description' => "UUID d'un rejeu déjà en état diff_ready à envoyer au poste."],
                 'request_id' => ['type' => 'string', 'description' => 'UUID du tutoriel (optionnel : défaut = tuto du fil courant).'],

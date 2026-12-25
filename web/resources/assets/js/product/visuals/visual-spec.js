@@ -1,3 +1,4 @@
+import { ownPicture } from '../../base/safe-urls.js';
 import { resolveVisualIcon } from './visual-icons.js';
 import {
     DEFAULT_VISUAL_PALETTE,
@@ -157,7 +158,7 @@ export function normalizeVisualSpec(raw) {
         : [];
 
     const customElements = Array.isArray(src.elements) && (src.elements.length > 0 || isBlank)
-        ? src.elements.slice(0, 160)
+        ? src.elements.slice(0, 160).map((el) => (el?.type === 'image' ? { ...el, src: ownPicture(el.src) } : el))
         : null;
 
     return {

@@ -56,18 +56,9 @@ final class WatchVideoTool implements ConversationTool, AgentToolInterface
     {
         return [
             'name' => $this->name(),
-            'description' => "Lance le moteur de visionnage vidéo IA en arrière-plan sur une vidéo jointe ou sur une vidéo montée DemoBox "
-                . "(écoute native de la piste audio : paroles, ton, hésitations, clics mécaniques, bruit moteur, musique ; "
-                . "analyse continue de l'image avec zoom temporel sur les moments clés, et mode persistant pour les vidéos longues). "
-                . "En mode `training`, le montage initial démarre sans autre clic. Ne promets pas une confirmation ultérieure pour ce premier montage. Le moteur crée automatiquement le module vidéo DemoBox (chapitres, captures HD aux instants clés, "
-                . "script de narration avec mixage/ducking audio terrain, fiche de vigilance et quiz prêt pour `build_course`). "
-                . "En mode `qa`, le moteur effectue un contrôle qualité complet de la vidéo montée du fil (tutoriel filmé, leçon 2D ou film) "
-                . "ou d'une vidéo ciblée (`asset_id` / `tutorial_id` / `attachment_id`) : synchronisation image et voix off, cartons d'intro et de fin, "
-                . "fluidité, cadrage, lisibilité des textes, sous-titres et qualité audio, avec défauts horodatés et pistes de correction. "
-                . "N'appelle le mode `qa` que lorsque le créateur demande une vérification qualité (jamais automatiquement après un montage). "
-                . "Si le créateur vient de déposer une vidéo sans préciser son objectif, propose-lui D'ABORD le choix via `ask_questions` "
-                . "(« Transformer en module de formation », « Utiliser comme référence de style », ou « Juste analyser »), puis appelle cet outil une fois son choix connu. "
-                . "Le visionnage tourne en tâche de fond sans bloquer le fil : un message précisera dès qu'il sera prêt.",
+            'description' => 'Regarde et écoute une vidéo jointe, ou une vidéo de la plateforme : image, paroles, bruits utiles. Le travail se fait en arrière-plan ; un message dira dans ce fil quand il est prêt, et inspect_recorded_video en donnera les captures, les points de vigilance et le quiz. '
+                . "`training` : en faire un module de formation (chapitres, captures, texte de la voix, quiz) ; le premier montage part tout seul, sans autre clic. `reference` : en tirer une fiche de style pour un film. `analyze` : compte rendu détaillé. `qa` : contrôle de qualité d'une vidéo montée (synchronisation, lisibilité, sous-titres, son), quand le créateur le demande. "
+                . "S'il joint une vidéo sans dire ce qu'il veut en faire, demande-le d'abord avec ask_questions.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => (object) [

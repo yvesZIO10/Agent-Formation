@@ -632,6 +632,7 @@ export function LearnerChat({
             setText={(value) => { setDraft(value); setPlus(false); }}
             onSend={() => sendText(draft)}
             onStop={stop}
+            sendLabel={busy ? 'Mettre en file' : undefined}
             running={busy}
             sending={false}
             disabled={false}

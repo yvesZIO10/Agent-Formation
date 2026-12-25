@@ -12,8 +12,8 @@ use RuntimeException;
  */
 final class ToolRefusal extends RuntimeException
 {
-    public function __construct(public readonly string $shown, string $hint)
+    public function __construct(public readonly string $shown, string $hint = '')
     {
-        parent::__construct($shown . ' ' . $hint);
+        parent::__construct(trim($shown . ' ' . $hint));
     }
 }

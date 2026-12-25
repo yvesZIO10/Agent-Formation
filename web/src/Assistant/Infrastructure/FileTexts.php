@@ -67,6 +67,20 @@ final class FileTexts
         }
     }
 
+    /** Every page counts, those that are only a picture too. 0: it could not be read. */
+    public static function pageCount(string $path): int
+    {
+        $process = @proc_open(['/usr/bin/pdfinfo', $path], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+        if (!is_resource($process)) {
+            return 0;
+        }
+        $said = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($process);
+
+        return preg_match('/^Pages:\s+(\d+)/m', $said, $m) === 1 ? (int) $m[1] : 0;
+    }
+
     /**
      * @return list<array{page: null, text: string}> the whole text, one paragraph a line
      */

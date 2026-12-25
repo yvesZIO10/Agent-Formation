@@ -8,6 +8,7 @@ use Agent\Application\RunUsage;
 use Agent\Application\WorkstationAudit;
 use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Application\AgentLimits;
 use Billing\Application\Services\CreditMeter;
 use Billing\Application\Services\Credits;
 use Doctrine\ORM\EntityManagerInterface;
@@ -50,6 +51,7 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
         private Credits $credits,
         private CreditMeter $meter,
         private PersistentRateLimiter $limiter,
+        private AgentLimits $limits,
     ) {
     }
 
@@ -120,6 +122,8 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
                 errorCode: 'subscription_required',
             );
         }
+
+        $this->limits->assertRunning($workspace->getId());
 
         // Enforce unified credit balance & per-member cap before forwarding to Anthropic.
         $this->credits->assertCanConsume($workspace, null, $workstation->getUser()->getId());

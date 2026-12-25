@@ -162,6 +162,8 @@ RUN mkdir -p var/cache var/log var/private/uploads public/uploads \
 # invalidates the dependency layers above.
 ARG BUILD_SHA=unknown
 ENV BUILD_SHA=${BUILD_SHA}
+# Processes that take up the works of the agent no request carries, its helpers among them (supervisord.conf).
+ENV AGENT_WORKERS=4
 LABEL org.opencontainers.image.revision="${BUILD_SHA}"
 
 # Expose the unprivileged HTTP port (nginx runs as www-data)

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { IconArrowUpRight as ArrowUpRight, IconBrain as Brain, IconCheck as Check, IconCircleCheck as CheckCircle2, IconChevronRight as ChevronRight, IconCircle as Circle, IconAlertCircle as CircleAlert, IconCopy as Copy, IconDownload as Download, IconExternalLink as ExternalLink, IconFileDownload as FileDown, IconFileText as FileText, IconMovie as Film, IconWorld as Globe, IconPhoto as ImageIcon, IconPlayerStop as StopIcon, IconCircleDashed as CircleDashed, IconCircleDot as CircleDot, IconLoader2 as Loader2, IconSearch as Search, IconSparkles as Sparkles, IconTerminal2 as Terminal2, IconX as X } from '@tabler/icons-react';
+import { IconArrowUpRight as ArrowUpRight, IconBrain as Brain, IconCalendarClock as CalendarClock, IconCheck as Check, IconCircleCheck as CheckCircle2, IconChevronRight as ChevronRight, IconCircle as Circle, IconAlertCircle as CircleAlert, IconCopy as Copy, IconDownload as Download, IconExternalLink as ExternalLink, IconFileDownload as FileDown, IconFileSpreadsheet as FileSpreadsheet, IconFileText as FileText, IconMovie as Film, IconWorld as Globe, IconPhoto as ImageIcon, IconPlayerStop as StopIcon, IconPresentation as Presentation, IconCircleDashed as CircleDashed, IconCircleDot as CircleDot, IconLoader2 as Loader2, IconMessagePlus as MessagePlus, IconSearch as Search, IconSparkles as Sparkles, IconTerminal2 as Terminal2, IconUsers as Users, IconX as X } from '@tabler/icons-react';
 import { cn, humanMemoryTitle } from '../lib';
 import { failureReason } from './approval';
 import { ClickOutsidePopover } from '../components/ui/Overlays';
-import { VideoFile } from '../media/VideoFile.jsx';
+import { fileSize } from '../course-files';
+import { AudioFile, VideoFile } from '../media/VideoFile.jsx';
 import { badgeLink } from '../ui/misc';
 import { Tooltip } from '../ui/tooltip';
 
@@ -22,8 +23,12 @@ function formatElapsed(seconds) {
 /** Picks a crisp contextual Tabler icon for a tool category. */
 function toolCategoryIcon(name) {
     if (!name) return Sparkles;
-    if (name === 'web_search' || name === 'web_fetch' || name === 'chrome_browser') return Globe;
-    if (name === 'memory') return Brain;
+    if (name === 'web_search' || name === 'web_fetch' || name === 'chrome_browser' || name === 'cloud_browser') return Globe;
+    if (name === 'memory' || name === 'advisor') return Brain;
+    if (name === 'delegate') return Users;
+    if (name === 'open_conversation') return MessagePlus;
+    if (name === 'review') return CheckCircle2;
+    if (name === 'schedule') return CalendarClock;
     if (name === 'code_execution' || name === 'bash_code_execution' || name === 'text_editor_code_execution') return Terminal2;
     if (name.startsWith('search_') || name === 'find_tutorials' || name === 'find_connected_tools' || name === 'list_app_endpoints' || name === 'list_courses') return Search;
     if (name.includes('video') || name.includes('film') || name.includes('scene') || name.includes('voiceover') || name.includes('music') || name === 'mount_video' || name === 'start_recording') return Film;
@@ -104,6 +109,8 @@ export function TechnicalDetails({ parts, label = 'Détails techniques' }) {
     );
 }
 
+const siteOf = (url) => (url ? String(url).replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : null);
+
 /** Human-readable detail line for an inspected tool inside the collapsible activity drawer. */
 function toolDetail(call) {
     const input = call.input || {};
@@ -112,11 +119,15 @@ function toolDetail(call) {
         case 'web_search':
             return input.query ? `« ${input.query} »${result.count ? ` · ${result.count} résultat${result.count > 1 ? 's' : ''}` : ''}` : null;
         case 'web_fetch':
-            try {
-                return new URL(input.url || result.url).hostname.replace(/^www\./, '');
-            } catch {
-                return null;
-            }
+            return siteOf(input.url || result.url);
+        case 'cloud_browser':
+            return result.did || siteOf(input.url);
+        case 'chrome_browser':
+            return result.clicked ? `Clique sur « ${result.clicked} »` : result.field ? `Écrit dans « ${result.field} »` : siteOf(input.url || result.url);
+        case 'schedule':
+            return result.deleted ? 'Supprimé' : result.when || null;
+        case 'open_conversation':
+            return input.title ? `« ${input.title} »` : null;
         case 'code_execution':
         case 'bash_code_execution':
             return null;
@@ -128,8 +139,8 @@ function toolDetail(call) {
         case 'find_connected_tools':
             return input.search ? `« ${input.search} »` : null;
         case 'call_app_api':
-            // The sentence of the server; a reading has none, its name says enough.
-            return call.api_action?.summary || input.summary || (call.api_action && call.api_action.method !== 'GET' ? call.api_action.label : null);
+            // What the action does, then the sentence of the agent; of a reading, that sentence is enough.
+            return [call.api_action?.method !== 'GET' && call.api_action?.label, call.api_action?.summary || input.summary].filter(Boolean).join(' · ') || null;
         case 'list_app_endpoints':
             return input.query ? `Domaine « ${input.query} »` : (result.total_endpoints ? `${result.total_endpoints} actions disponibles` : null);
         case 'memory':
@@ -137,6 +148,15 @@ function toolDetail(call) {
         case 'edit_presentation':
         case 'edit_slides':
             return result.summary || null;
+        case 'look_at_files':
+            return (input.names || []).map((n) => String(n).replace(/^controle-/, '')).join(', ') || null;
+        case 'open_in_sandbox':
+            return (result.files || []).map((f) => String(f.path || '').replace('$INPUT_DIR/', '')).join(', ') || null;
+        case 'read_document':
+        case 'edit_document':
+            return result.title || null;
+        case 'search_conversations':
+            return input.query ? `« ${input.query} »` : null;
         case 'generate_visual':
         case 'insert_visual_diagram':
         case 'insert_sop_visual':
@@ -152,6 +172,7 @@ function toolDetail(call) {
                 return result.imported_count ? `${result.imported_count} ressource${result.imported_count > 1 ? 's' : ''} importée${result.imported_count > 1 ? 's' : ''}` : 'Importation de ressources…';
             }
             return result.title || (input.action === 'list_assets' ? `${result.count ?? 0} ressource(s)` : null);
+        // The former 2D engine (draft_2d_scene, prepare_voiceover, search_style_references): only read in old conversations.
         case 'draft_2d_scene':
             return input.scene_number ? `Scène ${input.scene_number}${input.title ? ` — ${input.title}` : ''}` : null;
         case 'generate_scene_videos':
@@ -243,23 +264,43 @@ function TaskRow({ step }) {
     );
 }
 
+const stepsOf = (message) => (message.tool_calls || []).filter((c) => !c.confirm && c.name !== 'update_progress');
+
+/** What the agent is doing in the answer it is at, in a line. */
+export function doingNow(message, toolLabel) {
+    const call = stepsOf(message).findLast((c) => c.status === 'running');
+    if (message.writing) {
+        return message.writing === 'update_scenario' ? 'Écriture du scénario…' : 'Écriture du document…';
+    }
+    if (message.progress?.focus) {
+        return message.progress.focus;
+    }
+    if (call) {
+        const detail = toolDetail(call);
+        return detail ? `${toolLabel(call.name)} · ${detail}` : `${toolLabel(call.name)}…`;
+    }
+    return (message.text || '').trim() ? 'Rédaction de la réponse…' : 'Réflexion en cours…';
+}
+
 /**
  * Claude-style live task progress + natural summary accordion + inline-expandable steps
  * (Thinking, tool executions, thumbnails, request/response details) matching claude.ai.
  */
-export function ActivityProgress({ message, toolLabel, pageTools, isRunning, hasPendingCard = false, stopped = false }) {
+export function ActivityProgress({ message, toolLabel, pageTools, isRunning, live = false, suspended = false, stopped = false }) {
     const [open, setOpen] = useState(false);
     const [thinkingOpen, setThinkingOpen] = useState(false);
     const [expandedSteps, setExpandedSteps] = useState({});
     const [tasksOpen, setTasksOpen] = useState(false);
     const [elapsedSec, setElapsedSec] = useState(0);
 
-    const visibleCalls = (message.tool_calls || []).filter((c) => !c.confirm && c.name !== 'update_progress');
+    const visibleCalls = stepsOf(message);
     const thinking = (message.thinking || '').trim();
     const rawSteps = Array.isArray(message.progress?.steps) ? message.progress.steps : [];
     const liveFocus = message.progress?.focus || '';
-    const active = isRunning && (message.status === 'streaming' || visibleCalls.some((c) => c.status === 'running'));
-    const settled = !isRunning && !hasPendingCard;
+    // `live`: between two steps, nothing runs and yet the agent is at it.
+    const active = isRunning && (live || message.status === 'streaming' || visibleCalls.some((c) => c.status === 'running'));
+    // Waiting for a click, or paused: the steps left are still to come.
+    const settled = !isRunning && !suspended;
     // Over: a step begun is done if the answer went to its end, one never begun was skipped; stopped or failed, neither was made.
     const cut = stopped || message.status === 'failed';
     const steps = settled
@@ -300,17 +341,7 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
     // Claude-style natural summary: "Mémoire lue, recherche web et 3 étapes supplémentaires"
     let focusLine = '';
     if (active) {
-        if (liveFocus) {
-            focusLine = liveFocus;
-        } else if (visibleCalls.some((c) => c.status === 'running')) {
-            const current = visibleCalls.findLast((c) => c.status === 'running');
-            const detail = toolDetail(current);
-            focusLine = detail ? `${toolLabel(current.name)} · ${detail}` : `${toolLabel(current.name)}…`;
-        } else if (thinking !== '' && !(message.text || '').trim()) {
-            focusLine = 'Réflexion en cours…';
-        } else {
-            focusLine = 'Rédaction de la réponse…';
-        }
+        focusLine = doingNow(message, toolLabel);
     } else {
         const units = visibleCalls.length + (thinking !== '' ? 1 : 0);
         if (units === 1) {
@@ -505,6 +536,7 @@ export function ActivityProgress({ message, toolLabel, pageTools, isRunning, has
                                             </p>
                                         )}
                                         {detail && <p className="text-[13px] leading-relaxed text-[var(--ds-text-secondary)]">{detail}</p>}
+                                        {thumb && <img src={thumb} alt={detail || toolLabel(call.name)} loading="lazy" className="w-full max-w-md rounded-[var(--ds-radius-base)] border border-[var(--ds-border-tile)]" />}
                                         <TechnicalDetails parts={[['Entrée', reqPreview], ['Résultat', resPreview]]} />
                                     </div>
                                 )}
@@ -607,7 +639,7 @@ export function MemoryPillToast({ calls, onOpenMemory }) {
     const { command, file_text: whole, new_str: replaced, insert_text: inserted, new_path: renamed } = latest.input || {};
     const path = String((command === 'rename' && renamed) || latest.input?.path || '');
     const label = path
-        ? `Mémoire mise à jour · ${humanMemoryTitle(path.split('/').pop())}`
+        ? `${path.startsWith('/memories/savoir-faire/') ? 'Savoir-faire gardé' : 'Mémoire mise à jour'} · ${humanMemoryTitle(path)}`
         : 'Préférence mémorisée';
 
     return (
@@ -624,11 +656,12 @@ export function MemoryPillToast({ calls, onOpenMemory }) {
     );
 }
 
-/** Inline gallery of AI-generated images and cinema video clips right inside the conversation thread. */
+/** Inline gallery of AI-generated images, cinema video clips and music right inside the conversation thread. */
 export function GeneratedMediaGallery({ calls }) {
     const [zoom, setZoom] = useState(null);
     const images = [];
     const videos = [];
+    const sounds = [];
 
     for (const call of calls || []) {
         if (call.status !== 'done' || !Array.isArray(call.result?.generated)) {
@@ -646,10 +679,12 @@ export function GeneratedMediaGallery({ calls }) {
                     videos.push(item);
                 }
             }
+        } else if (call.name === 'generate_music') {
+            sounds.push(...call.result.generated.filter((item) => item?.url));
         }
     }
 
-    if (images.length === 0 && videos.length === 0) {
+    if (images.length === 0 && videos.length === 0 && sounds.length === 0) {
         return null;
     }
 
@@ -689,6 +724,8 @@ export function GeneratedMediaGallery({ calls }) {
                     ))}
                 </div>
             )}
+            {/* Composed again, the music has the same name: only the last one is there to hear. */}
+            {sounds.length > 0 && <div className="max-w-lg"><AudioFile src={sounds.at(-1).url} /></div>}
             {zoom && (
                 <div
                     role="dialog"
@@ -713,7 +750,19 @@ export function GeneratedMediaGallery({ calls }) {
     );
 }
 
-/** Files produced inside the code execution sandbox (Anthropic Files API), with inline preview & direct download. */
+const BLUE = 'bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]';
+const AQUA = 'bg-[var(--ds-tint-aqua-bg)] text-[var(--ds-tint-aqua-fg)]';
+
+/** The office files the agent makes, as their owners call them. */
+const MADE_FILES = {
+    xlsx: [FileSpreadsheet, AQUA, 'Excel'],
+    csv: [FileSpreadsheet, AQUA, 'Tableau CSV'],
+    docx: [FileText, BLUE, 'Word'],
+    pptx: [Presentation, 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]', 'PowerPoint'],
+    pdf: [FileText, 'bg-[var(--ds-tint-violet-bg)] text-[var(--ds-tint-violet-fg)]', 'PDF'],
+};
+
+/** The files the agent made in its sandbox, under the answer that made them: seen here or downloaded. */
 export function GeneratedSandboxFiles({ files }) {
     if (!Array.isArray(files) || files.length === 0) {
         return null;
@@ -724,7 +773,7 @@ export function GeneratedSandboxFiles({ files }) {
                 const name = f.filename || `Fichier généré (${f.file_id.slice(-6)})`;
                 const lower = name.toLowerCase();
                 const isVideo = (f.mime_type || '').startsWith('video/') || /\.(mp4|webm|mov)$/.test(lower);
-                const isImage = (f.mime_type || '').startsWith('image/') || /\.(png|jpe?g|webp|gif|svg)$/.test(lower);
+                const isImage = /\.(png|jpe?g|webp|gif)$/.test(lower) || (/^image\/(?!svg)/.test(f.mime_type || '') && !lower.endsWith('.svg'));
                 if (isVideo) {
                     return (
                         <figure key={f.file_id} className="max-w-lg overflow-hidden rounded-xl border border-[var(--ds-border)] bg-[var(--ds-surface-2)]">
@@ -754,18 +803,20 @@ export function GeneratedSandboxFiles({ files }) {
                         </figure>
                     );
                 }
+                const extension = lower.includes('.') ? lower.split('.').pop() : '';
+                const [Icon, tint, label] = MADE_FILES[extension] || [FileDown, BLUE, extension ? `Fichier ${extension.toUpperCase()}` : 'Fichier'];
                 return (
                     <div
                         key={f.file_id}
                         className="flex w-full max-w-[448px] items-center gap-3 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-2)] p-3 shadow-[var(--ds-shadow-card-flat)] transition-colors duration-[var(--ds-dur-hover)] hover:bg-[var(--ds-fill-ghost-hover)]"
                     >
-                        <span className="grid size-10 shrink-0 place-items-center rounded-[var(--ds-radius-tile)] bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]">
-                            <FileDown stroke={1.5} className="size-[18px]" />
+                        <span className={cn('grid size-10 shrink-0 place-items-center rounded-[var(--ds-radius-tile)]', tint)}>
+                            <Icon stroke={1.5} className="size-[18px]" />
                         </span>
                         <a href={f.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1">
                             <span className="block truncate text-[14.5px] font-semibold leading-snug text-[var(--ds-text-primary)]">{name}</span>
                             <span className="mt-0.5 block truncate text-[12.5px] leading-snug text-[var(--ds-text-muted)]">
-                                Fichier généré
+                                {[label, f.size > 0 ? fileSize(f.size) : null].filter(Boolean).join(' · ')}
                             </span>
                         </a>
                         <Tooltip label={`Télécharger ${name}`} side="top">

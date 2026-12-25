@@ -11,7 +11,7 @@ import { Card } from '../ui/misc';
 import { Input } from '../ui/input';
 import { price } from '../admin/lib';
 import { Frame } from './market';
-import { removeFromBasket, useBasket } from './basket-state';
+import { load, removeFromBasket, useBasket } from './basket-state';
 
 /** « Basket »: the courses kept, their total, and one payment for all of them. */
 export function BasketPage() {

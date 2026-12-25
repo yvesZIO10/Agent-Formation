@@ -17,6 +17,7 @@ use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
+use Shared\Domain\OwnWords;
 use Shared\Domain\ProviderNames;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
@@ -344,17 +345,18 @@ class VideoVisionJobs
             }
 
             $this->events->append($conversation, 'video-job', $job->toView());
-            $this->turns->note($conversation, self::completionNote($job, $bridged));
+            $this->turns->report($conversation, self::completionNote($job, $bridged));
         } catch (Throwable $e) {
             if ($job->getProviderFileId() !== null) {
                 $driver->cleanup($job->getProviderFileId());
                 $job->clearProviderFileId();
             }
-            $cleanError = ProviderNames::hide($e->getMessage());
+            error_log('video_vision_failure ' . $job->getId() . ' ' . $e::class . ' ' . $e->getMessage());
+            $cleanError = OwnWords::are($e) ? ProviderNames::hide($e->getMessage()) : 'une panne technique est survenue. Réessayez dans un moment.';
             $job->markFailed($cleanError);
             $this->em->flush();
             $this->events->append($conversation, 'video-job', $job->toView());
-            $this->turns->note(
+            $this->turns->report(
                 $conversation,
                 "Le visionnage de « {$attachment->getName()} » n’a pas pu aboutir : {$cleanError}",
             );
@@ -441,7 +443,7 @@ class VideoVisionJobs
 
             $tail = $bridged !== null
                 ? ' Le lecteur et les documents apparaissent dans le canevas dès qu’ils sont prêts. '
-                    . 'Le guide regroupe les images par étape. Tu peux ajuster la voix off, modifier les repères ou assembler la formation'
+                    . 'Le guide regroupe les images par étape. Vous pouvez ajuster la voix off, modifier les repères ou assembler la formation'
                     . ($quiz > 0 ? ' avec le quiz.' : '.')
                 : ' ' . ($job->getError() ?? 'Analyse disponible sans module vidéo.');
 
@@ -453,10 +455,10 @@ class VideoVisionJobs
         }
 
         if ($job->getMode() === VideoVisionJobEntity::MODE_REFERENCE) {
-            return "Fiche de référence terminée pour « {$name} » (plans, paroles, son, style visuel et rythme). Tu peux maintenant demander la création d’un film dans ce style.";
+            return "Fiche de référence terminée pour « {$name} » (plans, paroles, son, style visuel et rythme). Vous pouvez maintenant demander un film dans ce style.";
         }
 
-        return "Analyse vidéo terminée pour « {$name} ». Demande-moi le compte rendu détaillé ou une suite précise.";
+        return "Analyse vidéo terminée pour « {$name} ».";
     }
 
     /**

@@ -6,6 +6,8 @@ namespace Tests\Integration\MySql;
 
 use Adbar\Dot;
 use Agent\Application\WorkstationSupervision;
+use Ai\Application\AiModels;
+use Ai\Domain\Entities\AiModelEntity;
 use Laminas\Diactoros\Response\JsonResponse as DiactorosJsonResponse;
 use Learning\Application\ComposioConnector;
 use Option\Application\OptionSecretPolicy;
@@ -231,6 +233,31 @@ final class UnifiedSettingsConfigurationTest extends AgentTestCase
         $accAfter = $this->json($this->request('GET', '/api/account', $creator));
         self::assertSame('dark', $accAfter['preferences']['theme']);
         self::assertArrayNotHasKey('default_creation_mode', $accAfter['preferences']);
+    }
+
+    public function testTheAdviserIsStrongerThanTheModelItAdvises(): void
+    {
+        $admin = $this->user('super-adviser@test.local');
+        $admin->setRole(Role::ADMIN);
+        $this->em()->flush();
+        $save = fn(string $key): int => $this->request('POST', '/admin/api/options', $admin, ['ai' => ['model_advisor' => $key]])->getStatusCode();
+        self::assertSame(422, $save('claude-haiku-5-5'), 'the lightest advises nobody');
+        self::assertSame(422, $save('claude-opus-9'), 'only a model of the platform');
+        self::assertSame(204, $save('claude-sonnet-5-5'));
+        self::assertSame(204, $save('none'));
+        self::assertSame(204, $save('auto'));
+
+        $models = $this->service(AiModels::class);
+        $adviser = static fn(string $of, string $choice = ''): ?string => $models->adviserOf($models->find('anthropic', $of), $choice)?->getModelKey();
+        self::assertSame('claude-opus-5-5', $adviser('claude-haiku-5-5'), 'by default, the newest Opus');
+        self::assertSame('claude-fable-5-2', $adviser('claude-opus-5-5', 'claude-fable-5-2'));
+        self::assertNull($adviser('claude-opus-5-5'), 'an Opus does not ask an Opus');
+        self::assertNull($adviser('claude-sonnet-5-5', 'claude-sonnet-5-5'));
+        self::assertNull($adviser('claude-haiku-5-5', 'none'));
+        $models->find('anthropic', 'claude-opus-5-5')->configure(null, null, false, null, null, 30);
+        $this->em()->flush();
+        self::assertNull($adviser('claude-haiku-5-5'), 'turned off, it is not asked');
+        self::assertNull($models->adviserOf(new AiModelEntity('openrouter', 'openai/gpt-test', 'llm', 'GPT', [])), 'only between models of the same provider');
     }
 
     public function testWebinarDurationRespectsLiveSessionSixtyMinuteCeiling(): void

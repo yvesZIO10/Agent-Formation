@@ -45,6 +45,11 @@ final class CreditRates
         'anthropic/claude-haiku-5-5:output' => ['text', 'Claude Haiku 5.5 — sortie', self::MILLION, 'tokens', 0.5, '2026-11-02'],
         'anthropic/claude-haiku-5-5:cache_read' => ['text', 'Claude Haiku 5.5 — cache lu', self::MILLION, 'tokens', 0.01, '2026-11-02'],
         'anthropic/claude-haiku-5-5:cache_write' => ['text', 'Claude Haiku 5.5 — cache écrit', self::MILLION, 'tokens', 0.125, '2026-11-02'],
+        // A request that reads more than 100,000 tokens is paid at these prices, all of it (CreditMeter::LONG_PROMPT).
+        'anthropic/claude-haiku-5-5:long:input' => ['text', 'Claude Haiku 5.5, longue conversation — entrée', self::MILLION, 'tokens', 0.5, '2026-12-24'],
+        'anthropic/claude-haiku-5-5:long:output' => ['text', 'Claude Haiku 5.5, longue conversation — sortie', self::MILLION, 'tokens', 2.5, '2026-12-24'],
+        'anthropic/claude-haiku-5-5:long:cache_read' => ['text', 'Claude Haiku 5.5, longue conversation — cache lu', self::MILLION, 'tokens', 0.05, '2026-12-24'],
+        'anthropic/claude-haiku-5-5:long:cache_write' => ['text', 'Claude Haiku 5.5, longue conversation — cache écrit', self::MILLION, 'tokens', 0.625, '2026-12-24'],
         'anthropic/claude-opus-5-5:input' => ['text', 'Claude Opus 5.5 — entrée', self::MILLION, 'tokens', 4.0, '2026-11-02'],
         'anthropic/claude-opus-5-5:output' => ['text', 'Claude Opus 5.5 — sortie', self::MILLION, 'tokens', 20.0, '2026-11-02'],
         'anthropic/claude-opus-5-5:cache_read' => ['text', 'Claude Opus 5.5 — cache lu', self::MILLION, 'tokens', 0.2, '2026-12-23'],
@@ -53,6 +58,7 @@ final class CreditRates
         'anthropic/claude-fable-5-2:output' => ['text', 'Claude Fable 5.2 — sortie', self::MILLION, 'tokens', 40.0, '2026-12-11'],
         'anthropic/claude-fable-5-2:cache_read' => ['text', 'Claude Fable 5.2 — cache lu', self::MILLION, 'tokens', 0.2, '2026-12-11'],
         'anthropic/claude-fable-5-2:cache_write' => ['text', 'Claude Fable 5.2 — cache écrit', self::MILLION, 'tokens', 10.0, '2026-12-11'],
+        'anthropic/web_search:search' => ['text', 'Recherche web de l’agent (en plus du texte lu)', 1000, 'recherches', 10.0, '2026-12-24'],
         'openai/gpt-6.3-astra:input' => ['text', 'GPT-6.3 Astra (Visionnage vidéo) — entrée', self::MILLION, 'tokens', 8.0, '2026-12-14'],
         'openai/gpt-6.3-astra:cache_read' => ['text', 'GPT-6.3 Astra (Visionnage vidéo) — cache lu', self::MILLION, 'tokens', 0.4, '2026-12-14'],
         'openai/gpt-6.3-astra:output' => ['text', 'GPT-6.3 Astra (Visionnage vidéo) — sortie', self::MILLION, 'tokens', 40.0, '2026-12-14'],
@@ -61,8 +67,10 @@ final class CreditRates
         'openai/gpt-realtime-2.1-mini:audio_out' => ['voice', 'Narration (Realtime mini) — voix produite', self::MILLION, 'tokens', 20.0, '2026-11-01'],
         'openai/gpt-realtime-2.1-mini:text_out' => ['voice', 'Narration (Realtime mini) — texte produit', self::MILLION, 'tokens', 2.4, '2026-11-01'],
         'openai/gpt-4o-mini-tts:minute' => ['voice', 'Narration (anciens modèles, gpt-4o-mini-tts)', 1, 'minute', 0.015, null],
-        'openai/gpt-live-1.1:minute' => ['voice', 'Vocal du chat et Agents Live (gpt-live-1.1)', 1, 'minute', 0.15, '2026-12-09'],
-        'google/gemini-4-live:minute' => ['voice', 'Vocal en direct Google (Gemini 4 Live)', 1, 'minute', 0.05, '2026-12-09'],
+        // 0.05 $ a minute, and the second model, which thinks and calls the tools: 0.001 to 0.004 $ in real calls.
+        'openai/gpt-live-1.1:minute' => ['voice', 'Vocal du chat et Agents Live (gpt-live-1.1)', 1, 'minute', 0.055, '2026-12-24'],
+        // Billed by the token, all that was said before again at each turn: 0.06 to 0.13 $ a minute in real calls.
+        'google/gemini-4-live:minute' => ['voice', 'Vocal en direct Google (Gemini 4 Live)', 1, 'minute', 0.12, '2026-12-24'],
         'elevenlabs/convai:minute' => ['voice', 'Vocal en direct ElevenLabs (Conversational AI)', 1, 'minute', 0.10, '2026-12-09'],
         'openai/gpt-4o-mini-transcribe:minute' => ['voice', 'Transcription de la voix en direct', 1, 'minute', 0.003, '2026-12-09'],
         'elevenlabs:characters' => ['voice', 'ElevenLabs', 1000, 'caractères', 0.24, '2026-12-09'],
@@ -350,38 +358,29 @@ final class CreditRates
             $checked = null;
         }
         foreach ($this->models->all() as $model) {
-            // The Claude models that came after the grid (`ClaudeCatalog`), at the prices of the catalog.
-            if ($model->getProvider() === 'anthropic' && !isset($lines['anthropic/' . $model->getModelKey() . ':input'])) {
-                foreach (['prompt' => ['input', 'entrée'], 'completion' => ['output', 'sortie'], 'cache_read' => ['cache_read', 'cache lu'], 'cache_write' => ['cache_write', 'cache écrit']] as $part => [$name, $word]) {
-                    $price = $model->getFacts()['prices'][$part] ?? null;
-                    $lines['anthropic/' . $model->getModelKey() . ':' . $name] = [
-                        'group' => 'text',
-                        'label' => $model->getLabel() . ' — ' . $word,
-                        'size' => self::MILLION,
-                        'unit' => 'tokens',
-                        'cost' => is_numeric($price) ? (float) $price * self::MILLION : null,
-                        'source' => is_numeric($price) ? 'openrouter' : 'missing',
-                        'checked' => $checked,
-                    ];
+            $prices = $model->getFacts()['prices'] ?? [];
+            if ($model->getProvider() === 'openrouter' && $model->getType() === 'llm') {
+                try {
+                    $prices = $this->catalog->find($model->getModelKey())['prices'] ?? $prices;
+                } catch (Throwable) {
+                    // Those kept with the model.
                 }
-            }
-            if ($model->getProvider() !== 'openrouter' || $model->getType() !== 'llm') {
+                // A model that says no price for its cache is read again at the price of its input, never for free.
+                $prices['cache_read'] ??= $prices['prompt'] ?? null;
+                $prices['cache_write'] ??= $prices['prompt'] ?? null;
+            } elseif ($model->getProvider() !== 'anthropic' || isset($lines['anthropic/' . $model->getModelKey() . ':input'])) {
+                // Only the Claude models that came after the grid (`ClaudeCatalog`) are at the prices of the catalog.
                 continue;
             }
-            try {
-                $prices = $this->catalog->find($model->getModelKey())['prices'] ?? $model->getFacts()['prices'] ?? [];
-            } catch (Throwable) {
-                $prices = $model->getFacts()['prices'] ?? [];
-            }
-            foreach (['prompt' => 'entrée', 'completion' => 'sortie'] as $part => $word) {
-                $per = is_numeric($prices[$part] ?? null) ? (float) $prices[$part] * self::MILLION : null;
-                $lines['openrouter/' . $model->getModelKey() . ':' . ($part === 'prompt' ? 'input' : 'output')] = [
+            foreach (['prompt' => ['input', 'entrée'], 'completion' => ['output', 'sortie'], 'cache_read' => ['cache_read', 'cache lu'], 'cache_write' => ['cache_write', 'cache écrit']] as $part => [$name, $word]) {
+                $price = is_numeric($prices[$part] ?? null) ? (float) $prices[$part] * self::MILLION : null;
+                $lines[$model->getProvider() . '/' . $model->getModelKey() . ':' . $name] = [
                     'group' => 'text',
                     'label' => $model->getLabel() . ' — ' . $word,
                     'size' => self::MILLION,
                     'unit' => 'tokens',
-                    'cost' => $per,
-                    'source' => $per === null ? 'missing' : 'openrouter',
+                    'cost' => $price,
+                    'source' => $price === null ? 'missing' : 'openrouter',
                     'checked' => $checked,
                 ];
             }

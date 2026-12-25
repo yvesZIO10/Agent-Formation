@@ -91,16 +91,19 @@ final class ChromeAgentBridgeTest extends TestCase
         $switch = ChromeAgentBridge::validateAction('switch_tab', ['tab_id' => 12]);
         self::assertSame(12, $switch['tab_id']);
 
-        $click = ChromeAgentBridge::validateAction('click', ['tab_id' => 12, 'element_id' => 5]);
-        self::assertSame(5, $click['element_id']);
+        $seen = ['target' => 'b7f6a3f2-3c0e-4b57-9d0a-6d1f1f0c9a11', 'seen' => str_repeat('ab', 32)];
+        $click = ChromeAgentBridge::validateAction('click', ['tab_id' => 12, 'element_id' => 5] + $seen);
+        self::assertSame(['tab_id' => 12] + $seen + ['element_id' => 5], $click);
 
-        $type = ChromeAgentBridge::validateAction('type', ['text' => 'Bonjour', 'submit' => true]);
+        $type = ChromeAgentBridge::validateAction('type', ['text' => 'Bonjour', 'submit' => true] + $seen);
         self::assertSame('Bonjour', $type['text']);
         self::assertTrue($type['submit']);
         self::assertTrue($type['clear']);
 
-        $key = ChromeAgentBridge::validateAction('press_key', ['key' => 'Enter']);
+        $key = ChromeAgentBridge::validateAction('press_key', ['key' => 'Enter'] + $seen);
         self::assertSame('Enter', $key['key']);
+        self::assertSame('Space', ChromeAgentBridge::validateAction('press_key', ['key' => ' '] + $seen)['key'], 'a space was taken for Enter');
+        self::assertSame(['key' => 'Tab'], ChromeAgentBridge::validateAction('press_key', ['key' => 'Tab']), 'a key that only moves is not looked at');
 
         $scroll = ChromeAgentBridge::validateAction('scroll', ['delta_y' => 99999]);
         self::assertSame(3000, $scroll['delta_y']);
@@ -123,11 +126,46 @@ final class ChromeAgentBridgeTest extends TestCase
 
         // Reject unsafe key
         try {
-            ChromeAgentBridge::validateAction('press_key', ['key' => 'F12']);
+            ChromeAgentBridge::validateAction('press_key', ['key' => 'F12'] + $seen);
             self::fail('Expected unsafe key rejection');
         } catch (InvalidArgumentException) {
             $this->addToAssertionCount(1);
         }
+    }
+
+    /**
+     * @dataProvider unseen
+     * @param array<string,mixed> $payload
+     */
+    public function testAGestureThatNobodyLookedAtIsRefused(string $action, array $payload): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('inspect');
+        ChromeAgentBridge::validateAction($action, $payload);
+    }
+
+    /** @return iterable<array{string,array<string,mixed>}> */
+    public static function unseen(): iterable
+    {
+        yield ['click', ['element_id' => 5]];
+        yield ['type', ['text' => 'Bonjour']];
+        yield ['press_key', ['key' => 'Enter']];
+        yield ['press_key', []];
+        yield ['click', ['element_id' => 5, 'target' => 'n’importe quoi', 'seen' => str_repeat('0', 64)]];
+        yield ['click', ['element_id' => 5, 'target' => 'b7f6a3f2-3c0e-4b57-9d0a-6d1f1f0c9a11', 'seen' => 'court']];
+    }
+
+    public function testALookIsTheGestureWithoutItsMark(): void
+    {
+        self::assertSame(['gesture' => 'type', 'tab_id' => 3, 'text' => 'Bonjour', 'clear' => true, 'submit' => false], ChromeAgentBridge::validateAction('inspect', ['gesture' => 'type', 'tab_id' => 3, 'text' => 'Bonjour']));
+        $this->expectException(InvalidArgumentException::class);
+        ChromeAgentBridge::validateAction('inspect', ['gesture' => 'open_tab', 'url' => 'https://exemple.ci']);
+    }
+
+    public function testALongTextIsRefusedRatherThanCut(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        ChromeAgentBridge::validateAction('inspect', ['gesture' => 'type', 'text' => str_repeat('a', 8001)]);
     }
 
     public function testCloudBrowserSessionViewOnlyExposesLiveStreamUrlsWhenExplicitlyRequested(): void

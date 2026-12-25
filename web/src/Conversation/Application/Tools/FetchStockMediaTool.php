@@ -6,9 +6,6 @@ namespace Conversation\Application\Tools;
 
 use Agent\Application\MediaPlayback;
 use Agent\Application\TrainingRequests;
-use Agent\Domain\Entities\MediaAssetEntity;
-use Agent\Domain\Entities\TrainingRequestEntity;
-use Agent\Domain\ValueObjects\TrainingSoftware;
 use Agent\Infrastructure\MediaStore;
 use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\ORM\EntityManagerInterface;
@@ -54,8 +51,9 @@ final class FetchStockMediaTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => 'Télécharge en parallèle jusqu\'à 48 vraies photographies éditoriales libres de droits haute résolution (`assets/photo_01.jpg` … `assets/photo_48.jpg`) et les stocke localement pour les utiliser hors ligne dans `make_film` (collages, rafales en doubles-croches, moodboards 3×3, nuages de 120 images, washes floutés derrière du verre liquide). '
-                . 'Utilise cet outil dès qu\'un brief demande une banque de photos réelles (10 à 48+ images) au lieu de répéter seulement 4 ou 8 visuels.',
+            'description' => 'Réunit de 4 à 48 vraies photos libres de droits et les ajoute aux médias du film en préparation dans ce fil. '
+                . "Sers-t'en quand un film demande beaucoup de photos : collage, mur ou rafale d'images. "
+                . "Ce sont des photos générales, dont tu ne choisis pas le sujet : pour une scène précise, utilise generate_scene_images ; pour les visuels de l'entreprise, use_knowledge_asset.",
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Titre du film (si pas encore créé).'],
                 'count' => ['type' => 'integer', 'minimum' => 4, 'maximum' => self::MAX_PHOTOS, 'description' => 'Nombre de photographies réelles à récupérer (ex. 24 ou 48).'],
@@ -79,21 +77,9 @@ final class FetchStockMediaTool extends TrainingTool
         $offset = max(0, (int) ($input['seed_offset'] ?? 0));
 
         $title = is_string($input['title'] ?? null) && trim($input['title']) !== ''
-            ? mb_substr(trim($input['title']), 0, Draft2dVideoTool::TITLE_MAX)
+            ? mb_substr(trim($input['title']), 0, MakeFilmTool::TITLE_MAX)
             : 'Film animé';
-        $request = $conversation->getTrainingRequest();
-        if ($request === null || $request->getSoftware() !== TrainingSoftware::ANIMATION_2D) {
-            $request = new TrainingRequestEntity($conversation->getWorkspace(), $user, $title, TrainingSoftware::ANIMATION_2D);
-            $request->entitle($title);
-            $request->markServerRendered();
-            $this->em->persist($request);
-            $conversation->attach($request);
-        }
-        $asset = $this->playback->ofRequest($request);
-        if ($asset === null) {
-            $asset = MediaAssetEntity::for2d($request, 10000, [['step' => 1, 'start_ms' => 0, 'end_ms' => 10000]]);
-            $this->em->persist($asset);
-        }
+        $asset = Studio2dProjects::ensure($this->em, $this->playback, $conversation->getWorkspace(), $user, $conversation, $title)['asset'];
         $this->em->flush();
 
         $narration = $asset->getNarration() ?? [];

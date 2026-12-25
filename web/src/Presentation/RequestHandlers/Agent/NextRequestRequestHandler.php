@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Agent;
 use Agent\Application\MediaAssets;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\TrainingRequestStatus;
+use Ai\Application\AgentLimits;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
@@ -24,7 +25,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 #[Route(path: '/requests/next', method: RequestMethod::GET)]
 class NextRequestRequestHandler extends WorkstationApi implements RequestHandlerInterface
 {
-    public function __construct(private EntityManagerInterface $em, private MediaAssets $media)
+    public function __construct(private EntityManagerInterface $em, private MediaAssets $media, private AgentLimits $limits)
     {
     }
 
@@ -41,7 +42,8 @@ class NextRequestRequestHandler extends WorkstationApi implements RequestHandler
         }
 
         $owner = $ws->getUser();
-        if ($owner === null) {
+        // Stopped, the agents take nothing new: what waits is given once they may work again.
+        if ($owner === null || $this->limits->stoppedBy($ws->getWorkspace()->getId()) !== null) {
             return new EmptyResponse();
         }
 

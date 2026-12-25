@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Tests\Conversation;
 
 use Conversation\Application\AppApiPolicy;
+use Conversation\Application\Tools\CallAppApiTool;
 use Conversation\Domain\Entities\ConversationEntity;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\LearningPathEntity;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use ReflectionMethod;
 use ReflectionProperty;
 use Shared\Domain\ValueObjects\Id;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -53,17 +56,34 @@ final class AppApiToolTest extends TestCase
             ['POST', '/api/workspaces/' . self::WS . '/conversations/' . self::ID1 . '/tool-calls/' . self::ID2],
             ['POST', '/api/workspaces/' . self::WS . '/conversations/' . self::ID1 . '/messages'],
             ['POST', '/api/workspaces/' . self::WS . '/conversations/' . self::ID1 . '/regenerate'],
+            ['POST', '/api/workspaces/' . self::WS . '/conversations/' . self::ID1 . '/pause'],
+            ['POST', '/api/workspaces/' . self::WS . '/conversations/' . self::ID1 . '/resume'],
+            ['POST', '/api/workspaces/' . self::WS . '/conversations/' . self::ID1 . '/seen'],
             ['POST', '/api/workspaces/' . self::WS . '/conversations/' . self::ID1 . '/stop'],
             ['GET', '/api/workspaces/' . self::WS . '/conversations/' . self::ID1 . '/events'],
             ['POST', '/api/workspaces/' . self::WS . '/conversations/' . self::ID1 . '/voice/session'],
+            // Its own limits
+            ['PUT', '/api/workspaces/' . self::WS . '/agent-settings'],
+            ['POST', '/admin/api/agents/start'],
+            // Its gestures in the Chrome of the creator are looked at first
+            ['POST', '/api/workspaces/' . self::WS . '/chrome-agent/commands'],
             // Auth, credentials, permanent API keys
             ['POST', '/api/auth/basic'],
             ['PUT', '/api/account/password'],
             ['PUT', '/api/account/email'],
             ['POST', '/api/account/rest-api-keys'],
+            ['POST', '/api/account/two-factor/setup'],
+            ['POST', '/api/copilot/tokens'],
+            ['POST', '/api/workspaces/' . self::WS . '/mcp-tokens'],
+            ['POST', '/api/workspaces/' . self::WS . '/scim/tokens'],
+            // An access given to an outside agent is given by a person
+            ['POST', '/api/oauth/mcp/consent'],
             // Machine protocols
             ['GET', '/api/agent/requests/next'],
             ['POST', '/api/media-worker/jobs/next'],
+            ['POST', '/api/film-studio/jobs/next'],
+            ['POST', '/api/internal/webinar-relay/tools'],
+            ['POST', '/api/copilot/ext/captures'],
             // HLS encryption keys & video segments
             ['GET', '/api/workspaces/' . self::WS . '/media/' . self::ID1 . '/key'],
             ['GET', '/api/workspaces/' . self::WS . '/media/' . self::ID1 . '/hls/index.m3u8'],
@@ -76,6 +96,21 @@ final class AppApiToolTest extends TestCase
                 AppApiPolicy::blockReason($method, $path, self::WS),
                 "Expected hard block for {$method} {$path}"
             );
+        }
+    }
+
+    /** Cut in the middle of a letter, it could not be written as JSON any more, and the call was told as failed. */
+    public function testALongAnswerIsCutBetweenTwoLetters(): void
+    {
+        $tool = (new ReflectionClass(CallAppApiTool::class))->newInstanceWithoutConstructor();
+        $read = new ReflectionMethod($tool, 'parseBody');
+        foreach (['', 'a', 'aa'] as $shift) {
+            foreach ([[json_encode([$shift . str_repeat('é€', 40_000)], JSON_UNESCAPED_UNICODE), 'application/json', 'preview'], [$shift . str_repeat('é€', 40_000), 'text/csv', 'text']] as [$raw, $type, $key]) {
+                $cut = $read->invoke($tool, $raw, $type);
+                self::assertTrue($cut['truncated']);
+                self::assertTrue(mb_check_encoding($cut[$key], 'UTF-8'), $type);
+                self::assertLessThan(strlen($raw), strlen($cut[$key]));
+            }
         }
     }
 
@@ -215,8 +250,27 @@ final class AppApiToolTest extends TestCase
         self::assertSame('DELETE', $desc['method']);
         self::assertSame('/api/workspaces/{workspace}/teams/' . self::ID1, $desc['path']);
         self::assertSame('suppression', $desc['category']);
-        self::assertSame('Suppression irréversible', $desc['label']);
+        self::assertSame('Suppression · Équipe', $desc['label']);
         self::assertSame('Supprimer l\'équipe Logistique', $desc['summary']);
+
+        // The label says what the path does, whatever the agent says of it.
+        foreach ([
+            ['DELETE', '/api/workspaces/{workspace}', 'Suppression de toute l\'entreprise'],
+            ['DELETE', '/api/workspaces/{workspace}/courses/' . self::ID1 . '/announcements/' . self::ID2, 'Suppression · Annonce'],
+            ['DELETE', '/api/workspaces/{workspace}/webinars/' . self::ID1 . '/registrations/' . self::ID2, 'Suppression · Inscription à un agent live'],
+            ['DELETE', '/api/workspaces/{workspace}/unheard-of/' . self::ID1, 'Suppression irréversible'],
+            ['DELETE', '/admin/api/users/' . self::ID1, 'Suppression sur toute la plateforme'],
+            ['PATCH', '/api/workspaces/{workspace}/courses/' . self::ID1 . '/lessons/' . self::ID2, 'Modification · Leçon'],
+            ['POST', '/api/workspaces/{workspace}/courses/' . self::ID1 . '/listing/take-back', 'Retrait de la marketplace'],
+            ['PATCH', '/api/workspaces/{workspace}/users/' . self::ID1, 'Modification des droits d\'un membre'],
+            ['POST', '/api/workspaces/{workspace}/unheard-of', 'Action sensible dans l\'application'],
+        ] as [$method, $path, $label]) {
+            self::assertSame($label, AppApiPolicy::describeFromInput($conv, ['method' => $method, 'path' => $path, 'summary' => 'Renommer une équipe'])['label'], "{$method} {$path}");
+        }
+
+        // What the address carries is shown too, wherever it was written.
+        $asked = AppApiPolicy::describeFromInput($conv, ['method' => 'POST', 'path' => '/api/workspaces/{workspace}/replays?mode=live', 'query' => ['software_id' => self::ID1]]);
+        self::assertEquals(['mode' => 'live', 'software_id' => self::ID1], $asked['query']);
     }
 
     private function courseWithStatus(string $status): CourseEntity

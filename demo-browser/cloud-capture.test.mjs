@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
 import test from 'node:test';
+import { chromium } from 'playwright-core';
 import {
     buildGuideStep,
     buildOpenScreenCursorTrack,
@@ -8,6 +11,7 @@ import {
     isSensitiveDomInput,
     isSsoAuthRedirect,
     normalizeCaptureSteps,
+    runCloudCapture,
     validatePresignedUploadUrl,
     validateResolvedStepTarget,
 } from './cloud-capture.mjs';
@@ -230,4 +234,72 @@ test('buildOpenScreenCursorTrack emits OpenScreen v2 eased glide + click + mouse
     assert.equal(ups[0].timeMs, 1580);
     assert.ok(track.samples[track.samples.length - 1].timeMs <= 6000);
     assert.ok(track.samples[track.samples.length - 1].timeMs >= 5950);
+});
+
+const CHROMIUM = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
+const MESSAGES = `<h1>Messages</h1><script>const act = () => fetch('/fait', { method: 'POST' });</script>
+    <button onclick="ecrire.hidden = false">Nouveau message</button>
+    <form id="ecrire" hidden onsubmit="act(); return false"><textarea aria-label="Texte" onkeydown="if (event.key === 'Enter') act()"></textarea><button><span id="go">Continuer</span></button></form>
+    <div id="editeur" role="textbox" contenteditable="true" aria-label="Note" onkeydown="if (event.key === 'Enter') act()"></div>
+    <button id="corbeille" onclick="act()"><svg width="20" height="20"><title>Supprimer</title></svg></button>
+    <button id="dessin" onclick="act()"><svg width="20" height="20"></svg></button>
+    <button id="clore" onclick="if (confirm('Clore le mois ?')) act()">Clore</button>
+    <button id="menu" aria-haspopup="menu">Supprimer…</button>
+    <a href="/client/12/delete">Client 12</a>
+    <div id="cookie-banner"><button>Tout accepter</button></div>
+    <form action="/recherche"><input name="q" placeholder="Rechercher"><button>Chercher</button></form>`;
+
+test('a rehearsal does all it can, and leaves to the film what engages', { skip: fs.existsSync(CHROMIUM) ? false : 'no Chromium here' }, async (t) => {
+    const got = [];
+    const server = http.createServer((req, res) => {
+        got.push(`${req.method} ${req.url}`);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(MESSAGES);
+    });
+    await new Promise((done) => server.listen(0, '127.0.0.1', done));
+    const browser = await chromium.launch({ executablePath: CHROMIUM, headless: true, args: ['--no-sandbox'] });
+    t.after(async () => {
+        await browser.close();
+        server.close();
+    });
+    const play = async (steps, mode = 'rehearse') => {
+        got.length = 0;
+        const answer = await runCloudCapture({
+            body: {
+                mode, steps, url: `http://127.0.0.1:${server.address().port}/`, capture_before_screenshots: false, max_duration_ms: 20_000,
+                engaging: { own: 'supprimer le brouillon', button: '^(?:supprimer|envoyer|tout accepter)(?!\\p{L})', link: '^supprimer', address: '(?<!\\p{L})delete(?!\\p{L})' },
+            },
+            getBrowser: async () => browser,
+            validateNavigationUrl: async (url) => url,
+            makeRequestGuard: () => async () => true,
+            watchFrames: () => {},
+            egressProxy: undefined,
+            pageGuardScript: '',
+            safeKeys: new Set(['Enter']),
+        });
+        assert.equal(answer.ok, true, answer.reason);
+        return { stopped: answer.stopped_before, played: answer.guide.steps.length, did: got.filter((line) => /POST|delete|q=/.test(line)) };
+    };
+    const click = (selecteur, cible = selecteur) => ({ action: 'left_click', selecteur, cible });
+    const write = (cible, valeur) => ({ action: 'type', cible, valeur });
+
+    // The step was not flagged: the page itself says that its button sends the form.
+    const message = [{ action: 'left_click', cible: 'Nouveau message' }, write('Texte', 'Bonjour\nÀ demain')];
+    assert.deepEqual(await play([...message, click('#go', 'Continuer'), { action: 'wait' }]), { stopped: { step: 3, label: 'Continuer', says: 'Continuer' }, played: 2, did: [] });
+    assert.deepEqual((await play([...message, { action: 'key', cible: 'Clavier', valeur: 'Return' }])).stopped, { step: 3, label: 'Clavier', says: 'Texte' });
+    // Flagged, it is found, then left.
+    assert.deepEqual(await play([{ action: 'hover', selecteur: '#menu', cible: 'Le menu', irreversible: true }]), { stopped: { step: 1, label: 'Le menu', says: 'Le menu' }, played: 0, did: [] });
+
+    // A name that is only drawn, a question of the site, a link that acts when it is opened.
+    assert.deepEqual(await play([click('#corbeille')]), { stopped: { step: 1, label: '#corbeille', says: 'Supprimer' }, played: 0, did: [] });
+    assert.deepEqual(await play([click('#clore')]), { stopped: { step: 1, label: '#clore', says: 'Clore le mois ?' }, played: 0, did: [] });
+    assert.deepEqual((await play([{ action: 'left_click', cible: 'Client 12' }])).did, []);
+    // Nobody knows what a drawing without a name does: once something was written, it is left too.
+    assert.equal((await play([click('#dessin')])).stopped, undefined);
+    assert.deepEqual((await play([write('Note', 'Bonjour'), click('#dessin')])).did, []);
+
+    // A menu, a cookie banner, a search: nothing is held.
+    assert.deepEqual(await play([click('#menu'), { action: 'left_click', cible: 'Tout accepter' }, write('Rechercher', 'facture'), { action: 'key', valeur: 'Enter' }]), { stopped: undefined, played: 4, did: ['GET /recherche?q=facture'] });
+
+    // The film does it all.
+    assert.deepEqual((await play([click('#corbeille')], 'record')).did, ['POST /fait']);
 });

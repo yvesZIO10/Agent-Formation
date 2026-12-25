@@ -14,8 +14,8 @@ use Shared\Domain\WorkspaceScoped;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
- * A file the creator drops in a thread. Any format is kept; `kind` says how
- * Claude reads it, and `text` keeps what was read once (an Office document's
+ * A file of a thread: dropped by the creator, or made by the agent in its sandbox (`producedAs`). Any format is kept;
+ * `kind` says how Claude reads it, and `text` keeps what was read once (an Office document's
  * text, an audio or video transcript) so it is not read again at each turn.
  *
  * The bytes are a FileEntity in private storage: the erasure of a company
@@ -38,7 +38,7 @@ class ConversationAttachmentEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'conversation_id', nullable: false, onDelete: 'CASCADE')]
     private ConversationEntity $conversation;
 
-    /** The message that sent it; empty while it waits in the composer. */
+    /** The message that sent it, or the answer that made it; empty while it waits in the composer. */
     #[ORM\ManyToOne(targetEntity: ConversationMessageEntity::class)]
     #[ORM\JoinColumn(name: 'message_id', nullable: true, onDelete: 'CASCADE')]
     private ?ConversationMessageEntity $message = null;
@@ -61,6 +61,20 @@ class ConversationAttachmentEntity implements WorkspaceScoped
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $text = null;
+
+    /** The copy the provider keeps for a while, for its sandbox and its models. */
+    #[ORM\Column(name: 'provider_file_id', type: Types::STRING, length: 128, nullable: true)]
+    private ?string $providerFileId = null;
+
+    #[ORM\Column(name: 'provider_file_until', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $providerFileUntil = null;
+
+    /**
+     * Not from the creator. Made by the agent: the id its sandbox gave it, as the answer names it. Or a copy, for the
+     * sandbox, of something kept elsewhere: `copy:` and what it holds.
+     */
+    #[ORM\Column(name: 'produced_as', type: Types::STRING, length: 128, nullable: true)]
+    private ?string $producedAs = null;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
@@ -142,6 +156,39 @@ class ConversationAttachmentEntity implements WorkspaceScoped
     public function keepText(string $text): void
     {
         $this->text = $text;
+    }
+
+    /** The copy at the provider, when it is there for a day more at least. */
+    public function getProviderFileId(): ?string
+    {
+        return $this->providerFileUntil > new DateTimeImmutable('+1 day') ? $this->providerFileId : null;
+    }
+
+    public function copiedAs(string $providerFileId, DateTimeInterface $until): void
+    {
+        $this->providerFileId = $providerFileId;
+        $this->providerFileUntil = $until;
+    }
+
+    public function forgetCopy(): void
+    {
+        $this->providerFileId = $this->providerFileUntil = null;
+    }
+
+    public function getProducedAs(): ?string
+    {
+        return $this->producedAs;
+    }
+
+    /** Only there for the agent: « copy: », what its sandbox needs of something kept elsewhere; « check: », what it looked at, or a draft. */
+    public function isInternal(): bool
+    {
+        return str_contains((string) $this->producedAs, ':');
+    }
+
+    public function producedAs(string $fileId): void
+    {
+        $this->producedAs = $fileId;
     }
 
     public function getCreatedAt(): DateTimeInterface

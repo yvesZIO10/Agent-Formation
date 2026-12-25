@@ -48,7 +48,8 @@ final class SynthesizeWebinarInsightsTool implements ConversationTool, AgentTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Synthétise les retours réels issus de tes Agents Live, démos 24/7, onboardings et webinaires : questions récurrentes des prospects/apprenants, objections fréquentes, points de blocage, cas d'usage et recommandations concrètes de nouveaux tutos, SOP ou modules de formation. Peut enregistrer automatiquement la synthèse dans la Base de connaissances (`save_to_knowledge: true`) pour boucler la boucle d'apprentissage.",
+            'description' => "Résume ce que disent vraiment les participants des Agents Live, des démos et des webinaires : questions et objections fréquentes, points de blocage, cas d'usage, et les tutos, procédures ou leçons à créer. "
+                . 'Avec `save_to_knowledge: true`, la synthèse est aussi gardée dans la base de connaissances.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [

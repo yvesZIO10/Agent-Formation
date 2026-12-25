@@ -19,8 +19,8 @@ final class ValidateScenarioTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => 'Propose au créateur de valider la version répétée du scénario. Une carte apparaît dans le fil : seul son clic valide, '
-                . "jamais une réponse écrite. Valider n'enregistre rien : l'enregistrement est une autre décision (start_recording).",
+            'description' => 'Propose au créateur, sur une carte, de valider la version répétée du scénario. '
+                . "Valider n'enregistre rien : filmer est une autre décision (start_recording).",
             'input_schema' => $this->schema([
                 'version' => ['type' => 'integer', 'description' => 'Le numéro de la version à valider, tel que get_job_status le donne.'],
             ], ['version']),

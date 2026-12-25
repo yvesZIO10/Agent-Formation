@@ -34,11 +34,8 @@ final class DraftWebinarTool implements ConversationTool, AgentToolInterface
     {
         return [
             'name' => $this->name(),
-            'description' => "Prépare ou met à jour un Agent Live complet dans l'un des 3 modes unifiés : "
-                . "(1) `sales` : agent de démo commerciale produit en direct 24/7 ; "
-                . "(2) `onboarding` : instructeur produit IA pour l'onboarding employés E-learning ou SaaS (étapes guidées avec passage de relais, validation automatique de leçon, zéro pitch commercial) ; "
-                . "(3) `webinar` : webinaire automatisé sur support PDF / lien web / hybride avec programmation fixe ou récurrente et Q&A live. "
-                . "Utilise cet outil dès que le créateur demande de préparer une démo live, un agent d'onboarding guidé ou un webinaire.",
+            'description' => "Prépare ou met à jour un Agent Live, une IA qui présente en direct à la voix, en brouillon. Trois modes : `sales`, démonstration commerciale d'un produit, jour et nuit ; `onboarding`, guide qui accompagne un salarié ou un client pas à pas dans un logiciel, et peut valider une leçon ; `webinar`, webinaire animé sur un PDF, un site ou les deux, à date fixe, récurrent ou à la demande, avec des questions en direct. "
+                . "Sers-t'en quand le créateur veut une démo en direct, un accompagnement guidé ou un webinaire. Avec `webinar_id`, tu changes celui qui existe.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [

@@ -4,7 +4,7 @@ import { IconBuilding as Building2, IconCircleCheck as CircleCheck, IconCopy as 
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, ErrorAlert, Field, FormError, PageHeader, SideSubMenuLayout } from '../common';
-import { api, boot, clearActiveView, humanError, useSubmit } from '../lib';
+import { api, boot, canSeeTeams, clearActiveView, humanError, useSubmit } from '../lib';
 import { useSession } from '../shell';
 import { CopilotExtensionCard } from './copilot-insights';
 import { UsagePanel } from './usage';
@@ -12,6 +12,7 @@ import { Button } from '../ui/button';
 import { Input, Label } from '../ui/input';
 import { Alert, Badge, Card } from '../ui/misc';
 import { Select } from '../ui/select';
+import { Switch } from '../ui/switch';
 
 const Section = ({ title, description, children }) => (
     <Card className="min-w-0 p-5 sm:p-6">
@@ -62,8 +63,9 @@ function Profile() {
 }
 
 function InterfacePreferences() {
-    const { user, reload } = useSession();
+    const { user, role, reload } = useSession();
     const prefs = user.preferences && typeof user.preferences === 'object' ? user.preferences : {};
+    const [emails, setEmails] = useState(prefs.agent_emails !== false);
     const initialTheme = (() => {
         try {
             return localStorage.getItem('mode_preference') || prefs.theme || 'system';
@@ -96,7 +98,7 @@ function InterfacePreferences() {
         setBusy(true);
         try {
             const { default_creation_mode: _gone, ...kept } = prefs;
-            const nextPrefs = { ...kept, theme };
+            const nextPrefs = { ...kept, theme, agent_emails: emails };
             await api('PUT', '/api/account', { preferences: nextPrefs });
             await reload();
             toast.success(__('Preferences saved.'));
@@ -110,7 +112,7 @@ function InterfacePreferences() {
     return (
         <Section
             title="Préférences d'interface"
-            description="Le thème d'affichage de l'application."
+            description={canSeeTeams(role) ? 'Le thème de l’application, et ce que l’agent vous écrit.' : 'Le thème d’affichage de l’application.'}
         >
             <form className="grid gap-4 sm:max-w-md" onSubmit={save}>
                 <div className="grid gap-1.5">
@@ -126,6 +128,16 @@ function InterfacePreferences() {
                         ]}
                     />
                 </div>
+                {/* Those who hold conversations with the agent. */}
+                {canSeeTeams(role) && (
+                    <label className="flex cursor-pointer items-start gap-3 text-sm">
+                        <Switch checked={emails} onCheckedChange={setEmails} data-testid="pref-agent-emails" />
+                        <span>
+                            M’écrire quand l’agent a fini
+                            <span className="block text-xs text-[var(--ds-text-muted)]">Un e-mail quand un long travail se termine, ou attend votre accord, pendant que vous êtes ailleurs. La cloche vous le dit toujours, et vos rappels arrivent dans tous les cas.</span>
+                        </span>
+                    </label>
+                )}
                 <Button type="submit" busy={busy} className="justify-self-start">{__('Save preferences')}</Button>
             </form>
         </Section>

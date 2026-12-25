@@ -47,7 +47,15 @@ class LlmGateway
         private ?string $complexModel = null,
         #[Inject('option.conversation.model')]
         private ?string $legacyConversationModel = null,
+        #[Inject('option.ai.model_advisor')]
+        private ?string $advisorModel = null,
     ) {
+    }
+
+    /** The key of the stronger model this one asks for a second opinion, as the back office says. Null: nobody. */
+    public function adviserOf(AiModelEntity $model): ?string
+    {
+        return $this->models->adviserOf($model, trim((string) $this->advisorModel))?->getModelKey();
     }
 
     /**
@@ -365,10 +373,6 @@ class LlmGateway
 
         if (!$openRouter && isset($options['context_management']) && is_array($options['context_management'])) {
             $body['context_management'] = $options['context_management'];
-        }
-
-        if (!$openRouter && isset($options['container']) && is_string($options['container']) && $options['container'] !== '') {
-            $body['container'] = $options['container'];
         }
 
         if ($openRouter) {

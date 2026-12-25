@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { IconAward as Award, IconBuilding as Building2, IconCreditCard as CreditCard, IconSchool as GraduationCap, IconDevices as MonitorSmartphone, IconPalette as Palette, IconPlug as Plug, IconRadio as Radio, IconSearch as Search, IconShieldCheck as ShieldCheck, IconUsers as Users, IconX as X } from '@tabler/icons-react';
+import { IconAward as Award, IconBuilding as Building2, IconCreditCard as CreditCard, IconSchool as GraduationCap, IconDevices as MonitorSmartphone, IconPalette as Palette, IconPlug as Plug, IconRadio as Radio, IconRobot as Robot, IconSearch as Search, IconShieldCheck as ShieldCheck, IconUsers as Users, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, Field, Forbidden, FormError, LoadError, Loading, PageHeader, SideSubMenuLayout } from '../common';
 import { IdentityProvisioningSection } from './sso-scim-settings';
 import { api, canManage, canSeeTeams, cn, humanError, instantOf, upload, useResource, useSubmit } from '../lib';
-import { logout, useSession } from '../shell';
+import { logout, useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
-import { Input, Label, SearchField, Textarea } from '../ui/input';
+import { Input, Label, NumberInput, SearchField, Textarea } from '../ui/input';
 import { Badge, Card, badgeLink } from '../ui/misc';
 import { timezoneOptions, webinarDurationOptions } from '../ui/schedule-options';
 import { Select } from '../ui/select';
@@ -73,6 +73,68 @@ function AssistantNames({ company, reload }) {
                 <Switch checked={Boolean(company?.assistant_show_names)} disabled={busy} onCheckedChange={change} aria-label={__('Show who asked')} />
             </label>
         </Card>
+    );
+}
+
+/** What the company allows its agents (AgentLimits): the credits one work may take, and the emergency stop. */
+function AgentRules({ company }) {
+    const { reloadWork } = useConversations();
+    const path = `/api/workspaces/${company.id}/agent-settings`;
+    const { data, error, reload } = useResource(() => api('GET', path), `agent-settings-${company.id}`);
+    const rules = data?.data;
+    const [budget, setBudget] = useState('');
+    useEffect(() => setBudget(rules?.budget ? String(rules.budget) : ''), [rules?.budget]);
+    const change = async (body, done) => {
+        await api('PUT', path, body);
+        await Promise.all([reload(), reloadWork()]);
+        toast.success(done);
+    };
+    const submission = useSubmit(() => change({ budget: budget === '' ? null : Number(budget) }, 'Limite enregistrée.'));
+    const start = useSubmit(() => change({ stopped: false }, 'L’agent peut de nouveau travailler.'));
+
+    if (!rules) {
+        return error ? <LoadError error={error} retry={reload} /> : <Loading />;
+    }
+    const number = (n) => n.toLocaleString('fr-FR');
+    return (
+        <>
+            <Card className="p-5 sm:p-6" data-testid="agent-budget">
+                <h2 className="text-lg font-semibold">Limite par travail</h2>
+                <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Les crédits que l’agent peut dépenser pour une demande sans rien vous redemander. Arrivé là, il termine l’étape en cours, remet ce qui est fait, dit où il s’est arrêté et propose de continuer.</p>
+                <form className="mt-4 grid gap-4 sm:max-w-md" onSubmit={submission.submit}>
+                    <FormError submission={submission} />
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="agent-budget">Crédits par travail</Label>
+                        <NumberInput id="agent-budget" value={budget} onChange={(e) => setBudget(e.target.value)} min={rules.least_budget} max={rules.most_budget} step={50} placeholder={number(rules.default_budget)} />
+                        <p className="text-xs text-[var(--ds-text-secondary)]">{`Vide : la limite de la plateforme, ${number(rules.default_budget)} crédits.`}</p>
+                    </div>
+                    <Button type="submit" busy={submission.busy} className="justify-self-start">{__('Save')}</Button>
+                </form>
+            </Card>
+
+            <Card className="p-5 sm:p-6" data-testid="agent-stop">
+                <h2 className="text-lg font-semibold">Arrêt d’urgence</h2>
+                <p className="mt-1 text-sm text-[var(--ds-text-secondary)]">Arrête l’agent pour toute l’entreprise en quelques secondes : discussions, tâches programmées, voix et agents sur les PC. Les vidéos déjà en fabrication vont à leur fin, et l’assistant des apprenants continue de répondre.</p>
+                {rules.stopped_by === 'platform' && <p className="mt-3 text-sm font-medium" role="status">L’équipe de la plateforme a arrêté l’agent pour toutes les entreprises.</p>}
+                <div className="mt-4 grid justify-items-start gap-3">
+                    <FormError submission={start} />
+                    {rules.stopped_at ? (
+                        <>
+                            <p className="text-sm" role="status">{`Arrêté depuis le ${instantOf(rules.stopped_at)}. Une fois l’agent relancé, chacun reprend ses travaux arrêtés avec « Reprendre ».`}</p>
+                            <Button busy={start.busy} onClick={() => start.submit()} data-testid="agent-start">Relancer l’agent</Button>
+                        </>
+                    ) : (
+                        <ConfirmDialog
+                            trigger={<Button variant="outline" className="text-[var(--ds-danger)]" data-testid="agent-stop-open">Arrêter l’agent</Button>}
+                            title="Arrêter l’agent pour toute l’entreprise ?"
+                            description="Tout travail en cours s’arrête et plus rien ne peut lui être demandé, jusqu’à ce qu’un responsable le relance. Ce qui est fait est gardé."
+                            confirm="Arrêter l’agent"
+                            onConfirm={() => change({ stopped: true }, 'L’agent est arrêté.')}
+                        />
+                    )}
+                </div>
+            </Card>
+        </>
     );
 }
 
@@ -1179,6 +1241,7 @@ const COMPANY_SECTIONS = () => [
     {
         label: __('Platform'),
         items: [
+            { key: 'agent', icon: Robot, label: 'Agent' },
             { key: 'learning', icon: GraduationCap, label: __('E-Learning & Webinars') },
             { key: 'integrations', icon: Plug, label: 'Suivi externe (xAPI)' },
             { key: 'security', icon: ShieldCheck, label: __('Security & Access') },
@@ -1207,7 +1270,7 @@ export function Company() {
     const { user, role, workspace, reload: reloadSession } = useSession();
     const [searchParams, setSearchParams] = useSearchParams();
     const rawTab = searchParams.get('tab') || 'general';
-    const validTabs = ['general', 'branding', 'learning', 'integrations', 'security'];
+    const validTabs = ['general', 'branding', 'agent', 'learning', 'integrations', 'security'];
     const tab = validTabs.includes(rawTab) ? rawTab : 'general';
     const setTab = (next) => setSearchParams(next === 'general' ? {} : { tab: next }, { replace: true });
 
@@ -1319,6 +1382,8 @@ export function Company() {
                             </Card>
                         </div>
                     )}
+
+                    {tab === 'agent' && <div className="grid gap-4"><AgentRules company={company} /></div>}
 
                     {tab === 'learning' && (
                         <div className="grid gap-4">

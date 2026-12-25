@@ -129,7 +129,7 @@ export function QuestionCard({ call, onSubmit, onSkip }) {
             <DuetSystemNotice testId="question-card-done">
                 <span>
                     {cancelled
-                        ? `${title} · Répondu dans le fil`
+                        ? `${title} · Fermée par votre message`
                         : skipped
                             ? `${title} · Vous avez laissé l’agent choisir`
                             : answered.length > 0

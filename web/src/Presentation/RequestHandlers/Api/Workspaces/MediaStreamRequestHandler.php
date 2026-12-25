@@ -114,7 +114,7 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
     private function serveSceneAsset(\Agent\Domain\Entities\MediaAssetEntity $media, string $name): ResponseInterface
     {
         $safe = strtolower(trim($name));
-        if (preg_match('/\A[a-z0-9][a-z0-9_-]{0,60}\.(png|jpg|jpeg|webp|mp4)\z/', $safe) !== 1) {
+        if (preg_match('/\A[a-z0-9][a-z0-9_-]{0,60}\.(png|jpg|jpeg|webp|mp4|mp3|wav|ogg|m4a)\z/', $safe) !== 1) {
             throw new \Presentation\Exceptions\NotFoundException(param: 'asset');
         }
         $stored = $media->getNarration()['assets'][$safe] ?? null;
@@ -131,6 +131,10 @@ class MediaStreamRequestHandler extends MediaApi implements RequestHandlerInterf
             'jpg', 'jpeg' => 'image/jpeg',
             'webp' => 'image/webp',
             'mp4' => 'video/mp4',
+            'mp3' => 'audio/mpeg',
+            'wav' => 'audio/wav',
+            'ogg' => 'audio/ogg',
+            'm4a' => 'audio/mp4',
             default => 'image/png',
         };
         $stream = new \Laminas\Diactoros\Stream('php://temp', 'wb+');

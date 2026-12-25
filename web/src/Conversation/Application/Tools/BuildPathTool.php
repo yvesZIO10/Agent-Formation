@@ -49,10 +49,9 @@ final class BuildPathTool extends TrainingTool implements ConfirmedWhen
     {
         return [
             'name' => $this->name(),
-            'description' => "Assemble un parcours : des formations de l'entreprise dans un ordre, avec un titre. Les identifiants des formations viennent de find_tutorials. "
-                . "ordered à true impose l'ordre : une formation ne s'ouvre qu'une fois la précédente terminée. "
-                . "Sans publish, le parcours reste un brouillon, fait tout de suite. Avec publish à true, une carte apparaît : seul le clic du créateur le publie, jamais une réponse écrite ; "
-                . "toutes ses formations doivent être publiées. Un parcours publié s'attribue ensuite avec assign_course.",
+            'description' => "Assemble un parcours : plusieurs formations de l'entreprise réunies sous un titre, dans un ordre. Avec `ordered`, une formation ne s'ouvre qu'une fois la précédente terminée. "
+                . 'Les identifiants des formations viennent de find_tutorials. Sans `publish`, le parcours reste un brouillon, fait tout de suite ; avec `publish`, une carte demande le clic du créateur, et toutes ses formations doivent être publiées. '
+                . "Un parcours publié s'attribue ensuite avec assign_course.",
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre du parcours.'],
                 'description' => ['type' => 'string', 'description' => "À qui il s'adresse, et ce qu'on saura faire à la fin."],

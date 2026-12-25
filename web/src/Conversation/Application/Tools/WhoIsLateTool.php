@@ -30,8 +30,8 @@ final class WhoIsLateTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Liste les personnes en retard : une formation ou un parcours obligatoire dont l'échéance est passée sans qu'il soit terminé. "
-                . "Lecture seule, rien ne change. Donne le nom d'une équipe pour ne voir qu'elle. Le suivi complet est sur la page Suivi, dont le lien s'affiche de lui-même sous l'outil : ne recopie aucun chemin.",
+            'description' => "Donne les personnes en retard : une formation ou un parcours obligatoire dont l'échéance est passée sans être terminé. Avec le nom d'une équipe, seulement celle-là. "
+                . "Le suivi complet est sur la page Suivi, dont le lien s'affiche tout seul sous l'outil.",
             'input_schema' => $this->schema([
                 'team' => ['type' => 'string', 'description' => "Le nom de l'équipe, pour ne voir qu'elle (facultatif)."],
             ]),

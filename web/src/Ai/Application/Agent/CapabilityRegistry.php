@@ -6,7 +6,7 @@ namespace Ai\Application\Agent;
 
 use Conversation\Application\ConversationTool;
 use Conversation\Application\ConversationToolbox;
-use Conversation\Application\ToolRefusal;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
@@ -21,7 +21,7 @@ class CapabilityRegistry
     private array $tools = [];
 
     /** @param iterable<AgentToolInterface|ConversationTool> $tools */
-    public function __construct(iterable $tools = [])
+    public function __construct(iterable $tools = [], private ?LoggerInterface $logger = null)
     {
         foreach ($tools as $tool) {
             if ($tool instanceof AgentToolInterface) {
@@ -119,7 +119,7 @@ class CapabilityRegistry
         try {
             return [$tool->execute($context, $input), false];
         } catch (Throwable $e) {
-            return [['error' => $e->getMessage()] + ($e instanceof ToolRefusal ? ['shown' => $e->shown] : []), true];
+            return [ConversationToolbox::failure($name, $e, $this->logger), true];
         }
     }
 }

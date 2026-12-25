@@ -9,4 +9,6 @@ enum MessageRole: string
 {
     case USER = 'user';
     case ASSISTANT = 'assistant';
+    /** What the platform tells the agent (a card was clicked, a job is over): hidden from the thread. */
+    case SYSTEM = 'system';
 }

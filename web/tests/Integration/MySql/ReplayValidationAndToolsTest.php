@@ -8,6 +8,7 @@ use Conversation\Application\ConversationToolbox;
 use Conversation\Domain\Entities\ConversationEntity;
 use GuzzleHttp\Client;
 use Psr\Http\Message\ResponseInterface;
+use Shared\Domain\ValueObjects\Id;
 
 /**
  * Lot 8, PR 3 : Before/After comparison, atomic creator validation swapping published courses,
@@ -194,20 +195,17 @@ final class ReplayValidationAndToolsTest extends AgentTestCase
         self::assertSame('rejected', $this->json($rej)['data']['status']);
         self::assertSame(200, $this->request('GET', "$this->base/media/{$pub['asset']}", $this->c->learner)->getStatusCode());
 
-        // Test Chat/Voice tools (`check_software_updates`, `start_chapter_replay`, `get_replay_diff`) over the real HTTP route!
-        $convResp = $this->request('POST', "$this->base/conversations", $this->c->creator, ['title' => 'Maintenance Excel']);
-        self::assertSame(201, $convResp->getStatusCode(), (string) $convResp->getBody());
-        $cid = $this->json($convResp)['id'];
-
+        // The tools of the agent: `check_software_updates`, `start_chapter_replay`, `get_replay_diff`.
+        $cid = $this->json($this->request('POST', "$this->base/conversations", $this->c->creator, ['title' => 'Maintenance Excel']))['id'];
         $callTool = function (string $name, array $args) use ($cid): array {
-            $resp = $this->request('POST', "$this->base/conversations/$cid/voice/tools", $this->c->creator, [
-                'call_id' => 'call_' . bin2hex(random_bytes(4)),
-                'name' => $name,
-                'arguments' => json_encode($args, JSON_THROW_ON_ERROR),
-            ]);
-            self::assertSame(200, $resp->getStatusCode(), (string) $resp->getBody());
+            // Each request forgets what the one before it had read.
+            $thread = $this->scope()->global(fn() => $this->em()->find(ConversationEntity::class, new Id($cid)));
+            $this->scope()->enter($thread->getWorkspace(), $thread->getOwner());
+            [$result, $failed] = $this->service(ConversationToolbox::class)->call($name, $thread, $thread->getOwner(), $args);
+            self::assertFalse($failed, json_encode($result) ?: '');
+            $this->em()->flush();
 
-            return json_decode((string) $this->json($resp)['output'], true, 512, JSON_THROW_ON_ERROR);
+            return $result;
         };
 
         // 1. Check software updates + bump version + launch checks.

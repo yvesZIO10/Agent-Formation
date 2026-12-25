@@ -72,9 +72,9 @@ final class HistoryOrderTest extends TestCase
 
         $merged = ConversationTurns::mergeRoleEntries([
             ['role' => 'user', 'content' => [['type' => 'text', 'text' => 'Lance le tuto']]],
-            ['role' => 'assistant', 'content' => [$thinking, $call], 'system_note' => false],
-            // Background media-worker note arrives mid-turn right between tool_use and tool_result
-            ['role' => 'assistant', 'content' => [$note], 'system_note' => true],
+            ['role' => 'assistant', 'content' => [$thinking, $call]],
+            // What the platform says mid-turn, right between the call and its result: never in the agent's mouth.
+            ['role' => 'user', 'content' => ConversationTurns::marked('notification_demobox', [$note])],
             ['role' => 'user', 'content' => [$result]],
         ]);
         $final = ConversationTurns::answeredRightAfter($merged);
@@ -87,7 +87,7 @@ final class HistoryOrderTest extends TestCase
                     'role' => 'user',
                     'content' => [
                         $result,
-                        ['type' => 'text', 'text' => '[Notification DemoBox] La vidéo est prête : vous pouvez la regarder ici.'],
+                        ['type' => 'text', 'text' => "<notification_demobox>\nLa vidéo est prête : vous pouvez la regarder ici.\n</notification_demobox>"],
                     ],
                 ],
             ],

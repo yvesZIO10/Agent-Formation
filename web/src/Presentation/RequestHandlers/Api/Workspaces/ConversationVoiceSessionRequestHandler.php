@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Ai\Application\AgentLimits;
+use Ai\Application\AiModels;
 use Billing\Application\Services\Credits;
 use Billing\Application\Services\LiveVoices;
 use Billing\Application\Services\PlanEntitlements;
@@ -34,6 +36,8 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
         private Credits $credits,
         private LiveVoices $voices,
         private PersistentRateLimiter $limiter,
+        private AgentLimits $limits,
+        private AiModels $models,
         private ?PlanEntitlements $entitlements = null,
     ) {
     }
@@ -42,12 +46,16 @@ class ConversationVoiceSessionRequestHandler extends ConversationApi implements 
     {
         $workspace = $this->workspace($this->ac, $request);
         $this->entitlements?->assertEnabled($workspace, PlanEntitlements::FEATURE_VOICE_MODE);
+        $this->limits->assertRunning($workspace->getId());
         // Crédit unifié: no voice opens for a company with no credit left (402, credits_exhausted).
         $this->credits->assertCanConsume($workspace, null, $request->getAttribute(\User\Domain\Entities\UserEntity::class)?->getId());
         $conversation = $this->conversation($this->em, $request, $workspace);
         $this->ensureSubscribed($workspace);
         $this->validator->validateRequest($request, ['sdp' => 'nullable|string|max:65536']);
+        // The one of the agent, for what the voice hands over to it.
+        $this->useAskedModel($this->models, $conversation, $request);
         $offer = trim((string) ($request->getParsedBody()->sdp ?? ''));
+        $conversation->useTimezone($request->getParsedBody()->timezone ?? null);
         // Without an offer the browser asks who speaks: WebSocket providers open at once, OpenAI waits for its WebRTC offer.
         if ($offer === '' && !$this->sessions->usesSocket()) {
             return new JsonResponse(['transport' => 'webrtc']);

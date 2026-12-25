@@ -163,8 +163,8 @@ class FilmJobs
     }
 
     /**
-     * The media gathered in the thread for this film (`narration.assets`, written by the capture, stock, image, clip
-     * and import tools), as links the studio downloads.
+     * The media gathered in the thread for this film (`narration.assets`, written by the capture, stock, image, clip,
+     * music and import tools), as links the studio downloads.
      *
      * A reference video comes with its sheet: the studio imitates it, never shows it.
      *
@@ -177,7 +177,7 @@ class FilmJobs
             if (is_string($name) && preg_match('/\A[A-Za-z0-9][A-Za-z0-9_.-]{0,80}\z/', $name) === 1 && is_array($meta) && is_string($meta['key'] ?? null)) {
                 $media[] = [
                     'name' => $name,
-                    'kind' => ($meta['kind'] ?? null) === 'video' ? 'video' : 'image',
+                    'kind' => in_array($meta['kind'] ?? null, ['video', 'audio'], true) ? $meta['kind'] : 'image',
                     'url' => $this->store->getUrl($meta['key'], self::LINK_SECONDS),
                 ] + (($meta['reference'] ?? false) === true ? array_filter([
                     'reference' => true,
@@ -219,10 +219,15 @@ class FilmJobs
         }
         $all = $this->mediaOf($asset);
         $references = array_values(array_filter($all, static fn(array $m): bool => ($m['reference'] ?? false) === true));
-        $media = array_values(array_filter($all, static fn(array $m): bool => ($m['reference'] ?? false) !== true));
+        $sounds = array_values(array_filter($all, static fn(array $m): bool => $m['kind'] === 'audio'));
+        $media = array_values(array_filter($all, static fn(array $m): bool => ($m['reference'] ?? false) !== true && $m['kind'] !== 'audio'));
         if ($media !== []) {
             $lines[] = '- Médias fournis par le créateur, dans `medias/` : ' . implode(', ', array_map(static fn(array $m): string => "`{$m['name']}`", $media))
                 . ". Ce sont de vraies captures de son produit, des photos ou des plans : montre-les tels qu'ils sont (cadrés, zoomés, annotés, animés), sans les redessiner.";
+        }
+        if ($sounds !== []) {
+            $lines[] = '- Sons fournis par le créateur, dans `medias/` : ' . implode(', ', array_map(static fn(array $m): string => "`{$m['name']}`", $sounds))
+                . ". Sauf si le brief leur donne un autre rôle, c'est la musique du film : mixe-la sous la voix au lieu d'en composer une.";
         }
         if ($references !== []) {
             $lines[] = '- Vidéos de référence, dans `medias/` : ' . implode(', ', array_map(

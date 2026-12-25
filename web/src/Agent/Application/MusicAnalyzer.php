@@ -22,12 +22,6 @@ class MusicAnalyzer
     private const ANALYSIS_SR = 16000;
     private const FFMPEG_BIN = '/usr/bin/ffmpeg';
 
-    public function __construct(
-        private ?VoiceProcessor $voice = null,
-    ) {
-        $this->voice ??= new VoiceProcessor();
-    }
-
     /**
      * @return array{
      *   duration_s:float,
@@ -45,7 +39,7 @@ class MusicAnalyzer
         $samples = null;
 
         if ($ext === 'wav' && str_starts_with($audioBytes, 'RIFF')) {
-            $decoded = $this->voice->decodeWavMono($audioBytes);
+            $decoded = self::decodeWavMono($audioBytes);
             if ($decoded !== null) {
                 $samples = self::downsample($decoded['samples'], $decoded['sr'], self::ANALYSIS_SR);
             }
@@ -341,5 +335,64 @@ class MusicAnalyzer
         } finally {
             @unlink($inPath);
         }
+    }
+
+    /**
+     * @return array{sr:int,samples:list<float>}|null
+     */
+    private static function decodeWavMono(string $bytes): ?array
+    {
+        if (strlen($bytes) < 44 || substr($bytes, 0, 4) !== 'RIFF' || substr($bytes, 8, 4) !== 'WAVE') {
+            return null;
+        }
+        $pos = 12;
+        $len = strlen($bytes);
+        $sr = 24000;
+        $channels = 1;
+        $bits = 16;
+        $data = null;
+        while ($pos + 8 <= $len) {
+            $id = substr($bytes, $pos, 4);
+            $sz = unpack('V', substr($bytes, $pos + 4, 4))[1];
+            $pos += 8;
+            if ($id === 'fmt ' && $sz >= 16 && $pos + $sz <= $len) {
+                $fmt = unpack('vaudioFormat/vchannels/VsampleRate/VbyteRate/vblockAlign/vbits', substr($bytes, $pos, 16));
+                if (($fmt['audioFormat'] ?? 0) !== 1) {
+                    return null;
+                }
+                $channels = max(1, (int) $fmt['channels']);
+                $sr = max(8000, (int) $fmt['sampleRate']);
+                $bits = (int) $fmt['bits'];
+            } elseif ($id === 'data') {
+                $data = substr($bytes, $pos, min($sz, $len - $pos));
+                break;
+            }
+            $pos += $sz + ($sz % 2);
+        }
+        if ($data === null || $bits !== 16 || strlen($data) < 2) {
+            return null;
+        }
+        $ints = unpack('s*', $data);
+        if (!is_array($ints) || $ints === []) {
+            return null;
+        }
+        $raw = array_values($ints);
+        $samples = [];
+        if ($channels === 1) {
+            foreach ($raw as $v) {
+                $samples[] = $v / 32768.0;
+            }
+        } else {
+            $count = intdiv(count($raw), $channels);
+            for ($i = 0; $i < $count; $i++) {
+                $sum = 0.0;
+                for ($c = 0; $c < $channels; $c++) {
+                    $sum += $raw[$i * $channels + $c];
+                }
+                $samples[] = ($sum / $channels) / 32768.0;
+            }
+        }
+
+        return ['sr' => $sr, 'samples' => $samples];
     }
 }

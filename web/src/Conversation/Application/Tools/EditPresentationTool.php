@@ -49,8 +49,8 @@ final class EditPresentationTool implements ConversationTool
             throw new RuntimeException('Seul le créateur de ce fil peut modifier ses présentations.');
         }
         $id = is_string($input['document_id'] ?? null) ? trim($input['document_id']) : '';
-        $document = $this->documents->find($conversation, $id) ?? throw new RuntimeException("Ce fil n'a pas de document {$id}.");
-        $version = $this->documents->version($document) ?? throw new RuntimeException("Ce fil n'a pas de document {$id}.");
+        $document = $this->documents->get($conversation, $id);
+        $version = $this->documents->version($document) ?? throw new RuntimeException("Le créateur n'a pas de document {$id}.");
         if ($document->getLayout() !== 'slides') {
             throw new RuntimeException("Ce document s'affiche en page. Pour en faire une présentation, réécris-le avec write_document et layout « slides ».");
         }

@@ -54,7 +54,8 @@ final class GenerateSimulationTool implements ConversationTool, AgentToolInterfa
     {
         return [
             'name' => $this->name(),
-            'description' => 'Génère une simulation interactive cliquable (DemoBox Mirror Niveau 1, Mode Guidé + Mode Évaluation) à partir d’un tutoriel filmé (Windows ou Navigateur cloud) et peut l’ajouter directement dans une formation.',
+            'description' => "Transforme un tuto filmé en exercice cliquable : l'apprenant refait lui-même les gestes sur les vrais écrans du logiciel, guidé d'abord, puis noté. "
+                . "Avec `course_id`, l'exercice entre tout de suite comme leçon dans cette formation. L'identifiant du tuto vient de find_tutorials, sauf si c'est celui de ce fil.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => (object) [

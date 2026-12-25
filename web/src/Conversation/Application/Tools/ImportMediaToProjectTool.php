@@ -58,12 +58,9 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
     {
         return [
             'name' => $this->name(),
-            'description' => "Importe de vrais médias de l'entreprise directement dans le dossier `assets/` du projet vidéo 2D/3D actif : "
-                . "(1) `source: \"tutorial\"` : importe les captures d'écran réelles d'un tutoriel filmé (par étapes, poster, clips d'étapes MP4 ou vidéo MP4) ; "
-                . "(2) `source: \"attachment\"` : importe une image, vidéo ou piste audio déposée par le créateur dans la conversation ; "
-                . "(3) `source: \"knowledge\"` : importe un visuel, une vidéo ou un audio de la Base de connaissances (avec `use_as_music: true` pour l'utiliser comme bande-son musicale mixée). "
-                . "Les images importées sont renvoyées en Vision pour que tu puisses les cadrer précisément dans tes scènes. "
-                . "VIDÉO DE RÉFÉRENCE : quand le créateur veut que le film S'INSPIRE d'une vidéo jointe (son style, son rythme, son montage) sans la montrer, importe-la avec `as_reference: true` : l'atelier reçoit la vidéo et sa fiche (plans, textes, son, palette, typographie) pour l'imiter, jamais pour l'incruster.",
+            'description' => "Ajoute au film en préparation dans ce fil des médias qui existent déjà. `tutorial` : les captures, les extraits ou la vidéo d'un tuto filmé. `attachment` : une image, une vidéo ou un son que le créateur a joint. `knowledge` : un visuel, une vidéo ou un son de la base de connaissances. "
+                . "Avec `as_reference: true`, la vidéo jointe est un modèle : l'atelier s'inspire de son style, de son rythme et de son montage, sans la montrer. "
+                . 'Tu vois les images importées dans la réponse.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => (object) [
@@ -147,7 +144,7 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
         }
 
         $title = is_string($input['title'] ?? null) && trim($input['title']) !== ''
-            ? mb_substr(trim($input['title']), 0, Draft2dVideoTool::TITLE_MAX)
+            ? mb_substr(trim($input['title']), 0, MakeFilmTool::TITLE_MAX)
             : 'Film animé';
 
         // Capture any currently attached filmed tutorial BEFORE Studio2dProjects::ensure() creates the 2D request!
@@ -328,7 +325,7 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
                 ['createdAt' => 'ASC'],
             );
             foreach ($attachments as $idx => $att) {
-                if (!in_array($att->getKind(), ['image', 'video', 'audio'], true)) {
+                if (!in_array($att->getKind(), ['image', 'video', 'audio'], true) || $att->isInternal()) {
                     continue;
                 }
                 if ($wantedIds !== [] && !in_array((string) $att->getId(), $wantedIds, true)) {
@@ -397,7 +394,7 @@ final class ImportMediaToProjectTool implements ConversationTool, AgentToolInter
                 throw new RuntimeException('Fournis au moins un identifiant dans `item_ids` pour source=knowledge.');
             }
             foreach ($ids as $idx => $itemId) {
-                $bin = $this->knowledge->readAssetBinary($workspace, $itemId);
+                $bin = $this->knowledge->readAssetBinary($workspace, $itemId, $user);
                 if (!in_array($bin['kind'], ['image', 'audio', 'video'], true)) {
                     continue;
                 }

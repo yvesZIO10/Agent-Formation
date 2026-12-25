@@ -11,8 +11,11 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use RuntimeException;
 use Shared\Infrastructure\Http\GuardedClientInterface;
 use Shared\Infrastructure\Http\StreamedResponse;
+use Symfony\Component\Mime\Part\DataPart;
+use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 
 /**
  * Sends a Messages request with the key of the platform. The screenshots pass
@@ -28,12 +31,13 @@ use Shared\Infrastructure\Http\StreamedResponse;
 class ClaudeRelay
 {
     private const API_VERSION = '2026-10-21';
-    public const FILES_BETA = 'files-api-2025-04-14';
     private const MAX_ANSWER_BYTES = 10 * 1024 * 1024;
     private const MAX_FILE_BYTES = 100 * 1024 * 1024;
-    /** Under STALE_SECONDS (1080 s) so complex Opus 5.5 compositions stream cleanly to completion. */
-    private const MAX_SECONDS = 900.0;
+    /** The longest answer, its commands included, streams to its end: cut before, it would be paid and asked again. A silent one is cut much sooner. */
+    private const MAX_SECONDS = 3600.0;
     private const IDLE_SECONDS = 180.0;
+    /** An answer that has started gives a sign of life every 30 seconds, even while a long command runs (measured 24/12/2026): two missed, it is cut. */
+    private const QUIET_SECONDS = 75.0;
 
     public function __construct(
         private GuardedClientInterface $http,
@@ -87,6 +91,9 @@ class ClaudeRelay
     {
         $this->meter?->assertCanSpend();
         $response = $this->client($openRouter)->sendStreaming($this->request($body, $openRouter, $betas));
+        if (!$openRouter) {
+            $response->quietAtMost(self::QUIET_SECONDS);
+        }
         $model = $this->meter === null ? null : self::model($body);
         if ($model === null || $response->getStatusCode() !== 200) {
             return $response;
@@ -104,6 +111,8 @@ class ClaudeRelay
                 // message_start gives the input, message_delta the output so far: each count only grows.
                 if (is_numeric($count)) {
                     $usage[$field] = max((float) ($usage[$field] ?? 0), (float) $count);
+                } elseif (is_array($count) && $count !== []) {
+                    $usage[$field] = $count;
                 }
             }
         };
@@ -153,46 +162,75 @@ class ClaudeRelay
     }
 
     /**
-     * Retrieves metadata (`filename`, `mime_type`, `size_bytes`) for a file produced by Anthropic `code_execution`.
+     * Gives the provider a file for its sandbox and its models, under an id of its own, for `$seconds` (an hour to ninety
+     * days).
+     *
+     * @throws ClientExceptionInterface
+     */
+    public function uploadFile(string $name, string $mediaType, string $contents, int $seconds): string
+    {
+        $form = new FormDataPart([
+            'file' => new DataPart($contents, self::fileName($name), $mediaType),
+            'expires_in_seconds' => (string) $seconds,
+        ]);
+        $request = $this->file('POST', '')
+            ->withHeader('Content-Type', $form->getPreparedHeaders()->get('Content-Type')?->getBodyAsString() ?? '')
+            ->withBody($this->streams->createStream($form->bodyToString()));
+        $response = $this->files()->sendRequest($request);
+        $id = json_decode((string) $response->getBody(), true)['id'] ?? null;
+        if ($response->getStatusCode() !== 200 || !is_string($id)) {
+            throw new RuntimeException('The provider answered ' . $response->getStatusCode() . ' to a file.');
+        }
+
+        return self::validFileId($id);
+    }
+
+    /** The name of a file in the sandbox, without what the provider refuses in one. */
+    public static function fileName(string $name): string
+    {
+        return mb_substr(trim((string) preg_replace('~[\s<>:"|?*\\\\/\x00-\x1F]+~u', ' ', $name)) ?: 'fichier', -200);
+    }
+
+    /**
+     * What the provider says of a file made in its sandbox: `filename`, `mime_type`, `size_bytes`.
      *
      * @return array<string,mixed>
      * @throws ClientExceptionInterface
      */
     public function fileMetadata(string $fileId): array
     {
-        $id = self::validFileId($fileId);
-        $req = $this->requests->createRequest('GET', $this->baseUrl . '/v1/files/' . $id)
-            ->withHeader('x-api-key', trim((string) $this->apiKey))
-            ->withHeader('anthropic-version', self::API_VERSION)
-            ->withHeader('anthropic-beta', self::FILES_BETA);
-        $res = $this->client()->sendRequest($req);
-        if ($res->getStatusCode() !== 200) {
-            return [];
-        }
-        $decoded = json_decode((string) $res->getBody(), true);
+        $response = $this->files()->sendRequest($this->file('GET', '/' . self::validFileId($fileId)));
+        $said = $response->getStatusCode() === 200 ? json_decode((string) $response->getBody(), true) : null;
 
-        return is_array($decoded) ? $decoded : [];
+        return is_array($said) ? $said : [];
     }
 
     /**
-     * Downloads raw bytes of a file produced by Anthropic `code_execution` (Files API).
+     * The bytes of a file made in the sandbox. Those of a file we gave are never given back.
      *
      * @throws ClientExceptionInterface
      */
     public function downloadFile(string $fileId): ResponseInterface
     {
-        $id = self::validFileId($fileId);
-        $req = $this->requests->createRequest('GET', $this->baseUrl . '/v1/files/' . $id . '/content')
-            ->withHeader('x-api-key', trim((string) $this->apiKey))
-            ->withHeader('anthropic-version', self::API_VERSION)
-            ->withHeader('anthropic-beta', self::FILES_BETA);
-        $http = str_starts_with($this->baseUrl, 'https://') ? $this->http->withHttpsOnly() : $this->http;
+        return $this->files()->sendRequest($this->file('GET', '/' . self::validFileId($fileId) . '/content'));
+    }
 
-        return $http
-            ->withMaxBytes(self::MAX_FILE_BYTES)
-            ->withMaxDuration(120.0)
-            ->withIdleTimeout(60.0)
-            ->sendRequest($req);
+    /** @throws ClientExceptionInterface */
+    public function deleteFile(string $fileId): void
+    {
+        $this->files()->sendRequest($this->file('DELETE', '/' . self::validFileId($fileId)));
+    }
+
+    private function file(string $method, string $path): RequestInterface
+    {
+        return $this->requests->createRequest($method, $this->baseUrl . '/v1/files' . $path)
+            ->withHeader('x-api-key', trim((string) $this->apiKey))
+            ->withHeader('anthropic-version', self::API_VERSION);
+    }
+
+    private function files(): GuardedClientInterface
+    {
+        return $this->client()->withMaxBytes(self::MAX_FILE_BYTES)->withMaxDuration(120.0)->withIdleTimeout(60.0);
     }
 
     private static function validFileId(string $fileId): string

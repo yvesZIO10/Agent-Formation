@@ -109,7 +109,8 @@ class EmailService
                 // Render the template to get both subject and content
                 $wrapper = $this->twig->load($template);
                 $render = static fn (): array => [
-                    trim($wrapper->renderBlock('subject', $data)),
+                    // Twig escapes for a page, a subject is plain text: « l'agent », not « l&#039;agent ».
+                    html_entity_decode(trim($wrapper->renderBlock('subject', $data)), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                     $wrapper->render($data),
                 ];
                 [$subject, $content] = $this->locales

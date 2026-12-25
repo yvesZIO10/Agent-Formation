@@ -91,6 +91,16 @@ final class EmailServiceDeliveryTest extends TestCase
         $this->service($transport, null)->sendTemplateOrFail('client@example.test', '@emails/does-not-exist.twig');
     }
 
+    public function testTheSubjectIsPlainText(): void
+    {
+        $transport = $this->transport(failures: 0);
+
+        $this->service($transport, null, ['mail.twig' => '{% block subject %}{{ title }}{% endblock %}'])
+            ->sendTemplateOrFail('client@example.test', 'mail.twig', ['title' => 'L\'accueil & « vous »']);
+
+        self::assertSame('L\'accueil & « vous »', $transport->last->getSubject());
+    }
+
     public function testWithoutALoggerTheFailureIsStillReportedToTheCaller(): void
     {
         $this->expectException(EmailDeliveryException::class);
@@ -98,7 +108,8 @@ final class EmailServiceDeliveryTest extends TestCase
         $this->service($this->transport(failures: 10), null)->sendTemplateOrFail('client@example.test');
     }
 
-    private function service(TransportInterface $transport, ?LoggerInterface $logger): EmailService
+    /** @param array<string,string> $templates */
+    private function service(TransportInterface $transport, ?LoggerInterface $logger, array $templates = []): EmailService
     {
         $options = $this->createMock(OptionResolver::class);
         $options->method('getOptionMap')->willReturn([]);
@@ -106,7 +117,7 @@ final class EmailServiceDeliveryTest extends TestCase
         return new class (
             $transport,
             new FilesystemLoader([]),
-            new Environment(new ArrayLoader([])),
+            new Environment(new ArrayLoader($templates)),
             $options,
             sys_get_temp_dir(),
             $logger,
@@ -126,6 +137,7 @@ final class EmailServiceDeliveryTest extends TestCase
         return new class ($failures) implements TransportInterface {
             public int $attempts = 0;
             public int $sent = 0;
+            public ?RawMessage $last = null;
 
             public function __construct(private int $failures)
             {
@@ -138,6 +150,7 @@ final class EmailServiceDeliveryTest extends TestCase
                     throw new TransportException('Connection refused');
                 }
                 $this->sent++;
+                $this->last = $message;
 
                 return null;
             }

@@ -4,18 +4,24 @@ declare(strict_types=1);
 
 namespace Conversation\Application;
 
+use Agent\Infrastructure\ClaudeRelay;
 use Agent\Infrastructure\MediaStore;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
+use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Infrastructure\VideoReader;
 use Conversation\Infrastructure\Whisper;
+use DateTimeImmutable;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use File\Domain\Entities\FileEntity;
 use File\Domain\ValueObjects\ObjectKey;
 use File\Domain\ValueObjects\Size;
 use File\Domain\ValueObjects\Storage;
 use File\Domain\ValueObjects\Url;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
+use Shared\Domain\OwnWords;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
 use Throwable;
 use ZipArchive;
@@ -28,6 +34,9 @@ use ZipArchive;
  * instead, the agent receives lightweight metadata (`attachment_id`, size, format) and proposes
  * to the creator what to do with it (`training`, `reference`, `analyze`) via `ask_questions`
  * before launching asynchronous `watch_video`. Once watched, the stored dossier is injected automatically.
+ *
+ * The agent works on the real files in its sandbox, at the provider: those of the creator are copied there, for as long
+ * as the thread is used (providerCopy), and those it makes there come back here (keepProduced).
  */
 class ConversationAttachments
 {
@@ -43,6 +52,14 @@ class ConversationAttachments
     private const PDF_MAX_BYTES = 20 * 1024 * 1024;
     private const TEXT_MAX_CHARS = 150_000;
 
+    /** What the sandbox is given. A sound or a video has tools of its own, and weighs too much. */
+    private const SANDBOX_KINDS = ['image', 'pdf', 'text', 'office', 'other'];
+    private const SANDBOX_MAX_BYTES = 30 * 1024 * 1024;
+    /** As long as the provider keeps a sandbox nobody uses. */
+    private const SANDBOX_DAYS = 30;
+    /** How the agent names what it only wants to look at (LookAtFilesTool): it is not given to the creator. */
+    public const CHECK = 'controle-';
+
     private const OFFICE_PARTS = [
         'docx' => '#^word/(document|header\d*|footer\d*)\.xml$#',
         'xlsx' => '#^xl/(sharedStrings|worksheets/sheet\d+)\.xml$#',
@@ -56,12 +73,78 @@ class ConversationAttachments
         private EntityManagerInterface $em,
         private PrivateStorageInterface $storage,
         private Whisper $whisper,
+        private ClaudeRelay $relay,
+        private LoggerInterface $logger,
         private ?VideoReader $videos = null,
         private ?MediaStore $mediaStore = null,
     ) {
     }
 
     public function store(ConversationEntity $conversation, string $name, string $contents): ConversationAttachmentEntity
+    {
+        // One name, one file: they are side by side in the sandbox.
+        $taken = $this->em->getConnection()->fetchFirstColumn(
+            'SELECT name FROM conversation_attachment WHERE conversation_id = ?',
+            [$conversation->getId()->getValue()->getBytes()],
+            [ParameterType::BINARY],
+        );
+        $dot = (int) (strrpos($name, '.') ?: strlen($name));
+        for ($unique = $name, $n = 2; in_array($unique, $taken, true); $n++) {
+            $unique = substr($name, 0, $dot) . " ({$n})" . substr($name, $dot);
+        }
+
+        return $this->write($conversation, $unique, $contents);
+    }
+
+    /** @return list<ConversationAttachmentEntity> The files of a thread, the oldest first. */
+    public function of(ConversationEntity $conversation): array
+    {
+        return $this->em->getRepository(ConversationAttachmentEntity::class)->findBy(['conversation' => $conversation], ['createdAt' => 'ASC', 'id.value' => 'ASC']);
+    }
+
+    /** What the sandbox needs of something kept elsewhere: the same is not copied twice, and the page does not show it. */
+    public function copy(ConversationEntity $conversation, string $name, string $contents): ConversationAttachmentEntity
+    {
+        $as = 'copy:' . hash('sha256', $name . "\0" . $contents);
+        $copy = $this->em->getRepository(ConversationAttachmentEntity::class)->findOneBy(['conversation' => $conversation, 'producedAs' => $as]);
+        if ($copy === null) {
+            $copy = $this->store($conversation, $name, $contents);
+            $copy->producedAs($as);
+            $this->em->flush();
+        }
+
+        return $copy;
+    }
+
+    /**
+     * What a browser of the agent shows of a page: the agent sees it with the result, its creator in the activity.
+     *
+     * @return array{files: list<array{attachment_id: string}>, preview_url: string}
+     */
+    public function ofPage(ConversationEntity $conversation, string $url, string $picture): array
+    {
+        $home = $conversation->home();
+        $file = (string) $this->copy($home, 'page-' . (parse_url($url, PHP_URL_HOST) ?: 'web') . '.jpg', (string) base64_decode($picture, true))->getId();
+
+        return [
+            'files' => [['attachment_id' => $file]],
+            'preview_url' => "/api/workspaces/{$home->getWorkspace()->getId()}/conversations/{$home->getId()}/files/{$file}",
+        ];
+    }
+
+    /** The same file in another thread: its bytes are kept once, as long as one of them has it (erase). */
+    public function share(ConversationAttachmentEntity $file, ConversationEntity $with): ConversationAttachmentEntity
+    {
+        $shared = new ConversationAttachmentEntity($with, $file->getFile(), $file->getName(), $file->getMediaType(), $file->getKind(), $file->getSize());
+        if ($file->getText() !== null) {
+            $shared->keepText($file->getText());
+        }
+        $this->em->persist($shared);
+
+        return $shared;
+    }
+
+    private function write(ConversationEntity $conversation, string $name, string $contents): ConversationAttachmentEntity
     {
         $mediaType = strtolower((string) (new \finfo(FILEINFO_MIME_TYPE))->buffer($contents)) ?: 'application/octet-stream';
         $workspace = $conversation->getWorkspace();
@@ -257,36 +340,162 @@ class ConversationAttachments
     /**
      * The content blocks the chat agent gets for a file.
      *
+     * @param bool $sandbox The model works in a sandbox: it gets the file itself there, on top of what it reads of it.
      * @return list<array<string,mixed>>
      */
-    public function blocks(ConversationAttachmentEntity $attachment): array
+    public function blocks(ConversationAttachmentEntity $attachment, bool $sandbox = false): array
     {
+        $copy = $sandbox ? $this->providerCopy($attachment) : null;
+        $read = $this->reading($attachment, $copy);
+
+        return $copy === null ? $read : [...$read, ['type' => 'container_upload', 'file_id' => $copy]];
+    }
+
+    /**
+     * The id of a file at the provider, given to it now when it does not have it any more. Null: it stays out of the
+     * sandbox.
+     */
+    public function providerCopy(ConversationAttachmentEntity $attachment): ?string
+    {
+        if (!self::fitsSandbox($attachment)) {
+            return null;
+        }
+        if ($attachment->getProviderFileId() === null) {
+            try {
+                $id = $this->relay->uploadFile(self::sandboxName($attachment), $attachment->getMediaType(), $this->contents($attachment), self::SANDBOX_DAYS * 86400);
+            } catch (Throwable $e) {
+                $this->logger->warning('A file did not reach the sandbox', ['attachment' => (string) $attachment->getId(), 'exception' => $e]);
+
+                return null;
+            }
+            $attachment->copiedAs($id, new DateTimeImmutable('+' . self::SANDBOX_DAYS . ' days'));
+            $this->em->flush();
+        }
+
+        return $attachment->getProviderFileId();
+    }
+
+    public static function fitsSandbox(ConversationAttachmentEntity $attachment): bool
+    {
+        return in_array($attachment->getKind(), self::SANDBOX_KINDS, true) && $attachment->getSize() <= self::SANDBOX_MAX_BYTES;
+    }
+
+    /** Its name in the sandbox, where the files made under one name in several answers are side by side. */
+    public static function sandboxName(ConversationAttachmentEntity $attachment): string
+    {
+        $name = ClaudeRelay::fileName($attachment->getName());
+        if ($attachment->getProducedAs() === null || $attachment->isInternal()) {
+            return $name;
+        }
+        $dot = strrpos($name, '.') ?: strlen($name);
+
+        return substr($name, 0, $dot) . '-' . substr((string) $attachment->getId(), -4) . substr($name, $dot);
+    }
+
+    /**
+     * The files an answer made in its sandbox, brought back here: ours from now on, the provider keeps none of them. One
+     * that cannot be brought back stays there, and is read from there (ConversationGeneratedFileRequestHandler).
+     *
+     * @param list<array{file_id:string}> $files As the answer names them.
+     */
+    public function keepProduced(ConversationMessageEntity $answer, array $files): void
+    {
+        $thread = $answer->getConversation();
+        foreach ($files as ['file_id' => $id]) {
+            try {
+                $said = $this->relay->fileMetadata($id);
+                if ((int) ($said['size_bytes'] ?? 0) > self::MAX_BYTES) {
+                    continue;
+                }
+                $given = $this->relay->downloadFile($id);
+                if ($given->getStatusCode() !== 200) {
+                    throw new RuntimeException('The provider answered ' . $given->getStatusCode() . ' to a download.');
+                }
+                $name = basename(str_replace('\\', '/', is_string($said['filename'] ?? null) ? $said['filename'] : '')) ?: 'fichier';
+                $file = $this->write($thread->home(), $name, (string) $given->getBody());
+                $file->producedAs((str_starts_with($name, self::CHECK) ? 'check:' : '') . $id);
+                // What a helper makes is shown where it was asked to help.
+                $file->attachTo($thread->getDelegatedBy()?->getMessage() ?? $answer);
+                $this->em->flush();
+                $this->relay->deleteFile($id);
+            } catch (Throwable $e) {
+                $this->logger->warning('A file made by the agent stays at the provider', ['file' => $id, 'exception' => $e]);
+            }
+        }
+    }
+
+    /** The provider lost the files of this thread: each one is given to it again when it is next needed. */
+    public function forgetCopies(ConversationEntity $conversation): void
+    {
+        foreach ($this->of($conversation) as $attachment) {
+            $attachment->forgetCopy();
+        }
+        $this->em->flush();
+    }
+
+    /**
+     * The thread is deleted: its files go too, here and at the provider. The big videos stay in the media store, where a
+     * tutorial may be made of them, until the company goes (PurgeWorkspaceStorage).
+     *
+     * @param list<ConversationAttachmentEntity> $attachments Read before the thread was deleted.
+     */
+    public function erase(array $attachments): void
+    {
+        foreach ($attachments as $attachment) {
+            $copy = $attachment->getProviderFileId();
+            $file = $attachment->getFile();
+            try {
+                if ($copy !== null) {
+                    $this->relay->deleteFile($copy);
+                }
+                $id = $file->getId()->getValue()->getBytes();
+                $db = $this->em->getConnection();
+                if (!$this->isInMediaStore($attachment) && $db->fetchOne('SELECT 1 FROM conversation_attachment WHERE file_id = ? LIMIT 1', [$id], [ParameterType::BINARY]) === false) {
+                    $this->storage->delete($file->getObjectKey()->value);
+                    $db->executeStatement('DELETE FROM file WHERE id = ?', [$id], [ParameterType::BINARY]);
+                }
+            } catch (Throwable $e) {
+                $this->logger->warning('A file of a deleted thread was left behind', ['file' => $file->getObjectKey()->value, 'exception' => $e]);
+            }
+        }
+    }
+
+    /**
+     * What the model reads of a file.
+     *
+     * @param ?string $copy Its id at the provider, which then reads it there instead of being sent it again each time.
+     * @return list<array<string,mixed>>
+     */
+    private function reading(ConversationAttachmentEntity $attachment, ?string $copy): array
+    {
+        $name = ConversationTurns::unmarked($attachment->getName());
+        $inside = static fn(string $text): string => "<contenu_du_fichier>\n" . ConversationTurns::unmarked(mb_substr($text, 0, self::TEXT_MAX_CHARS)) . "\n</contenu_du_fichier>";
         $label = sprintf(
-            'Fichier joint par le créateur : « %s » (%s, %s, attachment_id=%s).',
-            $attachment->getName(),
+            'Fichier joint par le créateur : « %s » (%s, %s, attachment_id=%s).%s',
+            $name,
             $attachment->getMediaType(),
             self::formatBytes($attachment->getSize()),
             (string) $attachment->getId(),
+            $copy === null ? '' : ' Le fichier lui-même est dans ton bac à sable : $INPUT_DIR/' . self::sandboxName($attachment),
         );
+        $source = fn(string $type): array => $copy !== null
+            ? ['type' => 'file', 'file_id' => $copy]
+            : ['type' => 'base64', 'media_type' => $type, 'data' => base64_encode($this->read($attachment))];
         try {
             switch ($attachment->getKind()) {
                 case 'image':
                     if ($attachment->getSize() > self::IMAGE_MAX_BYTES) {
                         return [$this->text($label . ' Image trop lourde pour être lue (5 Mo au plus).')];
                     }
-                    return [$this->text($label), ['type' => 'image', 'source' => [
-                        'type' => 'base64', 'media_type' => $attachment->getMediaType(), 'data' => base64_encode($this->read($attachment)),
-                    ]]];
+                    return [$this->text($label), ['type' => 'image', 'source' => $source($attachment->getMediaType())]];
                 case 'pdf':
                     if ($attachment->getSize() > self::PDF_MAX_BYTES) {
                         return [$this->text($label . ' PDF trop lourd pour être lu (20 Mo au plus).')];
                     }
-                    return [$this->text($label), ['type' => 'document', 'source' => [
-                        'type' => 'base64', 'media_type' => 'application/pdf', 'data' => base64_encode($this->read($attachment)),
-                    ]]];
+                    return [$this->text($label), ['type' => 'document', 'source' => $source('application/pdf')]];
                 case 'video':
                     if ($attachment->getText() !== null && trim($attachment->getText()) !== '') {
-                        return [$this->text($label . "\nDossier de visionnage vidéo (déjà analysé, image et son) :\n" . mb_substr($attachment->getText(), 0, self::TEXT_MAX_CHARS))];
+                        return [$this->text($label . "\nDossier de visionnage vidéo (déjà analysé, image et son) :\n" . $inside($attachment->getText()))];
                     }
 
                     return [$this->text(
@@ -307,9 +516,9 @@ class ConversationAttachments
                     return [$this->text(
                         sprintf(
                             "Lien vidéo embarqué joint par le créateur : « %s » (attachment_id=%s, mode lecteur chapitré sans téléchargement).\n\n%s",
-                            $attachment->getName(),
+                            $name,
                             (string) $attachment->getId(),
-                            mb_substr($dossier, 0, self::TEXT_MAX_CHARS),
+                            $inside($dossier),
                         )
                     )];
                 case 'text':
@@ -317,12 +526,12 @@ class ConversationAttachments
                 case 'audio':
                     $text = $this->textOf($attachment);
                     $what = $attachment->getKind() === 'audio' ? 'Transcription' : 'Contenu';
-                    return [$this->text($label . "\n{$what} :\n" . mb_substr($text, 0, self::TEXT_MAX_CHARS))];
+                    return [$this->text($label . "\n{$what} :\n" . $inside($text))];
                 default:
-                    return [$this->text($label . ' Ce format ne peut pas être lu : dis-le au créateur si tu en as besoin.')];
+                    return [$this->text($label . ($copy === null ? ' Ce format ne peut pas être lu : dis-le au créateur si tu en as besoin.' : ''))];
             }
         } catch (Throwable $e) {
-            return [$this->text($label . ' Le fichier n\'a pas pu être lu : ' . $e->getMessage())];
+            return [$this->text($label . ' Le fichier n\'a pas pu être lu' . (OwnWords::are($e) ? ' : ' . $e->getMessage() : '.'))];
         }
     }
 
@@ -336,7 +545,7 @@ class ConversationAttachments
             try {
                 $text = $this->videoSheet($attachment);
             } catch (Throwable $e) {
-                return "(La vidéo n'a pas pu être regardée : {$e->getMessage()} Seule sa transcription suit.)\n" . $this->transcript($attachment);
+                return "(La vidéo n'a pas pu être regardée" . (OwnWords::are($e) ? ' : ' . $e->getMessage() : '.') . " Seule sa transcription suit.)\n" . $this->transcript($attachment);
             }
         } else {
             $text = match ($attachment->getKind()) {

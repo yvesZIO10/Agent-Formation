@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Learning\Application;
 
+use Assistant\Application\OrganizationRoles;
 use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
@@ -13,6 +15,7 @@ use Learning\Domain\Entities\LessonEntity;
 use Learning\Domain\Entities\RoleplayScenarioEntity;
 use Ramsey\Uuid\Uuid;
 use Shared\Domain\ProviderNames;
+use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -25,6 +28,7 @@ class Roleplays
     public function __construct(
         private EntityManagerInterface $em,
         private PlanEntitlements $entitlements,
+        private OrganizationRoles $orgRoles,
     ) {
     }
 
@@ -235,28 +239,29 @@ class Roleplays
      *
      * @return array<string,mixed>
      */
-    public function draftFromSop(WorkspaceEntity $workspace, string $sopIdOrQuery, ?string $focus = null): array
+    public function draftFromSop(WorkspaceEntity $workspace, UserEntity $user, string $sopIdOrQuery, ?string $focus = null): array
     {
         $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_AI_ROLEPLAY);
 
         $conn = $this->em->getConnection();
         $wsBytes = $workspace->getId()->getValue()->getBytes();
         $needle = trim($sopIdOrQuery);
+        $hidden = $this->orgRoles->closedItems($workspace, $user) ?: [''];
 
         $item = null;
         if ($needle !== '' && Uuid::isValid($needle)) {
             $item = $conn->fetchAssociative(
-                'SELECT id, title, kind FROM kb_item WHERE workspace_id = ? AND id = ? AND active = 1',
-                [$wsBytes, Uuid::fromString($needle)->getBytes()],
-                [ParameterType::BINARY, ParameterType::BINARY],
+                'SELECT id, title, kind FROM kb_item WHERE workspace_id = ? AND id = ? AND active = 1 AND id NOT IN (?)',
+                [$wsBytes, Uuid::fromString($needle)->getBytes(), $hidden],
+                [ParameterType::BINARY, ParameterType::BINARY, ArrayParameterType::BINARY],
             );
         }
 
         if (!is_array($item) && $needle !== '') {
             $item = $conn->fetchAssociative(
-                "SELECT id, title, kind FROM kb_item WHERE workspace_id = ? AND active = 1 AND title LIKE ? ORDER BY (kind = 'sop') DESC, updated_at DESC LIMIT 1",
-                [$wsBytes, '%' . $needle . '%'],
-                [ParameterType::BINARY, ParameterType::STRING],
+                "SELECT id, title, kind FROM kb_item WHERE workspace_id = ? AND active = 1 AND title LIKE ? AND id NOT IN (?) ORDER BY (kind = 'sop') DESC, updated_at DESC LIMIT 1",
+                [$wsBytes, '%' . $needle . '%', $hidden],
+                [ParameterType::BINARY, ParameterType::STRING, ArrayParameterType::BINARY],
             );
         }
 

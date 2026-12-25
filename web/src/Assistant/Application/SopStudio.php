@@ -400,7 +400,7 @@ MD,
     public function delete(WorkspaceEntity $workspace, string $itemId): void
     {
         $this->requireSopRow($workspace, $itemId);
-        $this->knowledge->deleteItem($workspace, $itemId);
+        $this->knowledge->deleteItem($workspace, $itemId, null);
     }
 
     /**
@@ -570,7 +570,7 @@ MD,
             $stream->write($image['bytes']);
             $stream->rewind();
             try {
-                $stored = $this->knowledge->uploadFile($workspace, $user, new UploadedFile($stream, strlen($image['bytes']), UPLOAD_ERR_OK, $image['name']), null, sprintf('%s — image %d', $title, $n + 1));
+                $stored = $this->knowledge->uploadFile($workspace, $user, new UploadedFile($stream, strlen($image['bytes']), UPLOAD_ERR_OK, $image['name']), null, sprintf('%s — image %d', $title, $n + 1), sopId: $itemId);
                 $urls[$n] = (string) ($stored['file_url'] ?? '');
             } catch (RuntimeException) {
                 // A picture of a kind the knowledge base does not keep (EMF, TIFF…): the text comes without it.
@@ -594,6 +594,7 @@ MD,
     /**
      * Loads the complete SOP Studio state: item, draft, published text, version history, and interview thread.
      * `$light` leaves out the history and the thread, which an automatic save does not change.
+     * `$reader` is null when the caller already checked who asks.
      *
      * @return array<string,mixed>
      */
@@ -602,7 +603,7 @@ MD,
         string $itemId,
         bool $isCreator = true,
         string $access = 'manage',
-        ?UserEntity $learner = null,
+        ?UserEntity $reader = null,
         bool $light = false,
     ): array {
         $row = $this->requireSopRow($workspace, $itemId);
@@ -610,7 +611,7 @@ MD,
         $iid = Uuid::fromString($itemId)->getBytes();
 
         $readerOnly = !$isCreator && $access === 'read';
-        $item = $this->knowledge->getItem($workspace, $itemId, $isCreator ? null : $learner, $this->orgRoles);
+        $item = $this->knowledge->getItem($workspace, $itemId, $reader, !$isCreator);
         if (!$isCreator) {
             $item['chunks'] = [];
         }
@@ -1417,13 +1418,14 @@ TXT;
         string $toolName,
         array $input,
     ): array {
-        $sop = $this->get($workspace, $itemId);
+        // The model may name another process than the one it is asked about.
+        $sop = $this->get($workspace, $itemId, reader: $user);
         $meta = is_array($sop['sop_meta']) ? $sop['sop_meta'] : [];
         $isSlides = ($meta['layout'] ?? 'document') === 'slides';
 
         if ($toolName === 'search_company_knowledge' || $toolName === 'search_knowledge_base') {
             $q = trim((string) ($input['query'] ?? ''));
-            $res = $this->knowledge->search($workspace, $q, ['kind' => 'knowledge'], 5);
+            $res = $this->knowledge->search($workspace, $q, $user, ['kind' => 'knowledge'], 5);
             return [
                 'ok' => true,
                 'summary' => 'Recherche Base de connaissances : ' . $q,
@@ -1431,6 +1433,10 @@ TXT;
                 'result' => ['chunks' => $res['chunks']],
                 'sop' => $sop,
             ];
+        }
+
+        if (in_array(Uuid::fromString($itemId)->getBytes(), $this->orgRoles->closedItems($workspace, $user, 'edit'), true)) {
+            throw new RuntimeException('Accès en lecture seule sur ce process SOP.');
         }
 
         // Optional optimistic revision lock so concurrent collaborators/tools never overwrite silently.
@@ -1697,6 +1703,7 @@ TXT;
             onEvent: static function (string $event, array $data) use ($emit): void {
                 $emit($event, $data);
             },
+            metadata: ['said' => self::said($sop)],
         );
 
         $run = $this->runtime->run($context, $profile, $messages, [
@@ -1848,6 +1855,7 @@ TXT;
             role: $role,
             surface: AgentContext::SURFACE_SOP,
             subjectId: $itemId,
+            metadata: ['said' => self::said($this->get($workspace, $itemId))],
         );
 
         [$result, $failed] = $this->registry->call($toolName, $context, $profile, $input);
@@ -2063,6 +2071,17 @@ TXT;
         $updated = self::upsertMarkdownSection($markdown, $targetHeading, $newBody);
 
         return [$updated, $targetHeading];
+    }
+
+    /**
+     * What its creators wrote in the studio: an address they gave is theirs, one the agent made up is not.
+     *
+     * @param array<string,mixed> $sop
+     * @return list<string>
+     */
+    private static function said(array $sop): array
+    {
+        return array_values(array_column(array_filter($sop['messages'] ?? [], static fn(array $m): bool => ($m['role'] ?? '') === 'user'), 'content'));
     }
 
     /**

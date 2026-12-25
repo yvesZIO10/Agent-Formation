@@ -844,7 +844,7 @@ class VideoUrlImporter
         } catch (ResponseTooLargeException) {
             throw new RuntimeException('La vidéo distante dépasse la limite autorisée (500 Mo). Déposez le fichier directement dans le chat (jusqu’à 2 Go).');
         } catch (Throwable $e) {
-            throw new RuntimeException('Impossible de joindre ce lien vidéo : ' . $e->getMessage(), 0, $e);
+            throw new RuntimeException('Impossible de joindre ce lien vidéo. Vérifiez qu’il s’ouvre sans connexion, ou déposez le fichier directement dans le chat.', 0, $e);
         }
 
         $status = $stream->getStatusCode();

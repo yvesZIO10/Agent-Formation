@@ -16,6 +16,7 @@ final class MemoryToolTest extends TestCase
         self::assertSame('', MemoryTool::normalizePath('/memories/', true));
         self::assertSame('charte.md', MemoryTool::normalizePath('/memories/charte.md', false));
         self::assertSame('equipes/logistique.md', MemoryTool::normalizePath('/memories/equipes/logistique.md', false));
+        self::assertSame('savoir-faire/compte-rendu-de-réunion.md', MemoryTool::normalizePath('/memories/savoir-faire/compte-rendu-de-réunion.md', false));
     }
 
     public function testRejectsTraversalAndOutsidePaths(): void

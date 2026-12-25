@@ -61,13 +61,10 @@ final class EditVideoTool extends TrainingTool implements AgentToolInterface
     {
         return [
             'name' => $this->name(),
-            'description' => 'Retouche la vidéo filmée sans la refaire : le titre de son écran de titre, ce que la voix dit (introduction, une étape, conclusion), '
-                . "la voix, son rythme, une pause après une étape, une étape retirée ou remise, l'allure des sous-titres, ET des effets visuels animés "
-                . "rendus côté serveur (flèches courbes `arrow`, encarts `callout`, projecteurs `spotlight`, ondes de clic `ripple`, zooms fluides `zoom`, "
-                . "flous de confidentialité `blur`, badges raccourcis `keystroke`, cartes d'insertion `motion_insert`, ondes de clic automatiques `auto_click_ripples` "
-                . "et bruitages UI `sfx_enabled`). Rien n'est monté ici. "
-                . "Inspecte d'abord la vidéo avec inspect_recorded_video (ou get_job_status). Après un changement de titre, de sous-titres ou d'effets visuels, "
-                . 'un aperçu annoté se prépare en quelques secondes ; propose ensuite mount_video : seul le clic du créateur lance le montage.',
+            'description' => 'Retouche une vidéo filmée sans la refaire : son titre, ce que dit la voix (introduction, une étape, conclusion), le choix et le rythme de la voix, une pause, une étape retirée ou remise, les sous-titres, les bruitages, et des effets visuels : flèche, encart, projecteur, onde de clic, zoom, flou, touches du clavier, carte insérée. '
+                . "Regarde d'abord la vidéo avec inspect_recorded_video (get_job_status suffit pour un texte ou une voix). "
+                . "Rien n'est monté ici : un aperçu se prépare en quelques secondes, puis mount_video propose le montage au créateur. "
+                . "Pour changer les gestes filmés, corrige le scénario et refais filmer ; pour dessiner sur l'image dans l'éditeur du poste, utilise retouch_in_openscreen.",
             'input_schema' => $this->schema([
                 'asset_id' => ['type' => 'string', 'description' => "Optionnel : UUID d'un MediaAsset précis de l'espace (sinon la vidéo du fil)."],
                 'title' => ['type' => 'string', 'description' => "Le titre de l'écran de titre et du tuto, " . self::TITLE_MAX . ' caractères au plus.'],

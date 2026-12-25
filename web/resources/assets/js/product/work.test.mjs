@@ -16,4 +16,7 @@ assert.equal(describeWork({ ...film(p('make')), question: 'send_email' }, { ques
 assert.equal(describeWork({ id: 'c', title: '', running: true, question: null, request: null }).group, 'working');
 assert.equal(describeWork({ id: 'c', title: 'x', running: false, question: null, request: { status: 'proposed', software: 'web', version: 2 } }).group, 'you');
 assert.equal(describeWork({ id: 'c', title: 'x', running: false, question: null, request: null }), null);
+const held = describeWork({ ...film(p('make')), held: 'budget' });
+assert.deepEqual([held.group, held.action, held.title], ['you', 'Continuer', 'Fil'], 'the agent waits for them, whatever is being made meanwhile');
+assert.equal(describeWork({ id: 'c', title: 'x', running: false, question: null, held: 'paused', request: null }).action, 'Reprendre');
 console.log('work: ok');

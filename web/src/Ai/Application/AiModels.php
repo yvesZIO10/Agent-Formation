@@ -112,6 +112,25 @@ class AiModels
         return [$m[1], str_replace('-', '.', $m[2])];
     }
 
+    /**
+     * Whom a model asks for a second opinion: nobody (`none`), the model of this key, or by default the newest Opus.
+     * The provider only takes a stronger model of its own and refuses the whole request for any other pair.
+     */
+    public function adviserOf(AiModelEntity $model, string $choice = ''): ?AiModelEntity
+    {
+        $enabled = array_values(array_filter($this->all(), static fn(AiModelEntity $m): bool => $m->isEnabled()));
+        $adviser = $choice === ''
+            ? self::byPublicKey($enabled)[self::PLACES['opus']] ?? null
+            : array_find($enabled, static fn(AiModelEntity $m): bool => $m->getProvider() === 'anthropic' && $m->getModelKey() === $choice);
+        if ($adviser === null) {
+            return null;
+        }
+        $rank = array_flip(array_keys(self::PLACES));
+        [[$asking], [$asked, $version]] = [self::version($model), self::version($adviser)];
+
+        return $asking !== null && $asked !== null && version_compare($version, '5', '>=') && $rank[$asked] > $rank[$asking] ? $adviser : null;
+    }
+
     public static function publicLabel(AiModelEntity $model, int $fallbackIndex = 1): string
     {
         // The model's own name may be shown, its supplier never (the founder, 11/12): « OpenAI: GPT-6.3 Astra »

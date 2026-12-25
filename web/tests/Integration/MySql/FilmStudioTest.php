@@ -426,8 +426,12 @@ final class FilmStudioTest extends AgentTestCase
         $reference = $gathered->prefix() . 'assets/upload_pub.mp4';
         $this->service(MediaStore::class)->put($reference, 'une pub', 'video/mp4');
         $this->service(MediaStore::class)->put($reference . '.reference.md', '## Plans', 'text/markdown');
+        // And the music the creator asked for.
+        $music = $gathered->prefix() . 'assets/bande-son.mp3';
+        $this->service(MediaStore::class)->put($music, 'un piano', 'audio/mpeg');
         $gathered->narrate(['assets' => [
             'capture_accueil.png' => ['key' => $key, 'kind' => 'image'],
+            'bande-son.mp3' => ['key' => $music, 'kind' => 'audio'],
             '../intrus' => ['key' => $key],
             'upload_pub.mp4' => ['key' => $reference, 'kind' => 'video', 'reference' => true, 'sheet_key' => $reference . '.reference.md'],
         ]]);
@@ -444,7 +448,12 @@ final class FilmStudioTest extends AgentTestCase
         self::assertSame('Maison', $job['new_style']);
         // MySQL orders the keys of a JSON object its own way: the media are read by name.
         $media = array_column($job['media'], null, 'name');
-        self::assertEqualsCanonicalizing(['capture_accueil.png', 'upload_pub.mp4'], array_keys($media), 'only well named media');
+        self::assertEqualsCanonicalizing(['bande-son.mp3', 'capture_accueil.png', 'upload_pub.mp4'], array_keys($media), 'only well named media');
+        self::assertSame(['audio', 'image', 'video'], [$media['bande-son.mp3']['kind'], $media['capture_accueil.png']['kind'], $media['upload_pub.mp4']['kind']]);
+        self::assertStringContainsString('Sons fournis par le créateur, dans `medias/` : `bande-son.mp3`', $job['brief']);
+        self::assertStringNotContainsString('`bande-son.mp3`, `capture', $job['brief'], 'a music is not a picture to show');
+        $heard = $this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id/assets/bande-son.mp3", $this->c->owner);
+        self::assertSame([200, 'audio/mpeg', 'un piano'], [$heard->getStatusCode(), $heard->getHeaderLine('Content-Type'), (string) $heard->getBody()], 'the creator hears it in the thread');
         self::assertTrue($media['upload_pub.mp4']['reference']);
         self::assertArrayNotHasKey('reference', $media['capture_accueil.png']);
         self::assertSame('## Plans', (string) (new Client())->get($media['upload_pub.mp4']['sheet_url'])->getBody());
@@ -460,7 +469,7 @@ final class FilmStudioTest extends AgentTestCase
         self::assertSame(200, $this->decide($id, 'validate')->getStatusCode());
         $make = $this->json($this->studio('/jobs/next'));
         self::assertSame(['make', 'Maison'], [$make['stage'], $make['new_style']]);
-        self::assertEqualsCanonicalizing(['capture_accueil.png', 'upload_pub.mp4'], array_column($make['media'], 'name'));
+        self::assertEqualsCanonicalizing(['bande-son.mp3', 'capture_accueil.png', 'upload_pub.mp4'], array_column($make['media'], 'name'));
 
         // The studio made the demo film and kept the files of the style on its side; a slug of the library is never taken.
         $film = 'un film de démonstration';

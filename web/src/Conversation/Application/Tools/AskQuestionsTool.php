@@ -29,10 +29,10 @@ final class AskQuestionsTool implements ConversationTool
     {
         return [
             'name' => $this->name(),
-            'description' => 'Affiche une carte interactive moderne avec 1 à 4 questions courtes à choix cliquables (et option libre « Autre… ») pour clarifier rapidement une demande ouverte ou proposer 2–3 directions créatives/éditoriales avant de produire. '
-                . 'Outil 100 % libre et non systématique : utilise-le UNIQUEMENT quand une précision débloque vraiment la qualité (brief très vague, public/format/ton indéterminé, hésitation entre plusieurs directions artistiques fortes). '
-                . 'Ne l\'appelle JAMAIS si le créateur a déjà donné un brief précis, s\'il répond déjà à tes questions, ou s\'il te demande de lancer directement. '
-                . 'Rédige des libellés courts (2 à 6 mots), une description d\'une ligne max par option, marque au plus une option `recommended: true` par question, et ne fournis `swatch` (ex. "#F6F3EC,#18181B,#5C7C67") QUE pour des questions qui comparent des ambiances visuelles / palettes réellement distinctes (jamais sur le public, la durée, le format, le ton ou l\'angle).',
+            'description' => 'Pose une à quatre questions courtes au créateur, sur une carte à réponses cliquables (« Autre… » reste toujours possible). '
+                . "Sers-t'en quand la réponse change le résultat et que lui seul la connaît : un film sans public ni durée, deux directions vraiment différentes. "
+                . "Passe-t'en quand le fil, ses documents ou un choix raisonnable suffisent, quand son brief est précis, ou quand il demande de lancer directement. "
+                . 'Libellés courts (2 à 6 mots), une ligne de description au plus par option, une seule option `recommended: true` par question ; `swatch` (ex. "#F6F3EC,#18181B,#5C7C67") sert seulement à comparer des palettes ou des ambiances visuelles.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
@@ -89,7 +89,7 @@ final class AskQuestionsTool implements ConversationTool
                                             ],
                                             'style_id' => [
                                                 'type' => 'string',
-                                                'description' => 'Identifiant éventuel d\'une direction Style DNA proposée. Optionnel.',
+                                                'description' => 'Le `style` de `make_film` que propose cette option. Optionnel.',
                                             ],
                                         ],
                                         'required' => ['label'],

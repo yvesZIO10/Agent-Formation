@@ -137,6 +137,17 @@ final class ClaudeRelayTest extends AgentTestCase
         );
     }
 
+    public function testStoppedAWorkstationGetsNoMoreAnswers(): void
+    {
+        $this->connection()->executeStatement('UPDATE workspace SET agent_stopped_at = NOW()');
+
+        $response = $this->relay();
+
+        self::assertSame([423, 'agent_stopped'], [$response->getStatusCode(), $this->json($response)['code']]);
+        self::assertSame([], $this->received());
+        $this->assertNothingCharged();
+    }
+
     public function testARequestGoesThroughWithThePlatformKeyAndItsCostIsKept(): void
     {
         $body = $this->messages();

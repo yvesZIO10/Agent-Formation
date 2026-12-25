@@ -34,11 +34,10 @@ final class AssignCourseTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Attribue une formation ou un parcours publié : à une personne (son e-mail), à une équipe (son nom), ou à toute l'entreprise. "
-                . "Obligatoire : une échéance est requise, des relances partiront, et la personne sera « en retard » une fois passée. Conseillé : dans « À faire », sans relance. "
-                . "Les personnes sont inscrites et prévenues (cloche et e-mail) ; une attribution à une équipe suit ses membres. "
-                . "Une carte apparaît toujours : seul le clic du créateur attribue, jamais une réponse écrite. "
-                . "Les formations viennent de find_tutorials, un parcours de build_path.",
+            'description' => "Attribue une formation ou un parcours publié à une personne (son e-mail), à une équipe (son nom) ou à toute l'entreprise. Une carte demande toujours le clic du créateur. "
+                . 'Obligatoire : il faut une échéance ; des relances partent, et la personne est « en retard » une fois la date passée. Conseillé : dans « À faire », sans relance. '
+                . 'Les personnes sont inscrites et prévenues par la cloche et par e-mail ; une attribution à une équipe suit ses membres. '
+                . 'Les formations viennent de find_tutorials, un parcours de build_path.',
             'input_schema' => $this->schema([
                 'course' => ['type' => 'string', 'description' => "L'identifiant de la formation (ou path)."],
                 'path' => ['type' => 'string', 'description' => "L'identifiant du parcours (ou course)."],

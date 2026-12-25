@@ -10,10 +10,12 @@ use Agent\Domain\Entities\TrainingRequestEntity;
 use Assistant\Application\CopilotResolver;
 use Assistant\Domain\Entities\CopilotStepSignatureEntity;
 use Agent\Infrastructure\MediaStore;
+use Ai\Application\AgentLimits;
 use Billing\Application\Services\CreditMeter;
 use Billing\Application\Services\Credits;
 use Billing\Application\Services\PlanEntitlements;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Conversation\Application\EngagingGesture;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Application\DemoBrowserClient;
@@ -60,6 +62,7 @@ final class CloudCaptureRunner
         private CreditMeter $meter,
         private ?SimulationBuilder $simulationBuilder = null,
         private ?CopilotResolver $copilotResolver = null,
+        private ?AgentLimits $limits = null,
     ) {
     }
 
@@ -98,6 +101,7 @@ final class CloudCaptureRunner
         }
 
         $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_CLOUD_CAPTURE);
+        $this->limits?->assertRunning($workspace->getId());
 
         // Lot 12, PR 12.3 (Brief C13): Enforce monthly discovery quota on Standard tier.
         $quota = $this->sessions->quotaForWorkspace($workspace);
@@ -126,6 +130,17 @@ final class CloudCaptureRunner
         $steps = isset($options['steps'])
             ? array_values($options['steps'])
             : self::extractStepsFromRequest($request);
+        $planned = count($steps);
+        if ($normalizedMode !== self::MODE_RECORD) {
+            // The step that nothing undoes is made by the film only, once its creator has validated it. Here its button is
+            // looked for, never pressed; the browser stops by itself before any other that engages.
+            $last = array_find_key($steps, static fn(mixed $step): bool => is_array($step) && (($step['irreversible'] ?? false) === true
+                || (($step['action'] ?? '') === 'navigate' && EngagingGesture::address((string) ($step['url'] ?? '')))));
+            if ($last !== null) {
+                $look = str_ends_with((string) ($steps[$last]['action'] ?? ''), 'click') ? 'hover' : 'wait';
+                $steps = [...array_slice($steps, 0, $last), ['action' => $look, 'irreversible' => true] + $steps[$last]];
+            }
+        }
 
         $allowedDomains = array_values(array_unique([$session->getDomain(), $targetDomain]));
 
@@ -145,6 +160,7 @@ final class CloudCaptureRunner
             'capture_before_screenshots' => $options['capture_before_screenshots'] ?? ($normalizedMode === self::MODE_RECORD),
             'expect_authenticated' => true,
             'auto_pii_blur' => $autoPiiBlur,
+            'engaging' => EngagingGesture::words(),
         ];
 
         $runId = (string) new Id();
@@ -473,6 +489,13 @@ final class CloudCaptureRunner
             'guide' => $guide,
             'simulation_manifest' => $simulationManifest,
             'discovered_elements' => is_array($raw['discovered_elements'] ?? null) ? $raw['discovered_elements'] : [],
+            // What a rehearsal leaves to the film: the step, its name in the scenario, what the page says there.
+            'stopped_before' => is_array($raw['stopped_before'] ?? null) ? [
+                'step' => (int) ($raw['stopped_before']['step'] ?? 0),
+                'label' => mb_substr((string) ($raw['stopped_before']['label'] ?? ''), 0, 180),
+                'says' => mb_substr((string) ($raw['stopped_before']['says'] ?? ''), 0, 200),
+                'steps_after' => max(0, $planned - (int) ($raw['stopped_before']['step'] ?? 0)),
+            ] : null,
             'session' => CloudBrowserSessions::view($session),
         ];
     }

@@ -11,7 +11,7 @@ use Conversation\Domain\Entities\ConversationEntity;
 use User\Domain\Entities\UserEntity;
 
 /**
- * Live task checklist & focus indicator (Antigravity-style progress UI across every creator surface).
+ * Live task checklist & focus indicator (progress UI across every creator surface).
  * Never requires confirmation and runs instantly in-process; streams a dedicated `progress` SSE event
  * so the UI shows live steps + shimmering focus line + timer.
  */
@@ -28,7 +28,8 @@ class UpdateProgressTool implements ConversationTool, AgentToolInterface
     {
         return [
             'name' => $this->name(),
-            'description' => 'Met à jour le suivi visuel en direct affiché au créateur pendant une tâche en plusieurs étapes (checklist d\'étapes + phrase de focus en cours). Appelle-le EN PARALLÈLE de ton premier outil dès qu\'une demande comporte 3 étapes ou plus (vidéo avec plans/scènes, formation complète, série d\'actions dans l\'application), puis à chaque changement d\'étape. Envoie toujours la liste complète des étapes (2 à 8 étapes courtes à l\'infinitif, sans jargon technique).',
+            'description' => 'Tient à jour les étapes que le créateur voit pendant que tu travailles : la liste, et ce que tu fais en ce moment. '
+                . "Appelle-le en même temps que ton premier outil dès qu'une demande compte trois étapes ou plus, puis à chaque changement d'étape, avec la liste complète à chaque fois (2 à 8 étapes courtes, à l'infinitif, sans jargon). Une étape est `done` quand son résultat existe vraiment.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [

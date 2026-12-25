@@ -5,76 +5,87 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Application\MediaJobs;
-use Agent\Application\MediaPlayback;
 use Agent\Domain\Entities\MediaAssetEntity;
+use Agent\Domain\Entities\TrainingRequestEntity;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Conversation\Application\ConversationToolbox;
-use Conversation\Application\Tools\Draft2dVideoTool;
-use Conversation\Application\Tools\Render2dVideoTool;
 use Conversation\Domain\Entities\ConversationEntity;
-use RuntimeException;
+use Conversation\Domain\Entities\ConversationMessageEntity;
+use Conversation\Domain\Entities\ConversationToolCallEntity;
+use Conversation\Domain\ValueObjects\MessageRole;
+use Conversation\Infrastructure\ConversationModuleBootstrapper;
+use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * PR 3 (HyperFrames 2D) : brouillon de leçon 2D, aperçus d'images clés,
- * validation par clic (CONFIRMED) et file de rendu complet + HLS.
+ * The 2D lessons made before the film studio replaced their engine (03/12/2026): nothing makes new ones, but those
+ * that exist are previewed and mounted again after a retouch, and their conversations still open.
  */
 final class HyperFramesTest extends AgentTestCase
 {
-    public function testRender2dVideoRequiresConfirmationClick(): void
+    /** The tools of the former engine, as old conversations name them. */
+    private const FORMER = ['search_style_references', 'prepare_voiceover', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video'];
+
+    public function testAnOldLessonIsPreviewedThenMountedAgain(): void
     {
-        self::assertContains('render_2d_video', ConversationToolbox::CONFIRMED);
+        $em = $this->service(EntityManagerInterface::class);
+        $request = new TrainingRequestEntity($this->c->workspace, $this->c->owner, 'Comprendre la TVA', TrainingSoftware::ANIMATION_2D);
+        $lesson = MediaAssetEntity::for2d($request, 6000, [
+            ['step' => 1, 'start_ms' => 0, 'end_ms' => 3000],
+            ['step' => 2, 'start_ms' => 3000, 'end_ms' => 6000],
+        ]);
+        $html = '<div data-composition-id="main" data-duration="6"></div>';
+        $lesson->narrate(['composition' => ['html' => $html, 'fps' => 30, 'duration_ms' => 6000, 'scenes' => [
+            ['step' => 1, 'duration_ms' => 3000],
+            ['step' => 2, 'duration_ms' => 3000],
+        ]]]);
+        $lesson->ready(['montage' => 1], '', 6000);
+        $lesson->queueRetouch();
+        $em->persist($request);
+        $em->persist($lesson);
+        $em->flush();
+        $jobs = $this->service(MediaJobs::class);
+
+        $preview = $jobs->next();
+        self::assertSame('preview_2d', $preview['kind'] ?? null);
+        self::assertSame($html, $preview['html']);
+        self::assertCount(2, $preview['snapshots_s']);
+
+        $lesson->retouched(1, ['frames' => []]);
+        $lesson->queueMontage();
+        $em->flush();
+        $mounted = $jobs->next();
+        self::assertSame('render_2d', $mounted['kind'] ?? null);
+        self::assertSame('m2_', $mounted['prefix']);
+        self::assertSame(6000, $mounted['duration_ms']);
     }
 
-    public function testValidateHtmlRejectsExternalResources(): void
+    public function testAnOldConversationStillShowsTheCallsOfTheFormerEngine(): void
     {
-        $valid = '<div data-composition-id="main" data-duration="5"><script src="vendor/anime.min.js"></script></div>';
-        Draft2dVideoTool::validateHtml($valid);
-
-        $this->expectException(RuntimeException::class);
-        Draft2dVideoTool::validateHtml('<div data-composition-id="main" data-duration="5"><script src="https://cdn.example.com/x.js"></script></div>');
-    }
-
-    public function testDraft2dPreviewAndRenderQueue(): void
-    {
-        $em = $this->service(\Doctrine\ORM\EntityManagerInterface::class);
+        $em = $this->service(EntityManagerInterface::class);
         $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, 'Leçon TVA');
         $em->persist($conversation);
+        $blocks = [];
+        foreach (self::FORMER as $i => $name) {
+            $blocks[] = ['type' => 'tool_use', 'id' => "toolu_$i", 'name' => $name, 'input' => ['title' => 'Leçon TVA']];
+        }
+        $message = new ConversationMessageEntity($conversation, 1, MessageRole::ASSISTANT, $blocks);
+        $em->persist($message);
+        foreach (self::FORMER as $i => $name) {
+            $call = new ConversationToolCallEntity($message, "toolu_$i", $name, ['title' => 'Leçon TVA'], $name === 'render_2d_video');
+            $em->persist($call);
+        }
         $em->flush();
 
-        /** @var Draft2dVideoTool $draft */
-        $draft = $this->service(Draft2dVideoTool::class);
-        $html = '<!DOCTYPE html><html><head><script src="vendor/anime.min.js"></script></head>'
-            . '<body><div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080"></div></body></html>';
-        $res = $draft->call($conversation, $this->c->owner, [
-            'title' => 'Comprendre la TVA en 3 règles',
-            'html' => $html,
-            'scenes' => [
-                ['title' => 'Introduction', 'duration_seconds' => 3, 'voice_text' => 'Bienvenue dans cette leçon.'],
-                ['title' => 'Règle 1', 'duration_seconds' => 3, 'voice_text' => 'La TVA collectée se déclare chaque mois.'],
-            ],
-        ]);
-        self::assertTrue($res['drafted']);
-        self::assertSame(2, $res['scenes']);
+        $response = $this->request('GET', "/api/workspaces/{$this->c->id()}/conversations/{$conversation->getId()}", $this->c->owner);
+        self::assertSame(200, $response->getStatusCode());
+        $shown = (string) $response->getBody();
+        foreach (self::FORMER as $name) {
+            self::assertStringContainsString("\"$name\"", $shown);
+        }
 
-        $request = $conversation->getTrainingRequest();
-        self::assertNotNull($request);
-        self::assertSame(TrainingSoftware::ANIMATION_2D, $request->getSoftware());
-
-        /** @var MediaJobs $jobs */
-        $jobs = $this->service(MediaJobs::class);
-        $previewJob = $jobs->next();
-        self::assertNotNull($previewJob);
-        self::assertSame('preview_2d', $previewJob['kind']);
-        self::assertSame($html, $previewJob['html']);
-
-        /** @var Render2dVideoTool $renderTool */
-        $renderTool = $this->service(Render2dVideoTool::class);
-        $renderRes = $renderTool->call($conversation, $this->c->owner, ['summary' => 'Leçon 2D TVA']);
-        self::assertTrue($renderRes['rendering']);
-
-        $asset = $this->service(MediaPlayback::class)->ofRequest($request);
-        self::assertInstanceOf(MediaAssetEntity::class, $asset);
-        self::assertTrue($asset->is2d());
-        self::assertSame(MediaAssetEntity::PROCESSING, $asset->getStatus());
+        // A card never answered before the engine left: the click is refused in the thread, nothing breaks.
+        [$result, $failed] = $this->service(ConversationToolbox::class)->call('render_2d_video', $conversation, $this->c->owner, []);
+        self::assertTrue($failed);
+        self::assertArrayHasKey('error', $result);
     }
 }

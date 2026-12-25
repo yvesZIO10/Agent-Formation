@@ -255,25 +255,6 @@ class MediaAssetEntity implements WorkspaceScoped
         $this->begin();
     }
 
-    /** @param list<array{step:int,start_ms:int,end_ms:int}> $chapters */
-    public function update2dPlan(int $durationMs, array $chapters): void
-    {
-        $this->durationMs = $durationMs;
-        $this->chapters = $chapters;
-        $this->touch();
-    }
-
-    public function queue2dRender(): void
-    {
-        if ($this->status !== self::READY) {
-            $this->status = self::PROCESSING;
-        }
-        $this->montage = self::MONTAGE_PENDING;
-        $this->attempts = 0;
-        $this->failureReason = null;
-        $this->begin();
-    }
-
     public function getId(): Id
     {
         return $this->id;

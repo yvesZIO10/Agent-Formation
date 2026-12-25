@@ -57,6 +57,14 @@ class ConversationMessageEntity implements WorkspaceScoped
     #[ORM\Column(name: 'output_tokens', type: Types::INTEGER)]
     private int $outputTokens = 0;
 
+    /** Why the model stopped writing (`tool_use`, `end_turn`, `pause_turn`…): what comes next is read from it. */
+    #[ORM\Column(name: 'stop_reason', type: Types::STRING, length: 32, nullable: true)]
+    private ?string $stopReason = null;
+
+    /** What the answer and its tools took, in credits. Written by SQL as they are taken (ConversationTurns). */
+    #[ORM\Column(type: Types::FLOAT, options: ['default' => 0])]
+    private float $credits = 0.0;
+
     /** The thumb of the creator on an answer: up, down, or none. */
     #[ORM\Column(type: Types::STRING, length: 8, nullable: true)]
     private ?string $feedback = null;
@@ -117,28 +125,64 @@ class ConversationMessageEntity implements WorkspaceScoped
         return $this->content;
     }
 
+    /**
+     * What a message says. The pieces of a sentence that holds citations follow each other; those with an action between
+     * them are two paragraphs.
+     *
+     * @param list<array<string,mixed>> $blocks
+     */
+    public static function words(array $blocks): string
+    {
+        $words = '';
+        $apart = false;
+        foreach ($blocks as $block) {
+            if (($block['type'] ?? '') === 'text') {
+                $words .= ($apart ? "\n\n" : '') . ($block['text'] ?? '');
+            }
+            $apart = ($block['type'] ?? '') !== 'text' && $words !== '';
+        }
+
+        return $words;
+    }
+
     public function getStatus(): MessageStatus
     {
         return $this->status;
     }
 
-    /** Only tool results: Claude needs them, the thread does not show them. */
+    /** The results of tools, and the files they open: Claude needs them, the thread does not show them. */
     public function isToolResults(): bool
     {
         return $this->role === MessageRole::USER
-            && $this->content !== []
-            && array_all($this->content, static fn(array $block): bool => ($block['type'] ?? '') === 'tool_result');
+            && array_any($this->content, static fn(array $block): bool => ($block['type'] ?? '') === 'tool_result');
+    }
+
+    /** What the platform told the agent of the moment (ConversationContext): asked by nobody, it calls for no answer. */
+    public function isContext(): bool
+    {
+        return $this->role === MessageRole::SYSTEM && ($this->content[0]['type'] ?? '') === 'context';
     }
 
     /** @param list<array<string,mixed>> $content */
-    public function finish(array $content, MessageStatus $status, string $model, int $inputTokens, int $outputTokens): void
+    public function finish(array $content, MessageStatus $status, string $model, int $inputTokens, int $outputTokens, ?string $stopReason = null): void
     {
         $this->content = $content;
         $this->status = $status;
         $this->model = $model;
         $this->inputTokens = $inputTokens;
         $this->outputTokens = $outputTokens;
+        $this->stopReason = $stopReason === null ? null : substr($stopReason, 0, 32);
         $this->ended();
+    }
+
+    public function getStopReason(): ?string
+    {
+        return $this->stopReason;
+    }
+
+    public function getCredits(): float
+    {
+        return $this->credits;
     }
 
     public function ended(): void

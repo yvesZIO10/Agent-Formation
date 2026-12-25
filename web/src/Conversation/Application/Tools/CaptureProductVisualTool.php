@@ -12,6 +12,7 @@ use Agent\Infrastructure\MediaStore;
 use Ai\Application\Agent\AgentContext;
 use Ai\Application\Agent\AgentToolInterface;
 use Conversation\Application\ConversationTool;
+use Conversation\Application\OutgoingAddress;
 use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
@@ -43,6 +44,7 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
         private MediaPlayback $playback,
         private EntityManagerInterface $em,
         private WorkspaceMembershipRepositoryInterface $memberships,
+        private OutgoingAddress $addresses,
     ) {
     }
 
@@ -55,11 +57,9 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
     {
         return [
             'name' => $this->name(),
-            'description' => "Capture en direct un vrai visuel produit pour l'intégrer dans une vidéo 2D/3D animée (mockups, écrans produit authentiques) ou dans un process SOP : "
-                . "(1) `mode: \"web_screenshot\"` : capture PNG haute netteté d'une URL produit web réelle (avec clics/scrolls/sélecteur optionnels) via le navigateur cloud sécurisé ; "
-                . "(2) `mode: \"web_clip\"` : filme un court clip vidéo MP4 H.264 (2 à 15 s) d'une interaction réelle sur une application web pour l'incruster dans une scène animée (`<div data-ai-video=\"assets/...\">`) ; "
-                . "(3) `mode: \"desktop_guide\"` : pour un logiciel poste Windows (Word, Excel, ERP), vérifie les captures déjà présentes dans la bibliothèque (importables immédiatement via `import_media_to_project`) et les postes Agent Desktop en ligne pour proposer `create_training_request` si nécessaire. "
-                . "Les captures web sont automatiquement visibles par Vision dans le retour de cet outil.",
+            'description' => "Prend une vraie image d'un site ou d'un logiciel, pour un film, un document ou une procédure. "
+                . "`web_screenshot` : photo d'une page web publique, après des clics ou un défilement si besoin. `web_clip` : court film (2 à 15 secondes) d'une manipulation sur un site. `desktop_guide` : pour un logiciel du PC (Word, Excel, ERP), dit quelles captures existent déjà dans la bibliothèque et quels postes peuvent filmer. "
+                . "Tu vois l'image captée dans la réponse. Elle remplit un formulaire pour le montrer, sans jamais l'envoyer. Un site qui demande la connexion du créateur s'ouvre plutôt dans son Chrome (chrome_browser).",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => (object) [
@@ -127,11 +127,12 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
         }
         $defaultAttach = $context->surface === AgentContext::SURFACE_CHAT && $context->conversation !== null;
 
-        return $this->capture($context->workspace, $context->user, $context->conversation, $input, $defaultAttach);
+        return $this->capture($context->workspace, $context->user, $context->conversation, $input, $defaultAttach, (array) ($context->metadata['said'] ?? []));
     }
 
     /**
      * @param array<string,mixed> $input
+     * @param list<string> $said What the creator wrote, on a screen that has no thread.
      * @return array<string,mixed>
      */
     private function capture(
@@ -140,6 +141,7 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
         ?ConversationEntity $conversation,
         array $input,
         bool $defaultAttach,
+        array $said = [],
     ): array {
         $role = $this->memberships->roleOf($workspace, $user);
         if ($role === null || $role === WorkspaceMembershipRole::LEARNER) {
@@ -161,6 +163,7 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
         if ($url === '' || !preg_match('/\Ahttps?:\/\//i', $url)) {
             throw new RuntimeException('Indique une URL http:// ou https:// valide à capturer.');
         }
+        $this->addresses->refuseMadeUp($conversation, [$url, ...array_column(array_filter((array) ($input['actions'] ?? []), 'is_array'), 'url')], $said);
 
         $slug = $this->slug(is_string($input['name'] ?? null) ? $input['name'] : (parse_url($url, PHP_URL_HOST) ?: 'capture'));
         $attachToVideo = array_key_exists('attach_to_video', $input) ? (bool) $input['attach_to_video'] : $defaultAttach;
@@ -175,7 +178,7 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
         $media = null;
         if ($attachToVideo && $conversation !== null) {
             $title = is_string($input['title'] ?? null) && trim($input['title']) !== ''
-                ? mb_substr(trim($input['title']), 0, Draft2dVideoTool::TITLE_MAX)
+                ? mb_substr(trim($input['title']), 0, MakeFilmTool::TITLE_MAX)
                 : 'Film produit';
             $resolved = Studio2dProjects::ensure($this->em, $this->playback, $workspace, $user, $conversation, $title);
             $media = $resolved['asset'];
@@ -229,6 +232,7 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
                 'storage_key' => $s3Key,
                 'url' => $publicUrl,
                 'preview_keys' => [['scene' => 1, 'key' => $s3Key]],
+                ...self::notSent($resp),
                 'next' => $media instanceof MediaAssetEntity
                     ? "Capture produit réelle prête dans `assets/{$fileName}` : vérifie l'image reçue en Vision puis intègre-la dans ta scène (`<img src=\"assets/{$fileName}\">` ou `<canvas>`)."
                     : "Capture produit réelle enregistrée (`url`: {$publicUrl}) : appelle immédiatement `insert_sop_visual` avec `image_url: \"{$publicUrl}\"` pour l'insérer dans le SOP.",
@@ -288,10 +292,22 @@ final class CaptureProductVisualTool implements ConversationTool, AgentToolInter
             'storage_key' => $s3Key,
             'url' => $publicUrl,
             'preview_keys' => $posterKey !== null ? [['scene' => 1, 'key' => $posterKey]] : [],
+            ...self::notSent($resp),
             'next' => $media instanceof MediaAssetEntity
                 ? "Clip réel du produit prêt (`assets/{$fileName}`). " . "Ces médias sont réunis pour le film : l'atelier les recevra tous avec `make_film` et les montrera tels quels. Dis dans son `brief` où chacun doit servir, en le nommant par son fichier."
                 : "Clip produit H.264 enregistré (`storage_key`: {$s3Key}).",
         ];
+    }
+
+    /**
+     * @param array<string,mixed> $resp
+     * @return array<string,string>
+     */
+    private static function notSent(array $resp): array
+    {
+        return ($resp['not_sent'] ?? false) === true
+            ? ['note' => 'Le formulaire rempli pour la capture n\'a pas été envoyé : l\'image montre la page juste avant. Pour l\'envoyer vraiment, il faut l\'accord du créateur (cloud_browser).']
+            : [];
     }
 
     /** @return array<string,mixed> */

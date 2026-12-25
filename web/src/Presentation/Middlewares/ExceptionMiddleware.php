@@ -6,6 +6,7 @@ namespace Presentation\Middlewares;
 
 use Shared\Domain\ProviderNames;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
+use Ai\Domain\Exceptions\AgentStoppedException;
 use Billing\Domain\Exceptions\InsufficientCreditsException;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\StatusCode;
@@ -91,6 +92,15 @@ class ExceptionMiddleware implements MiddlewareInterface
 
             return $resp;
         } catch (HttpException $th) {
+            // Out of order: the customer reads a neutral sentence, the log keeps the true reason.
+            if ($th->getCode() >= 500) {
+                $this->logger->error('Request answered ' . $th->getCode(), [
+                    'reason' => $th->getMessage(),
+                    'code' => $th->errorCode,
+                    'method' => $request->getMethod(),
+                    'path' => $request->getUri()->getPath(),
+                ]);
+            }
             $payload = [
                 'message' => $this->forCustomer($request, $this->translate($th->getMessage())),
                 'param' => $th->param,
@@ -112,6 +122,8 @@ class ExceptionMiddleware implements MiddlewareInterface
                 'required_tier' => $th->requiredTier,
                 'message' => $this->forCustomer($request, $this->translate($th->getMessage())),
             ], StatusCode::FORBIDDEN);
+        } catch (AgentStoppedException $th) {
+            return new JsonResponse(['message' => $th->getMessage(), 'code' => 'agent_stopped', 'by' => $th->by], StatusCode::LOCKED);
         } catch (InsufficientCreditsException $th) {
             // Crédit unifié: the screens offer « Recharger » or « Demander une recharge » on this code.
             return new JsonResponse([

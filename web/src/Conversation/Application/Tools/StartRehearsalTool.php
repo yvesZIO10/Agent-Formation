@@ -119,7 +119,7 @@ final class StartRehearsalTool extends TrainingTool
                 'rehearsed' => $ok,
                 ...($reason !== null ? ['reason' => $reason] : []),
                 'next' => $ok
-                    ? 'La répétition dans le navigateur cloud a réussi. Propose maintenant sa validation au créateur avec `validate_scenario`.'
+                    ? 'La répétition dans le navigateur cloud a réussi.' . self::leftToTheFilm($rehearsed) . ' Propose maintenant sa validation au créateur avec `validate_scenario`.'
                     : "La répétition cloud a échoué ({$reason}). Corrige le scénario ou propose de filmer son onglet Chrome.",
             ] + $this->requests->progress($request);
         }

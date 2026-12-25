@@ -32430,8 +32430,8 @@ msgstr "Renommer la conversation"
 msgid "Conversation actions"
 msgstr "Actions de la conversation"
 
-msgid "Delete this conversation? Its messages and files go with it."
-msgstr "Supprimer cette conversation ? Ses messages et ses fichiers partent avec elle."
+msgid "Its messages and files go with it."
+msgstr "Ses messages et ses fichiers partent avec elle."
 
 msgid "Plans that offer it"
 msgstr "Forfaits qui le proposent"
@@ -32682,17 +32682,8 @@ msgstr "En attente de la retouche"
 msgid "Being retouched"
 msgstr "En retouche"
 
-msgid "2D lesson drafted"
-msgstr "Leçon 2D préparée"
-
-msgid "Render the 2D video"
-msgstr "Rendre la vidéo 2D"
-
 msgid "Frame :n"
 msgstr "Image :n"
-
-msgid "The 2D video will be rendered on the server with its voice-over."
-msgstr "La vidéo 2D sera rendue sur le serveur avec sa voix off."
 
 msgid "Editorial light"
 msgstr "Éditorial clair"
@@ -51007,12 +50998,6 @@ msgstr "Analyse des vidéos par l'agent"
 msgid "Native audio + fine gesture video analysis for automatic training dossiers."
 msgstr "Analyse vidéo avec écoute audio native et gestes fins pour générer automatiquement les modules."
 
-msgid "2D Film Studio"
-msgstr "Studio Film 2D"
-
-msgid "Server-side 2D lesson rendering, voice-over and encrypted HLS montage."
-msgstr "Rendu serveur de leçons 2D, voix off et montage HLS chiffré."
-
 msgid "AI Visuals & Slides"
 msgstr "Visuels & Slides IA"
 
@@ -51585,3 +51570,15 @@ msgstr "Assembler la formation"
 
 msgid "Adjust the voice-over or visual cues"
 msgstr "Ajuster la voix off ou les repères visuels"
+
+msgid "Adviser"
+msgstr "Conseiller"
+
+msgid "The newest Opus"
+msgstr "Le dernier Opus"
+
+msgid "No adviser"
+msgstr "Aucun conseiller"
+
+msgid "Asked for a second opinion by the agent of the chat before a big job, or when it is stuck. It must be stronger than the model of the conversation; otherwise nobody is asked. Its tokens are charged at its own price."
+msgstr "L'agent du chat lui demande un second avis avant un gros travail, ou quand il est bloqué. Il doit être plus fort que le modèle de la conversation, sinon personne n'est consulté. Ses jetons sont comptés à son propre prix."

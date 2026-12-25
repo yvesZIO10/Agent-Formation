@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Conversation\Infrastructure;
 
 use Closure;
+use Conversation\Domain\Entities\ConversationMessageEntity;
 use RuntimeException;
 
 /**
@@ -23,6 +24,12 @@ final class ClaudeStreamReader
     /** @var array<int,string> */
     private array $partialJson = [];
 
+    /** @var array<string,true> The ids of the calls whose input is not JSON: read as empty, never to be run. */
+    private array $unreadable = [];
+
+    /** @var array<string,mixed> Why the model refused, when it did. */
+    private array $stopDetails = [];
+
     private string $buffer = '';
 
     private ?string $stopReason = null;
@@ -32,8 +39,6 @@ final class ClaudeStreamReader
     private int $outputTokens = 0;
 
     private ?string $containerId = null;
-
-    private ?\DateTimeImmutable $containerExpiresAt = null;
 
     /**
      * @param Closure(string):void $onText Each piece of text, as it comes.
@@ -62,15 +67,22 @@ final class ClaudeStreamReader
                 $this->frame($frame);
             }
         }
+        // The stream can close without an error and without its end.
         if ($this->stopReason === null) {
-            throw new RuntimeException("La réponse de l'IA s'est arrêtée avant la fin.");
+            throw new AnswerInterrupted("La réponse de l'IA s'est arrêtée avant la fin.");
         }
     }
 
     /** The creator stopped the answer: what was written stays, a tool call half written goes. */
     public function stop(): void
     {
-        $this->blocks = array_values(array_filter($this->blocks, static fn(array $b): bool => ($b['type'] ?? '') === 'text'));
+        $said = $this->blocks();
+        $this->blocks = [];
+        foreach ($said as $i => $block) {
+            if (($block['type'] ?? '') === 'text') {
+                $this->blocks[] = ['text' => substr(ConversationMessageEntity::words(array_slice($said, 0, $i + 1)), strlen(ConversationMessageEntity::words(array_slice($said, 0, $i))))] + $block;
+            }
+        }
         $this->partialJson = [];
         $this->stopReason = 'stopped';
     }
@@ -88,6 +100,18 @@ final class ClaudeStreamReader
         return $this->stopReason;
     }
 
+    /** @return array<string,mixed> */
+    public function stopDetails(): array
+    {
+        return $this->stopDetails;
+    }
+
+    /** Whether the model wrote for this call something that is not JSON. */
+    public function isUnreadable(string $toolUseId): bool
+    {
+        return isset($this->unreadable[$toolUseId]);
+    }
+
     public function inputTokens(): int
     {
         return $this->inputTokens;
@@ -101,11 +125,6 @@ final class ClaudeStreamReader
     public function containerId(): ?string
     {
         return $this->containerId;
-    }
-
-    public function containerExpiresAt(): ?\DateTimeImmutable
-    {
-        return $this->containerExpiresAt;
     }
 
     private function frame(string $frame): void
@@ -127,14 +146,17 @@ final class ClaudeStreamReader
         switch ($event['type'] ?? '') {
             case 'message_start':
                 $usage = $event['message']['usage'] ?? [];
-                $this->inputTokens = (int) ($usage['input_tokens'] ?? 0)
-                    + (int) ($usage['cache_read_input_tokens'] ?? 0)
-                    + (int) ($usage['cache_creation_input_tokens'] ?? 0);
+                $this->inputTokens = self::tokensRead($usage);
                 $this->outputTokens = (int) ($usage['output_tokens'] ?? 0);
                 $this->captureContainer($event['message']['container'] ?? null);
                 break;
             case 'content_block_start':
+                $said = ConversationMessageEntity::words($this->blocks());
                 $this->blocks[$index] = (array) ($event['content_block'] ?? []);
+                // Words that come after an action begin a paragraph: the page shows them as they are read back later.
+                if (ConversationMessageEntity::words($this->blocks()) !== $said) {
+                    ($this->onText)(substr(ConversationMessageEntity::words($this->blocks()), strlen($said)));
+                }
                 $bType = (string) ($this->blocks[$index]['type'] ?? '');
                 if ($bType === 'tool_use' || $bType === 'server_tool_use') {
                     $this->partialJson[$index] = '';
@@ -161,17 +183,27 @@ final class ClaudeStreamReader
             case 'content_block_stop':
                 if (isset($this->partialJson[$index])) {
                     $input = $this->partialJson[$index] === '' ? [] : json_decode($this->partialJson[$index], true);
+                    if (!is_array($input)) {
+                        $this->unreadable[(string) ($this->blocks[$index]['id'] ?? '')] = true;
+                    }
                     $this->blocks[$index]['input'] = is_array($input) ? $input : [];
                     unset($this->partialJson[$index]);
                 }
                 break;
             case 'message_delta':
                 $this->stopReason = $event['delta']['stop_reason'] ?? $this->stopReason;
+                $this->stopDetails = is_array($event['delta']['stop_details'] ?? null) ? $event['delta']['stop_details'] : $this->stopDetails;
                 $this->outputTokens = (int) ($event['usage']['output_tokens'] ?? $this->outputTokens);
+                // OpenRouter counts what it read only here.
+                $this->inputTokens = $this->inputTokens ?: self::tokensRead($event['usage'] ?? []);
                 $this->captureContainer($event['delta']['container'] ?? $event['container'] ?? null);
                 break;
             case 'error':
-                throw new RuntimeException('Claude a renvoyé une erreur : ' . ($event['error']['message'] ?? 'inconnue'));
+                // It comes after a 200: the kinds that are the provider's own trouble are worth another try.
+                $why = "Le service d'IA a renvoyé une erreur : " . ($event['error']['message'] ?? 'inconnue');
+                throw in_array($event['error']['type'] ?? '', ['overloaded_error', 'api_error', 'rate_limit_error', 'timeout_error'], true)
+                    ? new AnswerInterrupted($why)
+                    : new RuntimeException($why);
         }
     }
 
@@ -207,6 +239,12 @@ final class ClaudeStreamReader
         $this->blocks[$index]['citations'] = $existing;
     }
 
+    /** @param array<string,mixed> $usage */
+    private static function tokensRead(array $usage): int
+    {
+        return (int) ($usage['input_tokens'] ?? 0) + (int) ($usage['cache_read_input_tokens'] ?? 0) + (int) ($usage['cache_creation_input_tokens'] ?? 0);
+    }
+
     private function captureContainer(mixed $container): void
     {
         if (!is_array($container) || !is_string($container['id'] ?? null)) {
@@ -217,12 +255,5 @@ final class ClaudeStreamReader
             return;
         }
         $this->containerId = $id;
-        if (is_string($container['expires_at'] ?? null) && $container['expires_at'] !== '') {
-            try {
-                $this->containerExpiresAt = new \DateTimeImmutable($container['expires_at']);
-            } catch (\Throwable) {
-                $this->containerExpiresAt = null;
-            }
-        }
     }
 }

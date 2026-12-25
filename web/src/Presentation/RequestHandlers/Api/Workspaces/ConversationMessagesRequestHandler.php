@@ -8,6 +8,7 @@ use Ai\Application\AiModels;
 use Billing\Application\Services\CreditMeter;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
+use Conversation\Application\ConversationWorks;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Infrastructure\AfterResponse;
@@ -37,6 +38,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         private Validator $validator,
         private EntityManagerInterface $em,
         private ConversationTurns $turns,
+        private ConversationWorks $works,
         private ConversationEvents $events,
         private AfterResponse $after,
         private AiModels $models,
@@ -64,23 +66,12 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         ]);
         $body = $request->getParsedBody();
         $text = trim((string) ($body->text ?? ''));
-        $model = $body->model ?? null;
-        $effort = $body->effort ?? null;
         $creationMode = $body->creation_mode ?? null;
         $executionTarget = $body->execution_target ?? null;
         $hasAspect = is_object($body) && property_exists($body, 'aspect_ratio');
         $aspectRatio = $hasAspect ? ($body->aspect_ratio === null ? null : (string) $body->aspect_ratio) : null;
         $hasDuration = is_object($body) && property_exists($body, 'target_duration_s');
         $targetDurationS = $hasDuration ? ($body->target_duration_s === null ? null : (int) $body->target_duration_s) : null;
-        if ($model !== null) {
-            $offered = $this->models->forConversation($workspace, (string) $model);
-            if ($offered === null) {
-                throw new ValidationException("Ce modèle n'est pas proposé à votre forfait.", 'model');
-            }
-            if ($effort !== null && !in_array($effort, $offered->getEfforts(), true)) {
-                throw new ValidationException("Ce modèle ne propose pas cet effort.", 'effort');
-            }
-        }
         $files = $this->files($conversation, (array) ($request->getParsedBody()->files ?? []));
         $videoJob = $body->course_from_video ?? null;
         if ($videoJob !== null && ($text !== '' || $files !== [])) {
@@ -117,11 +108,11 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             }
 
             $since = $this->events->last($conversation);
-            if (!$this->turns->claim($conversation)) {
-                throw $this->busy();
-            }
             $user = $this->user($request);
             if ($videoJob !== null) {
+                if (!$this->works->lockAtRest($conversation)) {
+                    throw $this->busy();
+                }
                 try {
                     $message = $this->turns->proposeVideoCourse($conversation, $user, $videoJob);
                     if ($message === null) {
@@ -130,32 +121,26 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
 
                     return new JsonResponse(['message_id' => (string) $message->getId(), 'after' => $since], StatusCode::ACCEPTED);
                 } finally {
-                    $this->turns->release($conversation);
+                    $this->works->unlock($conversation);
                 }
             }
-            try {
-                if ($model !== null) {
-                    $conversation->useModel((string) $model);
-                    $conversation->useEffort($effort === null ? null : (string) $effort);
-                }
-                if ($creationMode !== null) {
-                    $conversation->useCreationMode((string) $creationMode);
-                }
-                if ($executionTarget !== null) {
-                    $conversation->useExecutionTarget((string) $executionTarget);
-                }
-                if ($hasAspect) {
-                    $conversation->useAspectRatio($aspectRatio);
-                }
-                if ($hasDuration) {
-                    $conversation->useTargetDurationS($targetDurationS);
-                }
-                $message = $this->turns->say($conversation, $user, $text, $files, $idemKey, $since);
-            } catch (\Throwable $e) {
-                $this->turns->release($conversation);
-                throw $e;
+            $this->useAskedModel($this->models, $conversation, $request);
+            $conversation->useTimezone($body->timezone ?? null);
+            if ($creationMode !== null) {
+                $conversation->useCreationMode((string) $creationMode);
             }
-            $this->after->later($this->turns->later($conversation, $user));
+            if ($executionTarget !== null) {
+                $conversation->useExecutionTarget((string) $executionTarget);
+            }
+            if ($hasAspect) {
+                $conversation->useAspectRatio($aspectRatio);
+            }
+            if ($hasDuration) {
+                $conversation->useTargetDurationS($targetDurationS);
+            }
+            // Never refused because the agent is at work: it reads the message at its next step.
+            [$message, $work] = $this->turns->ask($conversation, $user, $text, $files, $idemKey, $since);
+            $this->after->later($this->turns->later($work));
 
             return new JsonResponse([
                 'message_id' => (string) $message->getId(),

@@ -1312,12 +1312,15 @@ function WebinarLiveRoomInner({ dryRun = false }) {
             };
 
             const asked = await api('POST', `${apiPrefix}/session${sessionQuery}`, { ...(dryRun ? {} : { token }) });
-            if (rt.disposed) return;
+            rt.endVoice = meterVoice(asked?.voice_id, () => {
+                stopLive();
+                setLiveError(__('The live voice is no longer available. Continue in text mode.'));
+            });
+            if (rt.disposed) {
+                rt.endVoice(); // Left while the line was opening.
+                return;
+            }
             if (asked?.transport === 'ws_live') {
-                rt.endVoice = meterVoice(asked.voice_id, () => {
-                    stopLive();
-                    setLiveError(__('The live voice is no longer available. Continue in text mode.'));
-                });
                 rt.google = await openGoogleLive({
                     socket: asked.socket,
                     token: asked.token,
@@ -1537,8 +1540,6 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                 ...(dryRun ? {} : { token }),
                 sdp: rawSdp,
             });
-            if (rt.disposed) return;
-            await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
             // Crédit unifié: the company pays the minutes; its credit used up, the voice stops and the text goes on.
             rt.endVoice = meterVoice(answer.voice_id, () => {
                 stopLive();
@@ -1549,6 +1550,11 @@ function WebinarLiveRoomInner({ dryRun = false }) {
                         : __('The live voice is temporarily unavailable. Continue in text mode.'),
                 );
             });
+            if (rt.disposed) {
+                rt.endVoice(); // Left while the line was opening.
+                return;
+            }
+            await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
         } catch (err) {
             if (!rt.disposed) {
                 const isCredits = err?.status === 402

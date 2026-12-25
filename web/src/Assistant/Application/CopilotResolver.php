@@ -176,7 +176,7 @@ final class CopilotResolver
         if ($searchQuery !== '' && $searchQuery !== '/') {
             $visibleIds = $this->learnerVisibleItemIds($workspace);
             if ($visibleIds !== []) {
-                $kb = $this->knowledge->search($workspace, $searchQuery, ['kind' => 'all', 'item_ids' => $visibleIds], 4);
+                $kb = $this->knowledge->search($workspace, $searchQuery, null, ['kind' => 'all', 'item_ids' => $visibleIds], 4);
                 $chunks = $kb['chunks'];
                 if ($chunks !== []) {
                     $hits = array_map(static fn(array $c): array => [
