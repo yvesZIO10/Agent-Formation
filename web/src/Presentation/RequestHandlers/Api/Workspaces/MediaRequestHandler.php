@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Application\FilmColorExports;
+use Agent\Application\FilmJobs;
 use Agent\Application\MediaPlayback;
+use Billing\Application\Services\CreditEstimator;
 use Doctrine\ORM\EntityManagerInterface;
 use Learning\Application\Catalogue;
 use Easy\Http\Message\RequestMethod;
@@ -26,6 +28,7 @@ class MediaRequestHandler extends MediaApi implements RequestHandlerInterface
         private Catalogue $catalogue,
         private EntityManagerInterface $em,
         private MediaPlayback $playback,
+        private CreditEstimator $estimator,
     ) {
     }
 
@@ -37,11 +40,10 @@ class MediaRequestHandler extends MediaApi implements RequestHandlerInterface
         $user = $request->getAttribute(\User\Domain\Entities\UserEntity::class);
         if ($asset->isFilm() && $asset->getTrainingRequest()->getRequestedBy()?->getId()->equals($user->getId())) {
             $view['rgb_export'] = $this->colors->view($asset, $this->base($request));
-            $charged = $this->em->getConnection()->fetchOne(
-                "SELECT -SUM(amount) FROM credit_entry WHERE workspace_id=UUID_TO_BIN(?) AND kind='film' AND reference=?",
-                [(string) $asset->getWorkspace()->getId(), (string) $asset->getId()],
-            );
-            $view['film_credits'] = $charged === null ? null : (float) $charged;
+            $cost = $this->estimator->ofFilm($asset->getWorkspace(), (string) $asset->getId());
+            $view['film_credits'] = $cost['debited'];
+            // Before the click that starts the making. A style's demo is a short film of its own: its scenario says nothing of it.
+            $view['film_estimate'] = FilmJobs::stage($asset) === FilmJobs::REVIEW && ($view['film']['new_style'] ?? null) === null ? $cost['making'] : null;
         }
 
         return new JsonResponse(['data' => $view], headers: ['Cache-Control' => 'no-store']);

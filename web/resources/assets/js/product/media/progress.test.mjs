@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describeVideo, elapsed, reportVideo } from './progress.js';
+import { describeVideo, elapsed, progressKey, reportVideo } from './progress.js';
 
 const film = (stage, more = {}, top = {}) => ({ phase: 'film', waiting: false, since: 1, now: 1, film: { stage, ahead: 0, new_style: null, reached: null, step: null, detail: '', ...more }, ...top });
 const at = { startedAt: 1, now: 12 * 60000 + 1 };
@@ -18,6 +18,11 @@ assert.equal(redo.active, 4);
 assert.match(redo.line, /Reprise, dessin : Une image/);
 // While the scenario is written, its pictures do not light the steps of the film.
 assert.equal(describeVideo(film('plan', { reached: 'dessin', step: 'dessin' }), at).active, 0);
+// Its words are written, its pictures are not: said, and the panels read the film again.
+const written = film('plan', { reached: 'dessin', step: 'dessin', draft_at: 5 });
+assert.equal(describeVideo(written, at).title, 'Le texte du scénario est écrit');
+assert.match(describeVideo(written, at).hint, /déjà le lire/);
+assert.notEqual(progressKey(written), progressKey(film('plan', { reached: 'dessin', step: 'dessin' })));
 // To read: nothing says the page may be closed.
 assert.doesNotMatch(describeVideo(film('review')).hint, /fermer/);
 assert.equal(describeVideo({ phase: 'failed', reason: 'crédit épuisé' }).reason, 'Crédit épuisé.');

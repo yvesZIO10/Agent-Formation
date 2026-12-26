@@ -46,6 +46,19 @@ export function dansLeDossier(dossier, chemin) {
 }
 
 /**
+ * Le texte du scénario, dès qu'il est écrit : le TREATMENT.md que le réalisateur a écrit pendant cet essai (`depuis`),
+ * dans le dossier du film ou celui de son projet. Celui d'un essai d'avant ne compte pas : le créateur l'a déjà lu.
+ */
+export function texteDuScenario(dossier, depuis) {
+  let projets = [];
+  try { projets = fs.readdirSync(dossier, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch {}
+  const ecrits = ['', ...projets].map((nom) => dansLeDossier(dossier, path.join(nom, 'TREATMENT.md'))).filter(Boolean)
+    .map((fichier) => ({ fichier, ...fs.statSync(fichier) })).filter((f) => f.mtimeMs >= depuis && f.size > 0 && f.size <= 200_000)
+    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+  return ecrits.length ? fs.readFileSync(ecrits[0].fichier, 'utf8').slice(0, 39_000) : '';
+}
+
+/**
  * Le relais des images : le réalisateur n'a pas le jeton de la plateforme, donc son script (gen_image.py) demande ici,
  * sur la machine même, et le facteur demande à la plateforme pour le film en cours, et pour lui seul.
  */
@@ -153,6 +166,7 @@ async function fabriquer(tache) {
   const lire = (nom) => { try { return JSON.parse(fs.readFileSync(path.join(dossier, nom), 'utf8')); } catch { return null; } };
   let annule = false;
   let battement = null;
+  const debut = Date.now();
 
   try {
     const code = await new Promise((fini) => {
@@ -181,10 +195,16 @@ async function fabriquer(tache) {
       // Toutes les 20 secondes : où en est le réalisateur (avancement.json), dit à la plateforme pour le créateur.
       // C'est aussi le signe de vie de l'essai ; et un 404 veut dire que le créateur a annulé son film : on arrête.
       let dit = '';
+      let texteDit = '';
       battement = setInterval(async () => {
         const ou = lire('avancement.json');
         const corps = ou && typeof ou.etape === 'string' ? { step: ou.etape, detail: String(ou.detail || '').slice(0, 160) } : {};
+        // Une étape après « plan » : le texte est fini, il reste ses images. Le créateur le lit sans les attendre.
+        const texte = scenario && corps.step && corps.step !== 'plan' ? texteDuScenario(dossier, debut) : '';
+        if (texte && texte !== texteDit) corps.treatment = texte;
         const reponse = await appel(`/jobs/${tache.id}/progress`, corps).catch(() => null);
+        if (reponse?.ok && corps.treatment) texteDit = texte;
+        delete corps.treatment;
         if (reponse?.status === 404 && !annule) {
           annule = true;
           try { process.kill(-enfant.pid, 'SIGTERM'); } catch {}

@@ -74,7 +74,7 @@ export function stableLink(url, now = Date.now()) {
 }
 
 /** Changes when what the panels hold must be read again: another phase, another stage. */
-export const progressKey = (progress) => (progress ? [progress.phase, progress.waiting, progress.film?.stage, progress.film?.reached, progress.film?.step, progress.film?.ahead].join(':') : '');
+export const progressKey = (progress) => (progress ? [progress.phase, progress.waiting, progress.film?.stage, progress.film?.reached, progress.film?.step, progress.film?.ahead, progress.film?.draft_at].join(':') : '');
 
 /** The creator asked for this video again: neither view offers it twice. */
 export function askedAgain(id) {
@@ -184,9 +184,9 @@ export function describeVideo(progress, { startedAt = null, again: asked = false
         ...base,
         state: 'working',
         short: planning ? 'Scénario…' : 'Fabrication…',
-        title: planning ? (style ? `L’atelier dessine le style « ${film.new_style} »` : 'L’atelier écrit le scénario du film') : `L’atelier fabrique le film${style ? ` de démonstration${style}` : ''}`,
+        title: planning ? (style ? `L’atelier dessine le style « ${film.new_style} »` : film.draft_at ? 'Le texte du scénario est écrit' : 'L’atelier écrit le scénario du film') : `L’atelier fabrique le film${style ? ` de démonstration${style}` : ''}`,
         line: [[where, detail && `${doing}${detail}`].filter(Boolean).join(' · ') || 'L’atelier n’a pas encore dit où il en est', time && `En cours ${time}`].filter(Boolean).join('. ') + '.',
-        hint: planning ? 'Quelques minutes. Vous le relirez avant toute fabrication.' : `De quelques minutes à plusieurs heures selon le style. ${CLOSE}`,
+        hint: planning ? (film.draft_at ? 'Vous pouvez déjà le lire. Vous pourrez le modifier et le valider quand ses images seront prêtes.' : 'Quelques minutes. Vous le relirez avant toute fabrication.') : `De quelques minutes à plusieurs heures selon le style. ${CLOSE}`,
         steps,
         active,
     };

@@ -559,7 +559,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, initial
                         </Suspense>
                     </>
                 ) : media?.film && progress && activeId ? (
-                    <FilmMaking film={media.film} progress={progress} workspace={workspace} mediaId={activeId} onChanged={(data) => { reportVideo(activeId, data.progress, Date.now()); setMedia(data); }} footer={foot} />
+                    <FilmMaking film={media.film} progress={progress} workspace={workspace} mediaId={activeId} onChanged={(data) => { reportVideo(activeId, data.progress, Date.now()); setMedia((m) => ({ film_credits: m?.film_credits, film_estimate: m?.film_estimate, ...data })); }} credits={media.film_credits} estimate={media.film_estimate} footer={foot} />
                 ) : progress?.state === 'cancelled' ? (
                     <div className="grid place-items-center gap-2 p-8 text-center" data-testid="canvas-video-cancelled">
                         <p className="text-sm font-medium text-[var(--ds-text-primary)]">{progress.title}</p>

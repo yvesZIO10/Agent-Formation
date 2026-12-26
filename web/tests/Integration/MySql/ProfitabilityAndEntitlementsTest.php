@@ -197,6 +197,13 @@ final class ProfitabilityAndEntitlementsTest extends PaystackTestCase
         self::assertIsFloat($estimate['share_pct']);
         self::assertTrue($estimate['sufficient']);
 
+        // A retouch is priced from the film it corrects, not from a fixed amount.
+        $film = '01a26682-4f33-7000-8000-000000000001';
+        $credits->consume($ws, null, 'film', 100.0, $film);
+        self::assertSame(170.0, $estimator->forToolCall($ws, 'make_film', ['retouch' => true, 'film' => $film])['estimated_credits']);
+        self::assertSame(370.0, $estimator->ofFilm($ws, $film)['making']['estimated_credits']);
+        self::assertNull($estimator->ofFilm($ws, 'inconnu')['making']);
+
         // Reserve & release round-trip.
         $reserved = $estimator->reserveForToolCall($ws, 'make_film', ['duration_sec' => 60]);
         self::assertSame($estimate['estimated_credits'], $reserved);

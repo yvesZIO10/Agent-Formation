@@ -18,8 +18,19 @@ final class CreditEstimator
         'start_recording' => 0.35,
         'start_chapter_replay' => 0.18,
         'mount_video' => 0.08,
-        'make_film' => 2.50,
+        'make_film' => 4.80,
     ];
+
+    /**
+     * The studio's price is its model's: 649 credits for 30 s and 1,383 for 158 s were measured on Sonnet (11/12/2026), and
+     * Opus, its model since 26/12, costs twice as much by token.
+     * ponytail: two films measured; measure again after a few made by Opus, or when FILM_MODEL changes.
+     */
+    private const FILM_USD_BY_SECOND = 0.057;
+    /** The making against its own scenario: 3.6 and 3.7 measured. It follows the model, the style and the length by itself. */
+    private const MAKING_BY_SCENARIO = 3.7;
+    /** A retouch against the film it corrects: from 1.35 to 2.1 measured. */
+    private const RETOUCH_BY_MAKING = 1.7;
 
     /** Average cloud browser capture minutes billed per recording pass (settled at actual runtime). */
     private const CLOUD_CAPTURE_ESTIMATED_MINUTES = 3.0;
@@ -51,6 +62,10 @@ final class CreditEstimator
         }
 
         $estimatedCredits = round(CreditRates::priced($usd, $settings['default_margin']) * $perUsd, 2);
+        if ($toolName === 'make_film' && is_string($input['film'] ?? null)) {
+            $debits = $this->credits->filmDebits($workspace, $input['film']);
+            $estimatedCredits = $debits === [] ? $estimatedCredits : round(max($debits) * self::RETOUCH_BY_MAKING, 2);
+        }
         if ($toolName === 'start_recording' && ($input['execution_target'] ?? null) === 'cloud') {
             $cloudCredits = $this->rates->creditsFor('browser:cloud_capture:minute', self::CLOUD_CAPTURE_ESTIMATED_MINUTES);
             if ($cloudCredits !== null && $cloudCredits > 0.0) {
@@ -61,6 +76,28 @@ final class CreditEstimator
             return null;
         }
 
+        return $this->against($workspace, $estimatedCredits);
+    }
+
+    /**
+     * What a film was debited so far, and what its making should cost, read from what its scenario did.
+     *
+     * @return array{debited:?float,making:array{estimated_credits:float,available_credits:float,share_pct:?float,sufficient:bool}|null}
+     */
+    public function ofFilm(WorkspaceEntity $workspace, string $film): array
+    {
+        $debits = $this->credits->filmDebits($workspace, $film);
+
+        return $debits === [] ? ['debited' => null, 'making' => null] : [
+            'debited' => round(array_sum($debits), 6),
+            // The dearest passage is the first writing: its corrections, cheaper, say nothing of the making.
+            'making' => $this->against($workspace, round(max($debits) * self::MAKING_BY_SCENARIO, 2)),
+        ];
+    }
+
+    /** @return array{estimated_credits:float,available_credits:float,share_pct:?float,sufficient:bool} */
+    private function against(WorkspaceEntity $workspace, float $estimatedCredits): array
+    {
         $balance = $this->credits->balance($workspace);
         $available = round((float) $balance['available'], 2);
         $sharePct = $available > 0
@@ -115,7 +152,7 @@ final class CreditEstimator
                 ? max(10, min(300, (int) $input['duration_sec']))
                 : 30;
 
-            return round($base * ($duration / 30.0), 3);
+            return round($base + $duration * self::FILM_USD_BY_SECOND, 3);
         }
 
         if ($toolName === 'start_chapter_replay') {

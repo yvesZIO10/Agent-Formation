@@ -157,7 +157,7 @@ class ConversationContext
             default => 'création de contenus',
         };
 
-        return sprintf('Tu parles avec %s, de l\'entreprise « %s » (rôle : %s).', trim($user->getFirstName()->value) ?: 'le créateur', $conversation->getWorkspace()->getName()->value, $role);
+        return sprintf('Tu parles avec %s, de l\'entreprise « %s » (rôle : %s). Dans ce que tu écris ou fais fabriquer (documents, quiz, films), prix, billets et pièces sont en francs CFA, avec des montants réalistes, sauf si le créateur ou ses documents disent une autre monnaie.', trim($user->getFirstName()->value) ?: 'le créateur', $conversation->getWorkspace()->getName()->value, $role);
     }
 
     /** What the creator chose in the composer: a start, which their words may contradict. */
