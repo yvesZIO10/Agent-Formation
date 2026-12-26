@@ -528,7 +528,9 @@ final class FilmStudioTest extends AgentTestCase
         $asset = $em->find(MediaAssetEntity::class, new Id($id));
         $playback = $this->service(MediaPlayback::class);
         $told = $playback->summary($asset)['progress'];
-        self::assertSame(array_diff_key((array) $told, ['now' => 0]), array_diff_key((array) $playback->view($asset, '/x')['progress'], ['now' => 0]));
+        // The signature of a picture carries the second it was made: two reads may fall on either side of it.
+        $same = static fn(mixed $progress): string => (string) preg_replace('/\?X-Amz-[^"]*/', '', json_encode(array_diff_key((array) $progress, ['now' => 0]), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        self::assertSame($same($told), $same($playback->view($asset, '/x')['progress']));
 
         return $told;
     }
