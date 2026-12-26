@@ -3,6 +3,7 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { Placeholder } from '@tiptap/extensions';
 import { IconBook as BookOpen, IconCheck as Check, IconChevronDown as ChevronDown, IconCopy as Copy, IconDownload as Download, IconFileText as FileText, IconMovie as Film, IconSchool as GraduationCap, IconHistory as History, IconPhoto as ImageIcon, IconChecklist as ListChecks, IconLoader2 as Loader2, IconArrowsMaximize as Maximize2, IconMessage as MessageSquare, IconArrowsMinimize as Minimize2, IconMinus as Minus, IconDots as MoreHorizontal, IconPencil as Pencil, IconPlayerPlay as Play, IconPresentation as Presentation, IconArrowForwardUp as Redo2, IconSparkles as Sparkles, IconTable as TableIcon, IconTrash as Trash2, IconTypography as Type, IconArrowBackUp as Undo2, IconX as X, IconBolt as Zap } from '@tabler/icons-react';
 import { toast } from 'sonner';
+import { OUTSIDE_IMAGE } from '../../base/safe-urls';
 import { __ } from '../../base/translate';
 import { getCsrfToken } from '../../helpers';
 import { announceCreditsExhausted, api, cn, humanError, isCreditsExhaustedCode, keysOf, requestHeaders, upload } from '../lib';
@@ -93,9 +94,6 @@ function VersionPicker({ versions, shown, onShow }) {
         </DropdownMenu>
     );
 }
-
-/** An image of a text is shown only from this site: a document cannot make the page call out (no tracking). */
-const OUTSIDE_IMAGE = /!\[[^\]]*\]\((?!\/)[^)]*\)/g;
 
 /**
  * The page of a document: the block editor itself, read only, so that what

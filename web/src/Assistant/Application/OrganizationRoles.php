@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Assistant\Application;
 
 use DateTimeImmutable;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 
 /**
  * Manages organization business roles (`@DAF`, `@Comptable`, `@IT`…),
@@ -24,6 +27,7 @@ final class OrganizationRoles
 
     public function __construct(
         private Connection $db,
+        private WorkspaceMembershipRepositoryInterface $memberships,
     ) {
     }
 
@@ -390,6 +394,60 @@ final class OrganizationRoles
             1 => 'read',
             default => 'none',
         };
+    }
+
+    /**
+     * The items this person may not read, or not change: the one guard of everything that opens the knowledge base
+     * for someone (an item, its file, the list, the search, the agent). They are processes, and the pictures
+     * imported with them. Without rules a process is open to every creator, so only those that have some are
+     * looked at for them.
+     *
+     * @param ?UserEntity $person Null when the application acts for itself: nothing is closed to it.
+     * @param 'read'|'edit' $need
+     * @return list<string> Their ids, in bytes
+     */
+    public function closedItems(WorkspaceEntity $workspace, ?UserEntity $person, string $need = 'read'): array
+    {
+        if ($person === null) {
+            return [];
+        }
+        $role = $this->memberships->roleOf($workspace, $person);
+        if ($role?->canManage() === true) {
+            return [];
+        }
+
+        $wid = $workspace->getId()->getValue()->getBytes();
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT id, created_by, learner_visible, published_version FROM kb_item i WHERE workspace_id = ? AND kind = 'sop'"
+            . ($role?->value === 'creator' ? ' AND EXISTS (SELECT 1 FROM kb_sop_access a WHERE a.kb_item_id = i.id AND a.workspace_id = i.workspace_id)' : ''),
+            [$wid],
+            [ParameterType::BINARY],
+        );
+        $refused = $need === 'read' ? ['none'] : ['none', 'read'];
+        $closed = array_values(array_column(array_filter($rows, fn(array $row): bool => in_array($this->resolveSopAccess(
+            $workspace,
+            $person,
+            Uuid::fromBytes($row['id'])->toString(),
+            $role?->value,
+            is_string($row['created_by']) ? $row['created_by'] : null,
+            (bool) $row['learner_visible'],
+            (int) $row['published_version'],
+        ), $refused, true)), 'id'));
+
+        // A picture follows its process; once that one is deleted, it stays with whoever imported it. It is still
+        // read where it was shared with the learners, or placed in a process this person reads.
+        $pictures = $this->db->fetchFirstColumn(
+            'SELECT p.id FROM kb_item p WHERE p.workspace_id = ? AND p.sop_id IS NOT NULL'
+            . ' AND (p.sop_id IN (?) OR (NOT (p.created_by <=> ?) AND NOT EXISTS (SELECT 1 FROM kb_item s WHERE s.id = p.sop_id)))'
+            . ($need === 'read'
+                ? " AND p.learner_visible = 0 AND NOT EXISTS (SELECT 1 FROM kb_item d WHERE d.workspace_id = p.workspace_id AND d.kind = 'sop' AND d.id NOT IN (?)"
+                    . " AND CONCAT_WS(' ', d.extracted_text, d.draft_text, d.draft_deck, d.published_deck) LIKE CONCAT('%', BIN_TO_UUID(p.id), '%'))"
+                : ''),
+            [$wid, $closed ?: [''], $person->getId()->getValue()->getBytes(), ...($need === 'read' ? [$closed ?: ['']] : [])],
+            [ParameterType::BINARY, ArrayParameterType::BINARY, ParameterType::BINARY, ArrayParameterType::BINARY],
+        );
+
+        return [...$closed, ...$pictures];
     }
 
     /**

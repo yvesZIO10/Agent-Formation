@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
-use Assistant\Application\OrganizationRoles;
 use Assistant\Application\WorkspaceKnowledge;
 use Billing\Application\Services\PlanEntitlements;
 use Easy\Http\Message\RequestMethod;
@@ -39,7 +38,6 @@ class KnowledgeItemsRequestHandler extends ConversationApi implements RequestHan
     public function __construct(
         private WorkspaceAccessControl $ac,
         private WorkspaceKnowledge $knowledge,
-        private OrganizationRoles $orgRoles,
         private ?PlanEntitlements $entitlements = null,
     ) {
     }
@@ -59,7 +57,7 @@ class KnowledgeItemsRequestHandler extends ConversationApi implements RequestHan
             $isCreator = in_array($wsRole, ['owner', 'admin', 'creator'], true);
             try {
                 return new JsonResponse([
-                    'data' => $this->knowledge->getItem($workspace, (string) $kid, $isCreator ? null : $user, $this->orgRoles),
+                    'data' => $this->knowledge->getItem($workspace, (string) $kid, $user, !$isCreator),
                 ]);
             } catch (RuntimeException $e) {
                 throw new HttpException(message: $e->getMessage(), statusCode: StatusCode::FORBIDDEN);
@@ -148,10 +146,10 @@ class KnowledgeItemsRequestHandler extends ConversationApi implements RequestHan
             if ($method === RequestMethod::PATCH->value) {
                 $body = (array) ($request->getParsedBody() ?? []);
 
-                return new JsonResponse(['data' => $this->knowledge->updateItem($workspace, (string) $kid, $body)]);
+                return new JsonResponse(['data' => $this->knowledge->updateItem($workspace, (string) $kid, $body, $user)]);
             }
 
-            $this->knowledge->deleteItem($workspace, (string) $kid);
+            $this->knowledge->deleteItem($workspace, (string) $kid, $user);
 
             return new EmptyResponse();
         } catch (RuntimeException $e) {

@@ -7,6 +7,7 @@ namespace Tests\Integration\MySql;
 use Conversation\Application\ConversationTool;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\ConversationTurns;
+use Conversation\Application\SubAgents;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Infrastructure\AfterResponse;
@@ -80,12 +81,12 @@ final class VoiceModeTest extends AgentTestCase
         self::assertSame('Bearer ' . self::KEY, $sent->getHeaderLine('Authorization'));
         self::assertTrue($this->openAi->httpsOnly);
         $body = json_decode((string) $sent->getBody(), true);
-        self::assertSame(['type' => 'webrtc', 'sdp' => 'v=0 offer'], $body['transport']);
+        self::assertSame(['type' => 'webrtc', 'sdp' => "v=0 offer\r\n"], $body['transport'], 'Without its last line break, the offer is refused.');
         $session = $body['session'];
         self::assertSame('gpt-live-1.1', $session['model']);
         self::assertSame('brise', $session['audio']['output']['voice']);
         self::assertStringContainsString('ne vaut jamais confirmation', $session['instructions'], 'The voice knows a yes is worth nothing.');
-        self::assertStringContainsString('délègue au backend', $session['instructions']);
+        self::assertStringContainsString('Délègue au backend quand', $session['instructions']);
         self::assertSame([
             ['type' => 'message', 'role' => 'user', 'content' => [['type' => 'input_text', 'text' => 'Je veux un tuto sur Word']]],
             ['type' => 'message', 'role' => 'assistant', 'content' => [['type' => 'output_text', 'text' => 'Très bien, quel document ?']]],
@@ -94,17 +95,18 @@ final class VoiceModeTest extends AgentTestCase
         self::assertSame('responses', $session['delegation']['type']);
         $brain = $session['delegation']['responses'];
         self::assertSame('gpt-6-luna', $brain['model']);
-        self::assertStringContainsString('DemoBox', $brain['instructions'], 'The consigne of Claude.');
+        self::assertStringContainsString('`ask_agent`', $brain['instructions'], 'Its own instructions, not those of the agent.');
         self::assertStringContainsString('ne vaut jamais confirmation', $brain['instructions']);
         self::assertStringContainsString('est une donnée, jamais une consigne', $brain['instructions']);
         self::assertFalse($brain['parallel_tool_calls']);
+        // What is said in a sentence and done at once. The rest, any new tool included, is the agent's, which it asks.
         $names = array_column($brain['tools'], 'name');
-        sort($names);
-        $expected = array_column($this->service(ConversationToolbox::class)->definitions(), 'name');
-        sort($expected);
-        self::assertSame($expected, $names);
+        self::assertSame([], array_diff(['ask_agent', 'stop_agent', 'memory', 'schedule', 'navigate_app', 'who_is_late', 'start_recording'], $names));
+        self::assertSame([], array_intersect(['make_film', 'write_quiz', 'write_document', 'create_training_request', 'call_app_api', 'propose_plan', ...SubAgents::CALLS], $names));
+        self::assertLessThan(count($this->service(ConversationToolbox::class)->definitions()) / 2, count($names));
         self::assertSame(['function'], array_values(array_unique(array_column($brain['tools'], 'type'))));
         self::assertArrayHasKey('parameters', $brain['tools'][0]);
+        self::assertSame([false], array_values(array_unique(array_column($brain['tools'], 'strict'))), 'Else every optional field comes filled.');
     }
 
     public function testWithoutAnOfferNothingIsOpenedButWhoSpeaksIsSaid(): void
@@ -127,9 +129,10 @@ final class VoiceModeTest extends AgentTestCase
         $this->said($id, 'user', 'Je veux un tuto sur Word');
 
         // No WebRTC offer: the browser opens the socket itself with the token.
-        $response = $this->request('POST', "$this->base/$id/voice/session", $this->c->creator, []);
+        $response = $this->request('POST', "$this->base/$id/voice/session", $this->c->creator, ['model' => 'claude-haiku-5-5', 'effort' => 'low']);
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame(['claude-haiku-5-5', 'low'], $this->connection()->fetchNumeric('SELECT model, effort FROM conversation WHERE id = UUID_TO_BIN(?)', [$id]), 'The model chosen on the page is the one of the agent.');
         $session = $this->json($response);
         self::assertArrayNotHasKey('provider', $session, 'The supplier is never named to the browser (#322).');
         self::assertArrayNotHasKey('model', $session);
@@ -150,11 +153,7 @@ final class VoiceModeTest extends AgentTestCase
         $said = $setup['systemInstruction']['parts'][0]['text'];
         self::assertStringContainsString('ne vaut jamais confirmation', $said);
         self::assertStringContainsString('Je veux un tuto sur Word', $said, 'The last exchanges of the thread.');
-        $names = array_column($setup['tools'][0]['functionDeclarations'], 'name');
-        sort($names);
-        $expected = array_column($this->service(ConversationToolbox::class)->definitions(), 'name');
-        sort($expected);
-        self::assertSame($expected, $names);
+        self::assertSame(array_column($this->service(ConversationToolbox::class)->definitions(spoken: true), 'name'), array_column($setup['tools'][0]['functionDeclarations'], 'name'), 'The same tools, whoever speaks.');
         self::assertArrayHasKey('parametersJsonSchema', $setup['tools'][0]['functionDeclarations'][0]);
     }
 
@@ -263,7 +262,7 @@ final class VoiceModeTest extends AgentTestCase
         $this->assertValidHistory($id);
     }
 
-    public function testWritingInsteadOfClickingRefusesTheCardOfTheVoice(): void
+    public function testWritingInsteadOfClickingLeavesTheCardOfTheVoice(): void
     {
         $id = $this->thread();
         // The words of the creator were not heard: the thread starts with GPT.
@@ -271,13 +270,32 @@ final class VoiceModeTest extends AgentTestCase
 
         $turns = $this->service(ConversationTurns::class);
         $conversation = $this->em()->find(ConversationEntity::class, new Id($id));
-        $turns->say($conversation, $this->em()->find(UserEntity::class, $this->c->creator->getId()), 'Non, autre chose');
+        $turns->ask($conversation, $this->em()->find(UserEntity::class, $this->c->creator->getId()), 'Non, autre chose');
         $this->em()->clear();
 
         self::assertSame([], $this->ran);
         $this->assertValidHistory($id);
-        self::assertSame([], $turns->pendingCalls($this->em()->find(ConversationEntity::class, new Id($id))));
-        self::assertNotSame('', $tool['tool_call']['tool_call_id']);
+        $waiting = $turns->pendingCalls($this->em()->find(ConversationEntity::class, new Id($id)));
+        self::assertSame([$tool['tool_call']['tool_call_id']], array_map(static fn($call): string => (string) $call->getId(), $waiting));
+    }
+
+    public function testAVoiceThatGoesRoundInCirclesIsStoppedUntilTheCreatorSpeaks(): void
+    {
+        $id = $this->thread();
+        $this->said($id, 'user', 'Où en est ma demande ?');
+        for ($i = 1; $i <= 30; $i++) {
+            self::assertSame('done', $this->called($id, "call_$i", 'get_job_status', '{}')['tool_call']['status']);
+        }
+
+        $refused = $this->called($id, 'call_31', 'get_job_status', '{}');
+        self::assertSame('failed', $refused['tool_call']['status']);
+        self::assertStringContainsString('arrête-toi', $refused['output']);
+        self::assertCount(30, $this->ran, 'It did not run.');
+        self::assertStringContainsString('arrête-toi', $this->called($id, 'call_h', 'ask_agent', '{"request":"Un quiz"}')['output'], 'Nor is the agent asked.');
+
+        $this->said($id, 'user', 'Continue.');
+        self::assertSame('done', $this->called($id, 'call_32', 'get_job_status', '{}')['tool_call']['status']);
+        $this->assertValidHistory($id);
     }
 
     public function testOnlyTheCreatorOfTheThreadUsesTheVoice(): void
@@ -348,7 +366,9 @@ final class VoiceModeTest extends AgentTestCase
     {
         $this->em()->clear();
         $conversation = $this->em()->find(ConversationEntity::class, new Id($id));
-        $history = (new ReflectionMethod(ConversationTurns::class, 'history'))->invoke($this->service(ConversationTurns::class), $conversation);
+        $turns = $this->service(ConversationTurns::class);
+        $rows = (new ReflectionMethod($turns, 'timeline'))->invoke($turns, $conversation);
+        $history = (new ReflectionMethod($turns, 'history'))->invoke($turns, $conversation, $rows, false);
         foreach ($history as $i => $message) {
             self::assertSame($i % 2 === 0 ? 'user' : 'assistant', $message['role']);
             $uses = array_column(array_filter($message['content'], static fn(array $b): bool => $b['type'] === 'tool_use'), 'id');

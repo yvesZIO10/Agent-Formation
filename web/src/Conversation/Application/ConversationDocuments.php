@@ -9,8 +9,11 @@ use Conversation\Domain\Entities\ConversationDocumentEntity;
 use Conversation\Domain\Entities\ConversationDocumentVersionEntity;
 use Conversation\Domain\Entities\ConversationEntity;
 use DateTimeInterface;
+use Doctrine\DBAL\LockMode;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 
 /**
@@ -32,6 +35,7 @@ class ConversationDocuments
     public function create(ConversationEntity $conversation, string $title, string $content, string $source, string $layout = 'document'): ConversationDocumentVersionEntity
     {
         $content = self::content($content);
+        $this->ownPictures($content, $source);
         $document = new ConversationDocumentEntity($conversation, $title);
         $document->lay($layout);
         $version = new ConversationDocumentVersionEntity($document, $content, $source);
@@ -43,20 +47,29 @@ class ConversationDocuments
     }
 
     /** @throws DocumentChanged when `base` is not the latest version any more */
-    public function write(ConversationDocumentEntity $document, string $content, string $source, ?int $base = null, ?string $title = null): ConversationDocumentVersionEntity
+    public function write(ConversationDocumentEntity $document, string $content, string $source, ?int $base = null, ?string $title = null, ?string $layout = null): ConversationDocumentVersionEntity
     {
         $content = self::content($content);
-        if ($base !== null && $base !== $document->getVersion()) {
-            throw new DocumentChanged($document->getVersion());
-        }
-        if ($title !== null && trim($title) !== '') {
-            $document->entitle($title);
-        }
-        $version = new ConversationDocumentVersionEntity($document, $content, $source);
-        $this->em->persist($version);
-        $this->em->flush();
 
-        return $version;
+        return $this->em->getConnection()->transactional(function () use ($document, $content, $source, $base, $title, $layout): ConversationDocumentVersionEntity {
+            // The creator and the agent may save at the same moment: the second one sees the version of the first.
+            $this->em->refresh($document, LockMode::PESSIMISTIC_WRITE);
+            if ($base !== null && $base !== $document->getVersion()) {
+                throw new DocumentChanged($document->getVersion());
+            }
+            $this->ownPictures($content, $source, $document);
+            if ($title !== null && trim($title) !== '') {
+                $document->entitle($title);
+            }
+            if ($layout !== null) {
+                $document->lay($layout);
+            }
+            $version = new ConversationDocumentVersionEntity($document, $content, $source);
+            $this->em->persist($version);
+            $this->em->flush();
+
+            return $version;
+        });
     }
 
     /** Shown as a page or as slides: the content and its versions do not change. */
@@ -66,24 +79,50 @@ class ConversationDocuments
         $this->em->flush();
     }
 
-    /** A document of this thread, or null: an id of another thread or company finds nothing. */
+    /**
+     * A document of the creator of this thread, in this company: written here or in another of their threads, so « la
+     * fiche de la semaine dernière » can be read and corrected from any of them. Null for anything else.
+     */
     public function find(ConversationEntity $conversation, string $id): ?ConversationDocumentEntity
     {
         if (!preg_match('/^[0-9a-f-]{36}$/i', $id)) {
             return null;
         }
         $document = $this->em->find(ConversationDocumentEntity::class, new Id($id));
+        $home = $document instanceof ConversationDocumentEntity ? $document->getConversation() : null;
 
-        return $document instanceof ConversationDocumentEntity
-            && (string) $document->getConversation()->getId() === (string) $conversation->getId()
+        return $home !== null
+            && $home->isOwnedBy($conversation->getOwner())
+            && (string) $home->getWorkspace()->getId() === (string) $conversation->getWorkspace()->getId()
             ? $document
             : null;
+    }
+
+    /** The same for the tools of the agent, which take a file for a document at times. */
+    public function get(ConversationEntity $conversation, string $id): ConversationDocumentEntity
+    {
+        return $this->find($conversation, $id) ?? throw new RuntimeException(
+            "Aucun document du canevas n'a l'id {$id}. S'il s'agit d'un fichier (Word, Excel, PDF, image…), il s'ouvre dans ton bac à sable avec open_in_sandbox.",
+        );
     }
 
     /** @return list<ConversationDocumentEntity> */
     public function of(ConversationEntity $conversation): array
     {
         return $this->em->getRepository(ConversationDocumentEntity::class)->findBy(['conversation' => $conversation], ['createdAt' => 'ASC']);
+    }
+
+    /** @return list<ConversationDocumentEntity> The latest documents of the other threads of the same creator. */
+    public function elsewhere(ConversationEntity $conversation, int $most = 20): array
+    {
+        return $this->em->createQuery(
+            'SELECT d, c FROM ' . ConversationDocumentEntity::class . ' d JOIN d.conversation c'
+            . ' WHERE c.workspace = :workspace AND c.owner = :owner AND c <> :here ORDER BY d.updatedAt DESC',
+        )
+            ->setParameter('workspace', $conversation->getWorkspace()->getId()->getValue()->getBytes(), ParameterType::BINARY)
+            ->setParameter('owner', $conversation->getOwner()->getId()->getValue()->getBytes(), ParameterType::BINARY)
+            ->setParameter('here', $conversation->getId()->getValue()->getBytes(), ParameterType::BINARY)
+            ->setMaxResults($most)->getResult();
     }
 
     public function version(ConversationDocumentEntity $document, ?int $number = null): ?ConversationDocumentVersionEntity
@@ -123,6 +162,40 @@ class ConversationDocuments
             'size' => strlen($version->getContent()),
             'created_at' => $version->getCreatedAt()->format(DateTimeInterface::ATOM),
         ] + ($withContent ? ['content' => $version->getContent()] : []);
+    }
+
+    /**
+     * What the agent writes shows no picture of another site: the browser of its creator would call it, with whatever a
+     * booby-trapped page had put in the address. The ones the creator placed stay.
+     */
+    private function ownPictures(string $content, string $source, ?ConversationDocumentEntity $document = null): void
+    {
+        $outside = $source === ConversationDocumentVersionEntity::SOURCE_ASSISTANT ? self::picturesFromOutside($content) : [];
+        if ($outside !== [] && $document !== null) {
+            $outside = array_diff($outside, ...array_map(static fn(ConversationDocumentVersionEntity $version): array => self::picturesFromOutside($version->getContent()), $this->versions($document)));
+        }
+        if ($outside !== []) {
+            throw new InvalidArgumentException('une image vient de DemoBox, pas d\'un autre site. Récupère-la d\'abord avec tes outils (fetch_stock_media, use_knowledge_asset, capture_product_visual, generate_scene_images), ou laisse le créateur l\'ajouter dans le canevas.');
+        }
+    }
+
+    /** @return list<string> */
+    private static function picturesFromOutside(string $content): array
+    {
+        [$text, $deck] = SlideDeck::split($content);
+        preg_match_all('/!\[[^\]]*\]\(\s*<?([^)]*)/', $text, $images);
+        $found = $images[1];
+        $drawn = $deck === null ? null : json_decode($deck, true);
+        if (is_array($drawn)) {
+            array_walk_recursive($drawn, static function (mixed $value, int|string $key) use (&$found): void {
+                if ($key === 'src' && is_string($value)) {
+                    $found[] = trim($value);
+                }
+            });
+        }
+
+        // A path of this site, or a picture carried in the document itself.
+        return array_values(array_filter($found, static fn(string $src): bool => $src !== '' && preg_match('~^(/(?![/\\\\])|data:image/)~i', $src) !== 1));
     }
 
     private static function content(string $content): string

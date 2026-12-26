@@ -54,8 +54,8 @@ final class NavigateAppTool implements ConversationTool
     {
         return [
             'name' => $this->name(),
-            'description' => 'Propose ou ouvre un écran de l\'application pour le créateur (Parcours, Formations, Webinaires, Base de connaissances, Bibliothèque, Inspiration, Suivi, Postes, Conversation, etc.) sans jamais couper l\'appel vocal en cours. '
-                . 'Utilise cet outil dès que le créateur te demande d\'ouvrir, d\'afficher ou d\'aller sur un onglet ou une page de l\'application.',
+            'description' => "Ouvre un écran de l'application pour le créateur : Parcours, Formations, Webinaires, Base de connaissances, Bibliothèque, Inspiration, Suivi, Postes, une conversation… "
+                . "Sers-t'en quand il demande d'ouvrir, d'afficher ou d'aller sur une page. À la voix, l'appel continue.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [

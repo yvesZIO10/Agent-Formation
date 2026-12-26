@@ -264,8 +264,6 @@ final class VideoVisionAssetBridge
             );
             $narration = [
                 'filmed' => $chapters,
-                // Keep pure OpenScreen rendering (zoom + cursor + frame): no automatic visual overlays injected.
-                'postprod_director_ran' => true,
                 'video_vision' => [
                     'job_id' => (string) $job->getId(),
                     'attachment_id' => (string) $job->getAttachment()->getId(),

@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 use Billing\Application\Services\Credits;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
+use Conversation\Application\ConversationWorks;
 use Conversation\Domain\Entities\ConversationMessageEntity;
 use Conversation\Domain\ValueObjects\MessageRole;
 use Conversation\Infrastructure\AfterResponse;
@@ -36,6 +37,7 @@ class ConversationMessageRequestHandler extends ConversationApi implements Reque
         private Validator $validator,
         private EntityManagerInterface $em,
         private ConversationTurns $turns,
+        private ConversationWorks $works,
         private ConversationEvents $events,
         private AfterResponse $after,
         private Credits $credits,
@@ -59,16 +61,15 @@ class ConversationMessageRequestHandler extends ConversationApi implements Reque
             $text = trim((string) $request->getParsedBody()->text);
 
             $since = $this->events->last($conversation);
-            if (!$this->turns->claim($conversation)) {
+            if (!$this->works->lockAtRest($conversation)) {
                 throw $this->busy();
             }
             try {
-                $this->turns->editAndTruncate($conversation, $message, $text);
-            } catch (\Throwable $e) {
-                $this->turns->release($conversation);
-                throw $e;
+                $work = $this->turns->editAndTruncate($conversation, $user, $message, $text);
+            } finally {
+                $this->works->unlock($conversation);
             }
-            $this->after->later($this->turns->later($conversation, $user));
+            $this->after->later($this->turns->later($work));
 
             return new JsonResponse([
                 'message_id' => (string) $message->getId(),

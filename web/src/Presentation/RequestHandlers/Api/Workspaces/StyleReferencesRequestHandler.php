@@ -6,7 +6,6 @@ namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Agent\Application\FilmStyles;
 use Agent\Infrastructure\MediaStore;
-use Conversation\Application\StyleLibrary;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -16,15 +15,13 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Serves the curated Style DNA reference gallery to the creator Inspiration page
- * so creators can preview motion aesthetics and inject any style into their own brief.
+ * The styles of the film studio for the Inspiration page, those of the company included, with an example of each.
  */
 #[Route(path: '/[uuid:id]/style-references', method: RequestMethod::GET)]
 class StyleReferencesRequestHandler extends ConversationApi implements RequestHandlerInterface
 {
     public function __construct(
         private WorkspaceAccessControl $ac,
-        private StyleLibrary $styles,
         private FilmStyles $films,
         private MediaStore $store,
         private \Doctrine\ORM\EntityManagerInterface $em,
@@ -66,8 +63,6 @@ class StyleReferencesRequestHandler extends ConversationApi implements RequestHa
         }
         return new JsonResponse([
             'film_previews' => (object) $previews,
-            'data' => $this->styles->all(),
-            'categories' => $this->styles->categories(),
             // The styles of the film studio (make_film), with their poster in public/images/film-styles/.
             'film_estimates' => array_map(fn(int $seconds): array => [
                 'seconds' => $seconds,

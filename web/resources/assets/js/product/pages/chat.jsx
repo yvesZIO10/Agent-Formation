@@ -1,34 +1,35 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { IconArrowUpRight as ArrowUpRight, IconWaveSine as AudioLines, IconBook as BookOpen, IconBox as Box, IconBrain as Brain, IconBuilding as Building2, IconBadgeCc as Captions, IconCheck as Check, IconChevronRight as ChevronRight, IconCircle as Circle, IconMovie as Clapperboard, IconClock as Clock, IconCloud as Cloud, IconCreditCard as CreditCard, IconDownload as Download, IconMovie as Film, IconSchool as GraduationCap, IconStack2 as Layers, IconLink as Link2, IconListNumbers as ListOrdered, IconMessage as MessageSquare, IconDeviceDesktop as Monitor, IconPalette as Palette, IconPlayerPause as PauseCircle, IconPlayerPlay as Play, IconRectangle as RectangleHorizontal, IconRectangleVertical as RectangleVertical, IconSquare as Square, IconUpload as Upload, IconChevronDown as ChevronDown, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconFile as File, IconFileMusic as FileAudio, IconPhoto as FileImage, IconFileText as FileText, IconVideo as FileVideo, IconFolder as Folder, IconBulb as Lightbulb, IconLoader2 as Loader2, IconDevices as MonitorSmartphone, IconLayoutSidebarRight as PanelRight, IconPaperclip as Paperclip, IconPlus as Plus, IconRadio as Radio, IconRotate as RotateCcw, IconSparkles as Sparkles, IconTrash as Trash2, IconWifiOff as WifiOff, IconX as X } from '@tabler/icons-react';
+import { IconArrowUpRight as ArrowUpRight, IconBook as BookOpen, IconBox as Box, IconBrain as Brain, IconBuilding as Building2, IconCalendarClock as CalendarClock, IconCheck as Check, IconMovie as Clapperboard, IconClock as Clock, IconCloud as Cloud, IconCreditCard as CreditCard, IconDownload as Download, IconMovie as Film, IconWorld as Globe, IconSchool as GraduationCap, IconLink as Link2, IconListNumbers as ListOrdered, IconMessage as MessageSquare, IconDeviceDesktop as Monitor, IconPalette as Palette, IconPlayerPlay as Play, IconRectangle as RectangleHorizontal, IconRectangleVertical as RectangleVertical, IconSquare as Square, IconUpload as Upload, IconChevronDown as ChevronDown, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconFile as File, IconFileMusic as FileAudio, IconPhoto as FileImage, IconFileText as FileText, IconVideo as FileVideo, IconFolder as Folder, IconBulb as Lightbulb, IconLoader2 as Loader2, IconDevices as MonitorSmartphone, IconLayoutSidebarRight as PanelRight, IconPaperclip as Paperclip, IconPlus as Plus, IconRadio as Radio, IconSparkles as Sparkles, IconTrash as Trash2, IconWifiOff as WifiOff, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { markdownToHtml } from '../../base/markdown';
-import { askedAgain, reportVideo, stableLink, useVideoProgress } from '../media/progress';
+import { askedAgain, onlyGathered, reportVideo, stableLink, useVideoProgress } from '../media/progress';
 import { VideoFile } from '../media/VideoFile';
 import { ObjectCanvas } from '../canvas/ObjectCanvas';
 import { FilmFrame, VideoProgressCard } from '../media/VideoProgressCard';
-import { connectedToolFields, connectedToolVerb, describeDeletion, failureReason } from './approval';
-import { ActivityProgress, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles, MemoryPillToast, TechnicalDetails, formatStepPayload } from './ChatActivity';
+import { appFields, connectedToolFields, connectedToolVerb, describeDeletion, failureReason, namesIn, webAct } from './approval';
+import { ActivityProgress, doingNow, CitationsBar, CompactionDivider, GeneratedMediaGallery, GeneratedSandboxFiles, MemoryPillToast, TechnicalDetails, formatStepPayload } from './ChatActivity';
 import { AddToCourseDialog } from './AddToCourseDialog';
 import { ChromeTabCaptureDialog } from './ChromeTabCaptureDialog';
 import { VideoUrlImportDialog } from './VideoUrlImportDialog';
 import { QuestionCard } from './QuestionCard';
-import { Forbidden, LoadError, Loading } from '../common';
-import { CREDITS_UPDATED, announceCreditsExhausted, api, canSeeTeams, cn, focusComposer, humanError, isCreditsExhaustedCode, onPhone, readDraft, readPlanRequest, requestHeaders, saveDraft, savePlanRequest, upload, useResource } from '../lib';
-import { toolLabel } from './tool-labels';
+import { AgentStopped, Forbidden, LoadError, Loading } from '../common';
+import { CREDITS_UPDATED, announceCreditsExhausted, api, canManage, canSeeTeams, cn, creditsText, focusComposer, humanError, humanMemoryTitle, isCreditsExhaustedCode, onPhone, readDraft, readPlanRequest, requestHeaders, saveDraft, savePlanRequest, timezone, upload, useResource } from '../lib';
+import { EVENT_TYPES, applyEvent, costOf, foldSteps, fromServer, isBusy, stoppedTurn, turnStart } from './thread-events.js';
+import { HELPER_TOOLS, HelpersCard } from './HelpersCard';
+import { toolLabel, VIDEO_TOOLS } from './tool-labels';
 import { missingDocumentsLine, requestLine } from '../request-line';
 import { ACTIVE } from '../request-status.js';
 import { Brand, ThreadMenu, UnfoldSidebar, useConversations, useSession } from '../shell';
-import { ArtifactCard } from '../ui/artifact-card';
 import { BoxLoader } from '../ui/brand';
 import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogContent, ImageView } from '../ui/dialog';
-import { Input } from '../ui/input';
+import { Input, Textarea } from '../ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import {
-    CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatComposerPanel, ChatDateDivider, ChatDictation, ChatErrorBanner, ChatFollowUps, ChatHeader, ChatMessageActions, ChatNoteCard, ChatQueuedPills, ChatThreadViewport, ChatUserActions, ChatUserBubble, ChatUserEditBox, DuetObjectLink, DuetPreviewCard, DuetProgressCard, DuetProposalCard, DuetSpecSheet, DuetSystemNotice, exportChatMarkdown, formatChatModel, formatThreadDateLabel,
+    CHAT_COLUMN, ChatAssistantTurn, ChatComposer, ChatComposerPanel, ChatDateDivider, ChatDictation, ChatErrorBanner, ChatFollowUps, ChatHeader, ChatNoteCard, ChatThreadViewport, ChatUserBubble, ChatUserEditBox, DuetObjectLink, DuetPreviewCard, DuetProgressCard, DuetProposalCard, DuetSpecSheet, DuetSystemNotice, exportChatMarkdown, formatChatModel, formatThreadDateLabel,
 } from '../ui/chat-primitives';
 import { IconButton } from '../ui/icon-button';
 import { Alert, Badge, badgeLink } from '../ui/misc';
@@ -41,7 +42,6 @@ import { FirstSteps } from './home';
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
 const VIDEO_READY = 'La vidéo est prête';
 /** Video production tools whose draft, preview, and final playback live in the Canvas panel. */
-const VIDEO_TOOLS = ['prepare_voiceover', 'generate_music', 'fetch_stock_media', 'capture_product_visual', 'import_media_to_project', 'generate_scene_images', 'generate_scene_videos', 'draft_2d_scene', 'draft_2d_video', 'render_2d_video', 'make_film', 'inspect_recorded_video', 'edit_video', 'mount_video'];
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tooltip } from '../ui/tooltip';
 
@@ -443,6 +443,32 @@ function PathOfCard({ input, workspace, onBlocked }) {
     );
 }
 
+/** The plan of a big work, before it starts: what will be done, in order, and what the agent takes for granted. */
+function PlanOfCard({ input }) {
+    const steps = Array.isArray(input?.steps) ? input.steps : [];
+    const assumptions = Array.isArray(input?.assumptions) ? input.assumptions : [];
+    return (
+        <div className="grid gap-3 text-sm" data-testid="work-plan">
+            <ol className="ml-5 grid list-decimal gap-1.5 marker:text-[var(--ds-text-muted)]">
+                {steps.map((step, i) => (
+                    <li key={i} className="pl-1">
+                        <span className="text-[var(--ds-text-primary)]">{step.title}</span>
+                        {step.detail && <span className="block text-[13.5px] text-[var(--ds-text-secondary)]">{step.detail}</span>}
+                    </li>
+                ))}
+            </ol>
+            {assumptions.length > 0 && (
+                <div className="grid gap-1 border-t border-[var(--ds-border-tile)] pt-2.5">
+                    <p className="text-xs font-medium text-[var(--ds-text-secondary)]">Ce que je suppose</p>
+                    <ul className="ml-5 list-disc text-[13.5px] text-[var(--ds-text-secondary)]">
+                        {assumptions.map((line, i) => <li key={i}>{line}</li>)}
+                    </ul>
+                </div>
+            )}
+        </div>
+    );
+}
+
 /** The announcement to publish: the course read from the server, the text as everyone enrolled will read it. */
 function AnnouncementOfCard({ input, workspace, onBlocked }) {
     const [course, setCourse] = useState(null);
@@ -663,15 +689,12 @@ function MountOfCard({ call, video, workspace, onOpen }) {
     }, [video?.id, workspace.id]);
 
     const retouch = media?.retouch;
-    const is2d = call.name === 'render_2d_video';
     const frames = Array.isArray(retouch?.frames) ? retouch.frames : [];
-    const images = is2d && frames.length > 0
-        ? frames.map((url, i) => [url, __('Frame :n', { n: i + 1 })])
-        : [
-            ...frames.map((url, i) => [url, __('Frame :n', { n: i + 1 })]),
-            retouch?.title_url && [retouch.title_url, __('Title screen')],
-            retouch?.caption_url && [retouch.caption_url, __('Subtitles')],
-        ].filter(Boolean);
+    const images = [
+        ...frames.map((url, i) => [url, __('Frame :n', { n: i + 1 })]),
+        retouch?.title_url && [retouch.title_url, __('Title screen')],
+        retouch?.caption_url && [retouch.caption_url, __('Subtitles')],
+    ].filter(Boolean);
     const note = call.input?.summary || call.input?.changes;
     const openCanvasAt = (frameIndex = 0) => onOpen?.({ kind: 'video', mediaId: video?.id, tab: 'frames', frameIndex });
     return (
@@ -734,31 +757,96 @@ function MountOfCard({ call, video, workspace, onOpen }) {
                     {media.captions.burned ? __('Subtitles burned into the image.') : __('Subtitles drawn by the player.')}
                 </p>
             )}
-            <p className="text-xs text-[var(--ds-text-muted)]">{is2d ? __('The 2D video will be rendered on the server with its voice-over.') : __('The montage replaces the video its learners see.')}</p>
+            <p className="text-xs text-[var(--ds-text-muted)]">{__('The montage replaces the video its learners see.')}</p>
         </div>
     );
 }
 
-/** A sensitive action in the application: what the server says of it and, for a deletion, what goes with it. */
-function AppApiOfCard({ call, deletion }) {
+/**
+ * An action in the application: what it touches and all it carries, read from the call itself, and for a deletion what goes
+ * with it. The sentence of the agent comes after, as its own.
+ */
+function AppApiOfCard({ call, known }) {
     const action = call.api_action || {};
-    const technical = [action.method, action.path].filter(Boolean).join(' ');
+    const removes = action.category === 'suppression';
+    const rows = [
+        !known?.title && known?.unnamed && ['Concerne', 'Un élément dont DemoBox n’a pas pu lire le nom'],
+        known?.inside && ['Dans', known.inside],
+        ...appFields(call, known?.names),
+    ].filter(Boolean);
     return (
         <div className="grid gap-2 text-sm" data-testid="app-api-plan">
-            {action.category === 'suppression' ? (
-                <>
-                    {deletion?.lost?.length > 0 && (
-                        <div className="grid gap-1">
-                            <p className="font-medium text-[var(--ds-text-primary)]">Ce qui sera perdu</p>
-                            <ul className="ml-5 list-disc text-[var(--ds-text-secondary)]" data-testid="deletion-lost">
-                                {deletion.lost.map((line) => <li key={line}>{line}</li>)}
-                            </ul>
-                        </div>
-                    )}
-                    <p className="text-[var(--ds-text-secondary)]">Cette action est définitive.</p>
-                </>
-            ) : <p className="text-[var(--ds-text-secondary)]">{action.label || __('Sensitive action')}</p>}
-            <TechnicalDetails parts={[['Appel', technical], ['Contenu', formatStepPayload(call.input?.body)]]} />
+            <FieldRows rows={rows} />
+            {removes && known?.lost?.length > 0 && (
+                <div className="grid gap-1">
+                    <p className="font-medium text-[var(--ds-text-primary)]">Ce qui sera perdu</p>
+                    <ul className="ml-5 list-disc text-[var(--ds-text-secondary)]" data-testid="deletion-lost">
+                        {known.lost.map((line) => <li key={line}>{line}</li>)}
+                    </ul>
+                </div>
+            )}
+            {removes && <p className="text-[var(--ds-text-secondary)]">Cette action est définitive.</p>}
+            {action.summary && <p className="text-xs text-[var(--ds-text-muted)] [overflow-wrap:anywhere]" data-testid="app-api-said">L’agent l’explique ainsi : « {action.summary} »</p>}
+            <TechnicalDetails parts={[['Appel', [action.method, action.path].filter(Boolean).join(' ')], ['Contenu', [action.query, call.input?.body].filter((part) => part && Object.keys(part).length > 0).map((part) => JSON.stringify(part, null, 2)).join('\n')]]} />
+        </div>
+    );
+}
+
+/** A note of the company the agent wants to erase: its text, read before it goes. */
+function MemoryOfCard({ input }) {
+    return (
+        <div className="grid gap-2 text-sm" data-testid="memory-plan">
+            <p className="font-medium text-[var(--ds-text-primary)]">Ce qui sera perdu</p>
+            <LongText text={input?.lost || '(note vide)'} testId="memory-lost" />
+            <p className="text-xs text-[var(--ds-text-muted)]">Cette mémoire sert à tous les créateurs de votre entreprise. Cette action est définitive.</p>
+        </div>
+    );
+}
+
+/** What leaves, name by name: the long texts whole on demand. */
+function FieldRows({ rows }) {
+    return rows.length > 0 && (
+        <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+            {rows.map(([name, value], i) => (
+                <div key={`${i}-${name}`} className="contents">
+                    <dt className="max-w-40 text-[var(--ds-text-muted)] [overflow-wrap:anywhere]">{name}</dt>
+                    <dd className="min-w-0 text-[var(--ds-text-primary)]">{value.length > 200 || value.includes('\n') ? <LongText text={value} /> : <span className="[overflow-wrap:anywhere]">{value}</span>}</dd>
+                </div>
+            ))}
+        </dl>
+    );
+}
+
+/** What the agent is about to do on a site, in its browser or in the Chrome of the creator. */
+const WEB = ['cloud_browser', 'chrome_browser'];
+
+function WebActOfCard({ call }) {
+    const { parts, note } = webAct(call);
+    return (
+        <div className="grid gap-4 text-sm" data-testid="web-send">
+            {parts.map((part) => (
+                <div key={part.id} className="grid gap-2">
+                    {part.about && <p className="text-[var(--ds-text-secondary)]">{part.about}</p>}
+                    <FieldRows rows={part.rows} />
+                    <TechnicalDetails label={part.added ? 'Ce que le site y joint' : 'Détails'} parts={[['Adresse', part.address], ['Champs cachés', part.added]]} />
+                </div>
+            ))}
+            <p className="text-xs text-[var(--ds-text-muted)]">{note}</p>
+        </div>
+    );
+}
+
+/** A task the agent will do by itself, once or each time. */
+function TaskOfCard({ input }) {
+    return (
+        <div className="grid gap-2 text-sm" data-testid="task-plan">
+            <FieldRows rows={[['Demande', input?.text], [input?.repeats ? 'Première fois' : 'Quand', input?.next]].filter(([, value]) => value)} />
+            <p className="text-xs text-[var(--ds-text-muted)]">
+                {input?.repeats
+                    ? 'L’agent la fera à chaque fois dans cette conversation, même en votre absence, et chaque passage consomme des crédits.'
+                    : 'L’agent la fera une fois dans cette conversation, même en votre absence, et cela consomme des crédits.'}
+                {' '}Vous pourrez la supprimer dans « En cours ».
+            </p>
         </div>
     );
 }
@@ -770,16 +858,7 @@ function ConnectedToolOfCard({ call }) {
     return (
         <div className="grid gap-2 text-sm" data-testid="connected-tool-plan">
             <p className="text-[var(--ds-text-secondary)]">{[app, label].filter(Boolean).join(' · ')}</p>
-            {rows.length > 0 && (
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-                    {rows.map(([name, value]) => (
-                        <div key={name} className="contents">
-                            <dt className="text-[var(--ds-text-muted)]">{name}</dt>
-                            <dd className="min-w-0 text-[var(--ds-text-primary)]">{name === 'Message' ? <LongText text={value} /> : <span className="[overflow-wrap:anywhere]">{value}</span>}</dd>
-                        </div>
-                    ))}
-                </dl>
-            )}
+            <FieldRows rows={rows} />
             <TechnicalDetails label={`Détails (${rest.length})`} parts={[['Autres réglages', rest.length > 0 ? formatStepPayload(Object.fromEntries(rest)) : null]]} />
             <p className="text-xs text-[var(--ds-text-muted)]">Compte dans votre forfait. L’action se fait avec le compte qui a branché l’application.</p>
         </div>
@@ -790,7 +869,7 @@ function confirmationIcon(name) {
     if (['build_course', 'publish_course', 'write_quiz', 'set_course_rules', 'build_path', 'assign_course'].includes(name)) {
         return GraduationCap;
     }
-    if (['mount_video', 'render_2d_video', 'make_film'].includes(name)) {
+    if (['mount_video', 'make_film'].includes(name)) {
         return Clapperboard;
     }
     if (['start_recording', 'validate_scenario'].includes(name)) {
@@ -799,6 +878,15 @@ function confirmationIcon(name) {
     if (name === 'post_announcement') {
         return MessageSquare;
     }
+    if (name === 'propose_plan') {
+        return ListOrdered;
+    }
+    if (WEB.includes(name)) {
+        return Globe;
+    }
+    if (name === 'schedule') {
+        return CalendarClock;
+    }
     return Sparkles;
 }
 
@@ -806,31 +894,48 @@ function confirmationScopeBadge(name) {
     if (['publish_course', 'post_announcement', 'assign_course', 'send_to_learners'].includes(name)) {
         return { label: 'Publication · Validation requise', tone: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' };
     }
-    if (['use_connected_tool', 'call_composio_tool'].includes(name)) {
+    if (name === 'chrome_browser') {
+        return { label: 'Dans votre Chrome · Validation requise', tone: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' };
+    }
+    if (['use_connected_tool', 'call_composio_tool', 'cloud_browser'].includes(name)) {
         return { label: 'Hors de DemoBox · Validation requise', tone: 'bg-[var(--ds-tint-orange-bg)] text-[var(--ds-tint-orange-fg)]' };
     }
-    if (['mount_video', 'render_2d_video', 'make_film'].includes(name)) {
+    if (['mount_video', 'make_film'].includes(name)) {
         return { label: 'Rendu vidéo', tone: 'bg-[var(--ds-tint-blue-bg)] text-[var(--ds-tint-blue-fg)]' };
     }
-    return { label: 'Validation requise', tone: 'bg-[var(--ds-fill-secondary)] text-[var(--ds-text-secondary)]' };
+    return { label: name === 'propose_plan' ? 'Plan de travail' : 'Validation requise', tone: 'bg-[var(--ds-fill-secondary)] text-[var(--ds-text-secondary)]' };
 }
 
 const DELETION_TONE = 'bg-[var(--ds-danger-bg)] text-[var(--ds-danger)]';
 
 /** The title and the button of a card: they say the act, with the words of the server where it has some. */
-function cardWords(call, deletion) {
-    const sentence = (call.api_action?.summary || call.input?.summary || '').trim().replace(/\.$/, '');
+function cardWords(call, known) {
+    const sentence = (call.input?.summary || '').trim().replace(/\.$/, '');
     if (call.name === 'call_app_api') {
+        // Never the sentence of the agent: what an action does is read from the action.
         const removes = call.api_action?.category === 'suppression';
         return {
-            title: deletion?.title || sentence || call.api_action?.label || toolLabel(call.name),
-            verb: removes ? deletion?.verb || 'Supprimer' : call.api_action?.category === 'remboursement' ? 'Rembourser' : __('Confirm'),
+            title: known?.title || [call.api_action?.label || toolLabel(call.name), known?.target].filter(Boolean).join(' : '),
+            verb: removes ? known?.verb || 'Supprimer' : call.api_action?.category === 'remboursement' ? 'Rembourser' : __('Confirm'),
             danger: removes,
         };
+    }
+    if (call.name === 'memory') {
+        return { title: `Effacer « ${humanMemoryTitle(call.input?.path)} » de la mémoire de l’entreprise`, verb: 'Effacer', danger: true };
     }
     if (call.name === 'use_connected_tool') {
         const act = connectedToolVerb(call.input?.tool);
         return { title: sentence || call.connected_action?.label || toolLabel(call.name), verb: act?.label || __('Confirm'), danger: Boolean(act?.danger) };
+    }
+    if (call.name === 'propose_plan') {
+        return { title: call.input?.title || toolLabel(call.name), verb: 'Lancer', danger: false };
+    }
+    if (WEB.includes(call.name)) {
+        return webAct(call);
+    }
+    if (call.name === 'schedule') {
+        // When, in the words of the server.
+        return { title: `${call.input?.action === 'update' ? 'Changer' : 'Programmer'} une tâche ${call.input?.when || ''}`.trim(), verb: 'Programmer', danger: false };
     }
     return { title: toolLabel(call.name), verb: __('Confirm'), danger: false };
 }
@@ -842,29 +947,34 @@ function ConfirmationCard({ call, onDecide, onAsk, onOpen, workspace, video }) {
     // Why the click cannot work (something it needs is gone), and why the last one did not.
     const [blocked, setBlocked] = useState(null);
     const [problem, setProblem] = useState(null);
-    const [deletion, setDeletion] = useState(null);
-    const path = call.api_action?.category === 'suppression' ? call.api_action.path.replace('{workspace}', workspace.id) : null;
+    // What an action of the application touches, by its name, and what a deletion takes away.
+    const [known, setKnown] = useState(null);
+    const path = call.name === 'call_app_api' ? (call.api_action?.path || '').replace('{workspace}', workspace.id) : null;
+    const removes = call.api_action?.category === 'suppression';
     const waiting = call.status === 'pending';
-    // No yes to a deletion before its target has been read (or could not be).
+    // No yes before what the action touches has been read (or could not be).
     const [reading, setReading] = useState(Boolean(path && waiting));
     useEffect(() => {
         if (!path || !waiting) {
             return undefined;
         }
         let alive = true;
-        describeDeletion(path, (at) => api('GET', at)).catch(() => null).then((said) => {
+        const asked = {};
+        const read = (at) => (asked[at] ??= api('GET', at));
+        Promise.all([
+            namesIn(call, `/api/workspaces/${workspace.id}`, read).catch(() => null),
+            removes ? describeDeletion(path, read).catch(() => null) : null,
+        ]).then(([named, deletion]) => {
             if (!alive) {
                 return;
             }
-            if (said) {
-                setDeletion(said);
-                setBlocked(said.missing ? 'Cet élément n’existe plus : il n’y a rien à supprimer.' : null);
-            }
+            setKnown({ ...named, ...deletion });
+            setBlocked(deletion?.missing ? 'Cet élément n’existe plus : il n’y a rien à supprimer.' : null);
             setReading(false);
         });
         return () => { alive = false; };
-    }, [path, waiting]);
-    const { title, verb, danger } = cardWords(call, deletion);
+    }, [path, waiting, removes]);
+    const { title, verb, danger } = cardWords(call, known);
     const act = async (kind, action) => {
         setBusy(kind);
         setProblem(null);
@@ -874,14 +984,23 @@ function ConfirmationCard({ call, onDecide, onAsk, onOpen, workspace, video }) {
             setBusy(null);
         }
     };
-    const decide = (decision) => act(decision, () => onDecide(call, decision));
+    const decide = (decision, extra) => act(decision, () => onDecide(call, decision, extra));
     const askAgain = (reason) => act('ask', () => onAsk(`L’action « ${title} » ne peut pas aboutir. ${reason} Corrige-la et propose-la de nouveau.`));
-    const pending = call.status === 'pending';
+    // What should change, said on the card: the agent reads it with the refusal.
+    const [change, setChange] = useState(null);
 
-    if (!pending) {
+    if (call.status === 'running') {
+        return (
+            <DuetSystemNotice testId="confirmation">
+                <Loader2 stroke={1.5} className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <span role="status">{title} · en cours…</span>
+            </DuetSystemNotice>
+        );
+    }
+    if (!waiting) {
         const done = call.status === 'done';
-        const opened = done && call.result?.url;
-        const summary = call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result?.announcement?.title;
+        const opened = done && String(call.result?.url || '').startsWith('/'); // A screen of the application, not a site.
+        const summary = call.result?.course?.title || call.result?.path?.title || call.result?.assignment?.item?.title || call.result?.announcement?.title || (!done && call.name !== 'propose_plan' && call.input?.title);
         const linkTitle = summary || ({ build_path: __('Open the path'), assign_course: __('See the assignments') }[call.name] ?? __('Open the course'));
         if (call.status === 'failed') {
             const reason = failureReason(call.result);
@@ -898,7 +1017,10 @@ function ConfirmationCard({ call, onDecide, onAsk, onOpen, workspace, video }) {
                 </ChatNoteCard>
             );
         }
-        const actionVerb = done ? `Vous avez confirmé · ${title}` : `${title} · ${__('Cancelled')}`;
+        const plan = call.name === 'propose_plan';
+        const actionVerb = done
+            ? `${plan ? 'Vous avez lancé le plan' : 'Vous avez confirmé'} · ${title}`
+            : `${title} · ${call.result?.withdrawn ? 'Retirée par l’agent' : plan ? 'Plan non lancé' : __('Cancelled')}`;
         return (
             <DuetSystemNotice testId="confirmation">
                 <span>
@@ -927,10 +1049,10 @@ function ConfirmationCard({ call, onDecide, onAsk, onOpen, workspace, video }) {
     }
 
     const hasSpecBody = COURSE_CARDS.includes(call.name)
-        || ['write_quiz', 'set_course_rules', 'build_path', 'assign_course', 'post_announcement', 'mount_video', 'render_2d_video', 'make_film', 'call_app_api', 'use_connected_tool'].includes(call.name);
+        || ['propose_plan', 'write_quiz', 'set_course_rules', 'build_path', 'assign_course', 'post_announcement', 'mount_video', 'make_film', 'call_app_api', 'use_connected_tool', ...WEB, 'schedule', 'memory'].includes(call.name);
     const hasCreditEstimate = Boolean(call.credit_estimate && call.credit_estimate.estimated_credits > 0);
     const short = hasCreditEstimate && !call.credit_estimate.sufficient;
-    const scopePill = path ? { label: 'Suppression définitive', tone: DELETION_TONE } : confirmationScopeBadge(call.name);
+    const scopePill = removes || call.name === 'memory' ? { label: 'Suppression définitive', tone: DELETION_TONE } : confirmationScopeBadge(call.name);
     const headerRight = (
         <div className="flex flex-wrap items-center justify-end gap-1.5">
             <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-medium', scopePill.tone)}>
@@ -952,12 +1074,23 @@ function ConfirmationCard({ call, onDecide, onAsk, onOpen, workspace, video }) {
             title={title}
             headerRight={headerRight}
             testId="confirmation"
-            footerLeft={(
-                <Button variant="secondary" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')} data-testid="confirmation-cancel">
-                    {danger ? 'Annuler' : 'Pas maintenant'}
-                </Button>
+            footerLeft={change !== null ? (
+                <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setChange(null)}>Retour</Button>
+            ) : (
+                <>
+                    <Button variant="secondary" size="sm" busy={busy === 'cancel'} disabled={busy !== null} onClick={() => decide('cancel')} data-testid="confirmation-cancel">
+                        {danger ? 'Annuler' : 'Pas maintenant'}
+                    </Button>
+                    <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setChange('')} data-testid="confirmation-change">
+                        Demander un changement
+                    </Button>
+                </>
             )}
-            footerRight={blocked ? (
+            footerRight={change !== null ? (
+                <Button variant="primary" size="sm" busy={busy === 'cancel'} disabled={busy !== null || !change.trim()} onClick={() => decide('cancel', { reason: change.trim() })} data-testid="confirmation-change-send">
+                    Envoyer
+                </Button>
+            ) : blocked ? (
                 <Button variant="primary" size="sm" busy={busy === 'ask'} disabled={busy !== null || !onAsk} onClick={() => askAgain(blocked)} data-testid="confirmation-ask">
                     Demander une correction
                 </Button>
@@ -974,6 +1107,7 @@ function ConfirmationCard({ call, onDecide, onAsk, onOpen, workspace, video }) {
             {(hasSpecBody || hasCreditEstimate) && (
                 <DuetSpecSheet>
                     {COURSE_CARDS.includes(call.name) && <CourseOfCard call={call} workspace={workspace} onBlocked={setBlocked} />}
+                    {call.name === 'propose_plan' && <PlanOfCard input={call.input} />}
                     {call.name === 'write_quiz' && <QuizOfCard input={call.input} />}
                     {call.name === 'set_course_rules' && (
                         <p className="text-sm text-[var(--ds-text-secondary)]">
@@ -983,10 +1117,13 @@ function ConfirmationCard({ call, onDecide, onAsk, onOpen, workspace, video }) {
                     {call.name === 'build_path' && <PathOfCard input={call.input} workspace={workspace} onBlocked={setBlocked} />}
                     {call.name === 'assign_course' && <AssignOfCard input={call.input} workspace={workspace} onBlocked={setBlocked} />}
                     {call.name === 'post_announcement' && <AnnouncementOfCard input={call.input} workspace={workspace} onBlocked={setBlocked} />}
-                    {(call.name === 'mount_video' || call.name === 'render_2d_video') && <MountOfCard call={call} video={video} workspace={workspace} onOpen={onOpen} />}
+                    {call.name === 'mount_video' && <MountOfCard call={call} video={video} workspace={workspace} onOpen={onOpen} />}
                     {call.name === 'make_film' && <FilmOrderOfCard input={call.input} />}
-                    {call.name === 'call_app_api' && <AppApiOfCard call={call} deletion={deletion} />}
+                    {call.name === 'call_app_api' && <AppApiOfCard call={call} known={known} />}
                     {call.name === 'use_connected_tool' && <ConnectedToolOfCard call={call} />}
+                    {WEB.includes(call.name) && <WebActOfCard call={call} />}
+                    {call.name === 'schedule' && <TaskOfCard input={call.input} />}
+                    {call.name === 'memory' && <MemoryOfCard input={call.input} />}
                     {hasCreditEstimate && (() => {
                         const locale = document.documentElement.lang;
                         const fmt = (n, digits = 2) => Number(n).toLocaleString(locale, { maximumFractionDigits: digits });
@@ -1018,6 +1155,26 @@ function ConfirmationCard({ call, onDecide, onAsk, onOpen, workspace, video }) {
                     })()}
                 </DuetSpecSheet>
             )}
+            {change !== null && (
+                <Textarea
+                    autoFocus
+                    aria-label="Ce qui doit changer"
+                    placeholder="Ce qui doit changer…"
+                    maxLength={2000}
+                    value={change}
+                    onChange={(e) => setChange(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                            e.preventDefault();
+                            if (change.trim() && busy === null) {
+                                decide('cancel', { reason: change.trim() });
+                            }
+                        }
+                    }}
+                    className="min-h-20 py-2"
+                    data-testid="confirmation-change-text"
+                />
+            )}
             {(blocked || problem) && (
                 <p className="text-[13.5px] leading-relaxed text-[var(--ds-danger)]" role="alert" data-testid="confirmation-problem">{problem || `Impossible de confirmer. ${blocked}`}</p>
             )}
@@ -1047,11 +1204,14 @@ const PAGE_TOOLS = { open_questions: () => __('See the questions'), who_is_late:
 const COURSE_CARDS = ['build_course', 'publish_course', 'write_quiz', 'set_course_rules'];
 
 /** The tools whose work opens in the canvas: a card in the thread, as « File created » in Avatawork. */
-const DOCUMENT_TOOLS = ['write_document', 'edit_presentation'];
+const DOCUMENT_TOOLS = ['write_document', 'edit_document', 'edit_presentation'];
 const CANVAS_TOOLS = [...DOCUMENT_TOOLS, 'update_scenario'];
 
 /** The tools that leave a course or a live agent behind them: its card opens it in the canvas. */
 const OBJECT_TOOLS = { build_course: 'course', publish_course: 'course', manage_course_lessons: 'course', draft_webinar: 'webinar' };
+
+/** A page of the application, or another thread, the agent leads to: a card opens it. */
+const opensPage = (call) => ['navigate_app', 'open_conversation'].includes(call.name) && call.status === 'done' && call.result?.page !== 'chat';
 
 const objectOf = (call) => (OBJECT_TOOLS[call.name] && call.status === 'done' ? call.result?.[OBJECT_TOOLS[call.name]] : null);
 /** One card for each course or agent of the message, from the last tool that touched it. */
@@ -1114,7 +1274,7 @@ function PlanNeededCard({ owner, workspace, onEdit }) {
     );
 }
 
-/** A page the agent proposes: the thread is only left by a click. */
+/** A page the agent proposes, or a conversation it opened: the thread is only left by a click. */
 function PageCard({ call }) {
     const navigate = useNavigate();
     return (
@@ -1141,7 +1301,7 @@ function DocumentCard({ call, onOpen }) {
         }
     };
     const meta = failed
-        ? (call.result?.shown || call.result?.error || __('failed'))
+        ? failureReason(call.result)
         : running
             ? __('Being written…')
             : [
@@ -1170,7 +1330,9 @@ function DocumentCard({ call, onOpen }) {
         || cleanExcerptLines(call.result?.excerpt)
         // The slides of a presentation the assistant changed: « 2. Étapes — bullets, fond #fff ».
         || cleanExcerptLines((call.result?.slides || '').match(/^\d+\. .+$/gm)?.map((l) => l.replace(/^\d+\. | — [a-z-]+(, .*)?$/g, '')).join('\n'))
-        || cleanExcerptLines(call.input?.content);
+        || cleanExcerptLines(call.input?.content)
+        // What a precise correction wrote.
+        || cleanExcerptLines((Array.isArray(call.input?.edits) ? call.input.edits : []).map((edit) => edit?.new_text || '').join('\n'));
 
     return (
         <DuetPreviewCard
@@ -1232,75 +1394,6 @@ function VideoCard({ video, workspace, canvasOpen, onOpen }) {
                     )}
                 </FilmFrame>
             )}
-        />
-    );
-}
-
-const QUEUE_KEY = (id) => `chat-queue:${id}`;
-const readQueue = (id) => {
-    try {
-        const kept = JSON.parse(localStorage.getItem(QUEUE_KEY(id)));
-        return Array.isArray(kept) ? kept : [];
-    } catch {
-        return [];
-    }
-};
-const saveQueue = (id, queued) => {
-    try {
-        if (queued.length > 0) {
-            // The preview of a file only lives in this page.
-            localStorage.setItem(QUEUE_KEY(id), JSON.stringify(queued.map(({ text, files }) => ({ text, files: files.map(({ preview, ...file }) => file) }))));
-        } else {
-            localStorage.removeItem(QUEUE_KEY(id));
-        }
-    } catch {
-        // Storage unavailable.
-    }
-};
-
-/** Under a finished answer: shared ChatMessageActions + multi-model retry menu. */
-function Actions({ message, last, models, onRegenerate, onRate, onOpenAnswer }) {
-    const modelName = formatChatModel(message.model, models);
-    const time = message.created_at
-        ? new Date(message.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-        : null;
-    const meta = [modelName, time].filter(Boolean).join(' · ') || null;
-    const retryMenu = models && models.length > 1 ? (
-        <DropdownMenu>
-            <DropdownMenuTrigger
-                aria-label={__('Regenerate')}
-                className="inline-flex h-7 items-center gap-0.5 rounded-md px-1.5 text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
-                data-testid="retry-menu"
-            >
-                <RotateCcw className="size-3.5" />
-                <ChevronDown className="size-3 text-[var(--ds-text-muted)]" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-max min-w-64 max-w-[min(24rem,calc(100vw-2rem))]">
-                <DropdownMenuItem onSelect={() => onRegenerate()} className="whitespace-nowrap">
-                    <RotateCcw />
-                    <span>Réessayer avec le même modèle</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {models.slice(0, 6).map((m) => (
-                    <DropdownMenuItem key={m.key} onSelect={() => onRegenerate(m.key, m.default_effort)} className="whitespace-nowrap">
-                        <Sparkles className="text-[var(--ds-text-muted)]" />
-                        <span className="truncate">Réessayer avec {m.name}</span>
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    ) : null;
-
-    return (
-        <ChatMessageActions
-            text={message.text}
-            last={last}
-            meta={meta}
-            regenerate={retryMenu}
-            onRegenerate={() => onRegenerate()}
-            onOpenCanvas={onOpenAnswer ? () => onOpenAnswer(message) : null}
-            feedback={message.feedback}
-            onRate={(next) => onRate(message, next)}
         />
     );
 }
@@ -1528,6 +1621,7 @@ function hasMessageContent(message) {
     );
 }
 
+/** Whether a message shows nothing but the line of its steps: no words, no card, no file. */
 function isCompactActivityMessage(message) {
     if (message.role !== 'assistant' || message.note) {
         return false;
@@ -1535,14 +1629,10 @@ function isCompactActivityMessage(message) {
     if ((message.text || '').trim() || message.compacted || message.status === 'failed') {
         return false;
     }
-    if (message.progress?.steps?.length || message.generated_files?.length || message.citations?.length) {
+    if (message.generated_files?.length || message.citations?.length) {
         return false;
     }
-    const calls = message.tool_calls || [];
-    if (calls.some((c) => c.confirm || CANVAS_TOOLS.includes(c.name) || (c.status === 'done' && Array.isArray(c.result?.generated) && c.result.generated.length > 0))) {
-        return false;
-    }
-    return true;
+    return !(message.tool_calls || []).some((c) => c.confirm || CANVAS_TOOLS.includes(c.name) || HELPER_TOOLS.includes(c.name) || objectOf(c)?.id || opensPage(c) || (c.status === 'done' && c.result?.generated?.length > 0));
 }
 
 /** Whether a message renders as a Claude Duet assistant soft-gray reply sheet (for tight 4 px burst stacking & grouped corners). */
@@ -1558,16 +1648,6 @@ function isAgentBubbleMessage(message) {
 }
 
 const WAITING = { id: 'waiting', role: 'assistant', text: '', status: 'streaming', tool_calls: [], citations: [], files: [] };
-
-/** Whether the turn this message belongs to was stopped by its reader, at this message or later. */
-function stoppedTurn(messages, at) {
-    for (let i = at; i < messages.length && messages[i].role !== 'user'; i++) {
-        if (messages[i].stopped) {
-            return true;
-        }
-    }
-    return false;
-}
 
 function messageSpacing(prev, cur) {
     if (!prev) {
@@ -1593,7 +1673,7 @@ function messageSpacing(prev, cur) {
     return 'mt-3';
 }
 
-function Message({ message, className, clusterPos = 'single', onDecide, onAsk, onTryAgain = null, turnStopped = false, creditsBack, onReply, onOpenMemory, last, running, models, hasPendingCard, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo, canvasVideoOpen = false }) {
+function Message({ message, className, clusterPos = 'single', live = false, cost = null, onDecide, onAsk, onTryAgain = null, turnStopped = false, creditsBack, onReply, onOpenMemory, last, running, sending = false, models, suspended, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo, canvasVideoOpen = false }) {
     if (message.role === 'user') {
         if (editing) {
             return (
@@ -1602,7 +1682,7 @@ function Message({ message, className, clusterPos = 'single', onDecide, onAsk, o
                     initialText={message.text}
                     onCancel={onCancelEdit}
                     onSubmit={(nextText) => onSubmitEdit(message.id, nextText)}
-                    running={running}
+                    running={running || sending}
                     hint={__('Following answers will be regenerated from this edit.')}
                 />
             );
@@ -1619,12 +1699,17 @@ function Message({ message, className, clusterPos = 'single', onDecide, onAsk, o
             >
                 {message.awaiting && <span className="pr-1 text-xs text-[var(--ds-text-muted)]" data-testid="message-awaiting-plan">En attente du forfait</span>}
                 {message.sending && <span className="pr-1 text-xs text-[var(--ds-text-muted)]" role="status" data-testid="message-sending">Envoi…</span>}
+                {message.unread && <span className="pr-1 text-xs text-[var(--ds-text-muted)]" data-testid="message-unread">L’agent le lira à sa prochaine étape</span>}
             </ChatUserBubble>
         );
     }
     const questionCards = message.tool_calls.filter((call) => call.name === 'ask_questions');
     const cards = message.tool_calls.filter((call) => call.confirm && call.name !== 'ask_questions');
-    const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name));
+    // A correction that did not match is the agent's own business: it reads again and corrects, no card says so.
+    const documents = message.tool_calls.filter((call) => !call.confirm && CANVAS_TOOLS.includes(call.name) && !(call.name === 'edit_document' && call.status === 'failed'));
+    const helped = message.tool_calls.filter((call) => HELPER_TOOLS.includes(call.name));
+    // What the helpers wrote is in this thread: it opens from here, as what the agent wrote.
+    const written = helped.flatMap((call) => call.result?.reports || []).flatMap((report) => report.documents || []);
     const finished = message.status === 'complete' || message.status === 'waiting';
     const fromVideo = message.tool_calls.some((call) => call.name === 'build_course' && call.input?.video_job_id);
     const hasActivity = Boolean(message.thinking?.trim()) || Boolean(message.progress?.focus) || Boolean(message.progress?.steps?.length) || message.tool_calls.some((c) => !c.confirm && c.name !== 'update_progress');
@@ -1668,7 +1753,8 @@ function Message({ message, className, clusterPos = 'single', onDecide, onAsk, o
             leading={(
                 <>
                     {message.compacted && <CompactionDivider />}
-                    <ActivityProgress message={message} toolLabel={toolLabel} pageTools={PAGE_TOOLS} isRunning={running} hasPendingCard={hasPendingCard} stopped={turnStopped} />
+                    <ActivityProgress message={message} toolLabel={toolLabel} pageTools={PAGE_TOOLS} isRunning={running} live={live} suspended={suspended} stopped={turnStopped} />
+                    {helped.map((call) => <HelpersCard key={call.tool_use_id} call={call} />)}
                 </>
             )}
             text={message.text}
@@ -1677,7 +1763,7 @@ function Message({ message, className, clusterPos = 'single', onDecide, onAsk, o
             streamingLabel={__('The assistant is answering')}
             hasActivity={hasActivity}
             timestamp={formatThreadDateLabel(message.created_at)}
-            meta={formatChatModel(message.model, models)}
+            meta={[formatChatModel(message.model, models), cost && `${creditsText(cost.credits)}${cost.whole ? ' pour cette demande' : ''}`].filter(Boolean).join(' · ') || null}
             onReply={onReply}
             onOpenCanvas={finished && !fromVideo && onOpenAnswer ? () => onOpenAnswer(message) : null}
             feedback={message.feedback}
@@ -1689,9 +1775,10 @@ function Message({ message, className, clusterPos = 'single', onDecide, onAsk, o
                 <>
                     <GeneratedMediaGallery calls={message.tool_calls} />
                     <GeneratedSandboxFiles files={message.generated_files} />
-                    {message.tool_calls.filter((call) => call.name === 'navigate_app' && call.status === 'done' && call.result?.page !== 'chat').map((call) => <PageCard key={call.tool_use_id} call={call} />)}
+                    {message.tool_calls.filter(opensPage).map((call) => <PageCard key={call.tool_use_id} call={call} />)}
                     {objectsOf(message.tool_calls).map((call) => <ObjectCard key={`object-${call.tool_use_id}`} call={call} sections={message.tool_calls.findLast((c) => c.result?.sections && objectOf(c)?.id === objectOf(call).id)?.result.sections} onOpen={onOpen} />)}
                     {documents.map((call) => <DocumentCard key={call.tool_use_id} call={call} onOpen={onOpen} />)}
+                    {written.map((made) => <DocumentCard key={made.id} call={{ name: 'write_document', status: 'done', result: made }} onOpen={onOpen} />)}
                     {questionCards.map((call) => (
                         <QuestionCard
                             key={call.tool_use_id}
@@ -1701,140 +1788,18 @@ function Message({ message, className, clusterPos = 'single', onDecide, onAsk, o
                         />
                     ))}
                     {cards.map((call) => <ConfirmationCard key={call.tool_use_id} call={call} onDecide={onDecide} onAsk={last ? onAsk : null} onOpen={onOpen} workspace={workspace} video={threadVideo} />)}
-                    {message.stopped && <p className="text-xs text-[var(--ds-text-muted)]" data-testid="message-stopped">Arrêtée par vous</p>}
+                    {message.stopped && <p className="text-xs text-[var(--ds-text-muted)]" data-testid="message-stopped">Arrêtée</p>}
                     <MemoryPillToast calls={message.tool_calls} onOpenMemory={onOpenMemory} />
                     <CitationsBar citations={message.citations} />
                 </>
             )}
             error={message.status === 'failed' ? (message.error || __('The answer could not be finished.')) : null}
-            onRetry={() => onRegenerate()}
+            onRetry={message.status !== 'failed' || last ? () => onRegenerate() : null}
             retryDisabled={running}
             creditsBack={creditsBack}
         />
     );
 }
-
-/** Folds an event of the thread into the messages shown, as the server ordered them. */
-function applyEvent(messages, type, data) {
-    const update = (id, change) => messages.map((m) => (m.id === id ? { ...m, ...change(m) } : m));
-    const withCall = (call, confirm) => {
-        // A background note may arrive between a proposal and its confirmation.
-        // Older event logs have no message id. Reuse the known owner when possible.
-        const owner = call.message_id
-            ?? messages.find((m) => m.tool_calls.some((c) => c.tool_use_id === call.tool_use_id))?.id
-            ?? messages.findLast((m) => m.role === 'assistant' && !m.note)?.id;
-        return update(owner, (m) => {
-            const sameCall = (c) => c.tool_use_id === call.tool_use_id;
-            const calls = m.tool_calls.some(sameCall)
-                ? m.tool_calls.map((c) => (sameCall(c) ? { ...c, ...call } : c))
-                : [...m.tool_calls, { ...call, confirm }];
-            return { note: false, tool_calls: calls };
-        });
-    };
-
-    switch (type) {
-        case 'user-message':
-            return messages.some((m) => m.id === data.message_id)
-                ? messages
-                : [...messages, { id: data.message_id, role: 'user', text: data.text, files: data.files || [], status: 'complete', tool_calls: [], created_at: new Date().toISOString() }];
-        case 'message':
-            // A new answer after a tool: the one before it is over, even if no event said so.
-            return messages.some((m) => m.id === data.message_id)
-                ? messages
-                : [
-                    ...messages.map((m) => (m.role === 'assistant' && m.status === 'streaming' ? { ...m, status: 'complete' } : m)),
-                    // Said at the voice, the answer comes whole.
-                    {
-                        id: data.message_id,
-                        role: 'assistant',
-                        text: data.text ?? '',
-                        thinking: '',
-                        citations: [],
-                        progress: null,
-                        _startedAt: Date.now(),
-                        created_at: new Date().toISOString(),
-                        status: data.text === undefined ? 'streaming' : 'complete',
-                        tool_calls: [],
-                    },
-                ];
-        case 'text-delta':
-            return update(data.message_id, (m) => ({ text: (m.text || '') + data.text }));
-        case 'thinking-delta':
-            return update(data.message_id, (m) => ({ thinking: (m.thinking || '') + (data.text || '') }));
-        case 'progress': {
-            const targetId = data.message_id || messages.findLast((m) => m.role === 'assistant')?.id;
-            if (!targetId) {
-                return messages;
-            }
-            // Keep one living checklist per user turn: if new steps arrive, supersede any earlier steps in the same turn.
-            const lastUserIdx = messages.findLastIndex((m) => m.role === 'user');
-            return messages.map((m, idx) => {
-                if (m.id === targetId) {
-                    const prev = m.progress || {};
-                    return {
-                        ...m,
-                        progress: {
-                            ...prev,
-                            ...(typeof data.focus === 'string' ? { focus: data.focus } : {}),
-                            ...(Array.isArray(data.steps) ? { steps: data.steps } : {}),
-                        },
-                    };
-                }
-                if (Array.isArray(data.steps) && idx > lastUserIdx && m.progress?.steps) {
-                    return { ...m, progress: { ...m.progress, steps: [] } };
-                }
-                return m;
-            });
-        }
-        case 'message-meta':
-            return update(data.message_id, (m) => ({
-                model: data.model || m.model,
-                citations: Array.isArray(data.citations) ? data.citations : (m.citations || []),
-                compacted: Boolean(data.compacted || m.compacted),
-                generated_files: Array.isArray(data.generated_files) && data.generated_files.length > 0
-                    ? data.generated_files
-                    : (m.generated_files || []),
-            }));
-        case 'tool-call':
-            return withCall({ ...data, status: 'running' }, false);
-        case 'confirmation':
-            return withCall(data, true);
-        case 'tool-result':
-            return withCall(data, data.status !== 'done' && data.status !== 'failed' ? true : undefined);
-        case 'error': {
-            if (isCreditsExhaustedCode(data.code)) announceCreditsExhausted(data.code);
-            const last = messages.findLast((m) => m.role === 'assistant');
-            return last ? update(last.id, () => ({ status: 'failed', error: data.message })) : messages;
-        }
-        case 'finish': {
-            const last = messages.findLast((m) => m.role === 'assistant');
-            // Stopped before a word was written, the last answer is the one of the turn before.
-            const stopped = data.status === 'stopped' && Boolean(last) && messages.indexOf(last) > messages.findLastIndex((m) => m.role === 'user');
-            if (!last || (last.status !== 'streaming' && !stopped)) return messages;
-            return update(last.id, () => ({ status: data.status === 'failed' ? 'failed' : 'complete', stopped }));
-        }
-        // What the platform writes when the agent finishes: no call to Claude.
-        case 'note':
-            return messages.some((m) => m.id === data.message_id)
-                ? messages
-                : [...messages, { id: data.message_id, role: 'assistant', text: data.text, status: 'complete', tool_calls: [], note: true, created_at: new Date().toISOString() }];
-        case 'regenerate': {
-            const at = messages.findIndex((m) => m.id === data.after_message_id);
-            if (at < 0) {
-                return messages;
-            }
-            const kept = messages.slice(0, at + 1);
-            if (typeof data.edited_text === 'string') {
-                kept[at] = { ...kept[at], text: data.edited_text };
-            }
-            return kept;
-        }
-        default:
-            return messages;
-    }
-}
-
-const TYPES = ['user-message', 'message', 'text-delta', 'thinking-delta', 'progress', 'message-meta', 'tool-call', 'confirmation', 'tool-result', 'error', 'finish', 'regenerate', 'title', 'note', 'tool-input-delta', 'video-job'];
 
 /** While the agent works, the bar asks often; otherwise it only follows what the turns change. */
 /** The steps of a tutorial filmed on a workstation or in the cloud browser, lit by the status of its request. */
@@ -2578,7 +2543,7 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickPill
     );
 }
 
-export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, conversationId = null, files = [], onFiles, onVideoUrlImported = null, onRemoveFile, onZoomFile, onEditLast, queued = [], onRemoveQueued, onResumeQueued = null, queuePaused = false, stopping = false, runHint = null, folder = null, onVoice, planLink = false, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null, menuSide = 'top' }) {
+export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, conversationId = null, files = [], onFiles, onVideoUrlImported = null, onRemoveFile, onZoomFile, onEditLast, onPause = null, stopping = false, runHint = null, folder = null, onVoice, planLink = false, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null, menuSide = 'top' }) {
     const innerArea = useRef(null);
     const area = textareaRef || innerArea;
     const picker = useRef(null);
@@ -2711,16 +2676,13 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
             running={running}
             sending={sending}
             canSend={ready}
-            queued={queued}
-            onRemoveQueued={onRemoveQueued}
-            onResumeQueued={onResumeQueued}
-            queuePaused={queuePaused}
+            onPause={onPause}
             stopping={stopping}
             runHint={runHint}
             quote={quote}
             onClearQuote={onClearQuote}
             ariaLabel={__('Your message')}
-            placeholder={activeModeObj?.placeholder || placeholderOverride || 'Décrivez ce que vous voulez créer…'}
+            placeholder={running ? 'Précisez, corrigez : l’agent vous lit en travaillant…' : activeModeObj?.placeholder || placeholderOverride || 'Décrivez ce que vous voulez créer…'}
             onBlur={() => setTimeout(() => setPlus(false), 150)}
             onDropFiles={onFiles}
             onPaste={(e) => {
@@ -2907,36 +2869,41 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
     );
 }
 
-/** One thread: what it showed, then its events, live while Claude answers. */
-/** The messages of a thread as the server gives them, keeping one consolidated checklist per turn. */
-function fromServer(thread) {
-    const list = thread.messages.map((m) => ({
-        ...m,
-        status: m.status === 'stopped' ? 'complete' : m.status,
-        stopped: m.status === 'stopped',
-        // The server says it: a tool may wait for a click on a published course only (write_quiz).
-        tool_calls: m.tool_calls.map((call) => ({ ...call, confirm: call.confirm === true })),
-    }));
-    // Consolidate duplicate checklists across multi-round tool calls within the same user turn.
-    let latestStepsIdx = -1;
-    for (let i = 0; i < list.length; i++) {
-        if (list[i].role === 'user') {
-            latestStepsIdx = -1;
-            continue;
-        }
-        if (list[i].progress?.steps?.length) {
-            if (latestStepsIdx >= 0) {
-                list[latestStepsIdx] = {
-                    ...list[latestStepsIdx],
-                    progress: { ...list[latestStepsIdx].progress, steps: [] },
-                };
-            }
-            latestStepsIdx = i;
-        }
+/** The last work of the agent did not go to its end: how it stands, and the way on. What is done is not done again. */
+function WorkEnd({ work, onResume, models, creditsBack, agentStopped }) {
+    const spent = work.status === 'budget' && !creditsBack;
+    if (work.status === 'failed' || spent) {
+        return (
+            <ChatErrorBanner
+                className="mt-3"
+                message={spent ? 'Les crédits se sont épuisés pendant ce travail. Ce qui est fait est gardé.' : work.problem || 'Une erreur a arrêté le travail. Ce qui est fait est gardé.'}
+                onRetry={() => onResume()}
+                retryModels={models}
+                onRetryWithModel={onResume}
+                disabled={Boolean(agentStopped)}
+                creditsBack={creditsBack}
+            />
+        );
     }
-    return list;
+    const budget = work.status === 'budget';
+    const said = budget ? `Limite de ce travail atteinte${work.credits ? ` : ${creditsText(work.credits)}` : ''}`
+        : work.status === 'paused' ? 'En pause' : STOPPED_BY[work.by] || 'Arrêtée par vous';
+    return (
+        <DuetSystemNotice testId="work-end" className="mt-3">
+            <span role="status">{said}</span>
+            {/* Under the emergency stop nothing goes on: the banner of the composer says it. */}
+            {!agentStopped && (
+                <Button type="button" variant="secondary" size="xs" onClick={() => onResume()} data-testid="work-resume">
+                    <Play stroke={1.5} aria-hidden="true" />{budget ? 'Continuer' : 'Reprendre'}
+                </Button>
+            )}
+        </DuetSystemNotice>
+    );
 }
 
+const STOPPED_BY = { company: 'Arrêtée par votre entreprise', platform: 'Arrêtée par la plateforme' };
+
+/** One thread: what it showed, then its events, live while Claude answers. */
 const STARTER_INTENTS = [
     {
         icon: Film,
@@ -2983,13 +2950,15 @@ function saveTargetLesson(id, target) {
     } catch { /* ignore */ }
 }
 
-function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, onCanvas, onRequest, tick, request, onLive, onOpen, onAddToCourse, externalQuote = null, agentRef = null }) {
-    const { reload, openMemory } = useConversations();
+function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, onCanvas, onRequest, tick, request, onLive, onOpen: openCanvas, onAddToCourse, agentRef = null }) {
+    const { reload, openMemory, heardOf, lastEvent, agentStopped, reloadWork } = useConversations();
     const location = useLocation();
     const navigate = useNavigate();
     const path = `/api/workspaces/${workspace.id}/conversations/${id}`;
     const [messages, setMessages] = useState(null);
     const [running, setRunning] = useState(false);
+    // How the latest work of the agent stands ({ status, problem }): stopped, paused or failed, it can go on from there.
+    const [work, setWork] = useState(null);
     const [reconnecting, setReconnecting] = useState(false);
     const [error, setError] = useState(null);
     const [editingId, setEditingId] = useState(null);
@@ -3001,10 +2970,12 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     // The message on its way: shown at once, and kept with the draft until the server has it.
     const [outgoing, setOutgoing] = useState(null);
     const [stopping, setStopping] = useState(false);
+    const [pausing, setPausing] = useState(false);
     const [escArmed, setEscArmed] = useState(false);
     const credit = user?.credits_status;
     const noPlan = credit?.state === 'no_subscription';
-    const owner = useSession().role === 'owner';
+    const { role } = useSession();
+    const owner = role === 'owner';
     const models = useModels(workspace, !noPlan);
     // Asked without a plan: the request stays in the thread and leaves by itself once the plan is there.
     const [awaiting, setAwaiting] = useState(() => readPlanRequest(id));
@@ -3024,24 +2995,25 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             .map((f, idx) => ({ ...f, key: `init-${f.id}-${idx}`, uploading: false }))
         : []));
     const [videoJobs, setVideoJobs] = useState([]);
-    // What the creator writes while Claude answers: sent one after the other.
-    // Kept on this device: a page closed or read again gives them back, paused, for the person to send or remove.
-    const [queued, setQueued] = useState(() => readQueue(id));
-    useEffect(() => saveQueue(id, queued), [id, queued]);
-    // Stopped by the creator: the queue waits for a click.
-    const [held, setHeld] = useState(queued.length > 0);
     // A tool that ran (a click on a card included) changed the request: the bar reads it at once.
     const [ran, setRan] = useState(0);
     // Persistent app-wide live voice session (survives navigating across pages).
     const voiceSession = useVoice();
-    const voiceHere = Boolean(
-        (voiceSession?.active && voiceSession?.owner?.id === id)
-        || (voiceSession?.needsNotice && voiceSession?.pendingConversationId === id),
-    );
+    const inCall = Boolean(voiceSession?.active && voiceSession?.owner?.id === id);
+    const voiceHere = inCall || Boolean(voiceSession?.needsNotice && voiceSession?.pendingConversationId === id);
     const cursor = useRef(0);
     const source = useRef(null);
+    // The last event there was when this page last gave the agent something to read.
+    const askedAfter = useRef(-1);
     const viewportRef = useRef(null);
     const composerTextareaRef = useRef(null);
+    // The thread was left: an answer of the server that comes after opens no stream, nor the canvas of the next thread.
+    const left = useRef(false);
+    const onOpen = useCallback((...what) => {
+        if (!left.current) {
+            openCanvas?.(...what);
+        }
+    }, [openCanvas]);
 
     const handleReplyToMessage = useCallback((rawText) => {
         const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
@@ -3050,22 +3022,15 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         window.requestAnimationFrame(() => composerTextareaRef.current?.focus());
     }, []);
 
-    useEffect(() => {
-        if (externalQuote?.text) {
-            handleReplyToMessage(externalQuote.text);
-            if (externalQuote.file) {
-                addFiles([externalQuote.file]);
-            }
-        }
-    }, [externalQuote, handleReplyToMessage]); // eslint-disable-line react-hooks/exhaustive-deps
-
     const textRef = useRef(text);
     textRef.current = text;
     useEffect(() => {
         saveDraft(id, [outgoing?.text, text].filter(Boolean).join('\n\n'));
     }, [id, text, outgoing]);
     const shown = useMemo(() => {
-        const last = outgoing || (awaiting && { id: 'awaiting-plan', role: 'user', status: 'complete', tool_calls: [], ...awaiting, awaiting: true });
+        // The events may bring the message before the answer to its sending does.
+        const sent = outgoing && messages?.some((m) => m.key === outgoing.id);
+        const last = (!sent && outgoing) || (awaiting && { id: 'awaiting-plan', role: 'user', status: 'complete', tool_calls: [], ...awaiting, awaiting: true });
         return last && messages ? [...messages, last] : messages;
     }, [messages, outgoing, awaiting]);
 
@@ -3130,40 +3095,105 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         }
     };
 
+    /** The thread as the server has it now, its events read on from there. The agent found at work is followed. */
+    const show = useRef(null);
+    show.current = (thread) => {
+        close();
+        setMessages((now) => fromServer(thread, now || []));
+        setWork(thread.work);
+        setRunning(thread.running);
+        cursor.current = thread.last_event;
+        if (thread.running) {
+            listen();
+        }
+    };
+
+    /** The agent has something new to read, and its events come after `after`. A stream already open goes on. */
+    const follow = (after) => {
+        askedAfter.current = after;
+        setRunning(true);
+        setWork({ status: 'running' });
+        setStopping(false);
+        setPausing(false);
+        if (!source.current) {
+            cursor.current = Math.max(cursor.current, after);
+            listen();
+        }
+    };
+
+    // The request moved: what the platform wrote about it is read again, unless Claude is writing.
+    const refresh = useCallback(() => {
+        if (source.current) {
+            return;
+        }
+        api('GET', path).then((thread) => {
+            // The agent may have begun meanwhile, and its events be ahead.
+            if (!source.current && thread.last_event >= cursor.current) {
+                show.current(thread);
+            }
+        }).catch(() => {});
+    }, [path]);
+
+    /** What was asked of the agent was refused: under the emergency stop, the page says so as long as it lasts. */
+    const refused = (e) => {
+        if (e.code === 'agent_stopped') {
+            reloadWork();
+        }
+        return humanError(e);
+    };
+
     /** Reads the events from the last one seen; the browser reconnects by itself with Last-Event-ID. */
     const listen = useCallback(() => {
         close();
+        if (left.current) {
+            return;
+        }
         const events = new EventSource(`${path}/events?after=${cursor.current}`);
         source.current = events;
         let droppedTimer = null;
+        // The server ends the stream every few seconds, and the browser comes back by itself. Not back within 4.5 s (the
+        // work ended meanwhile, or the server answered with an error, and the browser gives up then): the page says so,
+        // and the thread is read again, as many times as it takes.
+        const resync = () => {
+            if (source.current !== events) {
+                return;
+            }
+            setReconnecting(true);
+            api('GET', path).then((fresh) => {
+                if (source.current !== events || fresh.last_event < cursor.current) {
+                    return;
+                }
+                show.current(fresh);
+                setRan((n) => n + 1);
+                if (!fresh.running) {
+                    reload();
+                }
+            }).catch(() => { droppedTimer = setTimeout(resync, 4500); });
+        };
 
         events.onopen = () => {
             setReconnecting(false);
             clearTimeout(droppedTimer);
         };
         events.onerror = () => {
-            setReconnecting(true);
             clearTimeout(droppedTimer);
-            // If SSE fails to recover within 4.5s (e.g. turn ended during disconnect), resync cleanly from GET.
-            droppedTimer = setTimeout(() => {
-                if (source.current !== events) {
-                    return;
-                }
-                api('GET', path).then((fresh) => {
-                    if (source.current !== events || fresh.last_event < cursor.current) return;
-                    setMessages(fromServer(fresh));
-                    setRan((n) => n + 1);
-                    cursor.current = Math.max(cursor.current, fresh.last_event);
-                    if (!fresh.running) {
-                        setRunning(false);
-                        close();
-                        reload();
-                    }
-                }).catch(() => {});
-            }, 4500);
+            droppedTimer = setTimeout(resync, 4500);
         };
+        // The agent has nothing left to do in the thread.
+        events.addEventListener('idle', (event) => {
+            // Something was given to it since the server looked: the browser connects again by itself, and reads on.
+            if (JSON.parse(event.data).after <= askedAfter.current) {
+                return;
+            }
+            clearTimeout(droppedTimer);
+            setRunning(false);
+            close();
+            reload();
+            // What it cost is known once it is over.
+            refresh();
+        });
 
-        for (const type of TYPES) {
+        for (const type of EVENT_TYPES) {
             events.addEventListener(type, (event) => {
                 // Native EventSource emits a DOM `error` event with `event.data === undefined` on reconnect: ignore here (handled by onerror).
                 if (typeof event.data !== 'string' || event.data === '') {
@@ -3181,7 +3211,16 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 // What Claude writes in a tool goes to the canvas, not to the thread.
                 if (type === 'tool-input-delta') {
                     onLive?.({ id: data.tool_use_id, name: data.name, input: parsePartial(data.partial) });
-                    return;
+                }
+                if (type === 'message') {
+                    setWork({ status: 'running' });
+                } else if (type === 'error') {
+                    setWork({ status: 'failed', problem: data.message });
+                    if (isCreditsExhaustedCode(data.code)) {
+                        announceCreditsExhausted(data.code);
+                    }
+                } else if (type === 'finish') {
+                    setWork((now) => ({ ...now, status: data.status, by: data.by, unseen: true }));
                 }
                 // The draft stays until the tool has run: the canvas then reads the version it made.
                 if (type === 'tool-result' || type === 'finish' || type === 'error') {
@@ -3216,20 +3255,16 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     onOpen?.({ kind: 'video', drafting: null }, true);
                 }
                 setMessages((current) => applyEvent(current || [], type, data));
-                if (type === 'title') {
-                    reload();
-                }
-                if (type === 'finish') {
-                    setRunning(false);
-                    close();
+                if (type === 'title' || (type === 'tool-result' && data.name === 'open_conversation' && data.status === 'done')) {
                     reload();
                 }
             });
         }
-    }, [path, reload, onLive, onOpen, navigate]);
+    }, [path, reload, refresh, onLive, onOpen, navigate]);
 
     useEffect(() => {
         let alive = true;
+        left.current = false;
         setMessages(null);
         setError(null);
         viewportRef.current?.reset();
@@ -3237,18 +3272,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             if (!alive) {
                 return;
             }
-            setMessages(fromServer(thread));
-            cursor.current = thread.last_event;
+            show.current(thread);
             setModel(thread.model || DEFAULT_MODEL);
             setEffort(thread.effort || null);
             if (thread.creation_mode) setCreationMode(thread.creation_mode);
             if (thread.execution_target) setExecutionTarget(thread.execution_target);
             if (thread.aspect_ratio) setAspectRatio(thread.aspect_ratio);
             if (thread.target_duration_s) setTargetDurationS(thread.target_duration_s);
-            setRunning(thread.running);
-            if (thread.running) {
-                listen();
-            }
         }).catch((e) => alive && setError(e));
 
         api('GET', `${path}/video-jobs`).then((res) => {
@@ -3259,20 +3289,44 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
 
         return () => {
             alive = false;
+            left.current = true;
             close();
         };
     }, [path, listen]);
 
-    // The request moved: what the platform wrote about it is read again, unless Claude is writing.
-    const refresh = useCallback(() => {
-        if (source.current) {
-            return;
+    // What came to the thread without this page (a task at its hour, a reminder, another tab): the shell hears of it.
+    useEffect(() => {
+        if (heardOf === id && lastEvent > cursor.current) {
+            refresh();
         }
-        api('GET', path).then((thread) => {
-            setMessages(fromServer(thread));
-            cursor.current = Math.max(cursor.current, thread.last_event);
-        }).catch(() => {});
-    }, [path]);
+    }, [heardOf, lastEvent, id, refresh]);
+
+    // What the agent came to is on screen: neither the bell nor an e-mail has to tell it (AgentAlerts).
+    const unseen = !running && Boolean(work?.unseen);
+    useEffect(() => {
+        if (!unseen) {
+            return undefined;
+        }
+        const seen = () => {
+            if (document.visibilityState === 'visible') {
+                setWork((now) => now && { ...now, unseen: false });
+                api('POST', `${path}/seen`).catch(() => {});
+            }
+        };
+        seen();
+        document.addEventListener('visibilitychange', seen);
+        return () => document.removeEventListener('visibilitychange', seen);
+    }, [unseen, path]);
+
+    // A click made elsewhere, or before the page was read again: what it does ends without the agent being at work.
+    const clicked = !running && Boolean(messages?.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'running')));
+    useEffect(() => {
+        if (!clicked) {
+            return undefined;
+        }
+        const timer = setInterval(refresh, 4000);
+        return () => clearInterval(timer);
+    }, [clicked, refresh]);
 
     // The balance moved (a recharge): the cards that wait for credit are read again.
     const available = credit?.available;
@@ -3317,44 +3371,47 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 const [thread, jobs] = await Promise.all([api('GET', path), api('GET', `${path}/video-jobs`)]);
                 if (!active || thread.last_event < cursor.current) return;
                 setError(null);
-                setMessages(fromServer(thread));
+                show.current(thread);
                 setVideoJobs(jobs.data ?? []);
-                setRunning(thread.running);
-                cursor.current = thread.last_event;
-                if (thread.running && !source.current) listen();
-                if (!thread.running) close();
                 setRan((n) => n + 1);
             } catch { /* SSE retries independently. Never replay a paid POST. */ }
         };
         window.addEventListener('online', restore);
         return () => { active = false; window.removeEventListener('online', restore); };
-    }, [path, listen]);
+    }, [path]);
 
-    /** Sends one message; answers whether the server took it. `item` is the message of the queue it comes from. */
-    const post = async (value, attached, { videoJobId, item, settings } = {}) => {
+    // The message the server may have taken without this page knowing it: sent again, it is the same one.
+    const unsure = useRef(null);
+    /** Sends one message, whether the agent works or not; answers whether the server took it. */
+    /** The model sent is one the plan offers: the picker shows no other. */
+    const chosen = () => {
+        const offered = models?.find((m) => m.key === model) || models?.find((m) => m.key === DEFAULT_MODEL) || models?.[0];
+        return { model: offered?.key, effort: (offered?.efforts.includes(effort) ? effort : offered?.default_effort) || undefined };
+    };
+
+    const post = async (value, attached, { videoJobId, settings } = {}) => {
         const asked = settings || { creationMode, executionTarget, aspectRatio, targetDurationS };
-        const bubble = videoJobId || item ? null : {
-            id: `sending-${Date.now()}`, role: 'user', text: value, files: attached, status: 'complete', tool_calls: [], created_at: new Date().toISOString(), sending: true,
+        const what = JSON.stringify([value, attached.map((f) => f.id)]);
+        const bubble = videoJobId ? null : {
+            id: unsure.current?.what === what ? unsure.current.id : `sending-${Date.now()}`, role: 'user', text: value, files: attached, status: 'complete', tool_calls: [], created_at: new Date().toISOString(), sending: true,
         };
         flight.current = messages?.length === 0 ? composerTextareaRef.current?.getBoundingClientRect() : null;
         setSending(true);
         setOutgoing(bubble);
         viewportRef.current?.pin();
         try {
-            // The model sent is one the plan offers: the picker shows no other.
-            const offered = models?.find((m) => m.key === model) || models?.find((m) => m.key === DEFAULT_MODEL) || models?.[0];
-            const chosen = offered && (offered.efforts.includes(effort) ? effort : offered.default_effort);
             const sent = await api('POST', `${path}/messages`, videoJobId ? { course_from_video: videoJobId } : {
                 text: value,
-                model: offered?.key,
-                effort: chosen || undefined,
+                ...chosen(),
                 creation_mode: asked.creationMode || undefined,
                 execution_target: asked.creationMode === 'tutorial' ? asked.executionTarget : undefined,
                 aspect_ratio: usesVideoFormat(asked.creationMode) ? asked.aspectRatio ?? null : null,
                 target_duration_s: usesVideoFormat(asked.creationMode) ? asked.targetDurationS ?? null : null,
                 files: attached.map((f) => f.id),
+                timezone: timezone(),
+                client_message_id: bubble.id,
             });
-            cursor.current = Math.max(cursor.current, sent.after);
+            unsure.current = null;
             if (bubble) {
                 // The same bubble goes on under its real id: the event of the server finds it there.
                 setMessages((now) => (now?.some((m) => m.id === sent.message_id)
@@ -3363,20 +3420,15 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 // The page may be closed by now: the draft must not bring back a message already sent.
                 saveDraft(id, textRef.current);
             }
-            if (item) {
-                setQueued((now) => now.filter((q) => q !== item));
-            }
-            setRunning(true);
-            listen();
+            follow(sent.after);
             if (!title) {
                 // Its first message names the thread: it enters the list.
                 reload();
             }
             return true;
         } catch (e) {
-            if (item) {
-                setQueued((now) => now.map((q) => (q === item ? { ...q, failed: true } : q)));
-            } else if (e.code === 'subscription_required' && bubble) {
+            unsure.current = bubble && { what, id: bubble.id };
+            if (e.code === 'subscription_required' && bubble) {
                 const kept = { workspace: workspace.id, text: value, files: attached.map(({ preview, ...file }) => file), created_at: bubble.created_at, settings: asked };
                 savePlanRequest(id, kept);
                 planTried.current = true;
@@ -3384,7 +3436,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 window.dispatchEvent(new CustomEvent(CREDITS_UPDATED));
                 return 'awaiting';
             }
-            toast.error(e.code === 'turn_running' ? __('The assistant is still answering. Wait for the end of the answer.') : humanError(e));
+            toast.error(refused(e));
             return false;
         } finally {
             setOutgoing(null);
@@ -3410,10 +3462,6 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             setAwaiting(kept);
             return;
         }
-        if (running) {
-            setQueued((now) => [...now, { text: value, files }]);
-            return;
-        }
         if (await post(value, files)) {
             setSelectedTemplate(null);
             return;
@@ -3433,21 +3481,22 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     // what costs credits goes through its card, as the first time.
     const failed = videoNow?.state === 'failed' || request?.status === 'failed';
     const failureNote = failed ? messages?.findLast((m) => m.note && noteTone(m.text) === 'error') : null;
-    const askAgent = async (said) => {
-        if (running) {
-            setQueued((now) => [...now, { text: said, files: [] }]);
-            return true;
-        }
-        return post(said, []);
-    };
-    const tryAgain = failed && !videoNow?.asked ? async () => {
-        if (await askAgent(videoNow?.retry || 'La demande a échoué. Relance-la.') && request?.video?.id) {
+    const tryAgain = failed && !videoNow?.asked && !sending ? async () => {
+        if (await post(videoNow?.retry || 'La demande a échoué. Relance-la.', []) && request?.video?.id) {
             askedAgain(request.video.id);
         }
     } : null;
     useEffect(() => {
         if (agentRef) {
-            agentRef.current = { tryAgain };
+            agentRef.current = {
+                tryAgain,
+                quote: (said, file) => {
+                    handleReplyToMessage(said);
+                    if (file) {
+                        addFiles([file]);
+                    }
+                },
+            };
         }
     });
 
@@ -3481,24 +3530,6 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         });
     }, [awaiting, noPlan, credit, messages === null, models === null, running, sending]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // The answer is over: the next message of the queue goes.
-    useEffect(() => {
-        if (running || sending) {
-            return;
-        }
-        if (queued.length === 0) {
-            setHeld(false);
-        } else if (!held && !queued[0].failed) {
-            const [next] = queued;
-            post(next.text, next.files, { item: next });
-        }
-    }, [running, sending, queued, held]); // eslint-disable-line react-hooks/exhaustive-deps
-
-    const resumeQueue = () => {
-        setHeld(false);
-        setQueued((now) => now.map((q) => (q.failed ? { ...q, failed: false } : q)));
-    };
-
     const stopSoon = useRef(false);
     useEffect(() => {
         if (running && stopSoon.current) {
@@ -3518,12 +3549,20 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             return;
         }
         setStopping(true);
-        setHeld(true);
         try {
             await api('POST', `${path}/stop`);
         } catch (e) {
             setStopping(false);
-            setHeld(false);
+            toast.error(humanError(e));
+        }
+    };
+
+    const pause = async () => {
+        setPausing(true);
+        try {
+            await api('POST', `${path}/pause`);
+        } catch (e) {
+            setPausing(false);
             toast.error(humanError(e));
         }
     };
@@ -3532,6 +3571,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     useEffect(() => {
         if (!running) {
             setStopping(false);
+            setPausing(false);
             setEscArmed(false);
             return undefined;
         }
@@ -3556,33 +3596,36 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         };
     }, [running, escArmed, stopping]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const regenerate = async (overrideModel = null, overrideEffort = null) => {
+    /** `regenerate` answers the last words again; `resume` goes on from where the work was. Another model may take over. */
+    const goAgain = async (how, otherModel = null, otherEffort = null) => {
         try {
-            const payload = overrideModel ? { model: overrideModel, ...(overrideEffort ? { effort: overrideEffort } : {}) } : {};
-            const again = await api('POST', `${path}/regenerate`, payload);
-            if (overrideModel) {
-                setModel(overrideModel);
-                setEffort(overrideEffort || null);
+            const again = await api('POST', `${path}/${how}`, otherModel ? { model: otherModel, ...(otherEffort ? { effort: otherEffort } : {}) } : {});
+            if (otherModel) {
+                setModel(otherModel);
+                setEffort(otherEffort || null);
             }
-            cursor.current = Math.max(cursor.current, again.after);
             viewportRef.current?.pin();
-            setRunning(true);
-            listen();
+            follow(again.after);
         } catch (e) {
-            toast.error(e.code === 'turn_running' ? __('The assistant is still answering. Wait for the end of the answer.') : humanError(e));
+            toast.error(refused(e));
+            refresh();
         }
     };
+    const regenerate = (otherModel, otherEffort) => goAgain('regenerate', otherModel, otherEffort);
+    const resume = (otherModel, otherEffort) => goAgain('resume', otherModel, otherEffort);
 
     const editMessage = async (messageId, newText) => {
-        setEditingId(null);
+        setSending(true);
         try {
             const res = await api('PATCH', `${path}/messages/${messageId}`, { text: newText });
-            cursor.current = Math.max(cursor.current, res.after);
+            setEditingId(null);
             viewportRef.current?.pin();
-            setRunning(true);
-            listen();
+            follow(res.after);
         } catch (e) {
-            toast.error(e.code === 'turn_running' ? __('The assistant is still answering. Wait for the end of the answer.') : humanError(e));
+            // The box stays open, with what was written in it.
+            toast.error(refused(e));
+        } finally {
+            setSending(false);
         }
     };
 
@@ -3683,19 +3726,17 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const decide = async (call, decision, extra = {}) => {
         try {
             const answer = await api('POST', `${path}/tool-calls/${call.tool_call_id}`, { decision, ...extra });
-            cursor.current = Math.max(cursor.current, answer.after);
-            if (decision === 'confirm' && (call.name === 'render_2d_video' || call.name === 'mount_video')) {
+            if (decision === 'confirm' && call.name === 'mount_video') {
                 setRan((n) => n + 1);
                 onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: null });
             }
+            setMessages((now) => applyEvent(now, 'tool-result', answer.tool_call));
+            setRan((n) => n + 1);
             if (answer.answering) {
-                setRunning(true);
-                listen();
+                follow(answer.after);
                 return null;
             }
             // No turn of Claude: a card of the voice, or one of several. The voice mode tells GPT.
-            setMessages((now) => applyEvent(now, 'tool-result', answer.tool_call));
-            setRan((n) => n + 1);
             voiceSession?.notifyDecided(answer.tool_call);
             return null;
         } catch (e) {
@@ -3705,9 +3746,26 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 refresh();
                 return null;
             }
-            return humanError(e);
+            return refused(e);
         }
     };
+
+    // During a call the voice, which does not read the thread, is told what the agent is doing, then what it came to.
+    const agentDoing = inCall && running && messages
+        ? (isBusy(messages) ? doingNow(messages.findLast((m) => m.role === 'assistant' && !m.note), toolLabel) : 'Réflexion en cours…')
+        : null;
+    useEffect(() => {
+        if (!agentDoing) {
+            return undefined;
+        }
+        const settled = setTimeout(() => voiceSession.followAgent(agentDoing), 1500);
+        return () => clearTimeout(settled);
+    }, [agentDoing]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        if (inCall && messages && !running) {
+            voiceSession.hearAgent(messages, work);
+        }
+    }, [messages, running, inCall]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Bridge persistent VoiceProvider events into this mounted thread + Studio Canvas.
     // Throttle sidebar reload to at most once every 15s during live voice calls to avoid request storms.
@@ -3722,6 +3780,10 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 }
             },
             onEvent: (type, data) => {
+                if (type === 'handed') {
+                    follow(data.after);
+                    return;
+                }
                 setMessages((now) => applyEvent(now || [], type, data));
                 if (type === 'tool-result' || type === 'confirmation') {
                     setRan((n) => n + 1);
@@ -3744,7 +3806,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 }
             },
         });
-    }, [registerVoiceSink, id, onOpen, reload, request?.video?.id]);
+    }, [registerVoiceSink, id, listen, onOpen, reload, request?.video?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (error) {
         return <div className="p-6 max-lg:pt-16"><LoadError error={error} retry={() => window.location.reload()} /></div>;
@@ -3795,6 +3857,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         </div>
     ) : null;
 
+    const unfinished = !running && !sending && shown.length > 0 && ['paused', 'stopped', 'failed', 'budget'].includes(work?.status);
+
     const activeVideoJobs = videoJobs.filter((j) => ['queued', 'uploading', 'running'].includes(j.status));
     const videoJobBanner = activeVideoJobs.length > 0 ? (
         <div className="mb-2 grid gap-2" data-testid="chat-video-vision-banner">
@@ -3836,29 +3900,30 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         </div>
     ) : null;
 
+    const cardWaits = messages.flatMap((m) => m.tool_calls || []).find((c) => c.confirm && c.status === 'pending')?.name;
     const composer = voiceHere ? (
         <VoiceConsole
             onOpenVideo={() => onOpen?.({ kind: 'video', mediaId: request?.video?.id || undefined, drafting: voiceSession?.activeTool?.name || null })}
+            agent={agentDoing && { doing: agentDoing, stopping, stop }}
+            cardWaits={cardWaits}
         />
     ) : (
         <div>
+            {agentStopped && <AgentStopped by={agentStopped} manager={canManage(role)} className="mb-2" />}
             {targetBanner}
             {videoJobBanner}
             <Composer
                 textareaRef={composerTextareaRef}
                 menuSide={shown.length > 0 ? 'top' : 'bottom'}
-                onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
+                onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation'), sessionBody: chosen() })}
                 folder={thread?.folder_id ? <FolderPicker workspace={workspace} thread={thread} /> : null}
                 text={text}
                 setText={setText}
                 onSend={send}
                 onStop={stop}
-                queued={queued}
-                onRemoveQueued={(idx) => setQueued((now) => now.filter((_, i) => i !== idx))}
-                onResumeQueued={resumeQueue}
-                queuePaused={held && !running}
+                onPause={pausing || stopping ? null : pause}
                 stopping={stopping}
-                runHint={escArmed ? 'Échap encore pour arrêter' : null}
+                runHint={escArmed ? 'Échap encore pour arrêter' : pausing ? 'Pause à la fin de l’action en cours…' : null}
                 running={running}
                 sending={sending}
                 models={models}
@@ -3924,10 +3989,10 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const latestDocument = messages.flatMap((message) => message.tool_calls || [])
         .findLast((call) => DOCUMENT_TOOLS.includes(call.name) && call.status === 'done' && call.result?.id);
     const toggleCanvas = () => onCanvas(latestDocument?.result.id);
-    const docCount = messages.reduce(
-        (acc, m) => acc + (m.tool_calls || []).filter((c) => c.status === 'done' && CANVAS_TOOLS.includes(c.name)).length,
-        0,
-    ) + (request?.video?.id ? 1 : 0);
+    // Each document counts once, however many times it was corrected.
+    const docCount = new Set(messages.flatMap((m) => (m.tool_calls || [])
+        .filter((c) => c.status === 'done' && CANVAS_TOOLS.includes(c.name))
+        .map((c) => c.result?.id ?? c.name))).size + (request?.video?.id ? 1 : 0);
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -4031,15 +4096,22 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     )}
                 >
                     {(() => {
-                        const visibleMessages = shown.filter(hasMessageContent);
+                        // How the last turn ended is said once, under the thread, and not again in its messages.
+                        const lastTurn = unfinished ? turnStart(shown, shown.length - 1) : shown.length;
+                        const busy = running && isBusy(shown);
+                        const lastAnswer = shown.findLastIndex((m) => m.role === 'assistant' && !m.note);
+                        const visibleMessages = foldSteps(shown
+                            .map((m, i) => (i > lastTurn && (m.stopped || m.status === 'failed') ? { ...m, status: 'complete', stopped: false }
+                                : busy && i > lastAnswer && m.role === 'user' && !m.sending ? { ...m, unread: true } : m))
+                            .filter(hasMessageContent), isCompactActivityMessage);
+                        const lastTurnShown = unfinished ? turnStart(visibleMessages, visibleMessages.length - 1) : visibleMessages.length;
                         // Asked, not answered yet: the one sign that it works, where the answer will come.
-                        if (running && visibleMessages.at(-1)?.role === 'user') {
+                        if (running && !busy && (visibleMessages.at(-1)?.role === 'user' || visibleMessages.at(-1)?.note)) {
                             visibleMessages.push(WAITING);
                         }
-                        const lastAssistant = messages.findLast((m) => m.role === 'assistant');
+                        const lastAssistant = messages.findLast((m) => m.role === 'assistant')?.id;
                         const lastFailure = tryAgain && failureNote;
                         const lastVideoReady = messages.findLast((m) => m.note && m.text.startsWith(VIDEO_READY));
-                        const pendingCard = messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending'));
                         return visibleMessages.map((message, idx) => {
                             const prev = visibleMessages[idx - 1];
                             const next = visibleMessages[idx + 1];
@@ -4071,17 +4143,20 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                                         className={showDivider ? '' : messageSpacing(prev, message)}
                                         clusterPos={clusterPos}
                                         message={message}
+                                        live={idx === visibleMessages.length - 1 && isCompactActivityMessage(message)}
+                                        cost={message.role === 'assistant' && !message.note ? costOf(visibleMessages, idx) : null}
                                         onDecide={decide}
                                         onTryAgain={message === lastFailure ? tryAgain : null}
-                                        turnStopped={stoppedTurn(visibleMessages, idx)}
+                                        turnStopped={stoppedTurn(visibleMessages, idx) || (idx > lastTurnShown && work.status !== 'paused')}
                                         onAsk={async (said) => { await post(said, []); return null; }}
                                         creditsBack={creditsBack}
                                         onReply={handleReplyToMessage}
                                         onOpenMemory={openMemory}
                                         running={running}
+                                        sending={sending}
                                         models={models}
-                                        hasPendingCard={pendingCard}
-                                        last={!running && message === lastAssistant}
+                                        suspended={Boolean(cardWaits) || (idx > lastTurnShown && work.status === 'paused')}
+                                        last={!running && message.id === lastAssistant}
                                         onRegenerate={regenerate}
                                         onRate={rate}
                                         editing={editingId === message.id}
@@ -4102,6 +4177,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             );
                         });
                     })()}
+                    {unfinished && <WorkEnd work={work} onResume={resume} models={models} creditsBack={creditsBack} agentStopped={agentStopped} />}
                     {/* Where the film is: one card at the end of the thread, which becomes the player once the film is made. */}
                     <div className="mt-3 flex min-w-0 empty:hidden">
                         <RequestProgress
@@ -4119,7 +4195,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                     </div>
                     {awaiting && <PlanNeededCard owner={owner} workspace={workspace} onEdit={takeBack} />}
                     {/* No suggestion while a card waits for its click, nor while the video is prepared: the card is the answer. */}
-                    {!running && !sending && !['working', 'waiting', 'review', 'failed'].includes(videoNow?.state) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
+                    {!running && !sending && !unfinished && !['working', 'waiting', 'review', 'failed'].includes(videoNow?.state) && messages.at(-1)?.role === 'assistant' && !messages.some((m) => m.tool_calls?.some((c) => c.confirm && c.status === 'pending')) && (
                         <Suggestions
                             request={request}
                             videoJobs={videoJobs}
@@ -4159,7 +4235,6 @@ export function Chat() {
     const [target, setTarget] = useState(null);
     const [request, setRequest] = useState(null);
     const [courseDialogTarget, setCourseDialogTarget] = useState(null);
-    const [canvasQuote, setCanvasQuote] = useState(null);
     // A save in the canvas: the progress bar reads the request again at once.
     const [tick, setTick] = useState(0);
     // The scenario Claude is writing, shown in the canvas until its tool runs.
@@ -4226,7 +4301,7 @@ export function Chat() {
     const onRequest = useCallback((data) => {
         setRequest(data);
         if (opened.current !== id && !onPhone()) {
-            if (data?.video?.id) {
+            if (data?.video?.id && !onlyGathered(data.video)) {
                 opened.current = id;
                 setTarget((t) => t || { kind: 'video', mediaId: data.video.id, stamp: Date.now() });
             } else if (data?.version) {
@@ -4289,7 +4364,6 @@ export function Chat() {
                     request={request}
                     onLive={onLive}
                     onAddToCourse={setCourseDialogTarget}
-                    externalQuote={canvasQuote}
                     agentRef={agentRef}
                 />
             </section>
@@ -4315,7 +4389,7 @@ export function Chat() {
                             if (onPhone()) {
                                 setTarget(null);
                             }
-                            setCanvasQuote({ text: quoted, file, stamp: Date.now() });
+                            agentRef.current?.quote(quoted, file);
                         }}
                         onRetryVideo={() => agentRef.current?.tryAgain?.()}
                         creditsBack={['ok', 'low'].includes(user?.credits_status?.state)}

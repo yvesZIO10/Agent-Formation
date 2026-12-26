@@ -153,7 +153,7 @@ final class SopImportTest extends AgentTestCase
     }
 
     /** A Word file as Word writes it: styles for the headings, a numbering for the lists, a table, a picture. */
-    private static function docx(?string $body = null): string
+    public static function docx(?string $body = null): string
     {
         $w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
         $p = static fn(string $text, string $props = ''): string => "<w:p><w:pPr>$props</w:pPr><w:r><w:t xml:space=\"preserve\">$text</w:t></w:r></w:p>";

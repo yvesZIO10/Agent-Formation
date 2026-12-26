@@ -45,7 +45,7 @@ final class StreamedResponse
         private readonly ResponseInterface $response,
         private readonly int $status,
         private readonly array $headers,
-        private readonly float $idleTimeout,
+        private float $idleTimeout,
         private readonly int $maxBytes,
     ) {
     }
@@ -66,6 +66,14 @@ final class StreamedResponse
     public function getMediaType(): string
     {
         return strtolower(trim(explode(';', $this->getHeaderLine('content-type'))[0]));
+    }
+
+    /** Once it has started, a stream known to give a sign of life regularly is given up sooner than one still awaited. */
+    public function quietAtMost(float $seconds): self
+    {
+        $this->idleTimeout = $seconds;
+
+        return $this;
     }
 
     /**

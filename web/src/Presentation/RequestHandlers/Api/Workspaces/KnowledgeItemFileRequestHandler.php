@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
-use Assistant\Application\OrganizationRoles;
 use Assistant\Application\WorkspaceKnowledge;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -26,7 +25,6 @@ class KnowledgeItemFileRequestHandler extends ConversationApi implements Request
     public function __construct(
         private WorkspaceAccessControl $ac,
         private WorkspaceKnowledge $knowledge,
-        private OrganizationRoles $orgRoles,
     ) {
     }
 
@@ -40,13 +38,7 @@ class KnowledgeItemFileRequestHandler extends ConversationApi implements Request
         $kid = (string) $request->getAttribute('kid');
 
         try {
-            $asset = $this->knowledge->readAssetBinary(
-                $workspace,
-                $kid,
-                !$isCreator,
-                $isCreator ? null : $user,
-                $this->orgRoles,
-            );
+            $asset = $this->knowledge->readAssetBinary($workspace, $kid, $user, !$isCreator);
         } catch (RuntimeException) {
             throw new NotFoundException(param: 'kid');
         }

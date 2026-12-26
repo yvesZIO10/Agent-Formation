@@ -29,10 +29,9 @@ class FindConnectedToolsTool implements ConversationTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Liste les applications que l'entreprise a branchées (Notion, Google Drive, Slack, Teams, HubSpot, Jira, Zendesk, Google Agenda…) et, pour une application, les actions possibles avec leurs paramètres. "
-                . "Sers-t'en dès que le créateur parle d'un contenu ou d'une action qui vit dans un de ses outils : bâtir une formation ou un SOP à partir d'une page Notion ou d'un document Drive, partir des tickets fréquents, annoncer une formation dans Slack ou Teams, poser une date dans l'agenda. "
-                . "Sans `toolkit`, rend les applications branchées. Avec `toolkit` (et au besoin `search`, en anglais : « page », « message », « file »…), rend ses actions ; `read_only: true` signale une lecture, qui s'exécute sans clic. Exécute ensuite avec `use_connected_tool`. "
-                . "Si l'application voulue n'est pas branchée, dis au créateur de la brancher dans Configuration › Intégrations.",
+            'description' => "Donne les applications que l'entreprise a branchées (Notion, Google Drive, Slack, Teams, HubSpot, Jira, Zendesk, Google Agenda…) et, avec `toolkit`, ce qu'on peut y faire et avec quels paramètres (`search`, en anglais, affine : « page », « message », « file »). "
+                . "Sers-t'en dès que le créateur parle d'un contenu ou d'une action qui vit dans un de ces outils : partir d'une page Notion ou d'un document Drive, lire des tickets, annoncer une formation dans Slack ou Teams, poser une date dans l'agenda. "
+                . "`read_only: true` signale une lecture, faite sans clic. Exécute ensuite avec use_connected_tool. Si l'application n'est pas branchée, le créateur la branche dans Configuration › Intégrations.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [

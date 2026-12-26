@@ -53,7 +53,9 @@ class ConversationFileRequestHandler extends ConversationApi implements RequestH
         $mime = $attachment->getMediaType();
         $download = ($request->getQueryParams()['download'] ?? '') === '1';
         $inline = !$download && in_array($mime, self::INLINE_TYPES, true);
+        // Both forms: a name with accents is read in the second one, which the first one would lose (« download »).
         $safeName = str_replace(['"', "\r", "\n", '\\'], '', $attachment->getName()) ?: 'fichier';
+        $disposition = sprintf('%s; filename="%s"; filename*=UTF-8\'\'%s', $inline ? 'inline' : 'attachment', preg_replace('/[^\x20-\x7E]/', '_', $safeName), rawurlencode($safeName));
 
         if ($this->attachments->isInMediaStore($attachment)) {
             $rawRange = trim($request->getHeaderLine('Range'));
@@ -70,7 +72,7 @@ class ConversationFileRequestHandler extends ConversationApi implements RequestH
             $headers = [
                 'Content-Type' => $inline ? $mime : 'application/octet-stream',
                 'Content-Length' => (string) $streamed['length'],
-                'Content-Disposition' => ($inline ? 'inline' : 'attachment') . '; filename="' . $safeName . '"',
+                'Content-Disposition' => $disposition,
                 'Accept-Ranges' => 'bytes',
                 'Cache-Control' => 'private, max-age=3600',
                 'X-Content-Type-Options' => 'nosniff',
@@ -113,7 +115,7 @@ class ConversationFileRequestHandler extends ConversationApi implements RequestH
         return new Response($stream, StatusCode::OK, [
             'Content-Type' => $inline ? $mime : 'application/octet-stream',
             'Content-Length' => (string) strlen($bytes),
-            'Content-Disposition' => ($inline ? 'inline' : 'attachment') . '; filename="' . $safeName . '"',
+            'Content-Disposition' => $disposition,
             'Cache-Control' => 'private, max-age=3600',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox",

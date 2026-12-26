@@ -32,7 +32,7 @@ const ALLOWED_STEP_ACTIONS = new Set([
     'select',
 ]);
 
-const SENSITIVE_FIELD_RE = /(password|passwd|mot\s*de\s*passe|secret|token|jeton|api[_-]?key|cl[eé]\s*api|otp|2fa|code\s*pin|pin\s*code)/i;
+const SENSITIVE_FIELD_RE = /(password|passwd|mot\s*de\s*passe|secret(?!a)|token|jeton|api[_-]?key|cl[eé]\s*api|otp|2fa|code\s*pin|pin\s*code)/i;
 const SENSITIVE_AUTOCOMPLETE_RE = /(current-password|new-password|one-time-code)/i;
 const LOGIN_PATH_RE = /\/(login|log-in|signin|sign-in|auth|oauth|sso|connexion|se-connecter|identif)(\/|$|\?)/i;
 const LOGIN_TITLE_RE = /(sign\s*in|log\s*in|connexion|se\s*connecter|authentification|s'identifier)/i;
@@ -59,6 +59,114 @@ export function isSensitiveDomInput({
     }
     const hay = `${name} ${id} ${ariaLabel} ${placeholder}`;
     return SENSITIVE_FIELD_RE.test(hay);
+}
+
+const PERSON_RE = /mail|phone|\bt[eé]l|nom\b|name\b|adresse|address/i;
+const SEARCH_RE = /search|recherch|cherch|query|keyword|mots?.?cl|^[qs]$/i;
+
+/** In the page: what a field is for; of a button, the text fields of the form it sends. */
+export function aboutFields(el) {
+    const form = el.form || el.closest('form');
+    const texts = form ? [...form.querySelectorAll('textarea, input:not([type=hidden], [type=submit], [type=button], [type=image], [type=reset], [type=checkbox], [type=radio], [type=file]), [contenteditable=""], [contenteditable=true], [role=textbox]')] : [];
+    // Without an address nor a method, a script sends the form: a message box looks just like a search then.
+    const method = (form?.getAttribute('method') || '').toLowerCase();
+    const reads = method === 'get' || (method === '' && /^(?!#|javascript:)\S/i.test(form?.getAttribute('action') || ''));
+    return (el.matches('button, input[type=submit], input[type=image]') ? texts : [el]).map((field) => {
+        const attr = (name) => field.getAttribute(name) || '';
+        return {
+            type: attr('type'), autocomplete: attr('autocomplete'), name: attr('name'), id: field.id, ariaLabel: attr('aria-label'), placeholder: attr('placeholder'),
+            label: (attr('aria-label') || [...(field.labels || [])].map((l) => l.innerText).join(' ') || attr('placeholder') || attr('name')).replace(/\s+/g, ' ').replace(/[\s:*]+$/, '').trim(),
+            search: attr('type') === 'search' || ['searchbox', 'combobox'].includes(attr('role')) || attr('aria-autocomplete') !== '' || field.hasAttribute('list') || Boolean(field.closest('[role=search], search')),
+            alone: reads && texts.length === 1,
+        };
+    });
+}
+
+/** A search looks for something; any other text says it. */
+export function isSearch(about) {
+    const said = [about.name, about.id, about.ariaLabel, about.placeholder, about.label];
+    return !['email', 'tel'].includes(about.type) && (about.search || ((about.alone || said.some((s) => SEARCH_RE.test(s))) && !said.some((s) => PERSON_RE.test(s))));
+}
+
+/** In the page: the button around the drawing or the word that was hit; the box of a label. */
+function controlOf(hit) {
+    const near = hit.closest('a[href], button, summary, select, input, textarea, label, [onclick], [contenteditable=""], [contenteditable=true], ' + ['button', 'link', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'checkbox', 'switch', 'radio', 'combobox', 'treeitem', 'textbox', 'searchbox'].map((role) => `[role=${role}]`).join()) ?? hit;
+    return near.control ?? near;
+}
+
+/** In the page: what this control says, and what it does. The extension asks the same (copilot-extension/src/chrome-agent.js). */
+function aimedAt(on) {
+    const clean = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const form = on.form ?? on.closest('form');
+    const link = on.matches('a[href]') && /^https?:/i.test(on.href) && !on.matches('[role=button], [onclick], [data-method], [data-confirm], [data-turbo-method], [data-turbo-confirm]');
+    let banner = on;
+    while (banner && !(banner !== document.body && /cookie|consent|onetrust|didomi|axeptio|tarteaucitron|\bcmp\b|gdpr|rgpd/i.test(`${banner.id} ${banner.getAttribute('class') || ''}`) && !banner.querySelector('main, [role=main], nav'))) banner = banner.parentElement;
+    return {
+        on: on === document.body || on === document.documentElement ? 'page'
+            : on.isContentEditable || on.matches('textarea, [role=textbox], [role=searchbox], input:not([type=submit], [type=button], [type=image], [type=reset], [type=checkbox], [type=radio], [type=file], [type=range], [type=color])') ? 'text'
+                : on.matches('select') || (form && on.matches('input[type=checkbox], input[type=radio], [role=checkbox], [role=radio], [role=option]')) ? 'box'
+                    : link ? 'link' : 'button',
+        // The page of another inside this one, a drawing: nothing to read there.
+        says: on.matches('iframe, frame, object, embed, canvas') ? [] : [...new Set([
+            on.tagName === 'INPUT' ? on.value || on.alt || (on.type === 'submit' || on.type === 'image' ? 'Envoyer' : '') : on.innerText,
+            on.getAttribute('aria-label'), on.getAttribute('title'),
+            ...(on.getAttribute('aria-labelledby') || '').split(/\s+/).map((id) => (id ? document.getElementById(id)?.textContent : '')),
+            ...[...on.querySelectorAll('img[alt], [aria-label], [title]')].slice(0, 3).map((one) => one.getAttribute('alt') || one.getAttribute('aria-label') || one.getAttribute('title')),
+            on.querySelector('svg title')?.textContent,
+        ].map(clean).filter(Boolean))],
+        href: link ? on.href : '',
+        submits: Boolean(form) && on.matches('button, input') && ['submit', 'image'].includes(on.type),
+        opens: on.matches('[aria-haspopup]:not([aria-haspopup=false]), summary'),
+        cookies: Boolean(banner),
+    };
+}
+
+/**
+ * Whether a gesture does something for real. The rule is EngagingGesture.php, for the Chrome of a creator, and so are the
+ * words; there a doubt asks for a click, here nobody is there to give it.
+ *
+ * ponytail: an application that saves as one types is not held, nor an icon without a name while nothing was written.
+ */
+export function engages({ on, says = [], href = '', submits, searches, opens, cookies }, { key = null, wrote = false, words = {} } = {}) {
+    if (key !== null && !['Enter', 'Space', ' ', 'Backspace', 'Delete'].includes(key)) return false;
+    if (on === 'text') return key === 'Enter' && !searches;
+    if (on === 'page') return key !== null && key !== 'Space' && key !== ' ';
+    if (['Backspace', 'Delete'].includes(key)) return true;
+    if (cookies) return false;
+    if (submits && !searches) return true;
+    if (on === 'box') return false;
+    if (href === '' && !says.some((name) => /[\p{L}\p{N}×✕✖⨯‹›«»<>←→↑↓+−…⋮⋯☰≡]/u.test(name))) return wrote;
+    const fits = (rule, text) => new RegExp(rule ?? '', 'iu').test(text);
+    if (href !== '') {
+        const { pathname, searchParams } = new URL(href);
+        // The name of an article (« comment-supprimer-son-compte ») gives no order, nor what is looked for.
+        const parts = [
+            ...pathname.split('/').filter((part) => part.split(/[-_.]+/).length <= 3).map((part) => new URLSearchParams(`p=${part.replaceAll('+', '%2B')}`).get('p')),
+            ...[...searchParams].filter(([name]) => !SEARCH_RE.test(name)).flat(),
+        ];
+        if (parts.some((part) => part && fits(words.address, part.replace(/(\p{Ll})(?=\p{Lu})/gu, '$1 ')))) return true;
+    }
+    return !opens && says.some((name) => fits(on === 'link' ? words.link : words.button, name.replace(new RegExp(words.own ?? '(?!)', 'giu'), ' ')));
+}
+
+/** What a step of a rehearsal would do for real, as the page names it; null when it is free. */
+async function realEffect(page, step, target, rule) {
+    if (step.irreversible) return step.label;
+    // The right button opens a menu.
+    if (!['click', 'press_key'].includes(step.action) || step.button === 'right') return null;
+    const { cx, cy } = target.hotspotRect ?? {};
+    const hit = step.action === 'click' && target.locator
+        ? await target.locator.elementHandle({ timeout: 4000 })
+        : await page.evaluateHandle((at) => {
+            let el = at ? document.elementFromPoint(at[0], at[1]) : document.activeElement;
+            for (let inner = el; (inner = at ? el?.shadowRoot?.elementFromPoint(at[0], at[1]) : el?.shadowRoot?.activeElement) && inner !== el;) el = inner;
+            return el ?? document.body;
+        }, step.action === 'click' ? [cx, cy] : null);
+    const control = await hit.evaluateHandle(controlOf);
+    const aimed = await control.evaluate(aimedAt);
+    const fields = aimed.on === 'text' || aimed.submits ? await control.evaluate(aboutFields) : [];
+    aimed.searches = fields.length > 0 && fields.every(isSearch);
+    return engages(aimed, { ...rule, key: step.action === 'press_key' ? step.key : null }) ? aimed.says[0] ?? '' : null;
 }
 
 const ACTION_ALIASES = {
@@ -113,7 +221,7 @@ export function normalizeCaptureSteps(rawSteps) {
         return [];
     }
     const out = [];
-    for (const raw of rawSteps.slice(0, 40)) {
+    for (const [index, raw] of rawSteps.slice(0, 40).entries()) {
         if (!raw || typeof raw !== 'object') {
             continue;
         }
@@ -153,6 +261,8 @@ export function normalizeCaptureSteps(rawSteps) {
         const button = rawAction === 'right_click' ? 'right' : 'left';
 
         out.push({
+            number: index + 1,
+            irreversible: raw.irreversible === true,
             action,
             selector,
             text,
@@ -852,8 +962,12 @@ export async function runCloudCapture({
 
         const page = await context.newPage();
         watchFrames(page, allowedRequest);
+        let questioned = null;
         page.on('dialog', async (dialog) => {
-            try { await dialog.accept(); } catch {}
+            // « Supprimer pour de bon ? »: only the film says yes.
+            const refused = mode !== 'record' && ['confirm', 'prompt'].includes(dialog.type());
+            if (refused) questioned = dialog.message().slice(0, 200);
+            try { await (refused ? dialog.dismiss() : dialog.accept()); } catch {}
         });
 
         try {
@@ -1010,6 +1124,8 @@ export async function runCloudCapture({
         }
 
         const guideSteps = [];
+        let stoppedBefore = null;
+        let wrote = false;
         for (let i = 0; i < steps.length; i += 1) {
             if (Date.now() - startedAt >= maxDurationMs) {
                 break;
@@ -1037,6 +1153,15 @@ export async function runCloudCapture({
                         steps: guideSteps,
                     },
                 };
+            }
+
+            if (mode !== 'record') {
+                const effect = await realEffect(page, step, target, { wrote, words: body.engaging });
+                if (effect !== null) {
+                    stoppedBefore = { step: step.number, label: step.label, says: effect };
+                    break;
+                }
+                wrote ||= ['fill', 'type', 'select'].includes(step.action);
             }
 
             if (autoPiiBlur) {
@@ -1109,15 +1234,17 @@ export async function runCloudCapture({
                     }
                     await page.waitForTimeout(250);
                 } else if (step.action === 'fill' || step.action === 'type') {
+                    // Typed key by key, a new line is Enter, which sends.
+                    const keys = mode === 'record' ? step.value : step.value.replace(/[\r\n]+/g, ' ');
                     if (target.locator) {
                         try {
                             await target.locator.fill(step.value, { timeout: 5000 });
                         } catch {
                             await target.locator.click({ timeout: 4000 });
-                            await page.keyboard.type(step.value, { delay: 18 });
+                            await page.keyboard.type(keys, { delay: 18 });
                         }
-                    } else if (step.action === 'type' && step.value) {
-                        await page.keyboard.type(step.value, { delay: 18 });
+                    } else if (step.action === 'type' && keys) {
+                        await page.keyboard.type(keys, { delay: 18 });
                     }
                     await page.waitForTimeout(mode === 'record' ? (useOpenScreenCursor ? 750 : 500) : 300);
                 } else if (step.action === 'select' && target.locator) {
@@ -1201,6 +1328,11 @@ export async function runCloudCapture({
                 };
             }
 
+            if (questioned !== null) {
+                stoppedBefore = { step: step.number, label: step.label, says: questioned };
+                break;
+            }
+
             const currentUrl = page.url();
             if (currentUrl && currentUrl !== 'about:blank') {
                 await validateNavigationUrl(currentUrl, allowedDomains);
@@ -1273,6 +1405,7 @@ export async function runCloudCapture({
                 title,
                 guide,
                 discovered_elements: discoveredElements,
+                ...(stoppedBefore ? { stopped_before: stoppedBefore } : {}),
             };
         }
 

@@ -48,7 +48,8 @@ final class DraftRoleplayFromSopTool implements ConversationTool, AgentToolInter
     {
         return [
             'name' => $this->name(),
-            'description' => 'Prépare un brouillon de mise en situation orale IA (personnage, contexte, objectif apprenant et grille d’évaluation pondérée) à partir d’une procédure (SOP) vérifiée de l’entreprise. Ne publie jamais sans validation humaine.',
+            'description' => "Prépare le brouillon d'une mise en situation orale, un jeu de rôle où l'IA joue un client ou un collègue, à partir d'une procédure de l'entreprise : personnage, contexte, objectif de l'apprenant et grille d'évaluation. "
+                . 'La procédure se trouve avec search_knowledge_base. Le créateur relit le brouillon avant de le publier.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => (object) [
@@ -70,7 +71,7 @@ final class DraftRoleplayFromSopTool implements ConversationTool, AgentToolInter
             throw new RuntimeException('Seul un créateur peut préparer une mise en situation orale.');
         }
 
-        return $this->run($context->workspace, $input);
+        return $this->run($context->workspace, $context->user, $input);
     }
 
     public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
@@ -80,14 +81,14 @@ final class DraftRoleplayFromSopTool implements ConversationTool, AgentToolInter
             throw new RuntimeException('Seul un créateur peut préparer une mise en situation orale.');
         }
 
-        return $this->run($conversation->getWorkspace(), $input);
+        return $this->run($conversation->getWorkspace(), $user, $input);
     }
 
     /**
      * @param array<string,mixed> $input
      * @return array<string,mixed>
      */
-    private function run(WorkspaceEntity $workspace, array $input): array
+    private function run(WorkspaceEntity $workspace, UserEntity $user, array $input): array
     {
         $this->entitlements->assertEnabled($workspace, PlanEntitlements::FEATURE_AI_ROLEPLAY);
 
@@ -101,7 +102,7 @@ final class DraftRoleplayFromSopTool implements ConversationTool, AgentToolInter
         }
 
         try {
-            $draft = $this->roleplays->draftFromSop($workspace, $sopRef, $focus);
+            $draft = $this->roleplays->draftFromSop($workspace, $user, $sopRef, $focus);
         } catch (InvalidArgumentException $e) {
             throw new ToolRefusal(
                 ProviderNames::hide($e->getMessage()),

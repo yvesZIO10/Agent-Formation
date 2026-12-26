@@ -27,6 +27,7 @@ use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
  * - Strictly scoped to `(workspace_id, user_id)`: a creator can ONLY pilot their own Chrome.
  * - Requires creator/admin role (`LEARNER` rejected) and `FEATURE_CHROME_CAPTURE` entitlement.
  * - Strictly validates every action and URL (http/https only; blocks chrome://, file://, javascript:, data:, about:).
+ * - A click, a text or a key is made on what `inspect` has shown before, and nowhere else (ChromeBrowserTool).
  * - Atomic command claim (`pending` -> `running`) prevents duplicate execution across concurrent heartbeats.
  */
 final class ChromeAgentBridge
@@ -35,9 +36,13 @@ final class ChromeAgentBridge
     public const STALE_COMMAND_TTL_SECONDS = 90;
     public const DEFAULT_COMMAND_TIMEOUT_MS = 25_000;
     public const MAX_RESULT_BYTES = 262_144;
+    /** The first extension that says what a gesture is about to touch. An older one only opens and reads. */
+    public const GESTURES_SINCE = '1.3.0';
+    private const MAX_TEXT = 8000;
 
     /** @var list<string> */
     public const ALLOWED_ACTIONS = [
+        'inspect',
         'open_tab',
         'switch_tab',
         'list_tabs',
@@ -59,7 +64,6 @@ final class ChromeAgentBridge
         'Backspace',
         'Delete',
         'Space',
-        ' ',
         'ArrowUp',
         'ArrowDown',
         'ArrowLeft',
@@ -69,6 +73,9 @@ final class ChromeAgentBridge
         'PageUp',
         'PageDown',
     ];
+    private const GESTURES = ['click', 'type', 'press_key'];
+    /** They only move about in a page. */
+    private const MOVES = ['Escape', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'];
 
     /** @var list<string> */
     private const SENSITIVE_QUERY_KEYS = [
@@ -209,6 +216,16 @@ final class ChromeAgentBridge
     }
 
     /**
+     * Whether a gesture may send, tick, delete: it is looked at before.
+     *
+     * @param array<string,mixed> $payload
+     */
+    public static function isLookedAt(string $action, array $payload): bool
+    {
+        return in_array($action, self::GESTURES, true) && !($action === 'press_key' && in_array($payload['key'] ?? 'Enter', self::MOVES, true));
+    }
+
+    /**
      * Validates and normalizes a Chrome Agent action + payload.
      *
      * @param array<string,mixed> $rawPayload
@@ -221,9 +238,25 @@ final class ChromeAgentBridge
             throw new InvalidArgumentException("Action Chrome non autorisée : {$cleanAction}.");
         }
 
+        if ($cleanAction === 'inspect') {
+            $gesture = (string) ($rawPayload['gesture'] ?? '');
+            if (!in_array($gesture, self::GESTURES, true)) {
+                throw new InvalidArgumentException('Précisez le geste à regarder : click, type ou press_key.');
+            }
+
+            return ['gesture' => $gesture] + array_diff_key(self::validateAction($gesture, ['target' => Uuid::NIL, 'seen' => str_repeat('0', 64)] + $rawPayload), ['target' => 1, 'seen' => 1]);
+        }
+
         $payload = [];
         if (isset($rawPayload['tab_id']) && is_numeric($rawPayload['tab_id']) && (int) $rawPayload['tab_id'] > 0) {
             $payload['tab_id'] = (int) $rawPayload['tab_id'];
+        }
+        if (self::isLookedAt($cleanAction, $rawPayload)) {
+            [$target, $seen] = [$rawPayload['target'] ?? null, $rawPayload['seen'] ?? null];
+            if (!is_string($target) || !Uuid::isValid($target) || !is_string($seen) || preg_match('/\A[0-9a-f]{64}\z/', $seen) !== 1) {
+                throw new InvalidArgumentException('Ce geste doit d’abord être regardé (inspect).');
+            }
+            $payload += ['target' => $target, 'seen' => $seen];
         }
 
         switch ($cleanAction) {
@@ -271,7 +304,10 @@ final class ChromeAgentBridge
                 if ($text === '') {
                     throw new InvalidArgumentException('Le texte à saisir ne peut pas être vide.');
                 }
-                $payload['text'] = mb_substr($text, 0, 1000);
+                if (mb_strlen($text) > self::MAX_TEXT) {
+                    throw new InvalidArgumentException('Ce texte est trop long pour être écrit en une fois (' . self::MAX_TEXT . ' caractères au plus). Écrivez-le en plusieurs fois, la suite avec clear à false.');
+                }
+                $payload['text'] = $text;
                 if (isset($rawPayload['element_id']) && is_numeric($rawPayload['element_id']) && (int) $rawPayload['element_id'] > 0) {
                     $payload['element_id'] = (int) $rawPayload['element_id'];
                 }
@@ -283,10 +319,9 @@ final class ChromeAgentBridge
                 break;
 
             case 'press_key':
-                $key = trim((string) ($rawPayload['key'] ?? 'Enter'));
-                if ($key === '') {
-                    $key = 'Enter';
-                }
+                $key = (string) ($rawPayload['key'] ?? 'Enter');
+                // A space is a key too: trimmed away, it was taken for Enter.
+                $key = $key === ' ' ? 'Space' : (trim($key) ?: 'Enter');
                 if (!in_array($key, self::SAFE_KEYS, true)) {
                     throw new InvalidArgumentException("Touche non autorisée : {$key}.");
                 }
@@ -447,6 +482,9 @@ final class ChromeAgentBridge
         if ($session === null) {
             throw new RuntimeException('Aucune session Chrome détectée pour ce compte.');
         }
+        if (self::isOutdated($session) && ($cleanAction === 'inspect' || in_array($cleanAction, self::GESTURES, true))) {
+            throw new RuntimeException('L’extension DemoBox installée dans Chrome est trop ancienne pour cliquer ou écrire. Le créateur télécharge la nouvelle dans Postes, « Agent dans Chrome », puis la remplace dans chrome://extensions. En attendant, les pages peuvent être ouvertes et lues.');
+        }
 
         $cmd = new ChromeAgentCommandEntity($session, $cleanAction, $payload);
         $this->em->persist($cmd);
@@ -511,17 +549,21 @@ final class ChromeAgentBridge
         }
 
         $reason = 'Délai dépassé : votre extension Chrome n’a pas répondu à temps. Vérifiez que Chrome est ouvert avec le mode « Agent dans Chrome » activé.';
-        $conn->executeStatement(
-            'UPDATE chrome_agent_command SET status = :st, error = :err, completed_at = :now WHERE id = :id AND status IN (:p, :r)',
+        $close = static fn(string $from, string $why): int|string => $conn->executeStatement(
+            'UPDATE chrome_agent_command SET status = :st, error = :err, completed_at = :now WHERE id = :id AND status = :from',
             [
                 'st' => ChromeAgentCommandEntity::STATUS_TIMEOUT,
-                'err' => $reason,
+                'err' => $why,
                 'now' => (new DateTimeImmutable())->format('Y-m-d H:i:s'),
                 'id' => $cmdBytes,
-                'p' => ChromeAgentCommandEntity::STATUS_PENDING,
-                'r' => ChromeAgentCommandEntity::STATUS_RUNNING,
+                'from' => $from,
             ],
         );
+        // Not taken: it never will be. Taken, it may well have been done.
+        if ($close(ChromeAgentCommandEntity::STATUS_PENDING, $reason) === 0) {
+            $reason = 'Chrome a reçu cette action et n’a pas répondu à temps : elle a peut-être été faite. Relisez la page avant de recommencer.';
+            $close(ChromeAgentCommandEntity::STATUS_RUNNING, $reason);
+        }
 
         return [
             'ok' => false,
@@ -561,6 +603,7 @@ final class ChromeAgentBridge
         return [
             'enabled' => $enabled,
             'connected' => $session->isOnline(self::ONLINE_TTL_SECONDS),
+            'outdated' => self::isOutdated($session),
             'session' => self::viewSession($session),
             'tabs' => $session->getActiveTabs(),
             'recent_commands' => array_map([self::class, 'viewCommand'], $recent),
@@ -597,6 +640,11 @@ final class ChromeAgentBridge
             'started_at' => $cmd->getStartedAt()?->getTimestamp(),
             'completed_at' => $cmd->getCompletedAt()?->getTimestamp(),
         ];
+    }
+
+    private static function isOutdated(ChromeAgentSessionEntity $session): bool
+    {
+        return version_compare($session->getExtensionVersion() ?? '0', self::GESTURES_SINCE, '<');
     }
 
     private function findSession(WorkspaceEntity $workspace, UserEntity $user): ?ChromeAgentSessionEntity

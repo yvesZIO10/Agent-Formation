@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Admin\Api\Options;
 
 use Adbar\Dot;
+use Ai\Application\AgentLimits;
 use Ai\Application\AiModels;
 use Ai\Application\VideoVision\VideoVisionEngine;
 use Easy\Container\Attributes\Inject;
@@ -276,7 +277,8 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
 
     /**
      * Unified agentic engine model roles (`ai.model_primary`, `ai.model_fast`, `ai.model_complex`).
-     * Accepts any enabled conversational LLM from `AiModels` (Anthropic direct or OpenRouter).
+     * Accepts any enabled conversational LLM from `AiModels` (Anthropic direct or OpenRouter); the adviser
+     * (`ai.model_advisor`) is a Claude stronger than a Haiku, `none`, or empty for the newest Opus.
      */
     private function normalizeAiRoleOptions(object $payload): void
     {
@@ -285,20 +287,36 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         }
         $allowed = $this->allowedLlmKeys();
         $ai = (array) $payload->ai;
-        foreach (['model_primary', 'model_fast', 'model_complex'] as $key) {
+        foreach (['model_primary', 'model_fast', 'model_complex', 'model_advisor'] as $key) {
             if (!array_key_exists($key, $ai)) {
                 continue;
             }
             $val = trim((string) $ai[$key]);
-            if ($val === '') {
+            if ($val === '' || ($key === 'model_advisor' && $val === 'auto')) {
                 $ai[$key] = null;
                 continue;
             }
+            if ($key === 'model_advisor' && $val === 'none') {
+                $ai[$key] = $val;
+                continue;
+            }
             // The fast helpers turn thinking off, which Fable refuses.
-            if (!in_array($val, $allowed, true) || ($key === 'model_fast' && str_starts_with($val, 'claude-fable'))) {
+            $unfit = ($key === 'model_fast' && str_starts_with($val, 'claude-fable'))
+                || ($key === 'model_advisor' && preg_match('/\\Aclaude-(sonnet|opus|fable)-/', $val) !== 1);
+            if (!in_array($val, $allowed, true) || $unfit) {
                 throw new UnprocessableEntityException('Choose an enabled AI model of the list.', "ai.{$key}");
             }
             $ai[$key] = $val;
+        }
+        if (array_key_exists('work_budget', $ai)) {
+            $budget = trim((string) $ai['work_budget']);
+            if ($budget !== '' && (!ctype_digit($budget) || (int) $budget < AgentLimits::LEAST_BUDGET || (int) $budget > AgentLimits::MOST_BUDGET)) {
+                throw new UnprocessableEntityException(
+                    sprintf('La limite est un nombre entier de crédits, de %d à %d.', AgentLimits::LEAST_BUDGET, AgentLimits::MOST_BUDGET),
+                    'ai.work_budget',
+                );
+            }
+            $ai['work_budget'] = $budget === '' ? null : (int) $budget;
         }
         $payload->ai = $ai;
     }

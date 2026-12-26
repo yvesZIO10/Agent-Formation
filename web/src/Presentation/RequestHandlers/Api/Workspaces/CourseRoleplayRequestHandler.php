@@ -67,7 +67,7 @@ class CourseRoleplayRequestHandler extends WorkspaceApi implements RequestHandle
                     throw new InvalidArgumentException('Sélectionnez une procédure (SOP) source pour générer le brouillon.');
                 }
 
-                return $this->json(['data' => $this->roleplays->draftFromSop($workspace, $sopId, $focus)]);
+                return $this->json(['data' => $this->roleplays->draftFromSop($workspace, $user, $sopId, $focus)]);
             }
 
             $lessonId = (string) $request->getAttribute('lid');

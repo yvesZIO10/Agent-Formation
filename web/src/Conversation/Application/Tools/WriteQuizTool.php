@@ -58,10 +58,9 @@ final class WriteQuizTool extends TrainingTool implements ConfirmedWhen, AgentTo
     {
         return [
             'name' => $this->name(),
-            'description' => "Écrit le quiz d'une formation : avec `lesson`, le quiz de cette leçon est remplacé ; avec `section`, une leçon de quiz s'ajoute à la fin de la section. "
-                . 'Appelle read_course avant, pour les identifiants et les questions déjà écrites : pour ajouter ou corriger une question, renvoie toute la liste. '
-                . "Sans `questions`, avec `generate`, l'IA écrit de 5 à 10 questions depuis les tutos et textes placés avant le quiz dans sa section. "
-                . "Sur une formation publiée, une carte apparaît : seul le clic du créateur l'applique, jamais une réponse écrite. Sur un brouillon, c'est fait tout de suite.",
+            'description' => "Écrit le quiz d'une formation. Avec `lesson`, il remplace le quiz de cette leçon ; avec `section`, il s'ajoute à la fin de cette section. "
+                . "Appelle d'abord read_course, pour les identifiants et les questions déjà écrites : pour en ajouter ou en corriger une, renvoie toute la liste. Avec `generate` et sans `questions`, l'IA écrit de 5 à 10 questions d'après les tutos et les textes placés avant le quiz dans sa section. "
+                . "Sur un brouillon, c'est fait tout de suite ; sur une formation publiée, une carte demande le clic du créateur.",
             'input_schema' => $this->schema([
                 'course' => ['type' => 'string', 'description' => "L'identifiant de la formation."],
                 'lesson' => ['type' => 'string', 'description' => "L'identifiant de la leçon de quiz à changer (read_course)."],

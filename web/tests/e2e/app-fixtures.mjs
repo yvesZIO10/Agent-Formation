@@ -1111,25 +1111,8 @@ export function handleMockApi(req, res, url) {
             },
         });
     }
-    if (p === '/api/workspaces/ws-1/style-references' || p === '/api/workspaces/ws-1/styles') {
-        return json({
-            data: [
-                {
-                    slug: 'clean-saas-walkthrough',
-                    title: 'SaaS Éditorial Épuré',
-                    description: 'Zoom fluide sur le curseur, fond clair minimaliste et sous-titres synchronisés.',
-                    own: false,
-                    poster_url: null,
-                },
-                {
-                    slug: 'executive-briefing',
-                    title: 'Briefing Direction & Conformité',
-                    description: 'Rythme posé, cartons typographiques serif et mise en avant des contrôles clés.',
-                    own: true,
-                    poster_url: null,
-                },
-            ],
-        });
+    if (p === '/api/workspaces/ws-1/style-references') {
+        return json({ film_styles: [], company_film_styles: [] });
     }
 
     // --- Conversations & Folders ---
@@ -1913,6 +1896,7 @@ export function handleMockApi(req, res, url) {
     if (p === '/admin/api/voices') return json({ data: [{ key: 'openai', name: 'OpenAI Audio', configured: true }] });
     if (p === '/admin/api/options/composio/usage') return json({ data: { composio_available: true, companies: [] } });
     if (p === '/admin/api/knowledge') return json({ data: { reachable: true, points: 186, chunks: 186, waiting: 0, courses: 42, courses_waiting: 0, meaning: true } });
+    if (p === '/admin/api/agents') return json({ data: { stopped_at: null, companies: 0, late: 0 } });
     if (p === '/admin/api/status') {
         return json({
             environment: 'prod',

@@ -9,6 +9,7 @@ use Ai\Application\Agent\AgentToolInterface;
 use Assistant\Application\WorkspaceKnowledge;
 use Conversation\Application\ConversationTool;
 use Conversation\Domain\Entities\ConversationEntity;
+use RuntimeException;
 use User\Domain\Entities\UserEntity;
 
 /**
@@ -31,8 +32,9 @@ final class SearchKnowledgeBaseTool implements ConversationTool, AgentToolInterf
     {
         return [
             'name' => $this->name(),
-            'description' => "Recherche sémantique (RAG hybride) dans la Base de connaissances, les Process SOP et les assets de l'entreprise : procédures internes (SOP), PDF, DOCX, pages web synchronisées, chartes, notes texte, ainsi que logos, captures et photos produits. "
-                . "Utilise cet outil avant de répondre à une question métier ou de créer une formation, un quiz, un webinaire, un scénario, un tuto filmé ou une vidéo directe dès que le sujet porte sur les produits, la marque ou les procédures de l'entreprise.",
+            'description' => "Cherche dans la base de connaissances de l'entreprise : procédures (SOP), PDF, Word, pages web synchronisées, chartes, notes, logos, captures et photos de produits. "
+                . "Appelle-le avant de répondre à une question métier, ou de créer une formation, un quiz, un webinaire, un scénario ou un film, dès que le sujet touche aux produits, à la marque ou aux façons de faire de l'entreprise. "
+                . 'Un document trouvé se lit en entier avec use_knowledge_asset.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
@@ -67,20 +69,24 @@ final class SearchKnowledgeBaseTool implements ConversationTool, AgentToolInterf
 
     public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
-        return $this->searchWorkspace($conversation->getWorkspace(), $input);
+        return $this->searchWorkspace($conversation->getWorkspace(), $user, $input);
     }
 
     public function execute(AgentContext $context, array $input): array
     {
-        return $this->searchWorkspace($context->workspace, $input);
+        if ($context->user === null) {
+            throw new RuntimeException('Authentification requise pour chercher dans la base de connaissances.');
+        }
+
+        return $this->searchWorkspace($context->workspace, $context->user, $input);
     }
 
     /** @param array<string,mixed> $input */
-    private function searchWorkspace(\Workspace\Domain\Entities\WorkspaceEntity $workspace, array $input): array
+    private function searchWorkspace(\Workspace\Domain\Entities\WorkspaceEntity $workspace, UserEntity $user, array $input): array
     {
         $query = trim((string) ($input['query'] ?? ''));
         $limit = max(1, min(15, (int) ($input['limit'] ?? 8)));
-        $res = $this->knowledge->search($workspace, $query, [
+        $res = $this->knowledge->search($workspace, $query, $user, [
             'kind' => is_string($input['kind'] ?? null) ? $input['kind'] : null,
             'folder_id' => is_string($input['folder_id'] ?? null) ? $input['folder_id'] : null,
             'tag' => is_string($input['tag'] ?? null) ? $input['tag'] : null,

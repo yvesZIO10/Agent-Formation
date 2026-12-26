@@ -7,6 +7,7 @@
 // A worklet that turns the microphone into 16 kHz 16-bit PCM, in chunks of 100 ms: a file of its own, never inlined,
 // since the security policy refuses a module from a blob: or data: address.
 import captureWorklet from './capture-worklet.js?url&no-inline';
+import { heldNotes } from './held-notes';
 
 const toBase64 = (buffer) => {
     const bytes = new Uint8Array(buffer);
@@ -175,19 +176,31 @@ export async function openGoogleLive({
         if (content) {
             if (content.interrupted) {
                 silence();
+                notes.interrupted();
                 onEvent('interrupted');
             }
             for (const part of content.modelTurn?.parts || []) {
                 if (part.inlineData?.data) {
                     play(part.inlineData.data, part.inlineData.mimeType);
+                    notes.speaks();
                     onEvent('speaking');
                 }
             }
-            if (content.inputTranscription?.text) onEvent('heard', content.inputTranscription.text);
+            if (content.inputTranscription?.text) {
+                notes.speaks();
+                onEvent('heard', content.inputTranscription.text);
+            }
             if (content.outputTranscription?.text) onEvent('said', content.outputTranscription.text);
-            if (content.turnComplete) onEvent('turn');
+            if (content.turnComplete) {
+                // Still thinking: more of its answer may follow.
+                if (content.interactionStatus !== 'IN_PROGRESS') notes.ends();
+                onEvent('turn');
+            }
         }
-        if (m.toolCall?.functionCalls?.length) onEvent('tools', m.toolCall.functionCalls);
+        if (m.toolCall?.functionCalls?.length) {
+            notes.quiet();
+            onEvent('tools', m.toolCall.functionCalls);
+        }
         if (m.toolCallCancellation?.ids?.length) onEvent('cancelled', m.toolCallCancellation.ids);
         if (m.sessionResumptionUpdate?.resumable && m.sessionResumptionUpdate.newHandle) onEvent('handle', m.sessionResumptionUpdate.newHandle);
         if (m.goAway) onEvent('away', m.goAway.timeLeft);
@@ -203,13 +216,17 @@ export async function openGoogleLive({
         ws.send(JSON.stringify(message));
         return true;
     };
+    const notes = heldNotes((said) => send({ clientContent: {
+        turns: [{ role: 'user', parts: said.map(({ text }) => ({ text })) }],
+        turnComplete: said.some(({ answered }) => answered),
+    } }));
 
     return {
         analyser,
-        /** A note for the model, without asking it to speak: the screen changed, a tool still runs, a card was clicked. */
-        note: (text) => (isConvAi
-            ? send({ type: 'contextual_update', text })
-            : send({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete: false } })),
+        /** A note for the model: silent (the screen changed, a tool still runs), or answered (a card clicked), at once when it was typed. */
+        note: (text, answered = false, typed = false) => (isConvAi
+            ? send({ type: answered ? 'user_message' : 'contextual_update', text })
+            : notes.note(text, answered, typed)),
         /** What a tool gave back. */
         answer: (id, name, output) => {
             if (isConvAi) {
@@ -219,10 +236,12 @@ export async function openGoogleLive({
             let response;
             try { response = typeof output === 'string' ? JSON.parse(output) : output; } catch { response = { output }; }
             if (!response || typeof response !== 'object' || Array.isArray(response)) response = { output: response };
+            notes.speaks(); // It answers with it.
             return send({ toolResponse: { functionResponses: [{ id, name, response }] } });
         },
         close: () => {
             closed = true;
+            notes.stop();
             silence();
             try { capture.port.onmessage = null; source.disconnect(); capture.disconnect(); } catch { /* gone */ }
             try { ws.close(); } catch { /* gone */ }

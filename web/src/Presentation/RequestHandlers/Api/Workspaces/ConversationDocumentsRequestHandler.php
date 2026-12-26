@@ -40,10 +40,7 @@ class ConversationDocumentsRequestHandler extends ConversationApi implements Req
             throw new NotFoundException(param: 'message_id');
         }
 
-        $text = trim(implode("\n\n", array_map(
-            static fn(array $block): string => (string) ($block['text'] ?? ''),
-            array_filter($message->getContent(), static fn(array $block): bool => ($block['type'] ?? '') === 'text'),
-        )));
+        $text = trim(ConversationMessageEntity::words($message->getContent()));
         // The first heading names it, else the thread.
         $title = preg_match('/^#{1,3}\s+(.+)$/m', $text, $m) ? $m[1] : $conversation->getTitle();
         $version = $this->documents->create($conversation, $title, mb_strcut($text, 0, ConversationDocuments::MAX_BYTES), ConversationDocumentVersionEntity::SOURCE_ASSISTANT);

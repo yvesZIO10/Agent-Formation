@@ -49,7 +49,8 @@ test('a save that failed is kept, said once and tried again', async () => {
     q.push({ title: 't', draft_markdown: 'a' });
     assert.equal(await q.flush(), false);
     assert.equal(q.dirty, true);
-    await wait(80);
+    // As long as a busy computer needs, never a fixed time.
+    for (let i = 0; i < 500 && q.dirty; i += 1) await wait(10);
     assert.deepEqual(s.saved, [{ title: 't', draft_markdown: 'a' }]);
     assert.deepEqual(errors, [0]);
 });

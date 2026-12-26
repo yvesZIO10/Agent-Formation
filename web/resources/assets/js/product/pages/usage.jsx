@@ -139,7 +139,7 @@ function ClaudeUsageMeter({
 
     return (
         <div
-            className="grid gap-2.5 sm:grid-cols-[minmax(175px,215px)_minmax(0,1fr)_minmax(76px,auto)] sm:items-center sm:gap-5"
+            className="grid gap-2.5 @lg:grid-cols-[minmax(175px,215px)_minmax(0,1fr)_minmax(76px,auto)] @lg:items-center @lg:gap-5"
             data-testid={testId || undefined}
         >
             <div className="min-w-0">
@@ -219,7 +219,7 @@ function ClaudeUsageMeter({
                 )}
             </div>
 
-            <div className="flex items-baseline justify-between gap-2 sm:block sm:text-right">
+            <div className="flex items-baseline justify-between gap-2 @lg:block @lg:text-right">
                 <span className="text-sm font-medium tabular-nums whitespace-nowrap text-[var(--ds-text-primary)]">
                     {valueText}
                 </span>
@@ -423,7 +423,7 @@ export function UsagePanel() {
                     {pacingSummary(usage)}
                 </p>
 
-                <div className="mt-6 grid gap-6">
+                <div className="@container mt-6 grid gap-6">
                     {me.cap !== null && (
                         <ClaudeUsageMeter
                             label={__('Your personal cap')}
@@ -599,13 +599,13 @@ export function UsagePanel() {
                 </p>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <div className="flex items-baseline justify-between gap-3 rounded-lg border border-[var(--ds-border-divider)] px-4 py-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-lg border border-[var(--ds-border-divider)] px-4 py-3">
                         <span className="text-sm text-[var(--ds-text-secondary)]">{__('Top-up balance')}</span>
                         <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-[var(--ds-text-primary)]">
                             {__(':count credits', { count: formatCredits(company.added) })}
                         </span>
                     </div>
-                    <div className="flex items-baseline justify-between gap-3 rounded-lg border border-[var(--ds-border-divider)] px-4 py-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-lg border border-[var(--ds-border-divider)] px-4 py-3">
                         <span className="text-sm text-[var(--ds-text-secondary)]">{__('Total available now')}</span>
                         <span className="text-sm font-semibold tabular-nums whitespace-nowrap text-[var(--ds-text-primary)]">
                             {__(':count credits', { count: formatCredits(company.available) })}

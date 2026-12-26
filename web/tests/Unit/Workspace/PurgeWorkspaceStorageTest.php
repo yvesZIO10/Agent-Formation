@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Workspace;
 
+use Agent\Infrastructure\ClaudeRelay;
 use Agent\Infrastructure\MediaStore;
 use Assistant\Infrastructure\Qdrant;
 use Assistant\Infrastructure\WorkspaceQdrant;
@@ -37,6 +38,7 @@ final class PurgeWorkspaceStorageTest extends TestCase
             ['storage' => 'private', 'object_key' => "conversations/{$id}/attachment"],
             ['storage' => 'cdn', 'object_key' => 'uploads/avatar.png'],
         ]);
+        $connection->expects(self::once())->method('fetchFirstColumn')->willReturn(['file_given0001']);
         $em = $this->createMock(EntityManagerInterface::class);
         $em->method('getConnection')->willReturn($connection);
 
@@ -64,10 +66,14 @@ final class PurgeWorkspaceStorageTest extends TestCase
         });
         $courseIndex = new Qdrant($http, new RequestFactory(), new StreamFactory(), 'http://qdrant:6333', '', 'knowledge');
         $knowledgeIndex = new WorkspaceQdrant($http, new RequestFactory(), new StreamFactory(), 'http://qdrant:6333', '', 'workspace_knowledge');
+        $relay = $this->createMock(ClaudeRelay::class);
+        $relay->method('deleteFile')->willReturnCallback(function (string $file) use (&$deleted): void {
+            $deleted[] = $file;
+        });
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('error');
 
-        $listener = new PurgeWorkspaceStorage($store, $files, $courseIndex, $knowledgeIndex, $em, $logger);
+        $listener = new PurgeWorkspaceStorage($store, $files, $courseIndex, $knowledgeIndex, $relay, $em, $logger);
 
         $listener(new WorkspaceDeletingEvent($workspace));
         self::assertSame([], $deleted, 'Nothing goes while the rows are still there.');
@@ -79,6 +85,7 @@ final class PurgeWorkspaceStorageTest extends TestCase
             "kb/{$id}/",
             "private:conversations/{$id}/attachment",
             'cdn:uploads/avatar.png',
+            'file_given0001',
             "knowledge:{$id}",
             "workspace_knowledge:{$id}",
         ], $deleted);

@@ -30,6 +30,7 @@ class KnowledgeActionsRequestHandler extends ConversationApi implements RequestH
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $workspace = $this->workspace($this->ac, $request);
+        $user = $this->user($request);
         $body = (array) ($request->getParsedBody() ?? []);
         $path = $request->getUri()->getPath();
 
@@ -37,7 +38,7 @@ class KnowledgeActionsRequestHandler extends ConversationApi implements RequestH
             if (str_ends_with($path, '/knowledge/sync')) {
                 $itemId = is_string($body['item_id'] ?? null) && $body['item_id'] !== '' ? $body['item_id'] : null;
 
-                return new JsonResponse(['data' => $this->knowledge->sync($workspace, $itemId)]);
+                return new JsonResponse(['data' => $this->knowledge->sync($workspace, $user, $itemId)]);
             }
 
             $q = (string) ($body['q'] ?? '');
@@ -50,7 +51,7 @@ class KnowledgeActionsRequestHandler extends ConversationApi implements RequestH
             if (array_key_exists('item_ids', $body) && is_array($body['item_ids'])) {
                 $filters['item_ids'] = array_values(array_filter($body['item_ids'], 'is_string'));
             }
-            $result = $this->knowledge->search($workspace, $q, $filters, $limit);
+            $result = $this->knowledge->search($workspace, $q, $user, $filters, $limit);
 
             // A fusion rank is not a confidence score. Only label passages with supporting terms as matches.
             if (($body['verify_terms'] ?? false) === true) {

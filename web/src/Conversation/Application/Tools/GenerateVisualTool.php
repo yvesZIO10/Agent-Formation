@@ -31,8 +31,9 @@ final class GenerateVisualTool implements ConversationTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Génère un schéma visuel vectoriel style Napkin AI (croquis main levée par défaut, éditable et exportable en SVG/PNG) à partir d'un texte, d'une procédure ou d'une idée. "
-                . "Retourne un bloc ```visual ...``` prêt à être affiché dans ta réponse ou intégré dans un document / une présentation 16:9 avec write_document.",
+            'description' => "Dessine un schéma à partir d'un texte, d'une procédure ou d'une idée : étapes, cycle, comparaison, hiérarchie… Le tracé est vectoriel, à main levée par défaut ; le créateur peut le modifier et l'exporter en SVG ou en PNG. "
+                . 'Rend un bloc ```visual ...``` à recopier tel quel dans ta réponse ou dans un document (write_document). '
+                . 'Pour un graphique tiré de données, utilise ton bac à sable ; pour une photo ou une illustration, generate_scene_images.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [

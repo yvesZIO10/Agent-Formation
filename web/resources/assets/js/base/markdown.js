@@ -402,6 +402,12 @@ function buildVideoFigure(embed, caption = '') {
 export function markdownToHtml(text, animate = false, scope = '', options = {}) {
     const nativeCode = Boolean(options?.nativeCode);
     const localImages = Boolean(options?.localImages);
+    // A player that is known gets the number of a video. A file of another site would be fetched at once, whatever its
+    // address carries: in the words of the assistant it stays a link.
+    const embedOf = (address) => {
+        const embed = parseVideoEmbed(address);
+        return localImages && embed?.type === 'video' && !isSameOriginUrl(embed.src) ? null : embed;
+    };
     // Strip embedded slide-deck JSON metadata if a presentation is rendered as Markdown prose.
     text = String(text || '').replace(/\n?<!--\s*slides-deck:v1\s*\n[\s\S]*?\n-->\s*/g, '');
     // Preprocess the text to handle KaTeX blocks
@@ -531,7 +537,7 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
         if (nativeCode) {
             if (lang.toLowerCase() === 'video') {
                 const lines = rawText.split('\n').map((l) => l.trim()).filter(Boolean);
-                const embed = parseVideoEmbed(lines[0] || '');
+                const embed = embedOf(lines[0] || '');
                 if (embed) {
                     const caption = lines.slice(1).join(' ').trim();
                     pre.replaceWith(buildVideoFigure(embed, caption));
@@ -707,7 +713,7 @@ export function markdownToHtml(text, animate = false, scope = '', options = {}) 
             const rawHref = a.getAttribute('href') || '';
             // Strip utm_source that we appended above before parsing the video ID.
             const cleanHref = rawHref.replace(/([?&])utm_source=[^&]+(&?)/, (_, sep, trail) => (trail ? sep : ''));
-            const embed = parseVideoEmbed(cleanHref);
+            const embed = embedOf(cleanHref);
             if (!embed) return;
             const label = (a.textContent || '').trim();
             const caption = label && !/^https?:\/\//i.test(label) ? label : '';

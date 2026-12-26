@@ -25,6 +25,124 @@ final class AppApiPolicy
 
     private const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
+    /** What an action is about, in the words of the creator: the last part of its path that is here. The cards say it, and list_app_endpoints is searched by it. */
+    private const LABELS = [
+        'access' => 'Accès à un contenu',
+        'account' => 'Votre compte',
+        'agent-actions' => 'Journal de l\'agent',
+        'agent-settings' => 'Réglages de l\'agent',
+        'announcements' => 'Annonce',
+        'answers' => 'Réponse à une question',
+        'appearance' => 'Apparence et couleurs de l\'entreprise',
+        'approvals' => 'Validation d\'une formation',
+        'assignments' => 'Attribution',
+        'assistant' => 'Assistant des apprenants',
+        'audio-mode' => 'Son d\'un tutoriel',
+        'audit-dossier.csv' => 'Dossier d\'audit',
+        'audit-dossier.pdf' => 'Dossier d\'audit',
+        'basket' => 'Panier',
+        'billing' => 'Facturation, crédits et abonnement',
+        'brand-kit' => 'Charte de l\'entreprise',
+        'catalogue' => 'Formation suivie',
+        'categories' => 'Catégorie',
+        'certificates' => 'Attestation',
+        'chrome-agent' => 'Chrome du créateur',
+        'cloud-sessions' => 'Connexion d\'un site au navigateur cloud',
+        'comments' => 'Commentaire',
+        'composio' => 'Application branchée',
+        'contact' => 'Message à l\'équipe DemoBox',
+        'conversation-folders' => 'Dossier de conversations',
+        'conversation-models' => 'Modèle de la discussion',
+        'conversations' => 'Conversation',
+        'copilot' => 'Copilote',
+        'coupons' => 'Code promo',
+        'credits' => 'Demande de crédits au propriétaire',
+        'course-files' => 'Fichier d\'une formation',
+        'courses' => 'Formation',
+        'desktop-settings' => 'Réglages du copilote',
+        'documents' => 'Document d\'une conversation',
+        'domains' => 'Sites suivis par le copilote',
+        'enrollment' => 'Inscription à une formation',
+        'files' => 'Fichier',
+        'film-styles' => 'Style de film',
+        'folders' => 'Dossier de la base de connaissances',
+        'forbidden-actions' => 'Gestes interdits à l\'agent',
+        'gaps' => 'Question restée sans réponse',
+        'guide-theme' => 'Thème et couleurs des guides',
+        'image' => 'Image d\'une formation',
+        'integrations' => 'Intégration',
+        'invitations' => 'Invitation',
+        'items' => 'Ressource de la base de connaissances',
+        'knowledge' => 'Base de connaissances',
+        'lead' => 'Responsable d\'une équipe',
+        'lessons' => 'Leçon',
+        'library' => 'Tutoriel',
+        'logo' => 'Logo de l\'entreprise',
+        'market' => 'Marketplace',
+        'mcp-tokens' => 'Clé d\'accès',
+        'media' => 'Tutoriel',
+        'members' => 'Membre d\'une équipe',
+        'memories' => 'Mémoire de l\'entreprise',
+        'moderation' => 'Modération',
+        'notes' => 'Note personnelle',
+        'notifications' => 'Notification',
+        'onboarding-rules' => 'Attribution automatique aux nouveaux salariés',
+        'orders' => 'Commande',
+        'pairing-codes' => 'Code pour relier un poste',
+        'paths' => 'Parcours',
+        'payout-account' => 'Compte de reversement des ventes',
+        'plans' => 'Forfait',
+        'pricing' => 'Tarifs',
+        'privacy' => 'Confidentialité des vidéos',
+        'purchases' => 'Achat',
+        'questions' => 'Question',
+        'registrations' => 'Inscription à un agent live',
+        'reminders' => 'Relances aux salariés',
+        'replays' => 'Contrôle d\'un tutoriel après une mise à jour',
+        'report' => 'Signalement',
+        'reports' => 'Signalement',
+        'resources' => 'Fichier d\'une leçon',
+        'reviews' => 'Avis sur une formation',
+        'roleplay-attempts' => 'Mise en situation d\'un apprenant',
+        'roles' => 'Rôle dans l\'entreprise',
+        'sales' => 'Ventes',
+        'scenario' => 'Scénario d\'un tutoriel',
+        'schedules' => 'Rappel ou tâche',
+        'scim' => 'Connexion des salariés à l\'entreprise',
+        'seats' => 'Places de créateurs',
+        'sections' => 'Section d\'une formation',
+        'software' => 'Logiciel',
+        'sop' => 'Procédure de l\'entreprise',
+        'sops' => 'Procédure de l\'entreprise',
+        'sso' => 'Connexion des salariés à l\'entreprise',
+        'style-references' => 'Style de référence',
+        'subscription' => 'Abonnement',
+        'support-visits' => 'Visites du support',
+        'teams' => 'Équipe',
+        'templates' => 'Modèle de procédure',
+        'tokens' => 'Clé d\'accès',
+        'topup' => 'Achat de crédits',
+        'tracking' => 'Suivi des apprenants et des équipes',
+        'training-requests' => 'Demande de tutoriel',
+        'two-factor' => 'Connexion en deux étapes',
+        'unanswered' => 'Question restée sans réponse',
+        'usage' => 'Crédits consommés',
+        'users' => 'Membre de l\'entreprise',
+        'value-report' => 'Rapport de valeur',
+        'versions' => 'Version d\'un contenu',
+        'visuals' => 'Visuels',
+        'webinar-defaults' => 'Réglages des agents live',
+        'webinars' => 'Agent live',
+        'work' => 'Travaux en cours',
+        'workstations' => 'Poste de l\'entreprise',
+    ];
+
+    /** What is read there, where the path does not say it. */
+    private const READS = [
+        'choices' => 'Personnes et équipes à qui attribuer, formations et parcours publiés, avec leurs identifiants',
+        'roles' => 'Membres de l\'entreprise, équipes et rôles, avec leurs identifiants',
+    ];
+
     /**
      * @return array{method: string, path: string, query: array<string,mixed>, error: ?string}
      */
@@ -95,27 +213,43 @@ final class AppApiPolicy
         // 1. Anonymous auth, desktop agent protocol, media-worker protocol.
         if (
             self::under($lower, '/api/auth')
+            || self::under($lower, '/api/oauth')
             || self::under($lower, '/api/agent')
             || self::under($lower, '/api/media-worker')
+            || self::under($lower, '/api/film-studio')
+            || self::under($lower, '/api/internal')
+            || self::under($lower, '/api/copilot/ext')
         ) {
             return 'Cette route interne ou d\'authentification n\'est pas accessible à l\'assistant.';
         }
 
-        // 2. Credential takeover / permanent API key exfiltration.
+        // 2. Credential takeover / permanent API key exfiltration: a key made here would be read by the model and kept in the thread.
         if (
             self::under($lower, '/api/account/password')
             || self::under($lower, '/api/account/email')
             || self::under($lower, '/api/account/rest-api-keys')
+            || (strtoupper($method) !== 'GET' && self::under($lower, '/api/account/two-factor'))
+            || (strtoupper($method) === 'POST' && preg_match('#^/api/(copilot/tokens|workspaces/' . self::UUID . '/(mcp-tokens|scim/tokens))$#', $lower) === 1)
         ) {
             return 'Les identifiants, mots de passe et clés API ne peuvent pas être modifiés ou lus par l\'assistant.';
         }
 
         // 3. Criterion 14 & recursion guard: never self-confirm a tool call, never inject messages/turns/SSE.
-        if (preg_match('#^/api/workspaces/' . self::UUID . '/conversations/' . self::UUID . '/(tool-calls|messages|regenerate|stop|assist|events|voice)(/|$)#i', $lower) === 1) {
+        if (preg_match('#^/api/workspaces/' . self::UUID . '/conversations/' . self::UUID . '/(tool-calls|messages|regenerate|stop|pause|resume|seen|assist|events|voice)(/|$)#i', $lower) === 1) {
             return 'L\'assistant ne peut pas manipuler directement les tours, les messages ni confirmer ses propres cartes d\'action.';
         }
-        if (preg_match('#^/api/workspaces/' . self::UUID . '/conversations/transcriptions(/|$)#i', $lower) === 1) {
-            return 'La transcription audio brute passe par le micro de l\'interface.';
+        if (preg_match('#^/api/(voice|workspaces/' . self::UUID . '/(conversations/transcriptions|assistant/transcriptions|assistant/voice|dictation))(/|$)#i', $lower) === 1) {
+            return 'La voix passe par le micro de l\'interface.';
+        }
+
+        // What holds the agent is set by a person, never by the agent itself.
+        if (strtoupper($method) !== 'GET' && preg_match('#^(/api/workspaces/' . self::UUID . '/agent-settings|/admin/api/agents/.+)$#i', $lower) === 1) {
+            return 'La limite de crédits et l\'arrêt de l\'agent se règlent par une personne, dans Configuration, onglet Paramètres.';
+        }
+
+        // Its own tool looks at each gesture first, and asks for the one that engages the creator.
+        if (preg_match('#^/api/workspaces/' . self::UUID . '/chrome-agent/commands(/|$)#i', $lower) === 1) {
+            return 'Le Chrome du créateur se pilote avec chrome_browser.';
         }
 
         // 4. HLS encryption keys & raw video segment streams (avoid secret/binary leakage).
@@ -337,32 +471,40 @@ final class AppApiPolicy
      * Server-computed description for the confirmation card UI (never blindly trusts Claude's summary).
      *
      * @param array<string,mixed> $input
-     * @return array{method: string, path: string, category: string, label: string, summary: ?string}
+     * @return array{method: string, path: string, query: array<string,mixed>, category: string, label: string, summary: ?string}
      */
     public static function describeFromInput(ConversationEntity $conversation, array $input): array
     {
         $wsId = (string) $conversation->getWorkspace()->getId();
-        $norm = self::normalize((string) ($input['method'] ?? ''), (string) ($input['path'] ?? ''), $wsId);
+        $norm = self::normalize((string) ($input['method'] ?? ''), (string) ($input['path'] ?? ''), $wsId, is_array($input['query'] ?? null) ? $input['query'] : []);
         $method = $norm['method'];
         $path = $norm['path'] !== '' ? $norm['path'] : (string) ($input['path'] ?? '');
         $lower = strtolower($path);
         $body = is_array($input['body'] ?? null) ? $input['body'] : [];
 
+        $kind = self::kind($lower);
+        $changes = in_array($method, ['PUT', 'PATCH'], true) ? 'Modification · ' : '';
         [$category, $label] = match (true) {
-            $method === 'DELETE' => ['suppression', 'Suppression irréversible'],
+            self::under($lower, '/admin/api') => $method === 'DELETE'
+                ? ['suppression', 'Suppression sur toute la plateforme']
+                : ['administration', 'Action d\'administration sur toute la plateforme'],
+            $path === "/api/workspaces/{$wsId}" => $method === 'DELETE' ? ['suppression', 'Suppression de toute l\'entreprise'] : ['action', 'Modification de l\'entreprise'],
+            $lower === '/api/workspaces' => ['action', 'Nouvelle entreprise'],
+            $method === 'DELETE' => ['suppression', $kind === null ? 'Suppression irréversible' : "Suppression · {$kind}"],
             str_contains($lower, '/refunds') => ['remboursement', 'Remboursement'],
             str_contains($lower, '/billing/') || str_contains($lower, '/purchases') || str_contains($lower, '/payout') => ['paiement', 'Paiement ou facturation'],
-            str_contains($lower, '/listing') => ['vente', 'Mise en vente / Marketplace'],
+            str_contains($lower, '/coupons') => ['vente', 'Code promo'],
+            str_contains($lower, '/listing/take-back') => ['vente', 'Retrait de la marketplace'],
+            str_contains($lower, '/listing') => ['vente', 'Mise en vente sur la marketplace'],
             str_contains($lower, '/invitations') => ['invitation', 'Invitation d\'un membre'],
             str_contains($lower, '/assignments') || str_contains($lower, '/announcements') || str_contains($lower, '/reminders') => ['envoi', 'Envoi aux salariés'],
             str_contains($lower, '/courses/') && (strtolower((string) ($body['status'] ?? '')) === 'published') => ['publication', 'Publication de formation'],
             str_contains($lower, '/paths/') && (strtolower((string) ($body['status'] ?? '')) === 'published') => ['publication', 'Publication de parcours'],
-            str_contains($lower, '/courses/') || str_contains($lower, '/paths/') => ['publication', 'Modification d\'un contenu publié'],
+            str_contains($lower, '/courses/') || str_contains($lower, '/paths/') => ['publication', $changes . $kind],
             str_contains($lower, '/users/') => ['invitation', 'Modification des droits d\'un membre'],
-            str_contains($lower, '/certificates/') => ['envoi', 'Modification d\'un certificat délivré'],
+            str_contains($lower, '/certificates/') => ['envoi', str_ends_with($lower, '/revoke') ? 'Révocation d\'une attestation' : 'Attestation délivrée'],
             str_contains($lower, '/training-requests/') => ['publication', 'Validation ou lancement de tournage'],
-            self::under($lower, '/admin/api') => ['administration', 'Action d\'administration plateforme'],
-            default => ['action', 'Action sensible dans l\'application'],
+            default => ['action', $kind === null ? 'Action sensible dans l\'application' : $changes . $kind],
         };
 
         $summary = is_string($input['summary'] ?? null) && trim($input['summary']) !== ''
@@ -372,10 +514,28 @@ final class AppApiPolicy
         return [
             'method' => $method,
             'path' => str_replace($wsId, '{workspace}', $path),
+            'query' => $norm['query'],
             'category' => $category,
             'label' => $label,
             'summary' => $summary,
         ];
+    }
+
+    /** What an action of the application is about, for whoever looks for it. */
+    public static function about(string $method, string $path): string
+    {
+        $lower = strtolower($path);
+        if (preg_match('#^/api/workspaces(/[^/]+)?$#', $lower) === 1) {
+            return 'Entreprise';
+        }
+        $about = (strtoupper($method) === 'GET' ? self::READS[basename($lower)] ?? null : null) ?? self::kind($lower) ?? '';
+
+        return self::under($lower, '/admin/api') ? trim("Administration de la plateforme · {$about}", ' ·') : $about;
+    }
+
+    private static function kind(string $path): ?string
+    {
+        return self::LABELS[array_last(array_filter(explode('/', $path), static fn(string $part): bool => isset(self::LABELS[$part]))) ?? ''] ?? null;
     }
 
     /**

@@ -923,7 +923,7 @@ final class WebinarBroadcastService
         $out = WebinarSources::deck($webinar, $query);
         if ($this->workspaceKnowledge !== null) {
             try {
-                $res = $this->workspaceKnowledge->search($ctx['workspace'], $query, WebinarSources::filters($webinar), 4);
+                $res = $this->workspaceKnowledge->search($ctx['workspace'], $query, null, WebinarSources::filters($webinar), 4);
                 foreach ($res['chunks'] as $hit) {
                     if (
                         isset($webinar['deck_kb_item_id'], $hit['item_id']) && Uuid::isValid($hit['item_id'])

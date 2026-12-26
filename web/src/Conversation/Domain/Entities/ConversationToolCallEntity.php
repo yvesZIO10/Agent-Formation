@@ -21,6 +21,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\Entity]
 #[ORM\Table(name: 'conversation_tool_call')]
 #[ORM\UniqueConstraint(columns: ['message_id', 'tool_use_id'])]
+#[ORM\Index(columns: ['status'])]
 class ConversationToolCallEntity implements WorkspaceScoped
 {
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
@@ -66,6 +67,10 @@ class ConversationToolCallEntity implements WorkspaceScoped
     #[ORM\Column(name: 'decided_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeInterface $decidedAt = null;
 
+    /** Credits put aside for this action while it runs (Credits::reserve). */
+    #[ORM\Column(name: 'credits_reserved', type: Types::FLOAT, options: ['default' => 0])]
+    private float $creditsReserved = 0.0;
+
     /** @param array<string,mixed> $input */
     public function __construct(
         ConversationMessageEntity $message,
@@ -81,7 +86,7 @@ class ConversationToolCallEntity implements WorkspaceScoped
         $this->toolUseId = $toolUseId;
         $this->name = $name;
         $this->input = $input;
-        $this->status = $needsConfirmation ? ToolCallStatus::PENDING : ToolCallStatus::DONE;
+        $this->status = $needsConfirmation ? ToolCallStatus::PENDING : ToolCallStatus::RUNNING;
         $this->createdAt = new DateTimeImmutable();
     }
 
@@ -144,22 +149,21 @@ class ConversationToolCallEntity implements WorkspaceScoped
         $this->status = $failed ? ToolCallStatus::FAILED : ToolCallStatus::DONE;
     }
 
-    /** The click of the creator. False if the call was already decided. */
-    public function decide(UserEntity $user, bool $confirmed, ?string $cancelReason = null): bool
+    /** Given to helpers: open until complete(). */
+    public function delegate(): void
     {
-        if (!$this->isPending()) {
-            return false;
-        }
-        $this->decidedBy = $user;
-        $this->decidedAt = new DateTimeImmutable();
-        if (!$confirmed) {
-            $this->status = ToolCallStatus::CANCELLED;
-            $this->result = ['error' => $cancelReason ?? 'Le créateur a refusé cette action.'];
-        }
-
-        return true;
+        $this->status = ToolCallStatus::DELEGATED;
     }
 
+    /** What was put aside for it is given back, once. */
+    public function unreserve(): float
+    {
+        [$credits, $this->creditsReserved] = [$this->creditsReserved, 0.0];
+
+        return $credits;
+    }
+
+    /** Who clicked, and when: written by SQL, once (ConversationTurns::mark). */
     public function getDecidedBy(): ?UserEntity
     {
         return $this->decidedBy;

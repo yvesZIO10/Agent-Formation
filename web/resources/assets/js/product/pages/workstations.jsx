@@ -11,7 +11,7 @@ import { Dialog, DialogContent } from '../ui/dialog';
 import { Input, Label, Textarea } from '../ui/input';
 import { Badge, Card } from '../ui/misc';
 import { PausedRequestCard } from '../ui/paused-request-card';
-import { ChromeAgentSetupDialog } from './ChromeAgentSetupDialog';
+import { ChromeAgentSetupDialog, ChromeExtensionUpdate } from './ChromeAgentSetupDialog';
 import { ChromeTabCaptureDialog } from './ChromeTabCaptureDialog';
 import { formatSafeDate, LiveLoginDialog, statusMeta } from './CloudBrowserSessionsSection';
 
@@ -552,6 +552,7 @@ export function Workstations() {
                                         </Button>
                                     </div>
                                 </div>
+                                {chromeStatus.outdated && <ChromeExtensionUpdate className="sm:ml-12" />}
                                 {chromeTabs.length > 0 && (
                                     <div className="flex flex-wrap gap-1.5 pl-12" data-testid="chrome-agent-tabs">
                                         {chromeTabs.map((tab) => (

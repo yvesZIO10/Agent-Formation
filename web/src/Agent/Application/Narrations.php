@@ -88,7 +88,6 @@ class Narrations
             'preview' => true,
             'music' => true,
             'video_vision' => true,
-            'postprod_director_ran' => true,
         ]));
         $this->em->flush();
 

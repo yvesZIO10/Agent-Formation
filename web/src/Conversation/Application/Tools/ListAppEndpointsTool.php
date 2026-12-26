@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Assistant\Application\Words;
 use Conversation\Application\AppApiPolicy;
 use Conversation\Application\ConversationTool;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -34,13 +35,14 @@ class ListAppEndpointsTool implements ConversationTool
     {
         return [
             'name' => $this->name(),
-            'description' => 'Liste les endpoints de l\'API interne de l\'application accessibles au créateur (équipes, membres, invitations, apparence, thème des guides, certificats, relances, suivi, marketplace, coupons, facturation, postes, catégories, notifications, administration si admin). Utilise-le avant call_app_api pour connaître le chemin exact, la méthode HTTP et si une carte de confirmation sera demandée.',
+            'description' => "Donne les actions de l'application ouvertes au créateur, avec leur chemin et si une carte sera demandée : équipes, membres, invitations, apparence et couleurs, thème des guides, attestations, relances, suivi, bibliothèque, marketplace, coupons, crédits et facturation, postes, catégories, notifications, administration s'il est administrateur. "
+                . 'Appelle-le avant call_app_api.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
                     'query' => [
                         'type' => 'string',
-                        'description' => 'Filtre par mot-clé ou domaine (ex. "teams", "invitations", "appearance", "certificates", "reminders", "tracking", "listing", "coupons", "billing", "workstations", "categories", "sales", "admin"). Laisse vide pour obtenir la carte des domaines disponibles.',
+                        'description' => 'Un ou deux mots, en français ou tels qu\'ils sont dans les chemins (ex. "membres", "équipes", "apparence", "attestations", "relances", "webinars"). Vide : la carte des domaines.',
                     ],
                     'method' => [
                         'type' => 'string',
@@ -61,11 +63,10 @@ class ListAppEndpointsTool implements ConversationTool
         $isAdmin = $user->getRole() === Role::ADMIN;
         $role = $this->ac->roleOf($user, $workspace)?->value ?? 'unknown';
 
-        $query = strtolower(trim((string) ($input['query'] ?? '')));
+        $words = array_unique(Words::of((string) ($input['query'] ?? '')));
         $methodFilter = strtoupper(trim((string) ($input['method'] ?? '')));
 
-        $all = [];
-        $domains = [];
+        $all = $near = $domains = [];
         foreach ($mapper as $route) {
             $method = strtoupper($route->method->value);
             $template = (string) $route->path;
@@ -83,7 +84,10 @@ class ListAppEndpointsTool implements ConversationTool
             if ($methodFilter !== '' && $method !== $methodFilter) {
                 continue;
             }
-            if ($query !== '' && !str_contains(strtolower($friendlyPath), $query) && !str_contains(strtolower($domain), $query)) {
+            $about = AppApiPolicy::about($method, $friendlyPath);
+            $said = ' ' . implode(' ', Words::of("{$friendlyPath} {$about}"));
+            $found = count(array_filter($words, static fn(string $word): bool => str_contains($said, " {$word}")));
+            if ($words !== [] && $found === 0) {
                 continue;
             }
 
@@ -92,26 +96,29 @@ class ListAppEndpointsTool implements ConversationTool
             $sample = str_replace('{workspace}', '00000000-0000-0000-0000-000000000000', $sample);
             $requiresConfirm = AppApiPolicy::needsConfirmation($method, $sample);
 
-            $all[] = [
-                'method' => $method,
-                'path' => $friendlyPath,
-                'domain' => $domain,
-                'requires_confirmation' => $requiresConfirm,
-            ];
+            $action = ['method' => $method, 'path' => $friendlyPath, 'about' => $about, 'requires_confirmation' => $requiresConfirm];
+            if ($found === count($words)) {
+                $all[] = $action;
+            } else {
+                $near[] = $action;
+            }
         }
 
-        usort($all, static fn(array $a, array $b): int => [$a['domain'], $a['path'], $a['method']] <=> [$b['domain'], $b['path'], $b['method']]);
+        // Nothing holds all the words: what holds one of them.
+        $all = $all === [] ? $near : $all;
+        usort($all, static fn(array $a, array $b): int => [$a['path'], $a['method']] <=> [$b['path'], $b['method']]);
         ksort($domains);
 
-        // Without a filter, return the domain overview + first 60 key endpoints so context stays tight.
-        if ($query === '' && $methodFilter === '' && count($all) > 60) {
+        // Nothing asked, or nothing found: the overview.
+        if ($all === [] || ($words === [] && $methodFilter === '')) {
             return [
                 'workspace_id' => $workspaceId,
                 'user_workspace_role' => $role,
                 'is_platform_admin' => $isAdmin,
-                'total_endpoints' => count($all),
+                'total_endpoints' => array_sum($domains),
                 'domains' => $domains,
-                'hint' => 'Passe un paramètre query (ex. "teams", "appearance", "invitations", "tracking", "billing", "listing") pour lister les routes précises d\'un domaine. Tu peux utiliser {workspace} dans les chemins de call_app_api.',
+                'hint' => ($all === [] ? 'Aucune action ne porte ces mots : voici tous les domaines. ' : '')
+                    . 'Passe un mot dans query (ex. "membres", "équipes", "apparence", "suivi") pour avoir les chemins précis.',
             ];
         }
 

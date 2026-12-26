@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { IconArrowLeft as ArrowLeft, IconArrowBackUp as ArrowBackUp, IconArrowDown as ArrowDown, IconArrowUp as ArrowUp, IconWaveSine as AudioLines, IconCheck as Check, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconClock as Clock, IconCopy as Copy, IconCornerDownRight as CornerDownRight, IconFilePencil as FilePen, IconFileText as FileText, IconMovie as Film, IconInfoCircle as Info, IconLoader2 as Loader2, IconMicrophone as Mic, IconSchool as GraduationCap, IconRadio as Radio, IconMinus as Minus, IconDots as MoreHorizontal, IconPencil as Pencil, IconPlayerPlay as Play, IconPlus as Plus, IconRotate as RotateCcw, IconMoodSmile as SmilePlus, IconSparkles as Sparkles, IconSquare as Square, IconThumbDown as ThumbsDown, IconThumbUp as ThumbsUp, IconX as X } from '@tabler/icons-react';
+import { useNavigate } from 'react-router-dom';
+import { IconArrowLeft as ArrowLeft, IconArrowBackUp as ArrowBackUp, IconArrowDown as ArrowDown, IconArrowUp as ArrowUp, IconWaveSine as AudioLines, IconCheck as Check, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconClock as Clock, IconCopy as Copy, IconCornerDownRight as CornerDownRight, IconFilePencil as FilePen, IconFileText as FileText, IconMovie as Film, IconInfoCircle as Info, IconLoader2 as Loader2, IconMicrophone as Mic, IconSchool as GraduationCap, IconRadio as Radio, IconMinus as Minus, IconDots as MoreHorizontal, IconPencil as Pencil, IconPlayerPause as Pause, IconPlayerPlay as Play, IconPlus as Plus, IconRotate as RotateCcw, IconMoodSmile as SmilePlus, IconSparkles as Sparkles, IconSquare as Square, IconThumbDown as ThumbsDown, IconThumbUp as ThumbsUp, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { loadKatex, markdownToProductHtml, wholeWords } from '../../base/markdown';
+import { drawsFromOutside } from '../../base/safe-urls';
 import { announceCreditsExhausted, cn, api, humanError, isCreditsExhaustedCode, meterVoice, onPhone, requestHeaders, upload } from '../lib';
 import { Button } from './button';
 import { createRealtimeBuffer, isRealtimeQuotaOrAuthError, joinDictation, localeForSpeechRecognition, shortLanguageCode } from './dictation-helpers';
@@ -209,7 +211,7 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
                 const el = blocks[i];
                 const source = decodeURIComponent(el.getAttribute('data-mermaid') || '');
                 const canvas = el.querySelector('.mermaid-canvas');
-                if (!source.trim() || !canvas) continue;
+                if (!source.trim() || !canvas || drawsFromOutside(source)) continue;
                 try {
                     const id = `mmd-${String(scope || 'm').replace(/[^a-z0-9]/gi, '')}-${i}-${Math.random().toString(36).slice(2, 7)}`;
                     const { svg } = await mermaid.render(id, source);
@@ -262,7 +264,15 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
         return () => { cancelled = true; };
     }, [html, scope, appDarkMode]);
 
+    const navigate = useNavigate();
     const onClick = useCallback(async (event) => {
+        // A page of the application opens in place, unless a new tab is asked for.
+        const page = event.target?.closest?.('a[href^="/app/"]');
+        if (page && !page.target && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+            event.preventDefault();
+            navigate(page.getAttribute('href'));
+            return;
+        }
         const visualCopyBtn = event.target?.closest?.('.visual-copy-canvas[data-visual]');
         if (visualCopyBtn) {
             event.preventDefault();
@@ -363,7 +373,7 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
         } catch {
             toast.error(__('The text could not be copied.'));
         }
-    }, [citations, onCitationClick]);
+    }, [citations, onCitationClick, navigate]);
 
     // markdownToProductHtml renders without raw HTML and sanitizes everything it produces.
     return (
@@ -1548,7 +1558,7 @@ const ROUND = 'grid shrink-0 place-items-center rounded-full transition-colors d
 
 /**
  * Shared floating composer: 14 px Duet rounded card, soft shadow, auto-growing textarea,
- * optional live run status & queued messages deck above, reply quote strip, left/right action bars,
+ * optional live run status above, reply quote strip, left/right action bars,
  * and Voice-to-Send/Stop circular button.
  */
 export function ChatComposer({
@@ -1561,10 +1571,8 @@ export function ChatComposer({
     sending = false,
     disabled = false,
     canSend = null,
-    queued = [],
-    onRemoveQueued = null,
-    onResumeQueued = null,
-    queuePaused = false,
+    onPause = null,
+    sendLabel = __('Send'),
     stopping = false,
     runHint = null,
     placeholder = '',
@@ -1619,9 +1627,6 @@ export function ChatComposer({
 
     return (
         <div className="relative @container">
-            {Array.isArray(queued) && queued.length > 0 && (
-                <ChatQueuedCard queued={queued} onRemove={onRemoveQueued} onResume={onResumeQueued} paused={queuePaused} className="mb-2" />
-            )}
             {running && (stopping || runHint) && (
                 <div className="ds-pop pointer-events-none absolute inset-x-0 bottom-full z-20 mb-2 flex justify-center">
                     <span className="rounded-full bg-[var(--ds-surface-popover)] px-3 py-1.5 text-xs text-[var(--ds-text-primary)] shadow-[var(--ds-shadow-popover)]" role="status">
@@ -1711,6 +1716,19 @@ export function ChatComposer({
                     )}
                     <div className="ml-auto flex max-w-full shrink-0 items-center gap-0.5 @[520px]:gap-1" data-testid="composer-right-actions">
                         {rightActions}
+                        {running && onPause && (
+                            <Tooltip label="Mettre en pause" side="top">
+                                <button
+                                    type="button"
+                                    aria-label="Mettre en pause"
+                                    onClick={onPause}
+                                    data-testid="composer-run-pause"
+                                    className={cn(ROUND, compact ? 'hit size-8' : 'size-9', 'bg-[var(--ds-fill-secondary)] text-[var(--ds-text-primary)] hover:bg-[var(--ds-fill-ghost-hover)]')}
+                                >
+                                    <Pause stroke={1.5} className="size-4" />
+                                </button>
+                            </Tooltip>
+                        )}
                         {(running || sending) && onStop && (
                             <Tooltip label={__('Stop the answer')} side="top">
                                 <button
@@ -1745,10 +1763,10 @@ export function ChatComposer({
                                 </button>
                             </Tooltip>
                         ) : (
-                            <Tooltip label={running ? 'Mettre en file' : __('Send')} side="top">
+                            <Tooltip label={sendLabel} side="top">
                                 <button
                                     type="submit"
-                                    aria-label={running ? 'Mettre en file' : __('Send')}
+                                    aria-label={sendLabel}
                                     disabled={!ready}
                                     className={cn(
                                         ROUND,
@@ -1789,6 +1807,10 @@ export function ChatThreadViewport({
     const scrollBox = useRef(null);
     const bottom = useRef(null);
     const pinnedToBottom = useRef(true);
+    // The last time the reader acted in the thread, and the size it had at its last scroll.
+    const touched = useRef(0);
+    const touch = () => { touched.current = Date.now(); };
+    const size = useRef('');
     const [showScrollDown, setShowScrollDown] = useState(false);
     const [selectionPopover, setSelectionPopover] = useState(null);
 
@@ -1817,6 +1839,13 @@ export function ChatThreadViewport({
         }
         const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
         const near = distance < 140;
+        // The canvas opened, a card grew: the browser moved the thread, not its reader, who still follows its end.
+        const now = `${el.clientWidth}x${el.scrollHeight}`;
+        const shifted = now !== size.current && Date.now() - touched.current > 600;
+        size.current = now;
+        if (!near && pinnedToBottom.current && shifted) {
+            return;
+        }
         pinnedToBottom.current = near;
         setShowScrollDown(!near);
         setSelectionPopover(null);
@@ -1880,7 +1909,6 @@ export function ChatThreadViewport({
     }, [scrollKey]);
 
     // A card that grows once its data are read: its buttons stay in sight. Not while the reader unfolds something.
-    const touched = useRef(0);
     const dock = useRef(null);
     useEffect(() => {
         const content = scrollBox.current?.firstElementChild;
@@ -1898,13 +1926,12 @@ export function ChatThreadViewport({
             root.style.removeProperty('--composer-h');
         };
     }, []);
-    const touch = () => { touched.current = Date.now(); };
 
     const dockClass = compact ? 'w-full px-3' : CHAT_COLUMN;
 
     return (
         <div data-thread-bounds="true" className={cn('relative flex min-h-0 flex-1 flex-col', className)}>
-            <div ref={scrollBox} onScroll={onThreadScroll} onPointerDown={touch} onKeyDown={touch} className="chat-scroll min-h-0 flex-1 overflow-y-auto">
+            <div ref={scrollBox} onScroll={onThreadScroll} onPointerDown={touch} onKeyDown={touch} onWheel={touch} onTouchMove={touch} className="chat-scroll min-h-0 flex-1 overflow-y-auto">
                 <div
                     className={cn(
                         compact ? 'grid grid-cols-[minmax(0,1fr)] px-3.5 pt-4 pb-12' : cn(CHAT_COLUMN, 'grid grid-cols-[minmax(0,1fr)] pt-6 pb-12'),
@@ -2815,13 +2842,14 @@ export function ChatDictation({
             }
             throw err;
         }
+        // Crédit unifié: paid by the minute; the credit used up, the dictation goes on with the local Whisper.
+        session.endVoice = meterVoice(answer.voice_id, () => escalateToLocalWhisper('credits_exhausted'));
         if (session.disposed || session.stopping) {
+            session.endVoice(); // Given up while the line was opening.
             throw new Error('aborted');
         }
 
         await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
-        // Crédit unifié: paid by the minute; the credit used up, the dictation goes on with the local Whisper.
-        session.endVoice = meterVoice(answer.voice_id, () => escalateToLocalWhisper('credits_exhausted'));
         await opened;
         if (session.disposed || session.stopping) {
             throw new Error('aborted');
@@ -3244,60 +3272,6 @@ export function ChatUserEditBox({ initialText, onCancel, onSubmit, running = fal
                     </Button>
                 </div>
             </div>
-        </div>
-    );
-}
-
-/** Claude Duet-style queued messages deck ("À suivre (N)") shown directly above the composer while an answer streams. */
-export function ChatQueuedCard({ queued, onRemove, onResume = null, paused = false, className }) {
-    if (!queued?.length) {
-        return null;
-    }
-    const failed = Boolean(queued[0].failed);
-    return (
-        <div
-            className={cn(
-                'motion-message grid gap-1.5 rounded-[var(--ds-radius-card)] bg-[var(--ds-surface-bubble-assistant)] px-3.5 py-2.5 shadow-[var(--ds-shadow-card-flat)]',
-                className,
-            )}
-            data-testid="composer-queued-deck"
-        >
-            <div className="flex items-center justify-between gap-3">
-                <span className="text-[12px] font-medium leading-4 text-[var(--ds-text-muted)]" role="status">
-                    {failed ? 'Non envoyé' : paused ? 'En pause' : 'À suivre'} ({queued.length})
-                </span>
-                {onResume && (failed || paused) && (
-                    <Button type="button" size="xs" onClick={onResume} data-testid="queue-resume">
-                        {failed ? 'Réessayer' : 'Envoyer'}
-                    </Button>
-                )}
-            </div>
-            <ul className="grid gap-1">
-                {queued.map((q, i) => (
-                    <li key={i} className="flex items-center justify-between gap-2 text-[13.5px] leading-snug text-[var(--ds-text-primary)]">
-                        <span className="min-w-0 flex-1 truncate">
-                            {q.text || `${q.files?.length || 1} fichier${(q.files?.length || 1) > 1 ? 's' : ''}`}
-                        </span>
-                        {q.files?.length > 0 && q.text && (
-                            <span className="shrink-0 rounded-[var(--ds-radius-xs)] bg-[var(--ds-surface-2)] px-1.5 py-0.5 text-[12px] text-[var(--ds-text-muted)] shadow-[var(--ds-shadow-card-flat)]">
-                                +{q.files.length}
-                            </span>
-                        )}
-                        {onRemove && (
-                            <Tooltip label={__('Remove from queue')} side="top">
-                                <button
-                                    type="button"
-                                    onClick={() => onRemove(i)}
-                                    aria-label={__('Remove from queue')}
-                                    className="grid hit size-6 shrink-0 place-items-center rounded-[var(--ds-radius-xs)] text-[var(--ds-text-muted)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
-                                >
-                                    <X stroke={1.5} className="size-3.5" />
-                                </button>
-                            </Tooltip>
-                        )}
-                    </li>
-                ))}
-            </ul>
         </div>
     );
 }

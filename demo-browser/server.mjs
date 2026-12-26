@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
+import { AgentBrowser } from './agent-browser.mjs';
 import { isMetadataIp, isPrivateOrLoopbackIp } from './addresses.mjs';
 import { runCloudCapture } from './cloud-capture.mjs';
 import { startEgressProxy } from './egress-proxy.mjs';
@@ -20,6 +21,9 @@ const CHROMIUM_PATH = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
 const CONTROL_SECRET = (process.env.DEMO_BROWSER_SECRET || '').trim();
 const ALLOW_PRIVATE_HOSTS = String(process.env.DEMO_BROWSER_ALLOW_PRIVATE_HOSTS || 'false').toLowerCase() === 'true';
 const MAX_SESSIONS = Math.max(1, Number(process.env.DEMO_BROWSER_MAX_SESSIONS || 8));
+// The other half stays for the live demos, which people are watching.
+const MAX_AGENT_SESSIONS = Math.max(1, Math.floor(MAX_SESSIONS / 2));
+const AGENT_SESSION_SECONDS = 3600;
 const MAX_HEAVY_CONCURRENCY = Math.max(1, Number(process.env.DEMO_BROWSER_MAX_HEAVY || 4));
 const MAX_HEAVY_QUEUE = Math.max(4, Number(process.env.DEMO_BROWSER_MAX_HEAVY_QUEUE || 24));
 const SESSION_TTL_MS = Math.max(60_000, Number(process.env.DEMO_BROWSER_SESSION_TTL_MS || 15 * 60 * 1000));
@@ -211,10 +215,12 @@ async function assertFramesAllowed(page, allowed, refusedUrl) {
     }
 }
 
-// Screenshots and clips: the guard above on every request, and main-frame
-// navigations kept inside the allowed domains.
-async function guardCaptureContext(context, allowedDomains) {
+// Screenshots and clips: the guard above on every request, main-frame
+// navigations kept inside the allowed domains, and nothing written in a form
+// ever sent: there is nobody here to say yes.
+async function openGuardedPage(context, allowedDomains) {
     const allowed = makeRequestGuard();
+    let lock = null;
     await context.route('**/*', async (route) => {
         const req = route.request();
         try {
@@ -226,9 +232,12 @@ async function guardCaptureContext(context, allowedDomains) {
             await route.abort('blockedbyclient');
             return;
         }
+        if (await lock?.keeps(route)) return;
         await route.continue();
     });
-    return allowed;
+    const page = await context.newPage();
+    lock = new AgentBrowser(page, (url) => validateNavigationUrl(url, allowedDomains));
+    return { allowed, page, lock };
 }
 
 // Two Chromiums: a headed one (under Xvfb) for live sessions and Cloud Capture, so a human can
@@ -315,7 +324,7 @@ function pushMjpegFrame(session, jpegBuffer) {
 async function captureFallbackFrame(session) {
     if (session.closed) return;
     try {
-        const buf = await session.page.screenshot({ type: 'jpeg', quality: 74 });
+        const buf = await session.page.screenshot({ type: 'jpeg', quality: 74, timeout: 5000 });
         if (buf && buf.length > 0) {
             pushMjpegFrame(session, buf);
         }
@@ -528,10 +537,25 @@ async function attemptAutoLogin(session, { login_url, target_url, demo_username,
     }
 }
 
+/** The browser an agent left alone the longest gives its place: one with nothing waiting for a click first. */
+async function makeRoom(forAgent) {
+    const agents = [...sessions.values()].filter((s) => s.agent);
+    if (sessions.size < MAX_SESSIONS && !(forAgent && agents.length >= MAX_AGENT_SESSIONS)) return;
+    const [idle] = agents.filter((s) => Date.now() - s.lastActivity > 60_000)
+        .sort((a, b) => Math.sign(a.agent.kept.size) - Math.sign(b.agent.kept.size) || a.lastActivity - b.lastActivity);
+    if (idle) {
+        await closeSession(idle.id);
+    } else if (forAgent) {
+        throw Object.assign(new Error('Tous les navigateurs sont pris pour l’instant. Réessaie dans une minute, ou lis la page avec web_fetch.'), { status: 429 });
+    }
+}
+
 async function createSession(body) {
+    const forAgent = body.agent === true;
     if (sessions.size >= MAX_SESSIONS) {
         reapExpiredSessions();
     }
+    await makeRoom(forAgent);
     if (sessions.size >= MAX_SESSIONS) {
         throw Object.assign(new Error('Capacité maximale de navigateurs de démo atteinte. Réessayez dans un instant.'), { status: 429 });
     }
@@ -548,7 +572,7 @@ async function createSession(body) {
         throw Object.assign(new Error('URL produit invalide.'), { status: 422 });
     }
 
-    const allowAuthRedirects = body.allow_auth_redirects === true;
+    const allowAuthRedirects = forAgent || body.allow_auth_redirects === true;
     const allowedDomains = allowAuthRedirects
         ? []
         : Array.from(new Set([
@@ -568,9 +592,10 @@ async function createSession(body) {
         locale,
         acceptDownloads: false,
         ignoreHTTPSErrors: false,
-        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
+        ...(forAgent ? {} : { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36' }),
     };
-    if (body.storage_state && typeof body.storage_state === 'object') {
+    // The agent browses as nobody: never with the saved sign-ins of a company.
+    if (!forAgent && body.storage_state && typeof body.storage_state === 'object') {
         contextOptions.storageState = body.storage_state;
     }
     const context = await browser.newContext(contextOptions);
@@ -594,20 +619,33 @@ async function createSession(body) {
                 return;
             }
         }
+        if (await agent?.keeps(route)) return;
         await route.continue();
     });
 
     const page = await context.newPage();
     watchFrames(page, allowedRequest);
-    page.on('dialog', async (dialog) => {
-        try { await dialog.accept(); } catch {}
-    });
+    const agent = forAgent ? new AgentBrowser(page, (url) => validateNavigationUrl(url)) : null;
+    if (agent) {
+        await context.routeWebSocket(/.*/, (socket) => {
+            const site = socket.connectToServer();
+            socket.onMessage((line) => agent.keepsLine(socket.url(), line, () => site.send(line)) || site.send(line));
+        });
+        context.on('page', (other) => {
+            agent.notes.push(`Une autre fenêtre s’est ouverte, et a été refermée : ${other.url().slice(0, 500)}`);
+            other.close().catch(() => {});
+        });
+    } else {
+        page.on('dialog', async (dialog) => {
+            try { await dialog.accept(); } catch {}
+        });
+    }
 
     const sessionId = crypto.randomUUID();
     const streamToken = crypto.randomBytes(24).toString('hex');
     const cdp = await context.newCDPSession(page);
     const isMirrorN2 = body.mirror_n2 === true;
-    const maxDurationSec = clampMaxDurationSeconds(
+    const maxDurationSec = forAgent ? AGENT_SESSION_SECONDS : clampMaxDurationSeconds(
         body.max_duration_seconds,
         Math.round(SESSION_TTL_MS / 1000),
         isMirrorN2,
@@ -620,6 +658,7 @@ async function createSession(body) {
         streamToken,
         context,
         page,
+        agent,
         cdp,
         allowedDomains,
         url: safeUrl,
@@ -651,6 +690,15 @@ async function createSession(body) {
     }
 
     sessions.set(sessionId, session);
+
+    if (agent) {
+        try {
+            return { session_id: sessionId, stream_token: streamToken, ...await executeAction(session, { action: 'open', url: safeUrl }) };
+        } catch (error) {
+            await closeSession(sessionId);
+            throw error;
+        }
+    }
 
     const syncPageMeta = async (alsoCapture = false) => {
         if (session.closed) return;
@@ -758,6 +806,19 @@ async function executeAction(session, body) {
         session.status = 'acting';
         const action = String(body.action || '').trim();
         const page = session.page;
+
+        if (session.agent) {
+            try {
+                return { ok: true, action, ...await session.agent.act({ ...body, action }) };
+            } catch (error) {
+                throw AgentBrowser.explain(error);
+            } finally {
+                session.status = 'ready';
+                session.lastActivity = Date.now();
+                // What the creator sees of it.
+                await captureFallbackFrame(session);
+            }
+        }
 
         // A person signing in through the full-screen cloud browser: act at once, no animated
         // cursor, no full DOM scan. The CDP screencast refreshes `lastFrame` continuously.
@@ -1016,7 +1077,8 @@ async function closeSession(sessionId) {
 function reapExpiredSessions() {
     const now = Date.now();
     for (const [id, s] of sessions.entries()) {
-        if (now - s.lastActivity > SESSION_TTL_MS) {
+        // What waits for the click of the creator stays, up to the end of the session.
+        if (now - s.lastActivity > SESSION_TTL_MS && !s.agent?.kept.size) {
             closeSession(id).catch(() => {});
         }
     }
@@ -1237,7 +1299,7 @@ function requireControlAuth(req) {
  * Executes a short, bounded sequence of safe Playwright interactions on an ephemeral capture page
  * (scroll, click, fill, hover, wait, press_key, navigate) with full SSRF validation on every URL.
  */
-async function runCaptureActions(page, actions = [], allowedDomains = []) {
+async function runCaptureActions(page, lock, actions = [], allowedDomains = []) {
     const list = Array.isArray(actions) ? actions.slice(0, 12) : [];
     for (const act of list) {
         if (!act || typeof act !== 'object') continue;
@@ -1254,6 +1316,7 @@ async function runCaptureActions(page, actions = [], allowedDomains = []) {
                 }, { y: dy, sm: smooth });
                 await page.waitForTimeout(450);
             } else if (type === 'click') {
+                lock.clicked = true;
                 if (typeof act.selector === 'string' && act.selector.trim()) {
                     await page.locator(act.selector.trim()).first().click({ timeout: 5000 });
                 } else if (typeof act.text === 'string' && act.text.trim()) {
@@ -1270,9 +1333,13 @@ async function runCaptureActions(page, actions = [], allowedDomains = []) {
                 }
                 await page.waitForTimeout(250);
             } else if (type === 'fill' && typeof act.selector === 'string' && act.selector.trim()) {
-                await page.locator(act.selector.trim()).first().fill(String(act.value ?? '').slice(0, 200), { timeout: 5000 });
+                const field = page.locator(act.selector.trim()).first();
+                const text = String(act.value ?? '').slice(0, 200);
+                await lock.watch(field, text);
+                await field.fill(text, { timeout: 5000 });
                 await page.waitForTimeout(250);
             } else if (type === 'press_key' && typeof act.key === 'string' && SAFE_KEYS.has(act.key)) {
+                lock.clicked = true;
                 await page.keyboard.press(act.key);
                 await page.waitForTimeout(250);
             } else if (type === 'navigate' && typeof act.url === 'string') {
@@ -1316,8 +1383,7 @@ async function captureScreenshot(body) {
         proxy: EGRESS_PROXY,
     });
     try {
-        const allowed = await guardCaptureContext(context, allowedDomains);
-        const page = await context.newPage();
+        const { allowed, page, lock } = await openGuardedPage(context, allowedDomains);
         let refusedUrl = null;
         watchFrames(page, allowed, (url) => { refusedUrl = url; });
         await page.addInitScript(PAGE_GUARD_SCRIPT);
@@ -1328,7 +1394,7 @@ async function captureScreenshot(body) {
             await validateNavigationUrl(landedUrl, allowedDomains);
         }
         if (Array.isArray(body.actions) && body.actions.length > 0) {
-            await runCaptureActions(page, body.actions, allowedDomains);
+            await runCaptureActions(page, lock, body.actions, allowedDomains);
         }
         if (waitMs > 0) {
             await page.waitForTimeout(waitMs);
@@ -1351,6 +1417,7 @@ async function captureScreenshot(body) {
             title,
             final_url: page.url(),
             size_bytes: buf.length,
+            not_sent: lock.kept.size > 0,
         };
     } finally {
         await context.close().catch(() => {});
@@ -1383,8 +1450,7 @@ async function captureClip(body) {
             serviceWorkers: 'block',
             proxy: EGRESS_PROXY,
         });
-        const allowed = await guardCaptureContext(context, allowedDomains);
-        const page = await context.newPage();
+        const { allowed, page, lock } = await openGuardedPage(context, allowedDomains);
         let refusedUrl = null;
         watchFrames(page, allowed, (url) => { refusedUrl = url; });
         await page.addInitScript(PAGE_GUARD_SCRIPT);
@@ -1444,7 +1510,7 @@ async function captureClip(body) {
         const startedAt = Date.now();
         try {
             if (Array.isArray(body.actions) && body.actions.length > 0) {
-                await runCaptureActions(page, body.actions, allowedDomains);
+                await runCaptureActions(page, lock, body.actions, allowedDomains);
             } else {
                 await page.waitForTimeout(Math.min(900, Math.round(durationMs * 0.25)));
                 await page.evaluate(() => window.scrollBy({ top: 360, behavior: 'smooth' })).catch(() => {});
@@ -1481,6 +1547,7 @@ async function captureClip(body) {
             title,
             final_url: finalUrl,
             size_bytes: mp4Buf.length,
+            not_sent: lock.kept.size > 0,
         };
     } finally {
         if (cdp) {

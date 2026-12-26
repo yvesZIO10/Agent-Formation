@@ -17,6 +17,9 @@ use Conversation\Application\ConversationToolbox;
 use Conversation\Application\Tools\AskQuestionsTool;
 use Conversation\Application\Tools\AssignCourseTool;
 use Conversation\Application\Tools\PostAnnouncementTool;
+use Conversation\Application\Tools\LookAtFilesTool;
+use Conversation\Application\Tools\OpenConversationTool;
+use Conversation\Application\Tools\OpenInSandboxTool;
 use Conversation\Application\Tools\OpenQuestionsTool;
 use Conversation\Application\Tools\BuildCourseTool;
 use Conversation\Application\Tools\BuildPathTool;
@@ -24,13 +27,16 @@ use Conversation\Application\Tools\CallAppApiTool;
 use Conversation\Application\Tools\CaptureProductVisualTool;
 use Conversation\Application\Tools\CheckSoftwareUpdatesTool;
 use Conversation\Application\Tools\ChromeBrowserTool;
+use Conversation\Application\Tools\CloudBrowserTool;
 use Conversation\Application\Tools\CreateTrainingRequestTool;
+use Conversation\Application\Tools\DelegateTool;
 use Conversation\Application\Tools\FindTutorialsTool;
 use Conversation\Application\Tools\GetReplayDiffTool;
 use Conversation\Application\Tools\ImportMediaToProjectTool;
 use Conversation\Application\Tools\ImportVideoUrlTool;
 use Conversation\Application\Tools\InspectRecordedVideoTool;
 use Conversation\Application\Tools\ListAppEndpointsTool;
+use Conversation\Application\Tools\ProposePlanTool;
 use Conversation\Application\Tools\PublishCourseTool;
 use Conversation\Application\Tools\ReadCourseTool;
 use Conversation\Application\Tools\SetCourseRulesTool;
@@ -39,10 +45,9 @@ use Conversation\Application\Tools\ReadDocumentTool;
 use Conversation\Application\Tools\StartChapterReplayTool;
 use Conversation\Application\Tools\StartRecordingTool;
 use Conversation\Application\Tools\StartRehearsalTool;
+use Conversation\Application\Tools\EditDocumentTool;
 use Conversation\Application\Tools\EditPresentationTool;
 use Conversation\Application\Tools\EditVideoTool;
-use Conversation\Application\Tools\Draft2dSceneTool;
-use Conversation\Application\Tools\Draft2dVideoTool;
 use Conversation\Application\Tools\DraftRoleplayFromSopTool;
 use Conversation\Application\Tools\DraftWebinarTool;
 use Conversation\Application\Tools\FetchStockMediaTool;
@@ -57,11 +62,11 @@ use Conversation\Application\Tools\ManageCourseLessonsTool;
 use Conversation\Application\Tools\MemoryTool;
 use Conversation\Application\Tools\MountVideoTool;
 use Conversation\Application\Tools\NavigateAppTool;
-use Conversation\Application\Tools\PrepareVoiceoverTool;
-use Conversation\Application\Tools\Render2dVideoTool;
 use Conversation\Application\Tools\RetouchInOpenScreenTool;
+use Conversation\Application\Tools\ReviewTool;
+use Conversation\Application\Tools\ScheduleTool;
+use Conversation\Application\Tools\SearchConversationsTool;
 use Conversation\Application\Tools\SearchKnowledgeBaseTool;
-use Conversation\Application\Tools\SearchStyleReferencesTool;
 use Conversation\Application\Tools\SynthesizeWebinarInsightsTool;
 use Conversation\Application\Tools\UpdateProgressTool;
 use Conversation\Application\Tools\UpdateScenarioTool;
@@ -70,6 +75,7 @@ use Conversation\Application\Tools\UseKnowledgeAssetTool;
 use Conversation\Application\Tools\UseConnectedToolTool;
 use Conversation\Application\Tools\ValidateScenarioTool;
 use Conversation\Application\Tools\WatchVideoTool;
+use Conversation\Application\Tools\WithdrawCardTool;
 use Conversation\Application\Tools\WriteDocumentTool;
 use Conversation\Application\Tools\LearnerQuestionsTool;
 use Conversation\Application\Tools\WhoIsLateTool;
@@ -82,12 +88,16 @@ use Shared\Infrastructure\BootstrapperInterface;
 class ConversationModuleBootstrapper implements BootstrapperInterface
 {
     /**
-     * Since 03/12/2026 a film that does not film a software is made by the film studio (`make_film`), and by it alone:
-     * the server 2D engine (draft_2d_video, draft_2d_scene, render_2d_video, prepare_voiceover, search_style_references)
-     * is no longer given to the agent. Its code and its videos stay; putting the classes back here brings it back.
+     * A film that does not film a software is made by the film studio (`make_film`), and by it alone (03/12/2026).
+     * The 2D lessons made before it stay: they play, and are retouched and mounted again like any video.
      */
     public const TOOLS = [
         AskQuestionsTool::class,
+        ProposePlanTool::class,
+        WithdrawCardTool::class,
+        DelegateTool::class,
+        OpenConversationTool::class,
+        ReviewTool::class,
         CreateTrainingRequestTool::class,
         GetJobStatusTool::class,
         UpdateScenarioTool::class,
@@ -96,7 +106,12 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         StartRecordingTool::class,
         WriteDocumentTool::class,
         ReadDocumentTool::class,
+        EditDocumentTool::class,
         EditPresentationTool::class,
+        OpenInSandboxTool::class,
+        LookAtFilesTool::class,
+        SearchConversationsTool::class,
+        ScheduleTool::class,
         GenerateVisualTool::class,
         InspectRecordedVideoTool::class,
         EditVideoTool::class,
@@ -155,6 +170,8 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
         ImportVideoUrlTool::class,
         // Local Chrome Agent (grouped orange "DemoBox" tabs — zero Cloudflare/SSO friction).
         ChromeBrowserTool::class,
+        // The browser of the agent itself, in the cloud, that no account knows.
+        CloudBrowserTool::class,
     ];
 
     public function __construct(
@@ -183,7 +200,7 @@ class ConversationModuleBootstrapper implements BootstrapperInterface
             $registry->register(new SopAgentTool($sopStudio, $sopToolDef));
         }
 
-        // Register strictly read-only Learner Assistant tools (excluded from creatorFull, allowed only in learnerSafe — Chantier 5).
+        // Register strictly read-only Learner Assistant tools (allowed only in learnerSafe — Chantier 5).
         $learnerToolClasses = [
             LearnerSearchKnowledgeTool::class,
             LearnerReadSectionTool::class,

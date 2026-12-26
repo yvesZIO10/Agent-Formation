@@ -453,10 +453,12 @@ $('btn-agent-start')?.addEventListener('click', async () => {
   if (chrome?.permissions?.request) {
     const granted = await chrome.permissions.request({
       permissions: ['tabGroups', 'debugger'],
+      // Without the sites themselves, the agent opens tabs that it can neither read nor use.
+      origins: ['https://*/*', 'http://*/*'],
     }).catch(() => false);
     if (!granted) {
       btn.disabled = false;
-      $('agent-error').textContent = 'Autorisation refusée : l’agent a besoin de votre accord pour créer et piloter le groupe d’onglets orange « DemoBox ».';
+      $('agent-error').textContent = 'Autorisation refusée : l’agent a besoin de votre accord pour créer le groupe d’onglets orange « DemoBox », y lire les pages et y agir.';
       showEl($('agent-error'), true);
       return;
     }

@@ -3,7 +3,7 @@ import { IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight, IconF
 import { __ } from '../../base/translate';
 import { api, cn } from '../lib';
 import { ChatErrorBanner } from '../ui/chat-primitives';
-import { reportVideo, useVideoProgress } from '../media/progress';
+import { onlyGathered, reportVideo, useVideoProgress } from '../media/progress';
 import { VideoProgressCard } from '../media/VideoProgressCard';
 import { Tooltip } from '../ui/tooltip';
 import { FilmMaking, FilmStyleOffer } from './FilmMaking';
@@ -12,16 +12,7 @@ const Player = lazy(() => import('../media/Player.jsx').then((m) => ({ default: 
 const VideoSteps = lazy(() => import('../media/Player.jsx').then((m) => ({ default: m.VideoSteps })));
 
 const DRAFT_LABELS = {
-    prepare_voiceover: 'Enregistrement de la voix off et détection des temps…',
-    generate_music: 'Composition de la bande-son originale et analyse du rythme…',
-    fetch_stock_media: 'Préparation des visuels et médias de scène…',
-    capture_product_visual: 'Capture en direct de l’interface produit…',
-    import_media_to_project: 'Importation des captures réelles dans le projet…',
-    generate_scene_images: 'Création des visuels de studio…',
-    generate_scene_videos: 'Génération des plans vidéo…',
-    draft_2d_scene: 'Mise en scène et aperçu de la séquence…',
-    draft_2d_video: 'Composition des scènes, rendu des aperçus clés et audit visuel…',
-    render_2d_video: 'Lancement du rendu vidéo final…',
+    make_film: 'Demande à l’atelier de films…',
     inspect_recorded_video: 'Inspection des captures de la vidéo…',
     edit_video: 'Préparation des retouches et effets visuels…',
     mount_video: 'Lancement du montage vidéo…',
@@ -462,12 +453,13 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, initial
         || (status === 'uploading' && (!is2d || isFilm));
     const isReady = status === 'ready' && !isRendering;
     const isFailed = status === 'failed';
-    const isDrafting = Boolean(draftingTool) || retouchStatus === 'pending' || (is2d && !isFilm && status === 'uploading' && frames.length === 0);
+    const isDrafting = Boolean(draftingTool) || retouchStatus === 'pending';
+    const isGathering = !isDrafting && onlyGathered(media || request?.video) && frames.length === 0;
 
     const width = media?.width || request?.video?.width || null;
     const height = media?.height || request?.video?.height || null;
     const rawDurationMs = media?.duration_ms || request?.video?.duration_ms || null;
-    // Ignore the temporary 10s placeholder created before draft_2d_video computes the real composition length.
+    // A project that only gathers media has no length yet: the 10 s it is created with are not shown.
     const duration = (is2d && status === 'uploading' && frames.length === 0 && rawDurationMs === 10000)
         ? null
         : formatClock(rawDurationMs);
@@ -490,7 +482,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, initial
     useEffect(() => {
         onMeta?.({
             title: media?.title || request?.video?.title || request?.prompt || 'Vidéo studio',
-            status: progress && progress.phase !== 'documents' && progress.phase !== 'montage_failed' ? progress.state : isDrafting ? 'drafting' : isReady ? 'ready' : frames.length > 0 ? 'preview' : 'drafting',
+            status: progress && progress.phase !== 'documents' && progress.phase !== 'montage_failed' ? progress.state : isGathering ? null : isDrafting ? 'drafting' : isReady ? 'ready' : frames.length > 0 ? 'preview' : 'drafting',
             statusLabel: progress?.short,
             downloadUrl: isReady ? (media?.download_url || null) : null,
             render: media?.presentation?.render,
@@ -498,7 +490,7 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, initial
             specs,
             tabs: { frames: hasFramesTab ? frames.length : 0, steps: hasStepsTab },
         });
-    }, [media, request?.video?.title, request?.video?.width, request?.video?.height, request?.video?.duration_ms, request?.prompt, progress?.key, isDrafting, isReady, frames.length, onMeta]);
+    }, [media, request?.video?.title, request?.video?.width, request?.video?.height, request?.video?.duration_ms, request?.prompt, progress?.key, isDrafting, isGathering, isReady, frames.length, onMeta]);
 
     // Jump back to Video tab when a step is clicked inside VideoSteps.
     useEffect(() => {
@@ -620,10 +612,12 @@ export function VideoCanvas({ workspace, mediaId, request, draftingTool, initial
                         </span>
                         <div className="grid max-w-sm gap-1.5">
                             <p className="text-[15px] font-medium text-[var(--ds-text-primary)]">
-                                {DRAFT_LABELS[draftingTool] || 'Préparation de la vidéo studio…'}
+                                {isGathering ? 'Médias réunis' : DRAFT_LABELS[draftingTool] || 'Préparation de la vidéo…'}
                             </p>
                             <p className="text-xs leading-5 text-[var(--ds-text-muted)]">
-                                Les aperçus clés et la vidéo finale s&apos;afficheront ici au fil de la génération.
+                                {isGathering
+                                    ? 'Ils sont dans la conversation. Le film s’affichera ici quand vous le demanderez.'
+                                    : 'La vidéo s’affichera ici dès qu’elle sera prête.'}
                             </p>
                         </div>
                     </div>

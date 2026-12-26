@@ -25,6 +25,9 @@ class Preferences implements JsonSerializable
     /** Default studio creation mode ('tutorial' | 'capsule' | 'webinar' | null). */
     public readonly ?string $defaultCreationMode;
 
+    /** Whether the agent writes by e-mail when a work ends while the user is away (AgentAlerts). */
+    public readonly bool $agentEmails;
+
     /**
      * Keys that were present in the input: only these are carried over by
      * mergeWith(), so that a partial update leaves the others alone.
@@ -54,17 +57,19 @@ class Preferences implements JsonSerializable
             ? $rawMode
             : null;
 
+        $this->agentEmails = (bool) ($data['agent_emails'] ?? true);
+
         $this->defined = array_values(array_intersect(
-            ['marketing', 'theme', 'default_creation_mode'],
+            ['marketing', 'theme', 'default_creation_mode', 'agent_emails'],
             array_keys($data),
         ));
     }
 
-    /** @return array{marketing: bool, theme?: string, default_creation_mode?: string} */
+    /** @return array{marketing: bool, agent_emails: bool, theme?: string, default_creation_mode?: string} */
     #[Override]
     public function jsonSerialize(): array
     {
-        $out = ['marketing' => $this->marketing];
+        $out = ['marketing' => $this->marketing, 'agent_emails' => $this->agentEmails];
         if ($this->theme !== null) {
             $out['theme'] = $this->theme;
         }
@@ -81,11 +86,13 @@ class Preferences implements JsonSerializable
             'marketing' => $this->marketing,
             'theme' => $this->theme,
             'default_creation_mode' => $this->defaultCreationMode,
+            'agent_emails' => $this->agentEmails,
         ];
         $incoming = [
             'marketing' => $preferences->marketing,
             'theme' => $preferences->theme,
             'default_creation_mode' => $preferences->defaultCreationMode,
+            'agent_emails' => $preferences->agentEmails,
         ];
 
         return new static(array_merge(

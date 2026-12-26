@@ -20,7 +20,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  *   token, deleting one's own account, reading a workstation by its token and
  *   a pairing code by its hash, a page of a guide by its signed link (render).
  *
- * within() is the way back in, for a task of the cron that works company by company.
+ * within() is the way back in, for a task of the cron that works company by company, and for a work of the agent.
  */
 class WorkspaceScope
 {
@@ -112,23 +112,25 @@ class WorkspaceScope
     }
 
     /**
-     * As if inside this workspace, nobody's memberships read, then back to how it was: the cron, company by company.
+     * As if inside this workspace, then back to how it was: the cron, company by company, nobody's memberships read;
+     * and a work of the agent, in the name of the person who asked for it.
      *
      * @template T
      * @param callable():T $access
      * @return T
      */
-    public function within(WorkspaceEntity|Id $workspace, callable $access): mixed
+    public function within(WorkspaceEntity|Id $workspace, callable $access, ?UserEntity $as = null): mixed
     {
-        [$was, $wasGlobal] = [$this->workspace, $this->isGlobal];
+        [$was, $wasUser, $wasGlobal] = [$this->workspace, $this->user, $this->isGlobal];
         $this->workspace = $workspace instanceof Id ? $workspace : $workspace->getId();
+        $this->user = $as?->getId() ?? $this->user;
         $this->isGlobal = false;
         $this->apply();
 
         try {
             return $access();
         } finally {
-            [$this->workspace, $this->isGlobal] = [$was, $wasGlobal];
+            [$this->workspace, $this->user, $this->isGlobal] = [$was, $wasUser, $wasGlobal];
             $this->apply();
         }
     }

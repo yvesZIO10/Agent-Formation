@@ -65,6 +65,9 @@ export function requestHeaders(extra = {}, includeCsrf = true) {
     return headers;
 }
 
+/** Where the creator is: « demain 9 h » said to the agent is their hour, not the server's. */
+export const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /** A multipart POST (a file, a recording), with the same errors as `api`. */
 export async function upload(path, form) {
     const headers = { Accept: 'application/json' };
@@ -247,6 +250,8 @@ export function humanError(error) {
         audit_unavailable: __('The audit journal cannot be written right now, so nothing was opened. Try again in a moment.'),
         too_many_requests: __('Too many requests. Wait a moment before asking again.'),
         claude_unavailable: __('The assistant is not available on this platform yet.'),
+        turn_running: __('The assistant is still answering. Wait for the end of the answer.'),
+        nothing_to_resume: 'Il n’y a plus rien à reprendre ici.',
         credits_exhausted: __('The credit of the company is used up.'),
         member_credits_exhausted: __('Your credit cap for these 30 days is reached.'),
         member_credit_cap: __('Your credit cap for these 30 days is reached.'),
@@ -283,6 +288,10 @@ export function humanError(error) {
     if (error.status === 404) {
         return __('This item no longer exists.');
     }
+    // The emergency stop: the server says who holds it.
+    if (error.code === 'agent_stopped') {
+        return error.message;
+    }
     if (error.status === 429) {
         const minutes = Math.ceil(Number(error.retryAfter || 60) / 60);
         return __('Too many attempts. Try again in :minutes min.', { minutes });
@@ -310,6 +319,13 @@ export function humanError(error) {
         return n ? __('Question :n: :what', { n, what: __(what) }) : __(error.message);
     }
     return error.param ? __('Check this field: it is empty or too long.') : codes.unexpected_error;
+}
+
+/** « 34 crédits »: whole above ten. */
+export function creditsText(credits) {
+    const n = Number(credits || 0);
+    const shown = n < 10 ? Math.round(n * 10) / 10 : Math.round(n);
+    return `${shown.toLocaleString('fr-FR')} crédit${shown >= 2 ? 's' : ''}`;
 }
 
 /** Loads on mount and when the key changes. */
@@ -442,10 +458,10 @@ export const canSeeTeams = (role) => canManage(role) || role === 'creator';
 /** Who follows learning: who builds the courses, or a member marked lead of a team (lot 6, palier 7, PR 4). */
 export const canFollow = (role, leads) => canSeeTeams(role) || (leads?.length ?? 0) > 0;
 
-/** Turns a raw memory filename (`progress_atlas_c1.md`) into a calm, scannable human label. */
+/** Turns a raw memory filename (`savoir-faire/compte-rendu.md`) into a calm, scannable human label. */
 export function humanMemoryTitle(name) {
     if (!name || typeof name !== 'string') return 'Note';
-    const stem = name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    const stem = name.split('/').pop().replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
     if (!stem) return name;
     return stem.charAt(0).toUpperCase() + stem.slice(1);
 }

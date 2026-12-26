@@ -6,9 +6,6 @@ namespace Conversation\Application\Tools;
 
 use Agent\Application\MediaPlayback;
 use Agent\Application\TrainingRequests;
-use Agent\Domain\Entities\MediaAssetEntity;
-use Agent\Domain\Entities\TrainingRequestEntity;
-use Agent\Domain\ValueObjects\TrainingSoftware;
 use Agent\Infrastructure\MediaStore;
 use Agent\Infrastructure\SceneVideoGenerator;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -48,11 +45,10 @@ final class GenerateSceneVideosTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Génère jusqu'à 3 plans vidéo cinéma générés par IA (1080p MP4, lancés en parallèle) et les enregistre localement sous `assets/<nom>.mp4` pour les incruster ensuite dans tes scènes `make_film` (soit en arrière-plan cinéma plein écran sous une typographie cinétique / des cartes animées, soit dans un cadre arrondi / écran partagé). "
-                . "UTILISE CET OUTIL en tant que Directeur Artistique dès que la présence humaine, un décor réel, une gestuelle métier ou une ambiance cinéma renforcent l'objectif du créateur (onboarding, sécurité terrain/atelier, relation client, management, santé, RSE, film de marque ou mix vidéo réaliste + motion design), même si le créateur n'a pas mentionné explicitement « vidéo IA ». "
-                . "CONSEILS DE QUALITÉ CINÉMA : écris le `prompt` en ANGLAIS descriptif de chef opérateur (sujet précis, éclairage, mouvement de caméra lent et fluide, profondeur de champ, palette chromatique harmonisée avec les scènes 2D, ZÉRO texte à l'écran). Privilégie 1 à 3 plans forts (ouverture cinéma, plan métier au milieu, conclusion) plutôt que de surcharger chaque scène. "
-                . "RÈGLES DU PLAN (une image de formation montre un geste, pas une ambiance) : 1) le geste métier précis, nommé par ce que font les mains et sur quoi (« gloved hand pressed flat on the front tyre », jamais « inspecting the forklift ») ; 2) les visages utiles visibles : la personne qui apprend ou écoute est vue de face ou de trois quarts, jamais de dos ; 3) le lieu ancré dans deux ou trois détails réels du pays et du métier (mobilier, lumière, tenue), pas un décor de banque d'images ; 4) aucun mot creux (« cinematic », « stunning », « epic », « beautiful lighting », « professional ») : remplace chacun par un fait visible. N'ajoute jamais d'usure, de saleté ni de désordre qui contredirait le message de la formation (hygiène, sécurité, qualité). Pour un plan vidéo : une seule action qui commence et finit dans le plan, et un seul mouvement de caméra, motivé par ce geste. "
-                . "Ne mentionne jamais les noms techniques des modèles ni des fournisseurs au créateur.",
+            'description' => "Crée jusqu'à 3 plans vidéo courts (4 à 10 secondes) pour le film en préparation dans ce fil : l'atelier les reçoit et les place. "
+                . "Sers-t'en quand un plan réel renforce vraiment le film : une personne, un geste de métier, un lieu. Un plan coûte bien plus qu'une image : un à trois plans forts suffisent, et generate_scene_images convient souvent. "
+                . 'Dans chaque plan, une seule action qui commence et finit, et un seul mouvement de caméra, lent, motivé par ce geste. '
+                . GenerateSceneImagesTool::SHOT,
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Titre court du film en préparation (si pas encore créé).'],
                 'clips' => [
@@ -87,21 +83,9 @@ final class GenerateSceneVideosTool extends TrainingTool
         }
 
         $title = is_string($input['title'] ?? null) && trim($input['title']) !== ''
-            ? mb_substr(trim($input['title']), 0, Draft2dVideoTool::TITLE_MAX)
+            ? mb_substr(trim($input['title']), 0, MakeFilmTool::TITLE_MAX)
             : 'Film animé';
-        $request = $conversation->getTrainingRequest();
-        if ($request === null || $request->getSoftware() !== TrainingSoftware::ANIMATION_2D) {
-            $request = new TrainingRequestEntity($conversation->getWorkspace(), $user, $title, TrainingSoftware::ANIMATION_2D);
-            $request->entitle($title);
-            $request->markServerRendered();
-            $this->em->persist($request);
-            $conversation->attach($request);
-        }
-        $asset = $this->playback->ofRequest($request);
-        if ($asset === null) {
-            $asset = MediaAssetEntity::for2d($request, 10000, [['step' => 1, 'start_ms' => 0, 'end_ms' => 10000]]);
-            $this->em->persist($asset);
-        }
+        $asset = Studio2dProjects::ensure($this->em, $this->playback, $conversation->getWorkspace(), $user, $conversation, $title)['asset'];
         $this->em->flush();
 
         $narration = $asset->getNarration() ?? [];

@@ -1493,7 +1493,7 @@ function SopStudio({ sopId }) {
         setChatInput('');
 
         if (isVoiceActiveHere) {
-            await voice.sendNote(clean);
+            voice.sendNote(clean);
             return;
         }
 

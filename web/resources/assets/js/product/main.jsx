@@ -297,6 +297,7 @@ function App() {
                     <Route path="sops/:id" element={<PlanFeatureGate feature="knowledge_base" title={__('Knowledge Base & SOPs')}><SopStudioPage /></PlanFeatureGate>} />
                     <Route path="live-agents" element={<PlanFeatureGate feature="live_agents" title={__('Live agents & webinars')} description={__('Launch real-time AI demo agents and interactive webinars for your teams.')}><LearnerLiveAgentsPage /></PlanFeatureGate>} />
                     <Route path="work" element={<Work />} />
+                    <Route path="work/journal" element={<Work />} />
                     <Route path="library" element={<Library />} />
                     <Route path="courses" element={<PlanFeatureGate feature="courses" title={__('Courses & quizzes')} description={__('Build structured courses, quizzes, certificates and learner tracking.')}><Courses /></PlanFeatureGate>} />
                     <Route path="courses/:id" element={<PlanFeatureGate feature="courses" title={__('Courses & quizzes')}><Course /></PlanFeatureGate>} />

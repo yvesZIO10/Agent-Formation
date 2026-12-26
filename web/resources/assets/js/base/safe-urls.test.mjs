@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSameOriginUrl, OUTSIDE_IMAGE, safeRedirect } from './safe-urls.js';
+import { drawsFromOutside, isSameOriginUrl, OUTSIDE_IMAGE, ownPicture, safeRedirect } from './safe-urls.js';
 
 const ORIGIN = 'https://demobox.example';
 
@@ -16,6 +16,24 @@ test('an image of the assistant comes from this site only', () => {
     assert.ok(isSameOriginUrl(`${ORIGIN}/a.png`, ORIGIN));
     for (const evil of ['https://evil.example/x.png?d=secret', '//evil.example/x.png', 'data:image/png;base64,AA==']) {
         assert.equal(isSameOriginUrl(evil, ORIGIN), false, evil);
+    }
+});
+
+test('a drawing shows its own pictures and calls no other site', () => {
+    for (const own of ['/api/workspaces/w/media/m/assets/a.png', `${ORIGIN}/a.png`, 'data:image/png;base64,AA==']) {
+        assert.equal(ownPicture(own, ORIGIN), own);
+    }
+    for (const evil of ['https://evil.example/x.png?d=secret', '//evil.example/x.png', '/\\evil.example/x.png', 'data:text/html,x', '', undefined]) {
+        assert.ok(!ownPicture(evil, ORIGIN), String(evil));
+    }
+    for (const quiet of ['flowchart LR\n  A["Reçu\\nvalidé"] --> B{Image ?}', 'flowchart LR\n  A[https://demobox.example]\n  click A href "https://demobox.example"', 'sequenceDiagram\n  Awa->>Caisse: imprime']) {
+        assert.equal(drawsFromOutside(quiet), false, quiet);
+    }
+    for (const evil of [
+        'flowchart LR\n  A@{ img: "https://evil.example/?d=secret", label: "x" }', 'flowchart LR\n  A@{ "img" : "//evil.example" }', 'flowchart LR\n  A@{ "\\x69mg": "https://evil.example" }',
+        '%%{init: {"themeCSS": ".node { fill: red }"}}%%\nflowchart LR\n  A', 'flowchart LR\n  style A fill:url(https://evil.example)', 'flowchart LR\n  classDef x fill:u\\72l(https://evil.example)',
+    ]) {
+        assert.equal(drawsFromOutside(evil), true, evil);
     }
 });
 

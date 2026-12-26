@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Domain\Entities\AiModelEntity;
 use Billing\Domain\Exceptions\InsufficientCreditsException;
+use Conversation\Infrastructure\ClaudeStreamReader;
 use Doctrine\DBAL\ParameterType;
 use Laminas\Diactoros\RequestFactory;
 use Laminas\Diactoros\Response;
@@ -64,6 +66,66 @@ final class CreditMeterTest extends HttpTestCase
         self::assertSame([['kind' => 'text', 'reference' => 'claude-haiku-5-5', 'amount' => -0.5, 'creator' => 1]], $this->entries());
     }
 
+    public function testEveryPassOfAnAnswerIsPaidAtTheRateOfItsModel(): void
+    {
+        // The thread was summarised, then one model declined and another answered: the counts at the top hold the last pass only.
+        $claude = new FakeGuardedClient([new Response\JsonResponse([
+            'usage' => ['input_tokens' => 1000, 'output_tokens' => 200, 'iterations' => [
+                ['type' => 'compaction', 'input_tokens' => 10_000, 'output_tokens' => 1000],
+                ['type' => 'message', 'model' => 'claude-sonnet-5-5', 'input_tokens' => 1000, 'output_tokens' => 0],
+                ['type' => 'fallback_message', 'model' => 'claude-haiku-5-5', 'input_tokens' => 1000, 'output_tokens' => 200],
+                ['type' => 'advisor_message', 'model' => 'claude-opus-5-5', 'input_tokens' => 1000, 'output_tokens' => 100],
+            ]],
+        ])]);
+
+        $this->relay($claude)->send('{"model":"claude-sonnet-5-5","messages":[]}');
+
+        // Sonnet: the summary (25 in, 12.5 out), and the pass it declined before a word, free. Haiku: 0.125 in, 0.125 out.
+        // Opus, asked for a second opinion: 5 in, 2.5 out.
+        self::assertSame([['kind' => 'text', 'reference' => 'claude-sonnet-5-5', 'amount' => -45.25, 'creator' => 1]], $this->entries(), 'one line for the answer');
+    }
+
+    public function testWhatIsKeptAnHourIsPaidTwiceTheInput(): void
+    {
+        $claude = new FakeGuardedClient([new Response\JsonResponse([
+            'usage' => ['input_tokens' => 0, 'output_tokens' => 0, 'cache_creation_input_tokens' => 3000, 'cache_creation' => ['ephemeral_5m_input_tokens' => 1000, 'ephemeral_1h_input_tokens' => 2000]],
+        ])]);
+
+        $this->relay($claude)->send('{"model":"claude-sonnet-5-5","messages":[]}');
+
+        // Sonnet at 20 %: 3.125 credits a thousand tokens kept five minutes, 5 when they are kept an hour.
+        self::assertSame([['kind' => 'text', 'reference' => 'claude-sonnet-5-5', 'amount' => -13.125, 'creator' => 1]], $this->entries());
+    }
+
+    public function testALongReadingAndTheSearchesOnTheWebArePaidForWhatTheyCost(): void
+    {
+        $sse = 'data: {"type":"message_start","message":{"usage":{"input_tokens":1000,"cache_read_input_tokens":100000,"cache_creation_input_tokens":1000,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":1000},"output_tokens":1}}}' . "\n\n"
+            . 'data: {"type":"message_delta","usage":{"output_tokens":1000,"server_tool_use":{"web_search_requests":3,"web_fetch_requests":2}}}' . "\n\n";
+
+        $this->relay(new FakeGuardedClient([new Response\TextResponse($sse)]))->stream('{"model":"claude-haiku-5-5","stream":true}')->body();
+
+        // Haiku past 100,000 tokens read: 0.625 in, 6.25 from the cache, 1.25 kept an hour, 3.125 out. A search: 12.5.
+        self::assertSame([['kind' => 'text', 'reference' => 'claude-haiku-5-5', 'amount' => -48.75, 'creator' => 1]], $this->entries());
+    }
+
+    public function testAnotherSuppliersCacheIsPaidAtItsOwnPriceAndCountedAtTheEnd(): void
+    {
+        $model = new AiModelEntity('openrouter', 'google/gemini-test', 'llm', 'Gemini Test', ['prices' => ['prompt' => '0.000003', 'completion' => '0.000015', 'cache_read' => '0.00000015']]);
+        $model->configure(null, null, true, null, null, 100);
+        $this->em()->persist($model);
+        $this->em()->flush();
+        $sse = 'data: {"type":"message_start","message":{"usage":{"input_tokens":0,"output_tokens":0,"cache_read_input_tokens":null}}}' . "\n\n"
+            . 'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"input_tokens":2000,"output_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":10000,"cost":0.009}}' . "\n\n";
+        $answer = $this->relay(new FakeGuardedClient([new Response\TextResponse($sse)]))->stream('{"model":"google/gemini-test","stream":true}', openRouter: true)->body();
+
+        // At 20 %, for a thousand tokens: 3.75 in, 0.1875 read from the cache, 18.75 out.
+        self::assertSame([['kind' => 'text', 'reference' => 'google/gemini-test', 'amount' => -11.25, 'creator' => 1]], $this->entries());
+        $reader = new ClaudeStreamReader(static function (string $text): void {
+        });
+        $reader->read([$answer]);
+        self::assertSame(12_000, $reader->inputTokens());
+    }
+
     public function testNothingLeftRefusesBeforeTheCall(): void
     {
         $this->planCredits(0);
@@ -109,7 +171,7 @@ final class CreditMeterTest extends HttpTestCase
 
     private function relay(FakeGuardedClient $claude): ClaudeRelay
     {
-        return new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test', meter: $this->meter());
+        return new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test', openRouterKey: 'only-for-this-test', meter: $this->meter());
     }
 
     private function planCredits(int $credits): void

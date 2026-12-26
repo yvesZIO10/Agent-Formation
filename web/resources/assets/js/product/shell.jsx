@@ -374,8 +374,9 @@ function WorkLink({ onNavigate }) {
     const { pathname } = useLocation();
     const yours = work.filter((line) => line.group === 'you').length;
     const making = work.filter((line) => line.group === 'working').length;
+    const here = /^\/app\/work(\/|$)/.test(pathname);
     return (
-        <Link to="/app/work" onClick={onNavigate} aria-current={pathname === '/app/work' ? 'page' : undefined} className={entry(pathname === '/app/work')} data-testid="nav-work">
+        <Link to="/app/work" onClick={onNavigate} aria-current={here ? 'page' : undefined} className={entry(here)} data-testid="nav-work">
             <Progress aria-hidden />
             <span className="min-w-0 truncate">En cours</span>
             {yours > 0 ? (
@@ -518,7 +519,8 @@ function MoveDialog({ open, onOpenChange, thread }) {
 /** Pin, rename, move, delete: the menu of a thread, in the sidebar (click & right-click) and on its title. */
 export function ThreadMenu({ thread, trigger, align = 'start', ctxAnchor = null, onCloseCtx = null }) {
     const { workspace } = useSession();
-    const { reload } = useConversations();
+    const { reload, schedules } = useConversations();
+    const planned = schedules.filter((s) => s.conversation_id === thread.id).length;
     const navigate = useNavigate();
     const { pathname } = useLocation();
     const [renaming, setRenaming] = useState(false);
@@ -577,7 +579,8 @@ export function ThreadMenu({ thread, trigger, align = 'start', ctxAnchor = null,
             </Dialog>
             <Dialog open={deleting} onOpenChange={setDeleting}>
                 <DialogContent title={__('Delete this conversation?')}>
-                    <p className="text-sm text-[var(--ds-text-secondary)]">{__('Delete this conversation? Its messages and files go with it.')}</p>
+                    <p className="text-sm text-[var(--ds-text-secondary)]">{__('Its messages and files go with it.')}</p>
+                    {planned > 0 && <p className="mt-2 text-sm text-[var(--ds-text-secondary)]">{planned > 1 ? `Ses ${planned} rappels et tâches programmés aussi.` : 'Ce qui y est programmé aussi : cela ne sera plus fait.'}</p>}
                     <div className="mt-4 flex justify-end gap-2">
                         <Button variant="outline" size="sm" onClick={() => setDeleting(false)} disabled={busyDelete}>{__('Cancel')}</Button>
                         <Button variant="destructive" size="sm" busy={busyDelete} onClick={confirmRemove}>{__('Delete')}</Button>
@@ -1043,7 +1046,7 @@ function Notifications({ workspace, onNavigate }) {
                         <DropdownMenuItem key={n.id} onSelect={() => { onNavigate?.(); navigate(n.href); }} className="group flex h-auto items-start justify-between gap-2 py-2">
                             <span className="grid min-w-0 flex-1 gap-0.5">
                                 <span className={cn('line-clamp-2 text-sm', !n.read && 'font-medium')}>{title}</span>
-                                {detail && <span className="text-xs text-[var(--ds-text-muted)]">{detail}</span>}
+                                {detail && <span className="line-clamp-3 text-xs text-[var(--ds-text-muted)]">{detail}</span>}
                             </span>
                             <button
                                 type="button"
@@ -1125,8 +1128,9 @@ function useThreads(session) {
     const threadKey = `${base}:${allowed ? '1' : '0'}`;
     const { data, reload: reloadThreads } = useResource(() => (allowed ? api('GET', `${base}?limit=60`) : null), threadKey);
     const folders = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/conversation-folders`) : null), threadKey);
-    // « En cours »: read again as long as the page is looked at, for its figure in the sidebar.
-    const doing = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/work`) : null), threadKey);
+    // « En cours »: read again as long as the page is looked at, for its figure in the sidebar, and for what comes to the thread open here.
+    const open = pathname.match(/^\/app\/chat\/([0-9a-f-]{36})/)?.[1];
+    const doing = useResource(() => (allowed ? api('GET', `/api/workspaces/${session.workspace.id}/work${open ? `?thread=${open}` : ''}`).then((read) => ({ ...read, open })) : null), threadKey);
     const reloadWork = doing.reload;
     useEffect(() => {
         if (!allowed) {
@@ -1287,6 +1291,12 @@ function useThreads(session) {
     return {
         threads,
         work,
+        /** What is asked of the agent for later, and the last event of the thread open on the page. */
+        schedules: doing.data?.schedules || [],
+        heardOf: doing.data?.open,
+        lastEvent: doing.data?.last_event ?? 0,
+        /** Who holds the emergency stop, 'company' or 'platform': no agent works, and nothing can be asked of one. */
+        agentStopped: doing.data?.agent_stopped ?? null,
         workLoaded: Boolean(doing.data),
         workError: doing.error,
         reloadWork,
@@ -1859,7 +1869,7 @@ export function AppShell() {
     return (
         <Session.Provider value={session}>
             <Conversations.Provider value={conversations}>
-                <VoiceProvider key={`${user.workspace?.id ?? 'none'}:${view}`}>
+                <VoiceProvider key={`${user.workspace?.id ?? 'none'}:${view}`} work={conversations.work} reloadWork={conversations.reloadWork}>
                     <Frame home="/app" brand={<Brand workspace={user.workspace} />} other={user.role === 'admin' ? '/admin' : null} bare={bare} ownHeader={ownHeader} wide={wide} autoCollapse={isDocumentRoute} sidebar={(props) => <SidebarContent session={session} {...props} />}>
                         {/* Once, on the home of who learns. The company has it among its first steps, in the chat. */}
                         {pathname === '/app' && view !== 'company' && user.is_email_verified === false && (

@@ -84,7 +84,7 @@ final class UnifiedAgenticCoreTest extends TestCase
         self::assertStringContainsString("n'est pas autorisé", (string) ($blocked['error'] ?? ''));
 
         // Adapted conversation tool called without a conversation refuses cleanly even if allowed by profile.
-        [$noConv, $noConvFailed] = $registry->call('publish_course', $ctx, CapabilityProfile::creatorFull(), []);
+        [$noConv, $noConvFailed] = $registry->call('publish_course', $ctx, new CapabilityProfile('every_tool'), []);
         self::assertTrue($noConvFailed);
         self::assertStringContainsString('fil de conversation', (string) ($noConv['error'] ?? ''));
     }

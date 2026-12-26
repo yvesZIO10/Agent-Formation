@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
+use Ai\Application\AiModels;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Domain\Entities\ConversationFolderEntity;
 use Doctrine\ORM\EntityManagerInterface;
@@ -12,6 +13,7 @@ use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
+use Presentation\Validation\ValidationException;
 use Psr\Http\Message\ServerRequestInterface;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
@@ -40,6 +42,8 @@ abstract class ConversationApi extends WorkspaceApi
             !$conversation instanceof ConversationEntity
             || (string) $conversation->getWorkspace()->getId() !== (string) $workspace->getId()
             || !$conversation->isOwnedBy($this->user($request))
+            // The thread of a helper is read by the agent alone.
+            || $conversation->getDelegatedBy() !== null
         ) {
             throw new NotFoundException(param: 'cid');
         }
@@ -67,6 +71,26 @@ abstract class ConversationApi extends WorkspaceApi
         return $folder;
     }
 
+    /** The model asked for with this request, if the plan offers it, becomes the one of the thread. */
+    protected function useAskedModel(AiModels $models, ConversationEntity $conversation, ServerRequestInterface $request): void
+    {
+        $body = $request->getParsedBody();
+        [$model, $effort] = array_map(
+            static fn(string $key): string => is_object($body) && is_string($body->{$key} ?? null) ? trim($body->{$key}) : '',
+            ['model', 'effort'],
+        );
+        if ($model === '') {
+            return;
+        }
+        $offered = $models->forConversation($conversation->getWorkspace(), $model)
+            ?? throw new ValidationException("Ce modèle n'est pas proposé à votre forfait.", 'model');
+        if ($effort !== '' && !in_array($effort, $offered->getEfforts(), true)) {
+            throw new ValidationException("Ce modèle ne propose pas cet effort.", 'effort');
+        }
+        $conversation->useModel($model);
+        $conversation->useEffort($effort === '' ? null : $effort);
+    }
+
     /** Claude costs: a company without an active subscription reads its threads, and nothing more. */
     protected function ensureSubscribed(WorkspaceEntity $workspace): void
     {
@@ -82,7 +106,7 @@ abstract class ConversationApi extends WorkspaceApi
     protected function busy(): HttpException
     {
         return new HttpException(
-            message: 'Claude is still answering in this conversation.',
+            message: 'The assistant is still answering in this conversation.',
             statusCode: StatusCode::CONFLICT,
             errorCode: 'turn_running',
         );

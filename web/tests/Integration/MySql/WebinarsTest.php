@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MySql;
 
+use Conversation\Application\ConversationToolbox;
 use Conversation\Domain\Entities\ConversationEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role;
@@ -170,31 +171,23 @@ final class WebinarsTest extends AgentTestCase
         $this->em()->persist($thread);
         $this->em()->flush();
 
-        // Execute draft_webinar via real Voice/Tools endpoint.
-        $toolResp = $this->request('POST', "$this->base/conversations/{$thread->getId()}/voice/tools", $this->c->creator, [
-            'call_id' => 'call_webinar_1',
-            'name' => 'draft_webinar',
-            'arguments' => json_encode([
-                'title' => 'Onboarding Commercial Express',
-                'subtitle' => 'Devenez autonome sur notre CRM en 20 minutes.',
-                'schedule_mode' => 'evergreen',
-                'duration_min' => 20,
-                'slides' => [
-                    ['kind' => 'slide', 'title' => 'Introduction', 'content' => ['heading' => 'Bienvenue']],
-                    ['kind' => 'cta', 'title' => 'Accéder à la formation', 'content' => ['button_label' => 'Commencer']],
-                ],
-            ], JSON_THROW_ON_ERROR),
+        [$result, $failed] = $this->service(ConversationToolbox::class)->call('draft_webinar', $thread, $this->c->creator, [
+            'title' => 'Onboarding Commercial Express',
+            'subtitle' => 'Devenez autonome sur notre CRM en 20 minutes.',
+            'schedule_mode' => 'evergreen',
+            'duration_min' => 20,
+            'slides' => [
+                ['kind' => 'slide', 'title' => 'Introduction', 'content' => ['heading' => 'Bienvenue']],
+                ['kind' => 'cta', 'title' => 'Accéder à la formation', 'content' => ['button_label' => 'Commencer']],
+            ],
         ]);
-        self::assertSame(200, $toolResp->getStatusCode(), (string) $toolResp->getBody());
-        $toolData = $this->json($toolResp);
-        $result = $toolData['tool_call']['result'] ?? [];
-        self::assertSame('done', $toolData['tool_call']['status']);
+        self::assertFalse($failed, json_encode($result) ?: '');
         $webinarId = $result['webinar']['id'] ?? null;
         self::assertIsString($webinarId);
         self::assertSame("/app/webinars/$webinarId", $result['studio_url']);
         self::assertCount(2, $result['webinar']['slides']);
 
-        // Navigate directly to the newly drafted webinar via navigate_app.
+        // Navigate directly to the newly drafted webinar via navigate_app, asked aloud.
         $navResp = $this->request('POST', "$this->base/conversations/{$thread->getId()}/voice/tools", $this->c->creator, [
             'call_id' => 'call_nav_webinar_1',
             'name' => 'navigate_app',

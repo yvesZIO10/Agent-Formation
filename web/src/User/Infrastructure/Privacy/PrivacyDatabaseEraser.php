@@ -139,6 +139,9 @@ final class PrivacyDatabaseEraser
         'conversation_tool_call',
         'conversation_event',
         'conversation_attachment',
+        'conversation_work',
+        'conversation_schedule',
+        'agent_action',
     ];
 
     private Connection $connection;

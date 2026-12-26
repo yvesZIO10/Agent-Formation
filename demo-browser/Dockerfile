@@ -21,7 +21,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
-COPY server.mjs addresses.mjs egress-proxy.mjs cloud-capture.mjs mirror-n2.mjs pii-blur.mjs ./
+COPY server.mjs agent-browser.mjs addresses.mjs egress-proxy.mjs cloud-capture.mjs mirror-n2.mjs pii-blur.mjs ./
 RUN chown -R browser:browser /app
 
 ENV NODE_ENV=production \

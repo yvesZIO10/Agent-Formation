@@ -27,7 +27,7 @@ async function openPage(mode, mobile = false) {
         document.cookie = 'demobox_view=' + view + '; path=/; SameSite=Lax';
     }, mode);
     await page.route('**/style-references*', r => r.fulfill({ json: {
-        data: [], film_styles: styles,
+        film_styles: styles,
         company_film_styles: [{ slug: 'custom-atlas', base: 'ink-wash', name: 'Atlas lavis' }],
         film_previews: { 'custom-atlas': '/unavailable.mp4' },
         film_estimates: [{ seconds: 15, credits: 1375 }],

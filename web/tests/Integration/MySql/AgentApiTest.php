@@ -205,6 +205,18 @@ final class AgentApiTest extends AgentTestCase
         self::assertNotNull($this->connection()->fetchOne('SELECT last_seen_at FROM workstation'));
     }
 
+    /** The emergency stop holds the workstations too: what waits is given once it is lifted. */
+    public function testStoppedAWorkstationTakesNothingNew(): void
+    {
+        $token = $this->paired()['token'];
+        $id = $this->trainingRequest();
+        $this->connection()->executeStatement('UPDATE workspace SET agent_stopped_at = NOW()');
+        self::assertSame(204, $this->agent('GET', '/api/agent/requests/next', $token)->getStatusCode());
+
+        $this->connection()->executeStatement('UPDATE workspace SET agent_stopped_at = NULL');
+        self::assertSame($id, $this->json($this->agent('GET', '/api/agent/requests/next', $token))['id']);
+    }
+
     public function testNoRequestMeansNoContent(): void
     {
         self::assertSame(204, $this->agent('GET', '/api/agent/requests/next', $this->paired()['token'])->getStatusCode());

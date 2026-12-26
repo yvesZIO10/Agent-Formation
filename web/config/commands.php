@@ -46,6 +46,7 @@ return [
     // Off-site copy of the backups (US-080, C2-07, C2-08): scripts/backup/lib.sh calls it.
     'app:backup:vault' => Commands\BackupVaultCommand::class,
     'app:locale:build' => Commands\BuildLocaleAssetsCommand::class,
+    'agent:work' => Commands\AgentWorkCommand::class,
     'app:cache:warm' => Commands\WarmCacheCommand::class,
     'app:privacy:erasure' => Commands\PrivacyErasureCommand::class,
     'app:privacy:legal-hold' => Commands\PrivacyLegalHoldCommand::class,

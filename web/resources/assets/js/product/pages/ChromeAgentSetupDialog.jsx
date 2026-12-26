@@ -7,6 +7,31 @@ import { api, boot, cn, humanError } from '../lib';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { Alert } from '../ui/misc';
+
+const extensionUrl = boot.agent?.chrome_extension || '/downloads/demobox-chrome-extension.zip';
+const isExternalStore = /^https?:\/\//i.test(extensionUrl);
+const EXTENSION_LINK = { href: extensionUrl, ...(isExternalStore ? { target: '_blank', rel: 'noopener noreferrer' } : { download: 'demobox-chrome-extension.zip' }) };
+
+/** The extension installed there only opens and reads pages: the server refuses it the rest (ChromeAgentBridge::GESTURES_SINCE). */
+export function ChromeExtensionUpdate({ className }) {
+    return (
+        <Alert role="status" className={cn('grid gap-2', className)} data-testid="chrome-extension-update">
+            <p className="font-medium">Une nouvelle version de l’extension est à installer</p>
+            <p className="text-[var(--ds-text-secondary)]">
+                Pour l’instant, l’agent peut ouvrir et lire des pages dans votre Chrome. Avec la nouvelle version, il peut aussi cliquer et écrire, et vous
+                demande votre accord avant d’envoyer, de payer ou de supprimer.
+                {!isExternalStore && ' Remplacez l’ancien dossier par le nouveau, cliquez sur la flèche « Actualiser » de l’extension dans chrome://extensions, puis réactivez l’agent dans son panneau.'}
+            </p>
+            <Button type="button" size="sm" variant="outline" className="w-fit" asChild>
+                <a {...EXTENSION_LINK}>
+                    <Download stroke={1.5} className="size-3.5" aria-hidden />
+                    {isExternalStore ? 'Mettre à jour l’extension' : __('Download extension (.zip)')}
+                </a>
+            </Button>
+        </Alert>
+    );
+}
 
 /**
  * Claude-style zero-detour guided setup modal for "Agent dans votre Chrome".
@@ -32,8 +57,6 @@ export function ChromeAgentSetupDialog({
     const connected = Boolean(status?.connected);
     const tabs = Array.isArray(status?.tabs) ? status.tabs : [];
     const serverOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-    const extDownloadUrl = boot.agent?.chrome_extension || '/downloads/demobox-chrome-extension.zip';
-    const isExternalStore = /^https?:\/\//i.test(extDownloadUrl);
 
     useEffect(() => {
         if (!open) {
@@ -136,6 +159,8 @@ export function ChromeAgentSetupDialog({
                                 DemoBox
                             </span>
                         </div>
+
+                        {status?.outdated && <ChromeExtensionUpdate />}
 
                         <form className="flex flex-wrap items-center gap-2" onSubmit={handleOpenTab}>
                             <div className="relative min-w-[12rem] flex-1">
@@ -272,12 +297,7 @@ export function ChromeAgentSetupDialog({
                                             asChild
                                             data-testid="chrome-setup-download-ext"
                                         >
-                                            <a
-                                                href={extDownloadUrl}
-                                                {...(isExternalStore
-                                                    ? { target: '_blank', rel: 'noopener noreferrer' }
-                                                    : { download: 'demobox-chrome-extension.zip' })}
-                                            >
+                                            <a {...EXTENSION_LINK}>
                                                 <Download className="size-3.5" aria-hidden />
                                                 {isExternalStore ? __('Install from Chrome Web Store') : __('Download extension (.zip)')}
                                             </a>
@@ -337,6 +357,7 @@ export function ChromeAgentSetupDialog({
                                         <div className="grid gap-2.5 pl-7">
                                             <p className="text-xs text-[var(--ds-text-secondary)]">
                                                 {__('Paste these two values into the extension, then click "Enable Chrome Agent". This key is shown only once.')}
+                                                {' '}Chrome demande alors l’accès aux sites : acceptez-le, l’agent en a besoin pour lire les pages de son groupe d’onglets.
                                             </p>
                                             <div className="grid gap-2">
                                                 <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] px-3 py-2">

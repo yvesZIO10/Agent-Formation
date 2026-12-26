@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
-use Assistant\Application\OrganizationRoles;
 use Assistant\Application\WorkspaceKnowledge;
 use Billing\Application\Services\PlanEntitlements;
 use Easy\Http\Message\RequestMethod;
@@ -23,7 +22,6 @@ class KnowledgeBaseRequestHandler extends ConversationApi implements RequestHand
     public function __construct(
         private WorkspaceAccessControl $ac,
         private WorkspaceKnowledge $knowledge,
-        private OrganizationRoles $orgRoles,
         private ?PlanEntitlements $entitlements = null,
     ) {
     }
@@ -41,6 +39,7 @@ class KnowledgeBaseRequestHandler extends ConversationApi implements RequestHand
         return new JsonResponse([
             'data' => $this->knowledge->overview(
                 $workspace,
+                $user,
                 [
                     'q' => is_string($query['q'] ?? null) ? $query['q'] : null,
                     'kind' => is_string($query['kind'] ?? null) ? $query['kind'] : null,
@@ -50,8 +49,7 @@ class KnowledgeBaseRequestHandler extends ConversationApi implements RequestHand
                     'tag' => is_string($query['tag'] ?? null) ? $query['tag'] : null,
                     'sort' => is_string($query['sort'] ?? null) ? $query['sort'] : null,
                 ],
-                $isCreator ? null : $user,
-                $this->orgRoles,
+                !$isCreator,
             ),
         ]);
     }

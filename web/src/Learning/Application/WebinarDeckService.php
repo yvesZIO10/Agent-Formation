@@ -55,7 +55,6 @@ final class WebinarDeckService
         #[Inject('option.openai.api_key')]
         private ?string $apiKey = null,
         private string $baseUrl = 'https://api.openai.com',
-        private string $pdfinfo = '/usr/bin/pdfinfo',
         #[Inject(LlmGateway::class)]
         private ?LlmGateway $llm = null,
     ) {
@@ -96,7 +95,7 @@ final class WebinarDeckService
         }
 
         $presentation = $this->publishedSlides($workspace, $user, $kbItemId);
-        $asset = $presentation ?? $this->knowledge->readAssetBinary($workspace, $kbItemId);
+        $asset = $presentation ?? $this->knowledge->readAssetBinary($workspace, $kbItemId, $user);
         $isPdf = str_contains(strtolower($asset['mime']), 'pdf')
             || str_ends_with(strtolower($asset['name']), '.pdf');
         if (!$isPdf) {
@@ -114,7 +113,7 @@ final class WebinarDeckService
                 $byPage[$num] = (string) $p['text'];
                 $maxExtractedPage = max($maxExtractedPage, $num);
             }
-            $totalPages = max($maxExtractedPage, $this->detectPdfPageCount($tmp));
+            $totalPages = max($maxExtractedPage, FileTexts::pageCount($tmp));
             if ($totalPages <= 0) {
                 $totalPages = 1;
             }
@@ -292,7 +291,7 @@ final class WebinarDeckService
                 ];
             }
             $workspace = $this->workspaces->ofId(new Id($workspaceId));
-            $asset = $this->knowledge->readAssetBinary($workspace, $deckKbItemId);
+            $asset = $this->knowledge->readAssetBinary($workspace, $deckKbItemId, null);
             if (!str_contains(strtolower($asset['mime']), 'pdf') && !str_ends_with(strtolower($asset['name']), '.pdf')) {
                 return null;
             }
@@ -304,28 +303,6 @@ final class WebinarDeckService
         } catch (Throwable) {
             return null;
         }
-    }
-
-    /** Reads `Pages:` count via `pdfinfo` (poppler-utils) so image-only PDF pages are never skipped. */
-    private function detectPdfPageCount(string $path): int
-    {
-        if (!is_executable($this->pdfinfo)) {
-            return 0;
-        }
-        $proc = @proc_open([$this->pdfinfo, $path], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        if (!is_resource($proc)) {
-            return 0;
-        }
-        $stdout = (string) stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        proc_close($proc);
-
-        if (preg_match('/^Pages:\s+(\d+)/m', $stdout, $m) === 1) {
-            return max(0, (int) $m[1]);
-        }
-
-        return 0;
     }
 
     /**

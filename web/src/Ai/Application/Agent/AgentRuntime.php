@@ -9,7 +9,6 @@ use Ai\Application\LlmGateway;
 use Closure;
 use Conversation\Application\ConversationTurns;
 use Conversation\Application\StopRequested;
-use Conversation\Application\Tools\MemoryTool;
 use Conversation\Infrastructure\ClaudeStreamReader;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Throwable;
@@ -27,9 +26,26 @@ use Throwable;
  */
 class AgentRuntime
 {
-    /** Estimated raw character threshold for server-side fallback compaction on non-Anthropic providers (~25k+ tokens). */
-    public const FALLBACK_COMPACT_CHARS = 95000;
+    /** Estimated raw character threshold for server-side fallback compaction on non-Anthropic providers (~100k tokens). */
+    public const FALLBACK_COMPACT_CHARS = 350_000;
     private const FALLBACK_KEEP_RECENT = 6;
+
+    /**
+     * How the start of a long conversation is summed up. It replaces the whole instruction of the provider that does it
+     * itself: the tags and the line about tools are its own, without them its summary may come back empty.
+     */
+    public const SUMMARY = <<<'TEXT'
+        Tu vas résumer le début de cette conversation. Ce résumé remplacera les échanges qu'il couvre : il doit permettre de continuer le travail sans rien redemander à la personne ni refaire ce qui est fait. Écris-le en français, entre <summary> et </summary>. N'appelle aucun outil pendant que tu l'écris : réponds seulement par du texte.
+
+        Garde avec exactitude :
+        - ce que la personne a demandé, avec ses mots à elle, et ce qui reste à faire ;
+        - ses décisions, ses refus et leurs raisons, ses corrections, ses préférences ;
+        - tous les noms, montants, dates, durées, chiffres, adresses et liens ;
+        - ce qui est fait et confirmé par un outil, avec les identifiants utiles (demande, document et sa version, vidéo, formation, carte), et ce qui a échoué, avec la raison ;
+        - ce qui est en cours ou attend un clic, et la prochaine étape.
+
+        Laisse de côté les essais abandonnés et ce qu'un outil peut relire. N'invente rien et signale ce qui est incertain.
+        TEXT;
 
     public function __construct(
         private LlmGateway $llm,
@@ -163,6 +179,7 @@ class AgentRuntime
                             'type' => 'compact_20260112',
                             'trigger' => ['type' => 'input_tokens', 'value' => 140000],
                             'pause_after_compaction' => false,
+                            'instructions' => self::SUMMARY,
                         ],
                     ],
                 ];
@@ -384,37 +401,8 @@ class AgentRuntime
         $older = array_slice($history, 0, $splitAt);
         $recent = array_slice($history, $splitAt);
 
-        $digestLines = [];
-        foreach ($older as $msg) {
-            $role = $msg['role'] === 'assistant' ? 'Assistant' : 'Utilisateur';
-            $text = self::flattenMessageForSummary($msg['content']);
-            if ($text !== '') {
-                $digestLines[] = "{$role}: " . mb_substr($text, 0, 1400);
-            }
-        }
-        $transcript = mb_substr(implode("\n", $digestLines), 0, 28000);
-        if ($transcript === '') {
-            return [$history, false];
-        }
-
-        try {
-            $summary = $this->llm->complete(
-                [['role' => 'user', 'content' => $transcript]],
-                [
-                    'workspace' => $workspace,
-                    'role' => LlmGateway::ROLE_FAST,
-                    'max_tokens' => 1400,
-                    'thinking' => ['type' => 'disabled'],
-                    'system' => 'Résume en français cet historique de travail en conservant fidèlement : objectifs, décisions confirmées, identifiants/états des documents, vidéos, SOP, formations ou assets créés, et préférences exprimées. Sois factuel et concis.',
-                ],
-            );
-            $summaryText = trim($summary['text']);
-        } catch (Throwable) {
-            // Deterministic fallback if the fast model is unavailable: keep compact snippet.
-            $summaryText = mb_substr($transcript, 0, 2400);
-        }
-
-        if ($summaryText === '') {
+        $summaryText = $this->summarize($older, $workspace);
+        if ($summaryText === null) {
             return [$history, false];
         }
 
@@ -433,26 +421,42 @@ class AgentRuntime
         return [ConversationTurns::answeredRightAfter($compacted), true];
     }
 
+    /**
+     * The start of a conversation, summed up by the fast model. Null when it cannot: everything is sent then, a wrong
+     * summary would be worse.
+     *
+     * @param list<array{role:string,content:mixed}> $messages
+     */
+    public function summarize(array $messages, ?\Workspace\Domain\Entities\WorkspaceEntity $workspace, string $instructions = self::SUMMARY): ?string
+    {
+        $lines = [];
+        foreach ($messages as $message) {
+            $text = self::flattenMessageForSummary($message['content']);
+            if ($text !== '') {
+                $lines[] = ($message['role'] === 'assistant' ? 'Assistant' : 'Personne') . ' : ' . $text;
+            }
+        }
+        if ($lines === []) {
+            return null;
+        }
+        try {
+            $answer = $this->llm->complete(
+                [['role' => 'user', 'content' => "<conversation>\n" . implode("\n\n", $lines) . "\n</conversation>\n\n" . $instructions]],
+                ['workspace' => $workspace, 'role' => LlmGateway::ROLE_FAST, 'max_tokens' => 8000, 'thinking' => ['type' => 'disabled']],
+            )['text'];
+        } catch (Throwable) {
+            return null;
+        }
+        $summary = trim(preg_match('~<summary>(.*?)(?:</summary>|\z)~s', $answer, $m) === 1 ? $m[1] : $answer);
+
+        return $summary === '' ? null : $summary;
+    }
+
     /** @return list<array<string,mixed>> */
     private function toolsForRequest(CapabilityProfile $profile, bool $openRouter): array
     {
         $tools = $this->registry->definitionsFor($profile);
         if (!$openRouter) {
-            $tools = array_map(
-                static function (array $tool): array {
-                    if (($tool['name'] ?? '') === 'memory') {
-                        return MemoryTool::anthropicDefinition();
-                    }
-
-                    return $tool;
-                },
-                $tools,
-            );
-            if ($profile->allowAnthropicServerTools) {
-                $tools[] = ['type' => 'web_search_20260209', 'name' => 'web_search', 'max_uses' => 5];
-                $tools[] = ['type' => 'web_fetch_20260209', 'name' => 'web_fetch', 'max_uses' => 4];
-                $tools[] = ['type' => 'code_execution_20260120', 'name' => 'code_execution'];
-            }
             $last = array_key_last($tools);
             if ($last !== null) {
                 $tools[$last]['cache_control'] = ['type' => 'ephemeral'];
@@ -501,10 +505,10 @@ class AgentRuntime
             if ($type === 'text' && is_string($block['text'] ?? null)) {
                 $parts[] = trim($block['text']);
             } elseif ($type === 'tool_use') {
-                $parts[] = '[Outil ' . (string) ($block['name'] ?? '') . ']';
+                $parts[] = '[Outil ' . (string) ($block['name'] ?? '') . ' ' . mb_strimwidth(json_encode($block['input'] ?? [], JSON_UNESCAPED_UNICODE) ?: '', 0, 600, '…') . ']';
             } elseif ($type === 'tool_result') {
                 $raw = is_string($block['content'] ?? null) ? $block['content'] : '';
-                $parts[] = '[Résultat: ' . mb_substr($raw, 0, 260) . ']';
+                $parts[] = '[Résultat : ' . mb_strimwidth($raw, 0, 800, '…') . ']';
             }
         }
 

@@ -423,7 +423,7 @@ final class MontageTest extends AgentTestCase
         $this->fakeVoices($this->openAi, configured: false);
         $this->ready();
         $result = $this->tool('create_training_request', ['prompt' => 'Créer une facture', 'software' => 'word'], fails: true);
-        self::assertSame('Ce fil a déjà une demande en cours.', $result['shown']);
+        self::assertSame('Ce fil a déjà une production en cours.', $result['shown']);
         self::assertStringContainsString('get_job_status', $result['error'], 'the model is told what to do next');
     }
 

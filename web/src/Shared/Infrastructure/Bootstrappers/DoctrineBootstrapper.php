@@ -147,7 +147,9 @@ class DoctrineBootstrapper implements BootstrapperInterface
             'dbname' => env('DB_NAME'),
             'charset' => env('DB_CHARSET'),
             'driverOptions' => [
-                \Pdo\Mysql::ATTR_INIT_COMMAND => "SET NAMES " . env('DB_CHARSET', 'utf8mb4')
+                // MySQL refuses to sort a row bigger than its sort buffer, 256 KB by default: an answer that read many web
+                // pages closed its whole thread. The buffer grows only as needed, up to here: no request of the agent is bigger.
+                \Pdo\Mysql::ATTR_INIT_COMMAND => "SET NAMES " . env('DB_CHARSET', 'utf8mb4') . ', SESSION sort_buffer_size = 33554432'
             ]
         ];
 

@@ -10,12 +10,16 @@ use Conversation\Application\ConversationTool;
 use Conversation\Application\ToolRefusal;
 use Conversation\Domain\Entities\ConversationEntity;
 use Doctrine\ORM\EntityManagerInterface;
+use Easy\Http\Server\DispatcherInterface;
+use Easy\Http\Server\Exceptions\MethodNotAllowedExceptionInterface;
+use Easy\Http\Server\Exceptions\RouteNotFoundExceptionInterface;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\Stream;
 use Laminas\Diactoros\Uri;
 use Learning\Domain\Entities\CourseEntity;
 use Learning\Domain\Entities\LearningPathEntity;
 use Presentation\Jwt\UserJwt;
+use Presentation\RequestHandlers\NotFoundRequestHandler;
 use Presentation\ServerRequestHandler;
 use Psr\Container\ContainerInterface;
 use Shared\Domain\ValueObjects\Id;
@@ -52,7 +56,8 @@ class CallAppApiTool implements ConversationTool, ConfirmedWhen
     {
         return [
             'name' => $this->name(),
-            'description' => 'Appelle n\'importe quel endpoint autorisé de l\'API interne de l\'application avec exactement les droits du créateur (et rien de plus). Utilise d\'abord les outils spécialisés pour les vidéos, scénarios et formations ; utilise cet outil pour tout le reste (équipes, membres, invitations, apparence, thème des guides, certificats, relances, suivi, marketplace, coupons, facturation, postes, catégories, notifications, compte, administration si admin). Les lectures (GET) et réglages internes réversibles s\'exécutent directement ; toute action irréversible ou sortante (supprimer, publier, mettre en vente, envoyer aux salariés, inviter, payer, rembourser, admin) affiche automatiquement une carte de confirmation au créateur.',
+            'description' => "Fait une action de l'application, avec exactement les droits du créateur : tout ce qu'aucun autre outil ne fait. Équipes, membres, invitations, apparence et couleurs, thème des guides, attestations, relances, suivi, bibliothèque (renommer, archiver, supprimer), marketplace, coupons, crédits et facturation, postes, catégories, notifications, compte, administration s'il est administrateur. "
+                . "Prends le chemin exact dans list_app_endpoints. Une lecture ou un réglage qui se défait est immédiat ; ce qui ne se défait pas ou sort de l'entreprise (supprimer, publier, mettre en vente, inviter, envoyer, payer, rembourser) affiche une carte que le créateur valide.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
@@ -92,11 +97,8 @@ class CallAppApiTool implements ConversationTool, ConfirmedWhen
             $wsId,
             is_array($input['query'] ?? null) ? $input['query'] : [],
         );
-        // Invalid or hard-blocked requests fail immediately inside call() without showing a bogus confirmation card.
-        if ($norm['error'] !== null) {
-            return false;
-        }
-        if (AppApiPolicy::blockReason($norm['method'], $norm['path'], $wsId) !== null) {
+        // Refused at once by call(), rather than after a click that leads nowhere.
+        if ($this->refusal($norm, $wsId) !== null) {
             return false;
         }
 
@@ -117,17 +119,12 @@ class CallAppApiTool implements ConversationTool, ConfirmedWhen
             $wsId,
             is_array($input['query'] ?? null) ? $input['query'] : [],
         );
-        if ($norm['error'] !== null) {
-            throw new ToolRefusal($norm['error'], $norm['error']);
+        if (($refusal = $this->refusal($norm, $wsId)) !== null) {
+            throw $refusal;
         }
-
         $method = $norm['method'];
         $path = $norm['path'];
         $query = $norm['query'];
-
-        if (($blocked = AppApiPolicy::blockReason($method, $path, $wsId)) !== null) {
-            throw new ToolRefusal($blocked, $blocked);
-        }
 
         $body = is_array($input['body'] ?? null) ? $input['body'] : null;
         $request = $this->buildRequest($method, $path, $query, $body, $user, $wsId);
@@ -172,6 +169,28 @@ class CallAppApiTool implements ConversationTool, ConfirmedWhen
             'path' => str_replace($wsId, '{workspace}', $path),
             'data' => $parsed,
         ];
+    }
+
+    /**
+     * Why this call cannot be made at all.
+     *
+     * @param array{method: string, path: string, query: array<string,mixed>, error: ?string} $norm
+     */
+    private function refusal(array $norm, string $wsId): ?ToolRefusal
+    {
+        $why = $norm['error'] ?? AppApiPolicy::blockReason($norm['method'], $norm['path'], $wsId);
+        if ($why !== null) {
+            return new ToolRefusal($why);
+        }
+        try {
+            $handler = $this->container->get(DispatcherInterface::class)->dispatch(new ServerRequest([], [], $norm['path'], $norm['method']))->getRequestHandler();
+        } catch (RouteNotFoundExceptionInterface | MethodNotAllowedExceptionInterface) {
+            $handler = null;
+        }
+
+        return $handler === null || $handler instanceof NotFoundRequestHandler
+            ? new ToolRefusal('Cette action n’existe pas dans l’application.', "Rien ne répond à {$norm['method']} " . str_replace($wsId, '{workspace}', $norm['path']) . ' : prends la méthode et le chemin exacts dans list_app_endpoints.')
+            : null;
     }
 
     /**
@@ -231,7 +250,7 @@ class CallAppApiTool implements ConversationTool, ConfirmedWhen
                     return [
                         'truncated' => true,
                         'total_bytes' => strlen($encoded),
-                        'preview' => substr($encoded, 0, self::MAX_RESPONSE_CHARS) . '…',
+                        'preview' => mb_strcut($encoded, 0, self::MAX_RESPONSE_CHARS) . '…',
                     ];
                 }
 
@@ -244,7 +263,7 @@ class CallAppApiTool implements ConversationTool, ConfirmedWhen
                 return [
                     'content_type' => $contentType,
                     'truncated' => true,
-                    'text' => substr($raw, 0, self::MAX_RESPONSE_CHARS) . '…',
+                    'text' => mb_strcut($raw, 0, self::MAX_RESPONSE_CHARS) . '…',
                 ];
             }
 

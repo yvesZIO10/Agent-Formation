@@ -8,6 +8,10 @@ namespace Conversation\Domain\ValueObjects;
 enum ToolCallStatus: string
 {
     case PENDING = 'pending';
+    /** Written before the tool runs: found later with no process on it, it was interrupted, never silently run twice. */
+    case RUNNING = 'running';
+    /** Helpers do it, each in a thread of its own: their reports are its result (SubAgents). */
+    case DELEGATED = 'delegated';
     case DONE = 'done';
     case FAILED = 'failed';
     case CANCELLED = 'cancelled';

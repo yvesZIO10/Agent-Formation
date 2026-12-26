@@ -6,6 +6,7 @@ namespace Agent\Application;
 
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
+use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Infrastructure\MediaStore;
 use Conversation\Domain\Entities\ConversationEntity;
 use DateTimeImmutable;
@@ -44,6 +45,51 @@ class MediaPlayback
             ['trainingRequest' => $request, 'reviewStatus' => null],
             ['createdAt' => 'DESC', 'id.value' => 'DESC'],
         );
+    }
+
+    /** What came of a production, in words for the agent. Null: it is being made, or waits for its creator. */
+    public function outcome(TrainingRequestEntity $request): ?string
+    {
+        $video = $this->ofRequest($request);
+        $seen = $video === null ? null : $this->summary($video);
+        $reason = $request->getFailureReason();
+
+        return self::isOver($request, $seen['progress'] ?? null)
+            ? self::inWords($request->getStatus()->value, $seen, $reason === null ? null : ProviderNames::hide($reason))
+            : null;
+    }
+
+    /**
+     * Where a production is, in words for the agent. The codes mislead it: a film is `completed` from its first day, since
+     * no workstation makes it.
+     *
+     * @param ?array<string,mixed> $video Its latest one, as summary() gives it.
+     */
+    public static function inWords(string $status, ?array $video, ?string $reason = null): string
+    {
+        $progress = $video['progress'] ?? null;
+
+        return match ($progress['film']['stage'] ?? $progress['phase'] ?? null) {
+            FilmJobs::PLAN => 'scénario demandé à l\'atelier, pas encore écrit : rien n\'est à relire',
+            FilmJobs::REVIEW => 'le scénario est écrit : le créateur le relit et le valide dans le canevas',
+            FilmJobs::MAKE => 'scénario validé, l\'atelier fabrique le film',
+            'cancelled' => 'annulée par le créateur, d\'un clic dans le canevas',
+            'failed', 'montage_failed' => 'en échec : ' . ($progress['reason'] ?? 'raison inconnue'),
+            null => match ($status) {
+                TrainingRequestStatus::COMPLETED->value => ($video['status'] ?? null) === MediaAssetEntity::READY ? 'vidéo prête' : 'aucune vidéo',
+                TrainingRequestStatus::REJECTED->value => 'scénario refusé par le créateur',
+                TrainingRequestStatus::FAILED->value => 'en échec : ' . ($reason ?? 'raison inconnue'),
+                default => $status,
+            },
+            default => "vidéo en préparation ({$progress['phase']})",
+        };
+    }
+
+    /** @param ?array<string,mixed> $progress The one of its latest video, as progress() gives it. */
+    public static function isOver(TrainingRequestEntity $request, ?array $progress): bool
+    {
+        return in_array($request->getStatus(), [TrainingRequestStatus::COMPLETED, TrainingRequestStatus::REJECTED, TrainingRequestStatus::FAILED], true)
+            && in_array($progress['phase'] ?? null, [null, 'failed', 'cancelled', 'montage_failed'], true);
     }
 
     /** Lightweight card summary for the thread progress bar and clickable video artifact card. */

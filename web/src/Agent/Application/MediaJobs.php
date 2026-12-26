@@ -383,7 +383,7 @@ class MediaJobs
         $comp = is_array($narration['composition'] ?? null) ? $narration['composition'] : [];
         $tempo = Narrations::tempo($asset);
 
-        // When `prepare_voiceover` already locked Whisper-aligned voice tracks, preserve their exact millisecond start_ms!
+        // When the lesson has voice tracks already aligned word by word, preserve their exact millisecond start_ms!
         if (($narration['voiceover_locked'] ?? false) === true && is_array($narration['tracks'] ?? null) && $narration['tracks'] !== []) {
             $tracks = [];
             $scenesTiming = [];
@@ -588,7 +588,7 @@ class MediaJobs
     }
 
     /**
-     * Extracts ordered modular scenes (`[{step, html, transition, video_asset}]`) when built via `draft_2d_scene`.
+     * Extracts ordered modular scenes (`[{step, html, transition, video_asset}]`) of a 2D lesson built scene by scene.
      *
      * @param array<string,mixed> $comp
      * @return list<array{step:int,html:string,transition:string,video_asset:?string,video_assets:list<string>}>

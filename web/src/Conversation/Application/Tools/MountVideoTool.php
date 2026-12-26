@@ -43,9 +43,8 @@ final class MountVideoTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Propose de monter la vidéo avec les retouches faites par edit_video (voix off, sous-titres, titre et/ou effets visuels animés) : "
-                . "une carte montre l'aperçu annoté et ce qui change ; seul le clic du créateur lance le montage, jamais une réponse écrite. "
-                . "Le montage remplace la vidéo que voient les apprenants ; un message dira dans ce fil quand il sera prêt.",
+            'description' => 'Propose au créateur, sur une carte avec un aperçu, de monter la vidéo avec les retouches faites par edit_video. '
+                . 'Le montage remplace la vidéo que voient les apprenants ; un message dira dans ce fil quand elle sera prête.',
             'input_schema' => $this->schema([
                 'changes' => ['type' => 'string', 'description' => 'Ce qui change, en une phrase pour le créateur.'],
                 'asset_id' => ['type' => 'string', 'description' => "Optionnel : UUID du MediaAsset ciblé (sinon la vidéo du fil)."],

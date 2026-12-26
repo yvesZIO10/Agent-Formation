@@ -1433,7 +1433,7 @@ export function KnowledgeBase() {
         if (!item) return null;
         return (
             <MenuPanel minWidth={220}>
-                {isCreator ? (
+                {isCreator && !item.read_only ? (
                     <>
                         <MenuRowItem
                             icon={Pencil}
@@ -1552,7 +1552,7 @@ export function KnowledgeBase() {
                 </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto min-w-[13.5rem]">
-                {isCreator ? (
+                {isCreator && !item.read_only ? (
                     <>
                         <DropdownMenuItem className="whitespace-nowrap" onSelect={() => openItem(item)}>
                             <Pencil /><span>{__('Inspect & edit')}</span>
@@ -2329,7 +2329,7 @@ export function KnowledgeBase() {
 
                                     <div className="flex shrink-0 items-center gap-2.5">
                                         <span className="hidden whitespace-nowrap text-xs tabular-nums text-[var(--ds-text-muted)] md:inline">{formatBytes(item.size_bytes)}</span>
-                                        {isCreator && (
+                                        {isCreator && !item.read_only && (
                                             <Tooltip label={item.active ? __('Active in AI creations') : __('Excluded from AI creations')} side="top">
                                                 <span>
                                                     <Switch
@@ -2378,7 +2378,7 @@ export function KnowledgeBase() {
                 onClose={() => setInspectId(null)}
                 onChanged={reload}
                 onUseInChat={useInChat}
-                readOnly={!isCreator}
+                readOnly={!isCreator || Boolean(items.find((item) => item.id === inspectId)?.read_only)}
             />
         </div>
     );

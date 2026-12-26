@@ -36,7 +36,8 @@ final class GetValueReportTool implements ConversationTool, AgentToolInterface
     {
         return [
             'name' => $this->name(),
-            'description' => 'Consulte le tableau de bord de la Valeur et de la conformité de l’entreprise : heures économisées (production & support), taux de conformité, attestations délivrées, recertifications Delta, formations à jour ou en retard de revue et approbations en attente.',
+            'description' => "Donne ce que la formation rapporte à l'entreprise : heures économisées (production et support), taux de conformité, attestations délivrées et à renouveler, formations à jour ou à revoir, approbations en attente. "
+                . 'Pour les personnes en retard, utilise who_is_late.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => (object) [

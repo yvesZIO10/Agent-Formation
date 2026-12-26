@@ -38,9 +38,8 @@ final class CheckSoftwareUpdatesTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Consulte l'état de fraîcheur des logiciels et tutos de l'entreprise, ou déclare une nouvelle version "
-                . "d'un logiciel et lance une vérification des chapitres sur les tutos obsolètes. Ne modifie jamais les formations publiées "
-                . 'avant validation explicite du créateur.',
+            'description' => "Dit si les logiciels filmés ont changé de version et quels tutos sont à revoir. Avec `new_version`, note la nouvelle version d'un logiciel et fait vérifier les tutos concernés, chapitre par chapitre. "
+                . "Les formations publiées ne changent pas sans l'accord du créateur.",
             'input_schema' => $this->schema([
                 'software_id' => ['type' => 'string', 'description' => 'Identifiant UUID du logiciel à vérifier (optionnel : vide pour lister tous les logiciels).'],
                 'new_version' => ['type' => 'string', 'description' => 'Nouvelle version à déclarer sur ce logiciel avant de lancer la vérification (ex. « 2026.2 »).'],

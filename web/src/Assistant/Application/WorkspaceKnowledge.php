@@ -108,9 +108,23 @@ class WorkspaceKnowledge
         private RequestFactoryInterface $requests,
         #[Inject('config.dirs.root')]
         private string $root,
+        private OrganizationRoles $orgRoles,
         private ?LoggerInterface $logger = null,
         private ?VideoUrlImporter $videoUrlImporter = null,
     ) {
+    }
+
+    /**
+     * Refuses what this person may not read, or not change. Whoever opens the base says for whom: null is the
+     * application itself.
+     *
+     * @param 'read'|'edit' $need
+     */
+    private function assertOpen(WorkspaceEntity $workspace, string $itemBytes, ?UserEntity $person, string $need = 'read'): void
+    {
+        if (in_array($itemBytes, $this->orgRoles->closedItems($workspace, $person, $need), true)) {
+            throw new RuntimeException($need === 'read' ? 'Vous n’avez pas accès à cet élément.' : 'Vous ne pouvez pas modifier cet élément.');
+        }
     }
 
     /** Counts all Knowledge Base items (documents, SOPs, presentations, URLs, assets) in this workspace. */
@@ -131,10 +145,13 @@ class WorkspaceKnowledge
      */
     public function overview(
         WorkspaceEntity $workspace,
+        ?UserEntity $reader,
         array $filters = [],
-        ?UserEntity $learner = null,
-        ?OrganizationRoles $orgRoles = null,
+        bool $asLearner = false,
     ): array {
+        $learner = $asLearner ? $reader : null;
+        // A learner's list is filtered below, item by item.
+        $hidden = $asLearner ? [] : $this->orgRoles->closedItems($workspace, $reader);
         $wid = $workspace->getId()->getValue()->getBytes();
         $widStr = (string) $workspace->getId();
 
@@ -164,6 +181,12 @@ class WorkspaceKnowledge
         if ($learner !== null) {
             // Non-SOP KB files/notes/URLs/assets are private to creators/RAG by default unless explicitly shared (`learner_visible = 1`).
             $sql .= " AND i.active = 1 AND (i.kind = 'sop' OR i.learner_visible = 1)";
+        }
+
+        if ($hidden !== []) {
+            $sql .= ' AND i.id NOT IN (?)';
+            $params[] = $hidden;
+            $types[] = ArrayParameterType::BINARY;
         }
 
         $q = trim((string) ($filters['q'] ?? ''));
@@ -235,22 +258,21 @@ class WorkspaceKnowledge
         $sql .= " ORDER BY {$sort} LIMIT 300";
 
         $rows = $this->db->fetchAllAssociative($sql, $params, $types);
+        $readOnly = $asLearner ? [] : $this->orgRoles->closedItems($workspace, $reader, 'edit');
         $items = [];
         foreach ($rows as $row) {
             $myAccess = null;
             if ($learner !== null && (string) ($row['kind'] ?? '') === 'sop') {
                 $itemIdStr = Uuid::fromBytes($row['id'])->toString();
-                $myAccess = $orgRoles !== null
-                    ? $orgRoles->resolveSopAccess(
-                        $workspace,
-                        $learner,
-                        $itemIdStr,
-                        'learner',
-                        is_string($row['created_by'] ?? null) ? $row['created_by'] : null,
-                        (bool) ($row['learner_visible'] ?? false),
-                        (int) ($row['published_version'] ?? 0),
-                    )
-                    : ((bool) ($row['learner_visible'] ?? false) && (int) ($row['published_version'] ?? 0) > 0 ? 'read' : 'none');
+                $myAccess = $this->orgRoles->resolveSopAccess(
+                    $workspace,
+                    $learner,
+                    $itemIdStr,
+                    'learner',
+                    is_string($row['created_by'] ?? null) ? $row['created_by'] : null,
+                    (bool) ($row['learner_visible'] ?? false),
+                    (int) ($row['published_version'] ?? 0),
+                );
                 if ($myAccess === 'none') {
                     continue;
                 }
@@ -259,6 +281,7 @@ class WorkspaceKnowledge
             if ($myAccess !== null) {
                 $serialized['my_access'] = $myAccess;
             }
+            $serialized['read_only'] = $asLearner || in_array($row['id'], $readOnly, true);
             $items[] = $serialized;
         }
 
@@ -276,17 +299,15 @@ class WorkspaceKnowledge
             foreach ($allActive as $ar) {
                 if ((string) $ar['kind'] === 'sop') {
                     $aid = Uuid::fromBytes($ar['id'])->toString();
-                    $acc = $orgRoles !== null
-                        ? $orgRoles->resolveSopAccess(
-                            $workspace,
-                            $learner,
-                            $aid,
-                            'learner',
-                            is_string($ar['created_by'] ?? null) ? $ar['created_by'] : null,
-                            (bool) ($ar['learner_visible'] ?? false),
-                            (int) ($ar['published_version'] ?? 0),
-                        )
-                        : ((bool) ($ar['learner_visible'] ?? false) && (int) ($ar['published_version'] ?? 0) > 0 ? 'read' : 'none');
+                    $acc = $this->orgRoles->resolveSopAccess(
+                        $workspace,
+                        $learner,
+                        $aid,
+                        'learner',
+                        is_string($ar['created_by'] ?? null) ? $ar['created_by'] : null,
+                        (bool) ($ar['learner_visible'] ?? false),
+                        (int) ($ar['published_version'] ?? 0),
+                    );
                     if ($acc === 'none') {
                         continue;
                     }
@@ -395,9 +416,9 @@ class WorkspaceKnowledge
         );
 
         $creatorRows = $this->db->fetchAllAssociative(
-            'SELECT DISTINCT u.id, u.first_name, u.last_name FROM kb_item i INNER JOIN user u ON u.id = i.created_by WHERE i.workspace_id = ? ORDER BY u.first_name, u.last_name',
-            [$wid],
-            [ParameterType::BINARY],
+            'SELECT DISTINCT u.id, u.first_name, u.last_name FROM kb_item i INNER JOIN user u ON u.id = i.created_by WHERE i.workspace_id = ? AND i.id NOT IN (?) ORDER BY u.first_name, u.last_name',
+            [$wid, $hidden ?: ['']],
+            [ParameterType::BINARY, ArrayParameterType::BINARY],
         );
         $creators = array_map(static fn(array $r): array => [
             'id' => Uuid::fromBytes($r['id'])->toString(),
@@ -406,9 +427,9 @@ class WorkspaceKnowledge
 
         // Distinct tags across workspace items
         $tagRows = $this->db->fetchFirstColumn(
-            'SELECT tags FROM kb_item WHERE workspace_id = ? AND tags IS NOT NULL',
-            [$wid],
-            [ParameterType::BINARY],
+            'SELECT tags FROM kb_item WHERE workspace_id = ? AND tags IS NOT NULL AND id NOT IN (?)',
+            [$wid, $hidden ?: ['']],
+            [ParameterType::BINARY, ArrayParameterType::BINARY],
         );
         $tagMap = [];
         foreach ($tagRows as $rawTags) {
@@ -641,7 +662,7 @@ class WorkspaceKnowledge
 
         $this->reindexItem($workspace, $id->toString());
 
-        return $this->getItem($workspace, $id->toString());
+        return $this->getItem($workspace, $id->toString(), null);
     }
 
     /**
@@ -707,7 +728,7 @@ class WorkspaceKnowledge
 
         $this->reindexItem($workspace, $id->toString());
 
-        return $this->getItem($workspace, $id->toString());
+        return $this->getItem($workspace, $id->toString(), null);
     }
 
     /**
@@ -716,6 +737,7 @@ class WorkspaceKnowledge
      * image metadata, and indexes it into Qdrant.
      *
      * @param list<string> $tags
+     * @param ?string $sopId The process it is imported with: only those who read that process read it
      * @return array<string,mixed>
      */
     public function uploadFile(
@@ -726,6 +748,7 @@ class WorkspaceKnowledge
         ?string $title = null,
         ?string $description = null,
         array $tags = [],
+        ?string $sopId = null,
     ): array {
         if ($file->getError() !== UPLOAD_ERR_OK) {
             throw new RuntimeException('Le fichier n\'a pas pu être envoyé.');
@@ -815,6 +838,7 @@ class WorkspaceKnowledge
                 'id' => $id->getBytes(),
                 'workspace_id' => $wid,
                 'folder_id' => $folderBytes,
+                'sop_id' => $sopId === null ? null : Uuid::fromString($sopId)->getBytes(),
                 'created_by' => $user->getId()->getValue()->getBytes(),
                 'kind' => $kind,
                 'title' => $finalTitle,
@@ -839,6 +863,7 @@ class WorkspaceKnowledge
                 'id' => ParameterType::BINARY,
                 'workspace_id' => ParameterType::BINARY,
                 'folder_id' => ParameterType::BINARY,
+                'sop_id' => ParameterType::BINARY,
                 'created_by' => ParameterType::BINARY,
             ]);
 
@@ -846,7 +871,7 @@ class WorkspaceKnowledge
                 $this->reindexItem($workspace, $id->toString(), $pages);
             }
 
-            return $this->getItem($workspace, $id->toString());
+            return $this->getItem($workspace, $id->toString(), null);
         } finally {
             @unlink($tmp);
         }
@@ -856,12 +881,16 @@ class WorkspaceKnowledge
     public function getItem(
         WorkspaceEntity $workspace,
         string $itemId,
-        ?UserEntity $learner = null,
-        ?OrganizationRoles $orgRoles = null,
+        ?UserEntity $reader,
+        bool $asLearner = false,
     ): array {
+        $learner = $asLearner ? $reader : null;
         $wid = $workspace->getId()->getValue()->getBytes();
         $widStr = (string) $workspace->getId();
         $iid = $this->requireItemBytes($wid, $itemId);
+        if (!$asLearner) {
+            $this->assertOpen($workspace, $iid, $reader);
+        }
 
         $row = $this->db->fetchAssociative(
             'SELECT i.*, COALESCE(LENGTH(i.extracted_text), 0) AS text_length,'
@@ -884,17 +913,15 @@ class WorkspaceKnowledge
                 throw new RuntimeException('Vous n’avez pas accès à cet élément.');
             }
             if ((string) ($row['kind'] ?? '') === 'sop') {
-                $acc = $orgRoles !== null
-                    ? $orgRoles->resolveSopAccess(
-                        $workspace,
-                        $learner,
-                        $itemId,
-                        'learner',
-                        is_string($row['created_by'] ?? null) ? $row['created_by'] : null,
-                        (bool) ($row['learner_visible'] ?? false),
-                        (int) ($row['published_version'] ?? 0),
-                    )
-                    : ((bool) ($row['learner_visible'] ?? false) && (int) ($row['published_version'] ?? 0) > 0 ? 'read' : 'none');
+                $acc = $this->orgRoles->resolveSopAccess(
+                    $workspace,
+                    $learner,
+                    $itemId,
+                    'learner',
+                    is_string($row['created_by'] ?? null) ? $row['created_by'] : null,
+                    (bool) ($row['learner_visible'] ?? false),
+                    (int) ($row['published_version'] ?? 0),
+                );
                 if ($acc === 'none') {
                     throw new RuntimeException('Vous n’avez pas accès à cet élément.');
                 }
@@ -938,10 +965,12 @@ class WorkspaceKnowledge
      * @param array<string,mixed> $patch
      * @return array<string,mixed>
      */
-    public function updateItem(WorkspaceEntity $workspace, string $itemId, array $patch): array
+    public function updateItem(WorkspaceEntity $workspace, string $itemId, array $patch, ?UserEntity $actor): array
     {
         $wid = $workspace->getId()->getValue()->getBytes();
         $iid = $this->requireItemBytes($wid, $itemId);
+        // Sharing it with the learners would open it to whoever did.
+        $this->assertOpen($workspace, $iid, $actor, 'edit');
         $current = $this->db->fetchAssociative(
             'SELECT kind, title, description, extracted_text, active FROM kb_item WHERE id = ? AND workspace_id = ?',
             [$iid, $wid],
@@ -1014,13 +1043,20 @@ class WorkspaceKnowledge
             }
         }
 
-        return $this->getItem($workspace, $itemId);
+        return $this->getItem($workspace, $itemId, null);
     }
 
-    public function deleteItem(WorkspaceEntity $workspace, string $itemId): void
+    public function deleteItem(WorkspaceEntity $workspace, string $itemId, ?UserEntity $actor): void
     {
         $wid = $workspace->getId()->getValue()->getBytes();
         $iid = $this->requireItemBytes($wid, $itemId);
+        $this->assertOpen($workspace, $iid, $actor, 'edit');
+        // The pictures imported with a process open to every creator stay in the base, open to them too.
+        $this->db->executeStatement(
+            'UPDATE kb_item SET sop_id = NULL WHERE sop_id = ? AND workspace_id = ? AND NOT EXISTS (SELECT 1 FROM kb_sop_access WHERE kb_item_id = ?)',
+            [$iid, $wid, $iid],
+            [ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY],
+        );
         $storageKey = $this->db->fetchOne(
             'SELECT storage_key FROM kb_item WHERE id = ? AND workspace_id = ?',
             [$iid, $wid],
@@ -1128,14 +1164,17 @@ class WorkspaceKnowledge
     public function readAssetBinary(
         WorkspaceEntity $workspace,
         string $itemId,
-        bool $activeOnly = false,
-        ?UserEntity $learner = null,
-        ?OrganizationRoles $orgRoles = null,
+        ?UserEntity $reader,
+        bool $asLearner = false,
     ): array {
+        $learner = $asLearner ? $reader : null;
         $wid = $workspace->getId()->getValue()->getBytes();
         $iid = $this->requireItemBytes($wid, $itemId);
+        if (!$asLearner) {
+            $this->assertOpen($workspace, $iid, $reader);
+        }
         $sql = 'SELECT kind, title, storage_key, original_name, mime_type, width, height, active, learner_visible, created_by, published_version FROM kb_item WHERE id = ? AND workspace_id = ?';
-        if ($activeOnly || $learner !== null) {
+        if ($learner !== null) {
             $sql .= ' AND active = 1';
         }
         $row = $this->db->fetchAssociative(
@@ -1146,27 +1185,24 @@ class WorkspaceKnowledge
         if (!$row || !is_string($row['storage_key'] ?? null) || $row['storage_key'] === '') {
             throw new RuntimeException('Cet élément ne possède pas de fichier téléchargeable.');
         }
-        if ($activeOnly || $learner !== null) {
+        if ($learner !== null) {
             if ((string) ($row['kind'] ?? '') === 'sop') {
-                $acc = ($learner !== null && $orgRoles !== null)
-                    ? $orgRoles->resolveSopAccess(
-                        $workspace,
-                        $learner,
-                        $itemId,
-                        'learner',
-                        is_string($row['created_by'] ?? null) ? $row['created_by'] : null,
-                        (bool) ($row['learner_visible'] ?? false),
-                        (int) ($row['published_version'] ?? 0),
-                    )
-                    : ((bool) ($row['learner_visible'] ?? false) && (int) ($row['published_version'] ?? 0) > 0 ? 'read' : 'none');
+                $acc = $this->orgRoles->resolveSopAccess(
+                    $workspace,
+                    $learner,
+                    $itemId,
+                    'learner',
+                    is_string($row['created_by'] ?? null) ? $row['created_by'] : null,
+                    (bool) ($row['learner_visible'] ?? false),
+                    (int) ($row['published_version'] ?? 0),
+                );
                 if ($acc === 'none') {
                     throw new RuntimeException('Vous n’avez pas accès à cet élément.');
                 }
             } elseif (!(bool) ($row['learner_visible'] ?? false)) {
                 // A picture kept private is still seen where it is published: in the documents this person can read.
-                $shown = $learner !== null && $orgRoles !== null
-                    && str_starts_with((string) ($row['mime_type'] ?? ''), 'image/')
-                    && $this->accessibleLearnerSopIds($workspace, $learner, 'learner', $orgRoles, $itemId) !== [];
+                $shown = str_starts_with((string) ($row['mime_type'] ?? ''), 'image/')
+                    && $this->accessibleLearnerSopIds($workspace, $learner, 'learner', $this->orgRoles, $itemId) !== [];
                 if (!$shown) {
                     throw new RuntimeException('Vous n’avez pas accès à cet élément.');
                 }
@@ -1190,7 +1226,7 @@ class WorkspaceKnowledge
      *
      * @return array{urls_checked: int, urls_updated: int, items_reindexed: int, errors: list<array{id: string, title: string, error: string}>}
      */
-    public function sync(WorkspaceEntity $workspace, ?string $itemId = null): array
+    public function sync(WorkspaceEntity $workspace, ?UserEntity $actor, ?string $itemId = null): array
     {
         $wid = $workspace->getId()->getValue()->getBytes();
         $urlsChecked = 0;
@@ -1205,6 +1241,13 @@ class WorkspaceKnowledge
             $sql .= ' AND id = ?';
             $params[] = Uuid::fromString($itemId)->getBytes();
             $types[] = ParameterType::BINARY;
+        }
+        // Its answer names the items that failed.
+        $hidden = $this->orgRoles->closedItems($workspace, $actor);
+        if ($hidden !== []) {
+            $sql .= ' AND id NOT IN (?)';
+            $params[] = $hidden;
+            $types[] = ArrayParameterType::BINARY;
         }
         $rows = $this->db->fetchAllAssociative($sql, $params, $types);
         $now = (new DateTimeImmutable())->format('Y-m-d H:i:s');
@@ -1269,12 +1312,13 @@ class WorkspaceKnowledge
      * @param array{kind?: ?string, folder_id?: ?string, tag?: ?string, item_ids?: ?list<string>} $filters
      * @return array{mode: string, chunks: list<array<string,mixed>>, assets: list<array<string,mixed>>}
      */
-    public function search(WorkspaceEntity $workspace, string $query, array $filters = [], int $limit = 8): array
+    public function search(WorkspaceEntity $workspace, string $query, ?UserEntity $reader, array $filters = [], int $limit = 8): array
     {
         $query = trim($query);
         if ($query === '') {
             return ['mode' => 'empty', 'chunks' => [], 'assets' => []];
         }
+        $hidden = $this->orgRoles->closedItems($workspace, $reader);
         $limit = max(1, min(20, $limit));
         $wid = $workspace->getId()->getValue()->getBytes();
         $widStr = (string) $workspace->getId();
@@ -1321,7 +1365,7 @@ class WorkspaceKnowledge
             if ($qHits !== []) {
                 $mode = $meaning !== null ? 'hybrid' : 'sparse';
                 $ids = array_map(static fn(array $h): string => Uuid::fromString($h['id'])->getBytes(), $qHits);
-                $rows = $this->fetchChunksByIds($wid, $ids, $folderBytes, $tag, $itemIdBytes);
+                $rows = $this->fetchChunksByIds($wid, $ids, $folderBytes, $tag, $itemIdBytes, $hidden);
                 $byId = [];
                 foreach ($rows as $r) {
                     $byId[Uuid::fromBytes($r['chunk_id'])->toString()] = $r;
@@ -1342,12 +1386,12 @@ class WorkspaceKnowledge
 
         // 2. Fallback or supplement via MySQL lexical token scoring (guarantees instant results).
         if ($hits === []) {
-            $hits = $this->lexicalSearch($wid, $widStr, $query, $kinds, $folderBytes, $tag, $limit, $itemIdBytes);
+            $hits = $this->lexicalSearch($wid, $widStr, $query, $kinds, $folderBytes, $tag, $limit, $itemIdBytes, $hidden);
             $mode = 'lexical';
         }
 
         // 3. Collect matching active visual/media assets so Claude can import real company assets directly.
-        $assets = $this->searchAssets($wid, $widStr, $query, $folderBytes, $tag, 8, $itemIdBytes);
+        $assets = $this->searchAssets($wid, $widStr, $query, $folderBytes, $tag, 8, $itemIdBytes, $hidden);
 
         return [
             'mode' => $mode,
@@ -1361,15 +1405,15 @@ class WorkspaceKnowledge
      *
      * @return list<array<string,mixed>>
      */
-    public function listActiveAssets(WorkspaceEntity $workspace, ?string $folderId = null, ?string $tag = null, int $limit = 30): array
+    public function listActiveAssets(WorkspaceEntity $workspace, ?UserEntity $reader, ?string $folderId = null, ?string $tag = null, int $limit = 30): array
     {
         $wid = $workspace->getId()->getValue()->getBytes();
         $widStr = (string) $workspace->getId();
         $sql = "SELECT i.id, i.folder_id, i.kind, i.title, i.description, i.original_name, i.mime_type, i.size_bytes, i.width, i.height, i.tags, i.pinned, f.name AS folder_name"
             . " FROM kb_item i LEFT JOIN kb_folder f ON f.id = i.folder_id"
-            . " WHERE i.workspace_id = ? AND i.active = 1 AND i.kind IN ('image', 'audio', 'video')";
-        $params = [$wid];
-        $types = [ParameterType::BINARY];
+            . " WHERE i.workspace_id = ? AND i.active = 1 AND i.kind IN ('image', 'audio', 'video') AND i.id NOT IN (?)";
+        $params = [$wid, $this->orgRoles->closedItems($workspace, $reader) ?: ['']];
+        $types = [ParameterType::BINARY, ArrayParameterType::BINARY];
 
         if ($folderId !== null && Uuid::isValid($folderId)) {
             $sql .= ' AND i.folder_id = ?';
@@ -1406,18 +1450,19 @@ class WorkspaceKnowledge
      * Compact summary injected into Creator Chat system prompt so Claude immediately knows
      * what proprietary docs and real company visual assets exist in the Knowledge Base.
      */
-    public function promptSummary(WorkspaceEntity $workspace): string
+    public function promptSummary(WorkspaceEntity $workspace, ?UserEntity $reader): string
     {
         try {
+            $hidden = $this->orgRoles->closedItems($workspace, $reader) ?: [''];
             $wid = $workspace->getId()->getValue()->getBytes();
             $counts = $this->db->fetchAssociative(
                 'SELECT COUNT(*) AS total,'
                 . " COALESCE(SUM(CASE WHEN kind IN ('document', 'text', 'url') THEN 1 ELSE 0 END), 0) AS docs,"
                 . " COALESCE(SUM(CASE WHEN kind = 'sop' AND published_version > 0 THEN 1 ELSE 0 END), 0) AS sops,"
                 . " COALESCE(SUM(CASE WHEN kind IN ('image', 'audio', 'video') THEN 1 ELSE 0 END), 0) AS assets"
-                . ' FROM kb_item WHERE workspace_id = ? AND active = 1',
-                [$wid],
-                [ParameterType::BINARY],
+                . ' FROM kb_item WHERE workspace_id = ? AND active = 1 AND id NOT IN (?)',
+                [$wid, $hidden],
+                [ParameterType::BINARY, ArrayParameterType::BINARY],
             );
             $total = (int) ($counts['total'] ?? 0);
             if ($total === 0) {
@@ -1446,10 +1491,10 @@ class WorkspaceKnowledge
             // Surface published SOPs, pinned docs, and visual assets directly.
             $highlights = $this->db->fetchAllAssociative(
                 "SELECT id, kind, title, description, width, height, tags, sop_meta, published_version, pinned FROM kb_item"
-                . " WHERE workspace_id = ? AND active = 1 AND ((kind = 'sop' AND published_version > 0) OR pinned = 1 OR kind IN ('image', 'audio', 'video'))"
+                . " WHERE workspace_id = ? AND active = 1 AND id NOT IN (?) AND ((kind = 'sop' AND published_version > 0) OR pinned = 1 OR kind IN ('image', 'audio', 'video'))"
                 . " ORDER BY CASE WHEN kind = 'sop' THEN 0 ELSE 1 END ASC, pinned DESC, updated_at DESC LIMIT 16",
-                [$wid],
-                [ParameterType::BINARY],
+                [$wid, $hidden],
+                [ParameterType::BINARY, ArrayParameterType::BINARY],
             );
             foreach ($highlights as $h) {
                 $idStr = Uuid::fromBytes($h['id'])->toString();
@@ -1870,9 +1915,10 @@ class WorkspaceKnowledge
     /**
      * @param list<string> $chunkIdBytes
      * @param list<string>|null $itemIdBytes
+     * @param list<string> $hidden
      * @return list<array<string,mixed>>
      */
-    private function fetchChunksByIds(string $wid, array $chunkIdBytes, ?string $folderBytes, string $tag, ?array $itemIdBytes = null): array
+    private function fetchChunksByIds(string $wid, array $chunkIdBytes, ?string $folderBytes, string $tag, ?array $itemIdBytes, array $hidden): array
     {
         $sql = 'SELECT c.id AS chunk_id, c.item_id, c.label, c.body, c.page,'
             . ' i.kind, i.title, i.source_url, i.mime_type, i.tags, f.name AS folder_name'
@@ -1893,6 +1939,11 @@ class WorkspaceKnowledge
             $params[] = $itemIdBytes;
             $types[] = ArrayParameterType::BINARY;
         }
+        if ($hidden !== []) {
+            $sql .= ' AND i.id NOT IN (?)';
+            $params[] = $hidden;
+            $types[] = ArrayParameterType::BINARY;
+        }
         if ($tag !== '') {
             $sql .= ' AND JSON_CONTAINS(COALESCE(i.tags, JSON_ARRAY()), ?)';
             $params[] = json_encode($tag, JSON_UNESCAPED_UNICODE);
@@ -1907,9 +1958,10 @@ class WorkspaceKnowledge
      *
      * @param list<string>|null $kinds
      * @param list<string>|null $itemIdBytes
+     * @param list<string> $hidden
      * @return list<array<string,mixed>>
      */
-    private function lexicalSearch(string $wid, string $widStr, string $query, ?array $kinds, ?string $folderBytes, string $tag, int $limit, ?array $itemIdBytes = null): array
+    private function lexicalSearch(string $wid, string $widStr, string $query, ?array $kinds, ?string $folderBytes, string $tag, int $limit, ?array $itemIdBytes, array $hidden): array
     {
         $tokens = array_values(array_unique(Words::of($query)));
         if ($tokens === []) {
@@ -1939,6 +1991,11 @@ class WorkspaceKnowledge
         if ($itemIdBytes !== null) {
             $sql .= ' AND i.id IN (?)';
             $params[] = $itemIdBytes;
+            $types[] = ArrayParameterType::BINARY;
+        }
+        if ($hidden !== []) {
+            $sql .= ' AND i.id NOT IN (?)';
+            $params[] = $hidden;
             $types[] = ArrayParameterType::BINARY;
         }
         if ($tag !== '') {
@@ -1983,9 +2040,10 @@ class WorkspaceKnowledge
 
     /**
      * @param list<string>|null $itemIdBytes
+     * @param list<string> $hidden
      * @return list<array<string,mixed>>
      */
-    private function searchAssets(string $wid, string $widStr, string $query, ?string $folderBytes, string $tag, int $limit, ?array $itemIdBytes = null): array
+    private function searchAssets(string $wid, string $widStr, string $query, ?string $folderBytes, string $tag, int $limit, ?array $itemIdBytes, array $hidden): array
     {
         $tokens = array_slice(array_values(array_unique(Words::of($query))), 0, 6);
         if ($tokens === []) {
@@ -2005,6 +2063,11 @@ class WorkspaceKnowledge
         if ($itemIdBytes !== null) {
             $sql .= ' AND i.id IN (?)';
             $params[] = $itemIdBytes;
+            $types[] = ArrayParameterType::BINARY;
+        }
+        if ($hidden !== []) {
+            $sql .= ' AND i.id NOT IN (?)';
+            $params[] = $hidden;
             $types[] = ArrayParameterType::BINARY;
         }
         if ($tag !== '') {
@@ -2373,7 +2436,7 @@ class WorkspaceKnowledge
                 return [];
             }
 
-            return $this->search($workspace, $query, ['kind' => 'sop', 'item_ids' => $allowedSopIds], $limit);
+            return $this->search($workspace, $query, null, ['kind' => 'sop', 'item_ids' => $allowedSopIds], $limit);
         }
 
         $wid = $workspace->getId()->getValue()->getBytes();
@@ -2387,7 +2450,7 @@ class WorkspaceKnowledge
         }
         $itemIds = array_map(static fn(string $b): string => Uuid::fromBytes($b)->toString(), $ids);
 
-        return $this->search($workspace, $query, ['kind' => 'sop', 'item_ids' => $itemIds], $limit);
+        return $this->search($workspace, $query, null, ['kind' => 'sop', 'item_ids' => $itemIds], $limit);
     }
 
     /**

@@ -66,6 +66,7 @@ final class CreditRatesTest extends HttpTestCase
         $openRouter = $lines['openrouter/openai/gpt-test:output'];
         self::assertSame('openrouter', $openRouter['source']);
         self::assertEqualsWithDelta(10.0, $openRouter['cost_usd'], 1e-9, 'the catalog price per token, per million');
+        self::assertEqualsWithDelta(2.5, $lines['openrouter/openai/gpt-test:cache_read']['cost_usd'], 1e-9, 'no price said for its cache: that of the input');
 
         self::assertSame(['grid', 0.24], [$lines['elevenlabs:characters']['source'], $lines['elevenlabs:characters']['cost_usd']]);
         self::assertSame('setting', $lines['composio:call']['source']);

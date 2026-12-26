@@ -7,6 +7,7 @@ namespace Conversation\Application\Tools;
 use Ai\Application\Agent\AgentContext;
 use Ai\Application\Agent\AgentToolInterface;
 use Conversation\Application\ConversationTool;
+use Conversation\Application\OutgoingAddress;
 use Conversation\Domain\Entities\ConversationEntity;
 use Conversation\Infrastructure\VideoUrlImporter;
 use RuntimeException;
@@ -26,6 +27,7 @@ final class ImportVideoUrlTool implements ConversationTool, AgentToolInterface
     public function __construct(
         private VideoUrlImporter $importer,
         private WorkspaceMembershipRepositoryInterface $memberships,
+        private OutgoingAddress $addresses,
     ) {
     }
 
@@ -38,11 +40,8 @@ final class ImportVideoUrlTool implements ConversationTool, AgentToolInterface
     {
         return [
             'name' => $this->name(),
-            'description' => "Importe une vidéo depuis une URL HTTPS collée par le créateur dans le fil, selon 3 modes adaptés :\n"
-                . "1) Liens vidéo directs & clouds pro (.mp4/.mov/.webm, Google Drive, SharePoint, OneDrive, Dropbox, Loom) : télécharge le fichier vidéo dans le fil afin de lancer `watch_video` (Astra) et le montage studio.\n"
-                . "2) YouTube / Vimeo (`strategy=\"download\"` ou `\"auto\"`) : tente de récupérer la vidéo complète (best-effort) pour le visionnage IA complet + montage studio, et bascule proprement sur le mode lecteur chapitré si la plateforme restreint le téléchargement.\n"
-                . "3) YouTube / Vimeo / Loom (`strategy=\"embed_chapters\"`) : importe sans téléchargement les métadonnées, chapitres et sous-titres publics pour créer une leçon embarquée chapitrée (`type=\"link\"` + `chapters`), une fiche récapitulative et un quiz.\n"
-                . "Astuce UX : si le créateur colle un lien YouTube sans préciser s'il veut un montage studio ou simplement un lecteur YouTube chapitré, tu peux soit utiliser `strategy=\"auto\"` si son intention demande un montage/analyse fine, soit `strategy=\"embed_chapters\"` s'il veut juste intégrer/chapitrer la vidéo YouTube.",
+            'description' => 'Importe dans ce fil une vidéo dont le créateur donne le lien : YouTube, Vimeo, Loom, Google Drive, SharePoint, OneDrive, Dropbox ou fichier vidéo direct. '
+                . "`download` récupère la vidéo, à confier ensuite à watch_video. `embed_chapters` garde le lecteur d'origine et en tire les chapitres et les sous-titres publics, pour une leçon de type lien (YouTube, Vimeo, Loom) : c'est le bon choix quand il veut seulement intégrer ou chapitrer la vidéo. `auto`, par défaut, tente la première et se replie sur la seconde si le site l'empêche.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => (object) [
@@ -90,6 +89,7 @@ final class ImportVideoUrlTool implements ConversationTool, AgentToolInterface
         if ($url === '') {
             throw new RuntimeException('Veuillez fournir une URL HTTPS valide.');
         }
+        $this->addresses->refuseMadeUp($conversation, [$url]);
         $strategy = is_string($input['strategy'] ?? null) ? trim($input['strategy']) : VideoUrlImporter::STRATEGY_AUTO;
 
         $result = $this->importer->importToConversation($conversation, $url, $strategy);

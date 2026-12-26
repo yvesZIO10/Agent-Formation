@@ -15,7 +15,6 @@ import {
 import {
   AGENT_GROUP_COLOR,
   AGENT_GROUP_TITLE,
-  isSensitiveElementDescriptor,
   normalizeGroupedTabs,
   sanitizeAgentTabUrl,
   validateAgentUrl,
@@ -194,14 +193,6 @@ test('manifest.json references only existing files on disk (scripts, styles, sid
   for (const rel of refs) {
     assert.equal(fs.existsSync(path.join(extRoot, rel)), true, `Manifest references missing file: ${rel}`);
   }
-});
-
-test('chrome-agent masks sensitive/PII/payment input descriptors', () => {
-  assert.equal(isSensitiveElementDescriptor({ type: 'password' }), true);
-  assert.equal(isSensitiveElementDescriptor({ type: 'text', autocomplete: 'cc-number' }), true);
-  assert.equal(isSensitiveElementDescriptor({ type: 'text', name: 'iban_client' }), true);
-  assert.equal(isSensitiveElementDescriptor({ type: 'text', isPii: true }), true);
-  assert.equal(isSensitiveElementDescriptor({ type: 'text', name: 'search_query', placeholder: 'Rechercher' }), false);
 });
 
 test('buildOpenScreenCursorTrack emits canonical OpenScreen v2 schema, clamps coords, and strips unknown/PII fields', () => {

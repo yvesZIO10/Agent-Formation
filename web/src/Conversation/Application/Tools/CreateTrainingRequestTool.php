@@ -6,14 +6,15 @@ namespace Conversation\Application\Tools;
 
 use Agent\Application\CloudBrowserSessions;
 use Agent\Application\CloudCaptureRunner;
+use Agent\Application\MediaPlayback;
 use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\TrainingRequestEntity;
-use Agent\Domain\ValueObjects\TrainingRequestStatus;
 use Agent\Domain\ValueObjects\TrainingSoftware;
 use Ai\Application\Agent\AgentContext;
 use Ai\Application\Agent\AgentToolInterface;
 use Billing\Domain\Exceptions\FeatureNotIncludedException;
 use Billing\Domain\Exceptions\InsufficientCreditsException;
+use Conversation\Application\OutgoingAddress;
 use Conversation\Application\ToolRefusal;
 use Conversation\Domain\Entities\ConversationAttachmentEntity;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -32,6 +33,8 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
         TrainingRequests $requests,
         WorkspaceMembershipRepositoryInterface $memberships,
         private EntityManagerInterface $em,
+        private MediaPlayback $playback,
+        private OutgoingAddress $addresses,
         private ?CloudBrowserSessions $cloudSessions = null,
         private ?CloudCaptureRunner $cloudRunner = null,
     ) {
@@ -47,8 +50,10 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
     {
         return [
             'name' => $this->name(),
-            'description' => "Crée la demande de tuto de ce fil. L'agent du PC du créateur, celui qu'il a appairé, explore le logiciel, puis propose un scénario étape par étape. "
-                . 'Un fil porte une seule demande en cours. Appelle cet outil quand le créateur a dit ce que le tuto doit montrer et dans quel logiciel.',
+            'description' => "Lance un tutoriel filmé dans un vrai logiciel ou un vrai site : l'agent, sur le PC du créateur ou dans le navigateur cloud, explore le logiciel, puis propose un scénario étape par étape. "
+                . "Sers-t'en dès que tu sais ce que le tuto doit montrer et dans quel logiciel. "
+                . "Un tuto déjà demandé se corrige avec update_scenario ; un fil n'en porte qu'un à la fois, open_conversation en ouvre un autre pour le suivant. "
+                . 'Une vidéo qui ne filme pas un logiciel se demande avec make_film.',
             'input_schema' => $this->schema([
                 'prompt' => ['type' => 'string', 'description' => 'La tâche à montrer, en une ou deux phrases, comme le créateur la décrit.'],
                 'software' => ['type' => 'string', 'enum' => array_values(array_map(
@@ -60,7 +65,7 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
                     . "(joindre, importer, envoyer une pièce) : l'agent prend celui-là, jamais un fichier du poste. Sans fichier joint, ne le mets pas."],
                 'application' => ['type' => 'string', 'description' => "Seulement pour software=application, tout logiciel autre que Word, Excel, PowerPoint, Access ou un site : "
                     . "son nom tel que le créateur le dit (« Sage 100 Comptabilité »), ou son emplacement sur le poste (C:\\...\\logiciel.exe). "
-                    . "L'agent le cherche parmi les logiciels installés du poste."],
+                    . "L'agent le cherche parmi les logiciels installés du poste ; s'il ne le trouve pas, demande cet emplacement au créateur et recrée la demande avec."],
                 'execution_target' => ['type' => 'string', 'enum' => ['workstation', 'cloud'], 'description' => "Cible d'exécution : 'workstation' (PC Windows appairé, par défaut) ou 'cloud' (navigateur cloud sans installation, uniquement pour software=web)."],
             ], ['prompt', 'software']),
         ];
@@ -72,7 +77,7 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
             throw new RuntimeException('Seul un créateur peut lancer un enregistrement tutoriel.');
         }
 
-        return $this->createRequest($context->workspace, $context->user, $context->conversation, $input);
+        return $this->createRequest($context->workspace, $context->user, $context->conversation, $input, (array) ($context->metadata['said'] ?? []));
     }
 
     protected function run(ConversationEntity $conversation, UserEntity $user, array $input): array
@@ -82,14 +87,13 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
 
     /**
      * @param array<string,mixed> $input
+     * @param list<string> $said What the creator wrote, on a screen that has no thread.
      * @return array<string,mixed>
      */
-    private function createRequest(WorkspaceEntity $workspace, UserEntity $user, ?ConversationEntity $conversation, array $input): array
+    private function createRequest(WorkspaceEntity $workspace, UserEntity $user, ?ConversationEntity $conversation, array $input, array $said = []): array
     {
-        $current = $conversation?->getTrainingRequest();
-        $over = array_values(array_filter(TrainingRequestStatus::cases(), static fn(TrainingRequestStatus $s): bool => $s->isFinished()));
-        if ($current !== null && !in_array($current->getStatus(), $over, true)) {
-            throw new ToolRefusal('Ce fil a déjà une demande en cours.', 'Suis-la avec get_job_status.');
+        if ($conversation !== null) {
+            self::oneAtATime($this->playback, $conversation);
         }
 
         $prompt = trim((string) ($input['prompt'] ?? ''));
@@ -105,6 +109,7 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
         if ($url !== null && $url !== '' && !preg_match('#^https?://#i', $url)) {
             throw new RuntimeException("L'adresse du site commence par http:// ou https://.");
         }
+        $this->addresses->refuseMadeUp($conversation, [$url], $said);
 
         // Checked before anything is created: a wrong name leaves no request behind.
         $name = trim((string) ($input['fichier'] ?? ''));
@@ -276,7 +281,10 @@ final class CreateTrainingRequestTool extends TrainingTool implements AgentToolI
     /** A file joined to this thread, by its name: the most recent of that name. */
     private function sample(ConversationEntity $conversation, string $name): ConversationAttachmentEntity
     {
-        $files = $this->em->getRepository(ConversationAttachmentEntity::class)->findBy(['conversation' => $conversation], ['createdAt' => 'DESC']);
+        $files = array_filter(
+            $this->em->getRepository(ConversationAttachmentEntity::class)->findBy(['conversation' => $conversation], ['createdAt' => 'DESC']),
+            static fn(ConversationAttachmentEntity $f): bool => !$f->isInternal(),
+        );
         foreach ($files as $file) {
             if (mb_strtolower($file->getName()) === mb_strtolower($name)) {
                 return $file;

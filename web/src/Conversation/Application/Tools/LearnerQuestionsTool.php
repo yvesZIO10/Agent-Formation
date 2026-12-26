@@ -33,9 +33,8 @@ final class LearnerQuestionsTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Liste les questions que les salariés ont posées à l'assistant et auxquelles aucune formation ne répond, regroupées quand elles se ressemblent : "
-                . 'chaque groupe est une idée de tuto. Lecture seule, rien ne change. Donne pour chacun la question, ses autres formulations, combien de personnes l\'ont posée. '
-                . 'La page Inspiration, dont le lien s\'affiche de lui-même sous l\'outil, permet d\'en faire un tuto : ne recopie aucun chemin.',
+            'description' => "Donne les questions que les salariés ont posées à l'assistant et qui sont restées sans réponse, parce qu'aucune formation n'en parle : regroupées quand elles se ressemblent, avec le nombre de personnes qui les ont posées. Chaque groupe est une idée de tuto. "
+                . "La page Inspiration, dont le lien s'affiche tout seul sous l'outil, permet d'en faire un tuto. Pour les questions posées à un formateur dans une leçon, utilise open_questions.",
             'input_schema' => $this->schema(),
         ];
     }

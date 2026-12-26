@@ -18,7 +18,6 @@ final class CreditEstimator
         'start_recording' => 0.35,
         'start_chapter_replay' => 0.18,
         'mount_video' => 0.08,
-        'render_2d_video' => 0.45,
         'make_film' => 2.50,
     ];
 

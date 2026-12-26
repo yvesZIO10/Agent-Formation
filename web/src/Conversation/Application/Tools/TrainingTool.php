@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Conversation\Application\Tools;
 
+use Agent\Application\MediaPlayback;
 use Agent\Application\TrainingRequestConflict;
 use Agent\Application\TrainingRequests;
 use Agent\Domain\Entities\TrainingRequestEntity;
@@ -57,6 +58,22 @@ abstract class TrainingTool implements ConversationTool
         }
     }
 
+    /**
+     * A thread carries one production: its card, its canvas and the messages of the platform follow that one. Another in
+     * its place would leave it to go on alone, paid for and out of sight.
+     */
+    public static function oneAtATime(MediaPlayback $playback, ConversationEntity $conversation): void
+    {
+        $current = $conversation->getTrainingRequest();
+        if ($current !== null && $playback->outcome($current) === null) {
+            throw new ToolRefusal(
+                'Ce fil a déjà une production en cours.',
+                'Suis-la avec get_job_status ; le scénario d\'un tutoriel se corrige avec update_scenario, celui d\'un film avec make_film et `revise_plan`. '
+                    . 'Pour en faire une autre en même temps, ouvre-lui sa conversation avec open_conversation.',
+            );
+        }
+    }
+
     protected function request(ConversationEntity $conversation): TrainingRequestEntity
     {
         $request = $conversation->getTrainingRequest();
@@ -80,6 +97,22 @@ abstract class TrainingTool implements ConversationTool
     protected function schema(array $properties = [], array $required = []): array
     {
         return ['type' => 'object', 'properties' => (object) $properties, 'required' => $required];
+    }
+
+    /**
+     * What a rehearsal in the cloud browser leaves to the film; the creator hears it before they validate.
+     *
+     * @param array<string,mixed> $rehearsed
+     */
+    protected static function leftToTheFilm(array $rehearsed): string
+    {
+        $stop = $rehearsed['stopped_before'] ?? null;
+        if (!is_array($stop)) {
+            return '';
+        }
+
+        return " Elle s'est arrêtée avant l'étape {$stop['step']} (« {$stop['label']} »), qui engage pour de bon : seul le film la fera, une fois le scénario validé. "
+            . 'Dis-le au créateur' . ($stop['steps_after'] > 0 ? ", avec les {$stop['steps_after']} étapes d'après qui n'ont donc pas été répétées." : '.');
     }
 
     /** Returns a clear French limit/credit message for creator-facing tool refusals. */

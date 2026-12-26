@@ -6,6 +6,8 @@
  * - Never reads or modifies any personal/ungrouped tab outside the DemoBox group.
  * - Rejects chrome://, edge://, file://, javascript:, data:, about:, chrome-extension:// URLs.
  * - Masks password, payment (cc-number/iban/cvv), and [data-pii]/[data-sensitive] DOM fields.
+ * - Says to the server what a click, a text or a key is about to touch (`inspect`), then makes that gesture on that very
+ *   element: if the page says something else meanwhile, it stops. The server is the one that judges what needs a yes.
  * - Detaches all chrome.debugger sessions immediately on stop or group close.
  */
 
@@ -31,10 +33,30 @@ const SENSITIVE_QUERY_KEYS = new Set([
   'signature',
 ]);
 
-const SAFE_KEYS = new Set([
-  'Enter', 'Escape', 'Tab', 'Backspace', 'Delete', 'Space', ' ',
-  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown',
-]);
+/** As a keyboard sends them: without its code a key is announced to the page, but does nothing. */
+const KEYS = {
+  Enter: { code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+  Space: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
+  ' ': { code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
+  Escape: { code: 'Escape', windowsVirtualKeyCode: 27 },
+  Tab: { code: 'Tab', windowsVirtualKeyCode: 9 },
+  Backspace: { code: 'Backspace', windowsVirtualKeyCode: 8 },
+  Delete: { code: 'Delete', windowsVirtualKeyCode: 46 },
+  ArrowLeft: { code: 'ArrowLeft', windowsVirtualKeyCode: 37 },
+  ArrowUp: { code: 'ArrowUp', windowsVirtualKeyCode: 38 },
+  ArrowRight: { code: 'ArrowRight', windowsVirtualKeyCode: 39 },
+  ArrowDown: { code: 'ArrowDown', windowsVirtualKeyCode: 40 },
+  Home: { code: 'Home', windowsVirtualKeyCode: 36 },
+  End: { code: 'End', windowsVirtualKeyCode: 35 },
+  PageUp: { code: 'PageUp', windowsVirtualKeyCode: 33 },
+  PageDown: { code: 'PageDown', windowsVirtualKeyCode: 34 },
+};
+/** They only move about in a page. The others may send, tick or delete: the server hears first what they are on. */
+export const MOVES = new Set(['Escape', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
+
+const CHANGED = 'La page a changé entre-temps : rien n’a été fait.';
+/** « il y a 5 minutes », near a button, says something else a minute later, and is still about the same thing. */
+const PASSING = /(il y a )?\d+\s*(s|sec|secondes?|seconds?|min|mins|minutes?|h|hours?|heures?)\b( ago)?|à l[’']instant|just now|maintenant/gi;
 
 /**
  * Validates that a target URL is strictly http:// or https:// with a valid host.
@@ -111,20 +133,302 @@ export function normalizeGroupedTabs(rawTabs, targetGroupId) {
 }
 
 /**
- * Checks whether an input descriptor represents a sensitive/PII/payment field that must be masked.
+ * All that is done inside a page, in the world of the extension, which the scripts of the page neither see nor change. It
+ * is sent there alone: it uses nothing else of this file.
+ *
+ * - `read`: the page, and its elements by number.
+ * - `aim`: what a gesture is about to touch and what it would send, before it is made.
+ * - `again`: the same element, for the gesture itself, which `press` makes when the mouse of the browser cannot.
+ * - `write`: the text, when the keyboard of the browser did not get it in.
  */
-export function isSensitiveElementDescriptor(desc) {
-  if (!desc || typeof desc !== 'object') return false;
-  const type = String(desc.type || '').toLowerCase();
-  if (type === 'password' || type === 'hidden') return true;
-  const ac = String(desc.autocomplete || '').toLowerCase();
-  if (ac.includes('cc-') || ac.includes('password') || ac.includes('one-time-code')) return true;
-  const name = `${desc.name || ''} ${desc.id || ''} ${desc.placeholder || ''}`.toLowerCase();
-  if (/(password|passwd|mot.?de.?passe|card.?number|cc-number|cvv|cvc|iban|ssn|social.?security)/i.test(name)) {
+export function inPage({ job, payload = {}, stamp = null }) {
+  const EDITED = '[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
+  const TEXT = `textarea, ${EDITED}, [role="textbox"], [role="searchbox"], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="file"], [type="range"], [type="color"], [type="hidden"])`;
+  const FIELDS = `${TEXT}, select, input[type="checkbox"], input[type="radio"], input[type="file"]`;
+  const ROLES = ['button', 'link', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'checkbox', 'switch', 'radio', 'combobox', 'treeitem'].map((role) => `[role="${role}"]`).join(', ');
+  const CONTROLS = `a[href], button, summary, select, input:not([type="hidden"]), ${TEXT}, ${ROLES}`;
+  // What a button is about: the window, the line or the form it belongs to.
+  const BOXES = 'dialog, [role="dialog"], [role="alertdialog"], form, fieldset, tr, [role="row"], li, [role="listitem"], article, section, footer, [role="region"]';
+  const HEADS = 'h1, h2, h3, h4, [role="heading"], header, legend, caption';
+  const SEARCH = /search|recherch|cherch|query|keyword|mots?.?cl|filtr|^[qs]$/i;
+  // A message box may bear the name of its room (« Message à recherche »), and suggest names as one types.
+  const SEARCHES = /^(search|recherch|cherch|mots?.?cl|filtr|[qs]$)/i;
+  const PERSON = /mail|phone|\bt[eé]l|nom\b|name\b|adresse|address/i;
+  const SECRET = /password|passwd|mot.?de.?passe|card.?(number|no\b)|num[eé]ro.{0,6}carte|carte.{0,6}(bancaire|bleue|cr[eé]dit)|cc-number|cvv|cvc|cryptogramme|\biban\b|ssn|social.?security|code (pin|secret|re[cç]u|de s[eé]curit[eé])/i;
+
+  const clean = (text, max = 120) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const words = (el, max) => clean(el.innerText ?? el.textContent, max);
+  const over = (el) => el.parentElement ?? el.getRootNode().host;
+  /** The first that fits, from an element to the page, out of the components too. */
+  const up = (from, fits) => {
+    for (let at = from; at instanceof Element; at = over(at)) if (fits(at)) return at;
+    return null;
+  };
+  const deepest = (x, y) => {
+    let el = document.elementFromPoint(x, y);
+    for (let inner = el; (inner = el?.shadowRoot?.elementFromPoint(x, y)) && inner !== el;) el = inner;
+    return el;
+  };
+  const focused = () => {
+    let el = document.activeElement;
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+    return el ?? document.body;
+  };
+  const labelOf = (el) => clean([...(el.labels ?? [])].map((label) => {
+    const own = label.cloneNode(true);
+    own.querySelectorAll('select, textarea, input, button').forEach((inner) => inner.remove());
+    return own.textContent;
+  }).join(' '));
+  const nameOf = (el) => clean(el.getAttribute('aria-label')
+    || (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => (id && document.getElementById(id)?.textContent) || '').join(' ').trim()
+    || labelOf(el) || el.getAttribute('placeholder') || el.getAttribute('title') || (el.matches(FIELDS) && el.getAttribute('name')) || '').replace(/[\s:*]+$/, '');
+  /** What a button says to the eye, then to whoever cannot see it; a drawing alone (« × ») comes last. */
+  const saysOf = (el) => [...new Set([
+    el.tagName === 'INPUT' ? ({ submit: el.value || 'Envoyer', image: el.alt || 'Envoyer', button: el.value, reset: el.value || 'Effacer' }[el.type] ?? '') : el.matches(`select, ${TEXT}`) ? '' : words(el, 200),
+    nameOf(el),
+    ...[...el.querySelectorAll('img[alt], [aria-label], [title]')].slice(0, 3).map((one) => one.getAttribute('alt') || one.getAttribute('aria-label') || one.getAttribute('title')),
+    el.querySelector('svg title')?.textContent,
+  ].map((one) => clean(one, 200)).filter(Boolean))].sort((a, b) => /[\p{L}\p{N}]/u.test(b) - /[\p{L}\p{N}]/u.test(a));
+  const sensitive = (el) => el.type === 'password'
+    || Boolean(el.closest('[data-pii], [data-sensitive]'))
+    || /cc-|password|one-time-code/.test((el.getAttribute('autocomplete') ?? '').toLowerCase())
+    || SECRET.test(`${el.getAttribute('name') ?? ''} ${el.id} ${el.getAttribute('placeholder') ?? ''} ${nameOf(el)}`);
+  const held = (el) => String((el.isContentEditable ? el.innerText : el.value) ?? '');
+  const seenBy = (el) => {
+    const r = el.getBoundingClientRect();
+    return el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && r.width >= 6 && r.height >= 6
+      && r.bottom >= 0 && r.right >= 0 && r.top <= innerHeight && r.left <= innerWidth;
+  };
+
+  if (job === 'read') {
+    const known = [];
+    const places = new Set();
+    const elements = [];
+    for (const el of document.querySelectorAll(CONTROLS)) {
+      if (elements.length >= 100) break;
+      // A box drawn by its label keeps the real one out of sight.
+      const drawn = seenBy(el) ? el : [...(el.labels ?? [])].find(seenBy);
+      if (!drawn) continue;
+      const r = drawn.getBoundingClientRect();
+      const place = [r.left, r.top, r.width].map((n) => Math.round(n / 8)).join(':');
+      if (places.has(place)) continue;
+      const field = el.matches(FIELDS);
+      const label = clean(field ? nameOf(el) : saysOf(el)[0], 96);
+      if (!label && !field && !el.matches('a[href]')) continue;
+      places.add(place);
+      known.push(el);
+      const tag = el.tagName.toLowerCase();
+      const value = el.tagName === 'SELECT' ? el.selectedOptions[0]?.text : field ? held(el) : '';
+      elements.push({
+        id: known.length,
+        role: el.getAttribute('role') || (tag === 'a' ? 'link' : tag),
+        ...(tag === 'input' ? { type: el.type } : {}),
+        label: label || `${tag} ${known.length}`,
+        ...(['checkbox', 'radio'].includes(el.type) ? { checked: el.checked } : value ? { value: sensitive(el) ? '••••••' : clean(value, 60) } : {}),
+        ...(tag === 'select' ? { options: [...el.options].slice(0, 30).map((one) => clean(one.text, 40)) } : {}),
+        ...(field && sensitive(el) ? { sensitive: true } : {}),
+        cx: Math.round(r.left + r.width / 2),
+        cy: Math.round(r.top + r.height / 2),
+      });
+    }
+    globalThis.__dbxElements = known;
+    // After a gesture, the text of the page is said again only if it is another one.
+    const text = words(document.body, 6000);
+    const same = payload.brief && text === globalThis.__dbxText;
+    globalThis.__dbxText = text;
+    const scrolls = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    return {
+      url: location.href,
+      title: clean(document.title, 140),
+      headings: [...document.querySelectorAll('h1, h2, h3')].filter(seenBy).slice(0, 10).map((h) => words(h)).filter(Boolean),
+      scroll_pct: Math.min(100, Math.max(0, Math.round((scrollY / scrolls) * 100))),
+      ...(same ? { same_text: true } : { text_excerpt: text }),
+      elements,
+    };
+  }
+
+  const { gesture, x, y } = payload;
+  const pointed = Number.isFinite(x) && Number.isFinite(y);
+  const aims = globalThis.__dbxAims ??= new Map();
+  const kept = aims.get(stamp);
+  const find = () => {
+    if (pointed) return deepest(x, y);
+    if (payload.element_id) return globalThis.__dbxElements?.[payload.element_id - 1] ?? null;
+    if (payload.selector) {
+      try {
+        return document.querySelector(payload.selector);
+      } catch {
+        return null;
+      }
+    }
+    if (gesture !== 'click') return focused();
+    const wanted = clean(payload.text, 200).toLowerCase();
+    const drawn = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+    const named = [...document.querySelectorAll(CONTROLS)].filter(drawn).map((el) => [el, saysOf(el).map((one) => one.toLowerCase())]);
+    return (named.find(([, says]) => says.includes(wanted)) ?? named.find(([, says]) => says.some((one) => one.includes(wanted))))?.[0]
+      ?? [...document.querySelectorAll('body *')].filter((el) => drawn(el) && words(el, 5000).toLowerCase().includes(wanted)).at(-1) ?? null;
+  };
+  const hit = job === 'aim' ? find() : kept?.hit;
+  if (!hit?.isConnected) return null;
+  const own = up(hit, (el) => el.tagName === 'LABEL' || el.matches(CONTROLS)) ?? hit;
+  const on = own.control ?? own;
+  const writes = on.matches(TEXT);
+
+  if (job === 'press') {
+    on.click();
     return true;
   }
-  if (desc.isPii === true) return true;
-  return false;
+
+  if (job === 'write') {
+    const bare = (text) => text.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    const took = () => bare(held(on)) === bare(kept.wanted);
+    if (!took()) {
+      kept.select();
+      document.execCommand('insertText', false, payload.text);
+    }
+    if (!took() && ['date', 'time', 'datetime-local', 'month', 'week', 'number'].includes(on.type)) {
+      // These take a whole value only.
+      on.value = kept.wanted;
+      on.dispatchEvent(new Event('input', { bubbles: true }));
+      on.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return { took: took(), value: held(on).slice(0, 200) };
+  }
+
+  // ------------------------------------------------ what the gesture is on, as the creator will read it
+  const typed = gesture === 'type' ? (payload.clear === false ? held(on) : '') + payload.text : null;
+  const valueOf = (el) => {
+    const now = el === on && typed !== null ? typed : held(el);
+    if (sensitive(el)) return now ? '••••••' : '';
+    if (el.tagName === 'SELECT') return typed !== null && el === on ? typed : clean([...el.selectedOptions].map((one) => one.text).join(', '), 200);
+    if (el.type === 'checkbox' || el.type === 'radio') return el.checked ? 'coché' : '';
+    if (el.type === 'file') return [...el.files].map((one) => one.name).join(', ');
+    return now.trim();
+  };
+  const filled = (box) => [...box.querySelectorAll(FIELDS)].filter((el) => (el.checkVisibility() || el.labels?.length > 0) && valueOf(el) !== '');
+  const form = on.form ?? up(on, (el) => el.tagName === 'FORM');
+  const holder = form ?? up(on, (el) => el.matches(BOXES) && filled(el).length > 0);
+  const inside = holder ? filled(holder) : on !== document.body && writes ? [on] : [];
+  const fields = inside.slice(0, 40).map((el) => {
+    const value = valueOf(el);
+    const group = el.type === 'radio' || el.type === 'checkbox' ? clean(el.closest('fieldset')?.querySelector('legend')?.textContent, 80) : '';
+    return { name: [group, nameOf(el)].filter(Boolean).join(' · ') || 'Champ', value: value.slice(0, 2000), ...(value.length > 2000 ? { cut: value.length } : {}) };
+  });
+
+  const key = gesture === 'type' ? (payload.submit ? 'Enter' : null) : gesture === 'press_key' ? payload.key : null;
+  // The page of another inside this one, a drawing: nothing to read there.
+  const closed = on.matches('iframe, frame, object, embed, canvas');
+  const says = on === document.body || closed ? [] : writes ? [nameOf(on)].filter(Boolean) : saysOf(on);
+  const pressed = gesture === 'click' || (key !== null && !writes);
+  const submits = Boolean(form) && ((pressed && on.matches('button, input') && ['submit', 'image'].includes(on.type))
+    || (key === 'Enter' && on.tagName === 'INPUT' && !['button', 'reset', 'file'].includes(on.type)));
+  const asks = (el) => {
+    const about = [el.getAttribute('name') ?? '', el.id, nameOf(el)];
+    return !['email', 'tel'].includes(el.type) && !about.some((one) => PERSON.test(one))
+      && (el.matches('[type="search"], [role="searchbox"], input[role="combobox"], input[list], input[aria-autocomplete="list"], input[aria-autocomplete="both"]')
+        || Boolean(el.closest('[role="search"], search')) || about.some((one) => (el.tagName === 'INPUT' ? SEARCH : SEARCHES).test(one)));
+  };
+  // Without an address nor a method, a script sends it: a message box looks just like a search then.
+  const method = (form?.getAttribute('method') ?? '').toLowerCase();
+  const reads = method === 'get' || (method === '' && /^(?!#|javascript:)\S/i.test(form?.getAttribute('action') ?? ''));
+  const texts = form ? [...form.querySelectorAll(TEXT)].filter((el) => el.checkVisibility()) : writes ? [on] : [];
+  const searches = texts.length === 0 ? Boolean(form) && reads : texts.every(asks) || (Boolean(form) && reads && texts.length === 1 && !PERSON.test(nameOf(texts[0])));
+
+  // The heading it stands under: the last one before it, in the smallest part of the page that has one.
+  let head = null;
+  up(over(on), (el) => {
+    head = [...el.querySelectorAll(HEADS)]
+      .filter((one) => !one.contains(on) && one.checkVisibility() && words(one) && (one.tagName !== 'LEGEND' || one.parentElement.contains(on)) && one.compareDocumentPosition(on) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .at(-1) ?? null;
+    return head !== null;
+  });
+  // What is written around it, but for what is told already: that heading, the fields, the other buttons.
+  let about = '';
+  up(over(on), (el) => {
+    if (!el.matches(BOXES)) return false;
+    const around = [];
+    const lines = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (lines.nextNode()) {
+      const at = lines.currentNode.parentElement;
+      const told = at.closest(`button, [role="button"], input, select, label, legend, script, style, ${TEXT}`);
+      if (!head?.contains(at) && !on.contains(at) && !(told && el.contains(told) && told !== el) && at.checkVisibility()) around.push(lines.currentNode.data);
+    }
+    about = clean(around.join(' '), 400);
+    return about.length > 3 || el.matches('dialog, [role="dialog"], [role="alertdialog"], form');
+  });
+
+  const to = on.matches('a[href]') ? String(on.href?.baseVal ?? on.href) : submits && reads ? String(new URL(on.getAttribute('formaction') || form.getAttribute('action') || '', location.href)) : '';
+  const shape = on.checkVisibility({ opacityProperty: true }) ? on : [...(on.labels ?? [])].find((one) => one.checkVisibility()) ?? on;
+  if (!pointed && on !== document.body) shape.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+  const drawn = pointed ? null : [...shape.getClientRects()].find((r) => r.width > 2 && r.height > 2);
+  const at = pointed ? { x, y } : drawn ? { x: Math.round(drawn.left + drawn.width / 2), y: Math.round(drawn.top + drawn.height / 2) } : null;
+  const top = at && deepest(at.x, at.y);
+
+  if (job === 'aim') {
+    aims.set(stamp, { hit });
+    // Several questions may wait for their yes at the same time, not without end.
+    if (aims.size > 30) aims.delete(aims.keys().next().value);
+  }
+  if (job === 'again' && gesture === 'press_key' && on !== document.body && focused() !== hit) hit.focus?.();
+  if (job === 'again' && gesture === 'type') {
+    const edited = on.isContentEditable;
+    kept.wanted = typed;
+    kept.select = () => {
+      on.focus();
+      if (edited) {
+        getSelection().selectAllChildren(on);
+        if (payload.clear === false) getSelection().collapseToEnd();
+      } else if (payload.clear !== false) {
+        on.select?.();
+      } else {
+        try {
+          on.setSelectionRange(on.value.length, on.value.length);
+        } catch { /* A field without a caret: a date, a number. */ }
+      }
+    };
+    if (on.tagName === 'SELECT') {
+      const wanted = clean(payload.text, 200).toLowerCase();
+      const option = [...on.options].find((one) => clean(one.text, 200).toLowerCase() === wanted || one.value.toLowerCase() === wanted);
+      if (!option) return { missing: [...on.options].slice(0, 30).map((one) => clean(one.text, 40)) };
+      on.value = option.value;
+      on.dispatchEvent(new Event('input', { bubbles: true }));
+      on.dispatchEvent(new Event('change', { bubbles: true }));
+      kept.wanted = option.value;
+    } else {
+      kept.select();
+    }
+  }
+  return {
+    ...at,
+    label: says[0] ?? '',
+    says,
+    role: on.getAttribute('role') || on.tagName.toLowerCase(),
+    on: on === document.body ? 'page' : closed ? 'closed' : on.tagName === 'SELECT' ? 'list' : writes ? 'text'
+      // A box of a form waits for its button. A switch alone acts at once, as a button.
+      : form && on.matches('input[type="checkbox"], input[type="radio"], [role="checkbox"], [role="radio"], [role="switch"], [role="option"]') ? 'box'
+      // A link that only opens a page; one that a script takes over acts as a button.
+      : /^https?:/i.test(to) && !on.matches('[role="button"], [onclick], [data-method], [data-confirm], [data-turbo-method], [data-turbo-confirm]') ? 'link' : 'button',
+    submits,
+    searches,
+    opens: on.matches('[aria-haspopup]:not([aria-haspopup="false"]), summary, select'),
+    // Its own window only: a page can wear the word on its body.
+    cookies: up(on, (el) => el !== document.body && /cookie|consent|onetrust|didomi|axeptio|tarteaucitron|\bcmp\b|gdpr|rgpd/i.test(`${el.id} ${el.getAttribute('class') ?? ''}`)
+      && !el.querySelector('main, [role="main"], nav') && words(el, 4000).length < 3000 && /cookie|traceur/i.test(words(el, 3000))) !== null,
+    href: /^https?:/i.test(to) && to.split('#')[0] !== location.href.split('#')[0] ? to : '',
+    sensitive: on.matches(FIELDS) && sensitive(on),
+    // Something else would get the click.
+    covered: gesture === 'click' && (!at || !top || !(up(top, (el) => el === on || el === hit || (el.tagName === 'LABEL' && el.control === on)) || on.contains(top))),
+    sends: {
+      site: location.host,
+      path: location.pathname,
+      method: submits && method === 'post' ? 'POST' : '',
+      by: says[0] ?? '',
+      title: head ? words(head) : '',
+      about: about.length > 3 ? about : '',
+      fields,
+      ...(inside.length > 40 ? { more: inside.length - 40 } : {}),
+    },
+  };
 }
 
 /**
@@ -139,6 +443,15 @@ export function createChromeAgentController({ loadConfig, notifyUi }) {
   let lastError = null;
   let recentLogs = [];
   const attachedTabs = new Set();
+  /** What a page asks in a window of the browser (« Supprimer ? OK, Annuler »): it stands still until it is answered. */
+  const questions = new Map();
+  let interrupted = () => {};
+
+  /** A command to a tab, which does not wait for a page that has just asked its question. */
+  const send = (tabId, method, params = {}) => Promise.race([
+    chrome.debugger.sendCommand({ tabId }, method, params),
+    new Promise((done) => { interrupted = done; }),
+  ]);
 
   function pushLog(entry) {
     recentLogs = [{ ts: Date.now(), ...entry }, ...recentLogs].slice(0, 10);
@@ -246,6 +559,7 @@ export function createChromeAgentController({ loadConfig, notifyUi }) {
     try {
       await chrome.debugger.attach({ tabId }, '1.3');
       attachedTabs.add(tabId);
+      await chrome.debugger.sendCommand({ tabId }, 'Page.enable').catch(() => {});
       return true;
     } catch (err) {
       if (String(err?.message || '').toLowerCase().includes('already attached')) {
@@ -267,145 +581,66 @@ export function createChromeAgentController({ loadConfig, notifyUi }) {
     }
   }
 
-  async function readPageDom(tabId) {
-    const [{ result }] = await chrome.scripting.executeScript({
-      target: { tabId },
-      func: () => {
-        const vw = window.innerWidth || 1280;
-        const vh = window.innerHeight || 720;
-        const clean = (s, max = 96) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, max);
-        const isSensitive = (el) => {
-          const tag = el.tagName.toLowerCase();
-          const type = tag === 'input' ? (el.getAttribute('type') || 'text').toLowerCase() : '';
-          if (type === 'password' || type === 'hidden') return true;
-          if (el.closest('[data-pii],[data-sensitive]')) return true;
-          const ac = (el.getAttribute('autocomplete') || '').toLowerCase();
-          if (ac.includes('cc-') || ac.includes('password') || ac.includes('one-time-code')) return true;
-          const sig = `${el.getAttribute('name') || ''} ${el.id || ''} ${el.getAttribute('placeholder') || ''}`.toLowerCase();
-          return /(password|passwd|mot.?de.?passe|card.?number|cc-number|cvv|cvc|iban|ssn)/i.test(sig);
-        };
-        const isVisible = (el) => {
-          const st = window.getComputedStyle(el);
-          if (!st || st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
-          const r = el.getBoundingClientRect();
-          return r.width >= 6 && r.height >= 6 && r.bottom >= 0 && r.top <= vh && r.right >= 0 && r.left <= vw;
-        };
-
-        const selector = [
-          'a[href]', 'button', 'input:not([type="hidden"])', 'textarea', 'select',
-          '[role="button"]', '[role="link"]', '[role="tab"]', '[role="menuitem"]',
-          '[role="checkbox"]', '[role="switch"]', '[contenteditable="true"]',
-        ].join(',');
-
-        const nodes = Array.from(document.querySelectorAll(selector));
-        const elements = [];
-        const seen = new Set();
-
-        for (const el of nodes) {
-          if (elements.length >= 60) break;
-          if (!isVisible(el)) continue;
-          const r = el.getBoundingClientRect();
-          const key = `${Math.round(r.left / 8)}:${Math.round(r.top / 8)}:${Math.round(r.width / 8)}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-
-          const tag = el.tagName.toLowerCase();
-          const role = el.getAttribute('role') || (tag === 'a' ? 'link' : tag === 'button' ? 'button' : tag);
-          const inputType = tag === 'input' ? (el.getAttribute('type') || 'text') : null;
-          const sensitive = isSensitive(el);
-          const label = clean(
-            el.getAttribute('aria-label')
-            || el.getAttribute('title')
-            || el.getAttribute('placeholder')
-            || (el.labels && el.labels[0] ? el.labels[0].innerText : '')
-            || el.innerText
-            || el.textContent
-            || el.getAttribute('name')
-            || '',
-          );
-          if (!label && tag !== 'input' && tag !== 'textarea' && tag !== 'select') continue;
-
-          const id = elements.length + 1;
-          el.setAttribute('data-dbx-agent-id', String(id));
-          const value = (tag === 'input' || tag === 'textarea' || tag === 'select')
-            ? (sensitive ? '••••••' : clean(el.value, 60))
-            : '';
-
-          elements.push({
-            id,
-            role,
-            ...(inputType ? { type: inputType } : {}),
-            label: label || `${role} #${id}`,
-            ...(value ? { value } : {}),
-            ...(sensitive ? { sensitive: true } : {}),
-            cx: Math.round(r.left + r.width / 2),
-            cy: Math.round(r.top + r.height / 2),
-          });
-        }
-
-        const headings = Array.from(document.querySelectorAll('h1, h2, h3'))
-          .filter(isVisible)
-          .slice(0, 10)
-          .map((h) => clean(h.innerText || h.textContent, 120))
-          .filter(Boolean);
-
-        const bodyText = clean(document.body?.innerText || '', 2400);
-        const maxScroll = Math.max(1, (document.documentElement.scrollHeight || vh) - vh);
-        const scrollPct = Math.min(100, Math.max(0, Math.round((window.scrollY / maxScroll) * 100)));
-
-        return {
-          url: location.href,
-          title: clean(document.title, 140),
-          headings,
-          scroll_pct: scrollPct,
-          text_excerpt: bodyText,
-          elements,
-        };
-      },
-    });
-    return result || {};
+  /** Runs a job of inPage in a tab. Null: what it looks for is no longer there. */
+  async function inTab(tabId, ask) {
+    try {
+      const [{ result } = {}] = await chrome.scripting.executeScript({ target: { tabId }, func: inPage, args: [ask] });
+      return result ?? null;
+    } catch (err) {
+      if (/permission|cannot access/i.test(String(err?.message))) {
+        throw new Error('L’extension DemoBox n’a pas le droit de lire cette page. Le créateur l’accorde dans le panneau de l’extension : il arrête l’agent, puis clique sur « Activer l’agent Chrome » et accepte.');
+      }
+      if (/error page/i.test(String(err?.message))) {
+        throw new Error('Cette page ne s’est pas affichée : Chrome montre une page d’erreur à la place (site injoignable, ou adresse fausse).');
+      }
+      throw err;
+    }
   }
 
-  async function resolveElementCenter(tabId, payload) {
-    if (Number.isFinite(Number(payload.x)) && Number.isFinite(Number(payload.y))) {
-      return { x: Number(payload.x), y: Number(payload.y), label: `${payload.x},${payload.y}` };
+  async function readPageDom(tabId, brief = false) {
+    return (await inTab(tabId, { job: 'read', payload: { brief } })) || {};
+  }
+
+  /** What a gesture is on, and its mark: the same words, the same fields, the same line of the page. */
+  async function aim(tabId, payload, stamp, again = false) {
+    const found = await inTab(tabId, { job: again ? 'again' : 'aim', payload, stamp });
+    if (!found) {
+      throw new Error(again ? CHANGED : 'Cet élément n’est pas sur la page.');
     }
-    const [{ result }] = await chrome.scripting.executeScript({
-      target: { tabId },
-      args: [payload.element_id ?? null, payload.selector ?? null, payload.text ?? null],
-      func: (elId, sel, txt) => {
-        let el = null;
-        if (elId) {
-          el = document.querySelector(`[data-dbx-agent-id="${Number(elId)}"]`);
-        }
-        if (!el && sel) {
-          try { el = document.querySelector(sel); } catch { el = null; }
-        }
-        if (!el && txt) {
-          const q = String(txt).toLowerCase().trim();
-          const candidates = document.querySelectorAll('a, button, [role="button"], [role="link"], [role="tab"], input, label, span');
-          for (const node of candidates) {
-            const label = String(node.getAttribute('aria-label') || node.innerText || node.textContent || '').trim().toLowerCase();
-            if (label && label.includes(q)) {
-              const r = node.getBoundingClientRect();
-              if (r.width >= 4 && r.height >= 4) {
-                el = node;
-                break;
-              }
-            }
-          }
-        }
-        if (!el) return null;
-        el.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'center' });
-        const r = el.getBoundingClientRect();
-        return {
-          x: Math.round(r.left + r.width / 2),
-          y: Math.round(r.top + r.height / 2),
-          label: String(el.getAttribute('aria-label') || el.innerText || el.tagName).trim().slice(0, 80),
-        };
-      },
-    });
-    return result || null;
+    if (found.missing) {
+      throw new Error(`Cette liste n’a pas ce choix. Elle propose : ${found.missing.join(', ')}.`);
+    }
+    if (found.covered) {
+      throw new Error('Cet élément est caché ou recouvert par autre chose sur la page : rien n’a été cliqué.');
+    }
+    const says = JSON.stringify([found.says, found.submits, { ...found.sends, about: found.sends.about.replace(PASSING, '') }]);
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(says)));
+    const seen = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    if (again && seen !== payload.seen) {
+      throw new Error(CHANGED);
+    }
+    return { ...found, seen };
+  }
+
+  async function pressKey(tabId, key) {
+    if (!(await ensureDebuggerAttached(tabId))) {
+      throw new Error('Chrome n’a pas laissé l’extension appuyer sur cette touche : rien n’a été fait.');
+    }
+    const { text, ...own } = { key, ...KEYS[key] };
+    await send(tabId, 'Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...own, ...(text ? { text } : {}) });
+    await send(tabId, 'Input.dispatchKeyEvent', { type: 'keyUp', ...own });
+  }
+
+  /** The page once it has followed: where it went, what it shows. */
+  async function after(tabId, did) {
+    await new Promise((r) => setTimeout(r, 450));
+    if (questions.has(tabId)) {
+      return { tab_id: tabId, ...did, question: questions.get(tabId), note: 'La page attend la réponse à cette question dans une fenêtre de Chrome : c’est au créateur d’y répondre, sur son écran.', tabs: await listGroupedTabs() };
+    }
+    await waitForTabLoad(tabId, 8000);
+    const dom = await readPageDom(tabId, true).catch((err) => ({ note: err.message }));
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    return { tab_id: tabId, ...did, ...dom, url: sanitizeAgentTabUrl(dom.url || tab?.url || ''), title: dom.title || String(tab?.title || '').slice(0, 140), tabs: await listGroupedTabs() };
   }
 
   async function executeCommand(cmd) {
@@ -424,15 +659,7 @@ export function createChromeAgentController({ loadConfig, notifyUi }) {
       const safeUrl = validateAgentUrl(payload.url);
       const tab = await chrome.tabs.create({ url: safeUrl, active: payload.active !== false });
       await ensureTabInDemoBoxGroup(tab.id);
-      const loaded = await waitForTabLoad(tab.id, 8000);
-      const tabs = await listGroupedTabs();
-      return {
-        tab_id: tab.id,
-        url: sanitizeAgentTabUrl(loaded?.url || safeUrl),
-        title: String(loaded?.title || '').slice(0, 140),
-        group_title: AGENT_GROUP_TITLE,
-        tabs,
-      };
+      return after(tab.id, { group_title: AGENT_GROUP_TITLE });
     }
 
     if (action === 'close_group') {
@@ -448,6 +675,9 @@ export function createChromeAgentController({ loadConfig, notifyUi }) {
 
     const tab = await resolveTargetTab(payload);
     const tabId = tab.id;
+    if (questions.has(tabId) && action !== 'switch_tab') {
+      throw new Error(`La page attend une réponse à « ${questions.get(tabId)} » dans une fenêtre de Chrome : c’est au créateur d’y répondre, sur son écran.`);
+    }
 
     if (action === 'switch_tab') {
       await chrome.tabs.update(tabId, { active: true });
@@ -461,14 +691,7 @@ export function createChromeAgentController({ loadConfig, notifyUi }) {
     if (action === 'navigate') {
       const safeUrl = validateAgentUrl(payload.url);
       await chrome.tabs.update(tabId, { url: safeUrl, active: true });
-      const loaded = await waitForTabLoad(tabId, 8000);
-      const tabs = await listGroupedTabs();
-      return {
-        tab_id: tabId,
-        url: sanitizeAgentTabUrl(loaded?.url || safeUrl),
-        title: String(loaded?.title || '').slice(0, 140),
-        tabs,
-      };
+      return after(tabId, {});
     }
 
     if (action === 'read_page') {
@@ -490,142 +713,70 @@ export function createChromeAgentController({ loadConfig, notifyUi }) {
         },
       });
       await new Promise((r) => setTimeout(r, 350));
-      const dom = await readPageDom(tabId);
-      return { tab_id: tabId, scrolled: true, scroll_pct: dom.scroll_pct, url: sanitizeAgentTabUrl(dom.url || '') };
+      const dom = await readPageDom(tabId, true);
+      return { tab_id: tabId, scrolled: true, ...dom, url: sanitizeAgentTabUrl(dom.url || '') };
     }
 
-    if (action === 'click') {
-      const pt = await resolveElementCenter(tabId, payload);
-      if (!pt) {
-        throw new Error('Élément cible introuvable sur la page. Appelez d’abord read_page pour lister les éléments.');
-      }
-      const cdpOk = await ensureDebuggerAttached(tabId);
-      if (cdpOk) {
-        await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
-          type: 'mouseMoved', x: pt.x, y: pt.y,
-        });
-        await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
-          type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1,
-        });
-        await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
-          type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1,
-        });
-      } else {
-        await chrome.scripting.executeScript({
-          target: { tabId },
-          args: [pt.x, pt.y],
-          func: (x, y) => {
-            const el = document.elementFromPoint(x, y);
-            if (el) {
-              el.focus?.();
-              el.click?.();
-            }
-          },
-        });
-      }
-      await new Promise((r) => setTimeout(r, 450));
-      const dom = await readPageDom(tabId);
-      const tabs = await listGroupedTabs();
-      return { tab_id: tabId, clicked: pt.label, ...dom, url: sanitizeAgentTabUrl(dom.url || ''), tabs };
+    if (action === 'inspect') {
+      const target = crypto.randomUUID();
+      const { x, y, ...found } = await aim(tabId, payload, target);
+      return { tab_id: tabId, target, ...found };
     }
 
-    if (action === 'type') {
-      const text = String(payload.text || '').slice(0, 1000);
-      if (payload.element_id || payload.selector) {
-        const pt = await resolveElementCenter(tabId, payload);
-        if (pt) {
-          const cdpOk = await ensureDebuggerAttached(tabId);
-          if (cdpOk) {
-            await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
-              type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1,
-            });
-            await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
-              type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1,
-            });
-          } else {
-            await chrome.scripting.executeScript({
-              target: { tabId },
-              args: [pt.x, pt.y],
-              func: (x, y) => {
-                const el = document.elementFromPoint(x, y);
-                el?.focus?.();
-              },
-            });
+    if (action === 'press_key' && MOVES.has(payload.key)) {
+      await pressKey(tabId, payload.key);
+      return after(tabId, { key: payload.key });
+    }
+
+    // From here on, a gesture is made on what the server was told of, and nowhere else.
+    if (['click', 'type', 'press_key'].includes(action)) {
+      if (!payload.target || !payload.seen) {
+        throw new Error('Geste refusé : la plateforme n’a pas demandé avant ce qu’il touche.');
+      }
+      const on = await aim(tabId, { ...payload, gesture: action }, payload.target, true);
+      if (action === 'press_key') {
+        await pressKey(tabId, payload.key);
+        return after(tabId, { key: payload.key });
+      }
+      if (action === 'click') {
+        if (await ensureDebuggerAttached(tabId)) {
+          for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+            await send(tabId, 'Input.dispatchMouseEvent', { type, x: on.x, y: on.y, ...(type === 'mouseMoved' ? {} : { button: 'left', clickCount: 1 }) });
           }
+        } else {
+          await inTab(tabId, { job: 'press', stamp: payload.target });
         }
+        return after(tabId, { clicked: on.label });
       }
-      const cdpOk = await ensureDebuggerAttached(tabId);
-      if (cdpOk) {
-        if (payload.clear !== false) {
-          await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchKeyEvent', {
-            type: 'keyDown', key: 'a', code: 'KeyA', modifiers: 2,
-          }).catch(() => {});
-          await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchKeyEvent', {
-            type: 'keyDown', key: 'Backspace', code: 'Backspace',
-          }).catch(() => {});
-        }
-        await chrome.debugger.sendCommand({ tabId }, 'Input.insertText', { text });
-        if (payload.submit) {
-          await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchKeyEvent', {
-            type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13,
-          });
-          await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchKeyEvent', {
-            type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13,
-          });
-        }
-      } else {
-        await chrome.scripting.executeScript({
-          target: { tabId },
-          args: [text, payload.clear !== false],
-          func: (val, shouldClear) => {
-            const el = document.activeElement;
-            if (!el) return;
-            if ('value' in el) {
-              el.value = shouldClear ? val : `${el.value}${val}`;
-              el.dispatchEvent(new Event('input', { bubbles: true }));
-              el.dispatchEvent(new Event('change', { bubbles: true }));
-            } else if (el.isContentEditable) {
-              if (shouldClear) el.textContent = '';
-              el.textContent = `${el.textContent || ''}${val}`;
-              el.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-          },
-        });
+      if (on.on !== 'list' && await ensureDebuggerAttached(tabId)) {
+        await send(tabId, 'Input.insertText', { text: payload.text });
       }
-      await new Promise((r) => setTimeout(r, 350));
-      const dom = await readPageDom(tabId);
-      return { tab_id: tabId, typed: true, url: sanitizeAgentTabUrl(dom.url || ''), title: dom.title };
-    }
-
-    if (action === 'press_key') {
-      const key = String(payload.key || 'Enter');
-      if (!SAFE_KEYS.has(key)) {
-        throw new Error(`Touche non autorisée : ${key}`);
+      // In a frame of another site, what was written cannot be read again.
+      const wrote = on.on === 'button' ? { took: false } : await inTab(tabId, { job: 'write', payload, stamp: payload.target });
+      if (!payload.submit) {
+        return { tab_id: tabId, typed: true, field: on.label, ...(on.sensitive || !wrote ? {} : { value: wrote.value, ...(wrote.took ? {} : { note: 'Le champ ne contient pas exactement ce texte : vérifie-le.' }) }), tabs: await listGroupedTabs() };
       }
-      const cdpOk = await ensureDebuggerAttached(tabId);
-      if (cdpOk) {
-        await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchKeyEvent', { type: 'keyDown', key });
-        await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchKeyEvent', { type: 'keyUp', key });
+      if (!wrote?.took) {
+        throw new Error('Le champ n’a pas gardé le texte prévu : rien n’a été envoyé.');
       }
-      await new Promise((r) => setTimeout(r, 250));
-      return { tab_id: tabId, key };
+      await pressKey(tabId, 'Enter');
+      return after(tabId, { typed: true, field: on.label, submitted: true });
     }
 
     if (action === 'screenshot') {
-      const cdpOk = await ensureDebuggerAttached(tabId);
-      if (!cdpOk) {
-        throw new Error('Autorisation chrome.debugger requise pour la capture instantanée.');
+      if (!(await ensureDebuggerAttached(tabId))) {
+        throw new Error('Chrome n’a pas laissé l’extension prendre une image de cette page.');
       }
-      const shot = await chrome.debugger.sendCommand({ tabId }, 'Page.captureScreenshot', {
-        format: 'jpeg',
-        quality: 68,
-      });
-      return {
-        tab_id: tabId,
-        url: sanitizeAgentTabUrl(tab.url || ''),
-        title: tab.title || '',
-        screenshot_base64: String(shot?.data || '').slice(0, 220_000),
-      };
+      let picture = '';
+      // Sharp when it fits in an answer, lighter when it does not: never cut, a cut picture cannot be opened.
+      for (const quality of [70, 45, 25, 10]) {
+        picture = (await send(tabId, 'Page.captureScreenshot', { format: 'jpeg', quality }))?.data ?? '';
+        if (picture.length <= 240_000) break;
+      }
+      if (picture === '' || picture.length > 240_000) {
+        throw new Error('L’image de cette page est trop lourde.');
+      }
+      return { tab_id: tabId, url: sanitizeAgentTabUrl(tab.url || ''), title: tab.title || '', screenshot_base64: picture };
     }
 
     throw new Error(`Action inconnue : ${action}`);
@@ -639,7 +790,7 @@ export function createChromeAgentController({ loadConfig, notifyUi }) {
     }
 
     const tabs = await listGroupedTabs();
-    const extVersion = chrome?.runtime?.getManifest?.()?.version || '1.2.0';
+    const extVersion = chrome?.runtime?.getManifest?.()?.version || '1.3.0';
     const resp = await fetch(`${cfg.serverUrl}/api/copilot/ext/agent/heartbeat`, {
       method: 'POST',
       headers: {
@@ -784,10 +935,19 @@ export function createChromeAgentController({ loadConfig, notifyUi }) {
 
   // Keep debugger tracking clean when tabs close or user clicks Chrome's "Cancel" banner
   chrome?.debugger?.onDetach?.addListener((source) => {
-    if (source?.tabId) attachedTabs.delete(source.tabId);
+    attachedTabs.delete(source?.tabId);
+    questions.delete(source?.tabId);
   });
   chrome?.tabs?.onRemoved?.addListener((tabId) => {
     attachedTabs.delete(tabId);
+    questions.delete(tabId);
+  });
+  chrome?.debugger?.onEvent?.addListener(({ tabId }, method, params) => {
+    if (method === 'Page.javascriptDialogOpening') {
+      questions.set(tabId, String(params?.message ?? '').slice(0, 400));
+      interrupted();
+    }
+    if (method === 'Page.javascriptDialogClosed') questions.delete(tabId);
   });
 
   return {

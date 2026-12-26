@@ -59,19 +59,16 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
 
         return [
             'name' => $this->name(),
-            'description' => "Demande un film à l'atelier de films : un réalisateur automatique écrit le film, le dessine en code dans le style choisi, "
-                . "enregistre la voix, compose la musique, mixe et livre le film fini avec ses sous-titres. C'est la meilleure qualité de film animé de la plateforme : "
-                . "utilise-le dès que le créateur demande un film, une capsule, un explainer, une vidéo de marque ou une animation qui ne filme pas un logiciel. "
-                . "Le film se fait en deux temps. 1) Cet outil demande le SCÉNARIO : l'atelier l'écrit en quelques minutes (plus s'il y a de l'attente), avec des images du style, et il s'affiche dans le canevas. "
-                . "2) Le créateur le relit et clique « Valider et lancer la fabrication » dans le canevas : toi, tu ne peux pas valider à sa place. La fabrication dure ensuite de quelques minutes à plusieurs heures selon le style selon la durée et le style (les styles 3D sont les plus longs). "
-                . "Si le créateur veut changer le scénario, rappelle cet outil avec `revise_plan: true` et, dans `brief`, seulement ce qui change. "
-                . "Pour corriger un film FINI, `retouch: true` et seulement ce qui change : l'atelier reprend le même film, au clic du créateur sur la carte. "
-                . "AVANT d'appeler cet outil pour un nouveau film, assure-toi de connaître la durée voulue, le public, le message principal et le ton ; s'il en manque, demande-les d'abord avec `ask_questions` (une seule carte, des réponses proposées). "
-                . "L'atelier ne pose aucune question : mets dans `brief` tout ce qu'il doit savoir. "
-                . "FILM HYBRIDE : pour montrer le vrai produit, de vraies photos ou des plans filmés dans un film, réunis-les D'ABORD dans ce fil avec `capture_product_visual` (capture ou clip d'un site, d'un écran), `import_media_to_project` (tuto déjà filmé, pièce jointe), `use_knowledge_asset`, `fetch_stock_media`, `generate_scene_images` ou `generate_scene_videos` : l'atelier les reçoit tous et les incruste tels quels, et dis dans le brief où chacun sert. "
-                . "VIDÉO DE RÉFÉRENCE : si le créateur veut un film « comme cette vidéo », importe la vidéo jointe avec `import_media_to_project` et `as_reference: true` avant cet outil : l'atelier en reçoit la fiche (plans, textes, son, style) et s'en inspire sans la montrer ; dis dans le brief ce qu'il faut en reprendre. "
-                . "STYLE DE L'ENTREPRISE : pour créer un style propre à l'entreprise, passe `new_style_name` (son nom) et décris le style voulu dans `brief` ; `style` est alors le style de la bibliothèque dont on part, ou vide pour une page blanche. L'atelier montre d'abord le style (à valider comme un scénario), fait un court film de démonstration, puis le créateur le garde par le bouton du canevas. Un style gardé se choisit ensuite comme les autres : les styles de l'entreprise sont listés dans le contexte du fil. "
-                . "Styles (`style`) : {$styles}.",
+            'description' => "Demande un film à l'atelier : il écrit le scénario, dessine le film dans le style choisi, enregistre la voix, compose la musique et livre le film fini avec ses sous-titres. C'est l'outil de toute vidéo qui ne filme pas un logiciel : film, capsule, explication animée, vidéo de marque, annonce.\n"
+                . "Avant un nouveau film, il te faut la durée, le public, le message et le ton ; demande en une seule carte (ask_questions) ce qui manque. L'atelier, lui, ne pose pas de question : mets dans `brief` tout ce qu'il doit savoir.\n"
+                . "Il travaille en deux temps. 1) Cet appel demande le scénario : il est écrit en quelques minutes, plus s'il y a de l'attente, et s'affiche dans le canevas avec des images du style. 2) Le créateur le relit et lance lui-même la fabrication par le bouton du canevas. Elle dure de quelques minutes à plusieurs heures (les styles 3D sont les plus longs : préviens-le), sans heure à promettre.\n"
+                . "Corriger ce scénario : `revise_plan: true`, et dans `brief` seulement ce qui change. Corriger un film fini : `retouch: true`, et seulement ce qui change ; l'atelier reprend le même film après le clic du créateur sur la carte.\n"
+                . "Montrer le vrai produit, des photos, des plans ou une musique précise : réunis-les d'abord dans ce fil avec capture_product_visual, import_media_to_project, use_knowledge_asset, fetch_stock_media, generate_scene_images, generate_scene_videos ou generate_music. L'atelier les reçoit tous et les emploie tels quels ; dis dans `brief` où chacun sert.\n"
+                . "Plusieurs films à la fois : une conversation n'en porte qu'un, open_conversation en ouvre une pour chacun des autres.\n"
+                . "Faire un film « comme cette vidéo » : importe d'abord la vidéo jointe avec import_media_to_project et `as_reference: true`, puis dis dans `brief` ce qu'il faut en reprendre. L'atelier s'en inspire sans la montrer.\n"
+                . "Créer un style propre à l'entreprise : donne son nom dans `new_style_name` et décris-le dans `brief` ; `style` est alors le style dont on part, ou vide pour une page blanche. L'atelier montre le style, à valider comme un scénario, puis un court film de démonstration, et le créateur le garde par le bouton du canevas.\n"
+                . "Si le créateur n'a pas choisi de style, propose-lui-en deux ou trois qui servent le sujet, ou laisse l'atelier choisir. Ceux de l'entreprise sont dans le contexte du fil ; ceux de la bibliothèque (`style`) : "
+                . "{$styles}.",
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Le titre du film, ' . self::TITLE_MAX . ' caractères au plus.'],
                 'brief' => ['type' => 'string', 'description' => "Le brief complet, en phrases : le sujet, le public, le message, la durée voulue, la langue de la voix et des sous-titres, "
@@ -139,6 +136,9 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
             $film = ['stage' => FilmJobs::MAKE, 'mode' => 'retouch', 'brief' => $brief, 'style' => $made['style'] ?? null, 'format' => $made['format'] ?? null, 'job' => $made['job'], 'session' => $made['session'], 'palette' => $made['palette'] ?? null];
         }
 
+        if (!$retouch) {
+            self::oneAtATime($this->playback, $conversation);
+        }
         $resolved = Studio2dProjects::ensure($this->em, $this->playback, $conversation->getWorkspace(), $user, $conversation, $title, 0, [], updateTitleIfExisting: true);
         $asset = $resolved['asset'];
         // The media gathered in this thread (captures of the product, photos, clips) go with the film: a hybrid film.

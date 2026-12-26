@@ -7,6 +7,7 @@ namespace Conversation\Domain\Entities;
 use Agent\Domain\Entities\TrainingRequestEntity;
 use DateTimeImmutable;
 use DateTimeInterface;
+use DateTimeZone;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
@@ -73,6 +74,10 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(name: 'target_duration_s', type: Types::INTEGER, nullable: true)]
     private ?int $targetDurationS = null;
 
+    /** Where the creator was when they last wrote, as their browser says it. Null: not known. */
+    #[ORM\Column(type: Types::STRING, length: 64, nullable: true)]
+    private ?string $timezone = null;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeInterface $createdAt;
 
@@ -87,20 +92,23 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(name: 'title_by_user', type: Types::BOOLEAN, options: ['default' => false])]
     private bool $titleByUser = false;
 
-    /** The stop button of the composer: the turn reads it while Claude writes. Written by SQL only. */
-    #[ORM\Column(name: 'stop_requested_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
-    private ?DateTimeInterface $stopRequestedAt = null;
-
-    /** Set while Claude answers: one turn at a time. Written by SQL only, see ConversationTurns. */
-    #[ORM\Column(name: 'turn_started_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
-    private ?DateTimeInterface $turnStartedAt = null;
-
-    /** Anthropic `code_execution` sandbox container reused across tool rounds and follow-ups. */
+    /** The sandbox of the agent in this thread, at the provider: its files stay there from one message to the next. */
     #[ORM\Column(name: 'container_id', type: Types::STRING, length: 128, nullable: true)]
     private ?string $containerId = null;
 
-    #[ORM\Column(name: 'container_expires_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
-    private ?DateTimeInterface $containerExpiresAt = null;
+    /** The page the agent has open in the isolated browser, for this thread. */
+    #[ORM\Column(name: 'browser_session', type: Types::STRING, length: 64, nullable: true)]
+    private ?string $browserSession = null;
+
+    /** The call that gave this thread its work: it is the one of an agent helping another one, nobody writes in it. */
+    #[ORM\ManyToOne(targetEntity: ConversationToolCallEntity::class)]
+    #[ORM\JoinColumn(name: 'delegated_by_id', nullable: true, onDelete: 'CASCADE')]
+    private ?ConversationToolCallEntity $delegatedBy = null;
+
+    /** The thread the agent opened this one from, as long as it waits to be told what came of it. */
+    #[ORM\ManyToOne(targetEntity: ConversationEntity::class)]
+    #[ORM\JoinColumn(name: 'opened_from_id', nullable: true, onDelete: 'SET NULL')]
+    private ?ConversationEntity $openedFrom = null;
 
     public function __construct(WorkspaceEntity $workspace, UserEntity $owner, string $title = '')
     {
@@ -178,6 +186,11 @@ class ConversationEntity implements WorkspaceScoped
         $this->titleByUser = true;
     }
 
+    public function isNamed(): bool
+    {
+        return $this->titleByUser;
+    }
+
     /** The few words Claude found, unless the creator named the thread. */
     public function entitle(string $title): bool
     {
@@ -198,11 +211,6 @@ class ConversationEntity implements WorkspaceScoped
     public function getPinnedAt(): ?DateTimeInterface
     {
         return $this->pinnedAt;
-    }
-
-    public function getStopRequestedAt(): ?DateTimeInterface
-    {
-        return $this->stopRequestedAt;
     }
 
     public function getModel(): ?string
@@ -272,6 +280,19 @@ class ConversationEntity implements WorkspaceScoped
         $this->targetDurationS = max(5, min(600, $seconds));
     }
 
+    public function getTimezone(): ?string
+    {
+        return $this->timezone;
+    }
+
+    /** Said by the browser at each message: a name PHP does not know changes nothing. */
+    public function useTimezone(mixed $timezone): void
+    {
+        if (is_string($timezone) && in_array($timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
+            $this->timezone = $timezone;
+        }
+    }
+
     public function touch(): void
     {
         $this->updatedAt = new DateTimeImmutable();
@@ -287,38 +308,76 @@ class ConversationEntity implements WorkspaceScoped
         return $this->updatedAt;
     }
 
-    public function getTurnStartedAt(): ?DateTimeInterface
+    /**
+     * The provider keeps an idle sandbox for thirty days and wakes it up when it is asked for: the date it gives is only
+     * the one of its next pause. One that is really gone is refused, and forgotten then.
+     */
+    public function getContainerId(): ?string
     {
-        return $this->turnStartedAt;
-    }
-
-    /** Returns the active Anthropic code_execution container id if still valid (30s safety margin). */
-    public function getActiveContainerId(?DateTimeImmutable $now = null): ?string
-    {
-        if ($this->containerId === null || $this->containerId === '') {
-            return null;
-        }
-        $now ??= new DateTimeImmutable();
-        if ($this->containerExpiresAt !== null && $this->containerExpiresAt <= $now->modify('+30 seconds')) {
-            return null;
-        }
-
         return $this->containerId;
     }
 
-    public function rememberContainer(string $containerId, ?DateTimeImmutable $expiresAt = null): void
+    public function rememberContainer(string $containerId): void
     {
         $clean = trim($containerId);
-        if ($clean === '' || strlen($clean) > 128) {
-            return;
+        if ($clean !== '' && strlen($clean) <= 128) {
+            $this->containerId = $clean;
         }
-        $this->containerId = $clean;
-        $this->containerExpiresAt = $expiresAt;
     }
 
     public function clearContainer(): void
     {
         $this->containerId = null;
-        $this->containerExpiresAt = null;
+    }
+
+    public function getBrowserSession(): ?string
+    {
+        return $this->browserSession;
+    }
+
+    public function browseWith(?string $session): void
+    {
+        $this->browserSession = $session;
+    }
+
+    /** Another thread of the same creator, for a part of what they ask here: sorted with this one, and set the same way. */
+    public function open(string $title): self
+    {
+        $opened = new self($this->workspace, $this->owner);
+        $opened->rename($title);
+        $opened->openedFrom = $this;
+        foreach (['folder', 'model', 'effort', 'executionTarget', 'aspectRatio', 'targetDurationS', 'timezone'] as $choice) {
+            $opened->{$choice} = $this->{$choice};
+        }
+
+        return $opened;
+    }
+
+    public function getOpenedFrom(): ?self
+    {
+        return $this->openedFrom;
+    }
+
+    /** What came of this one is told in the thread it was opened from. */
+    public function handedBack(): void
+    {
+        $this->openedFrom = null;
+    }
+
+    /** The thread of an agent that helps: its work was given by a call of another thread. */
+    public function delegateFrom(ConversationToolCallEntity $call): void
+    {
+        $this->delegatedBy = $call;
+    }
+
+    public function getDelegatedBy(): ?ConversationToolCallEntity
+    {
+        return $this->delegatedBy;
+    }
+
+    /** Where what the agent makes belongs: the thread of the creator, even when a helper makes it. */
+    public function home(): self
+    {
+        return $this->delegatedBy?->getConversation() ?? $this;
     }
 }

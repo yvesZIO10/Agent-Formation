@@ -42,6 +42,14 @@ jobs:
       - name: Préparateur de vidéos (ses tests tournent sur un vrai ffmpeg pendant la construction)
         run: docker build ../media-worker
 
+      - name: Navigateur cloud (ses tests tournent dans son image, avec un vrai Chromium)
+        run: |
+          docker build -t navigateur ../demo-browser
+          docker run --rm -v "$PWD/../demo-browser:/code:ro" --user root --entrypoint sh navigateur -c 'mkdir /tmp/t && cp /code/*.mjs /code/package.json /tmp/t/ && ln -s /app/node_modules /tmp/t/node_modules && cd /tmp/t && node --test'
+
+      - name: Extension Chrome (ses tests tournent dans la même image, avec le même Chromium)
+        run: docker run --rm -v "$PWD/../copilot-extension:/code:ro" --user root --entrypoint sh navigateur -c 'cp -r /code /tmp/t && ln -s /app/node_modules /tmp/t/node_modules && cd /tmp/t && node --test'
+
       - name: phpunit sur MySQL réel
         run: docker compose --profile test run --rm test
 

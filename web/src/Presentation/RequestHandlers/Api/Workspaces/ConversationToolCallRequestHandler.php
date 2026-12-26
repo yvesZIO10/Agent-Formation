@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Billing\Domain\Exceptions\InsufficientCreditsException;
+use Conversation\Application\AlreadyDecided;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
 use Conversation\Domain\Entities\ConversationToolCallEntity;
@@ -44,7 +45,10 @@ class ConversationToolCallRequestHandler extends ConversationApi implements Requ
     {
         $workspace = $this->workspace($this->ac, $request);
         $conversation = $this->conversation($this->em, $request, $workspace);
-        $this->validator->validateRequest($request, ['decision' => 'required|string|in:confirm,cancel']);
+        $this->validator->validateRequest($request, [
+            'decision' => 'required|string|in:confirm,cancel',
+            'reason' => 'nullable|string|max:2000',
+        ]);
         $body = $request->getParsedBody();
         $confirmed = $body->decision === 'confirm';
         $payload = [];
@@ -67,46 +71,32 @@ class ConversationToolCallRequestHandler extends ConversationApi implements Requ
         }
 
         $since = $this->events->last($conversation);
-        if (!$this->turns->claim($conversation)) {
-            throw $this->busy();
-        }
-        $user = $this->user($request);
         try {
-            if (!$call->isPending()) {
-                throw new HttpException(
-                    message: 'This action was already decided.',
-                    statusCode: StatusCode::CONFLICT,
-                    errorCode: 'tool_call_decided',
-                );
-            }
-            $answer = $this->turns->decide($call, $user, $confirmed, $payload);
+            $work = $this->turns->decide($call, $this->user($request), $confirmed, $payload, $confirmed ? '' : trim((string) ($body->reason ?? '')));
+        } catch (AlreadyDecided $e) {
+            throw new HttpException(
+                message: $e->getMessage(),
+                statusCode: StatusCode::CONFLICT,
+                errorCode: 'tool_call_decided',
+                previous: $e,
+            );
         } catch (InsufficientCreditsException $e) {
-            $this->turns->release($conversation);
             throw new HttpException(
                 message: $e->member ? 'Your credit cap for these 30 days is reached.' : 'The credit of the company is used up.',
                 statusCode: StatusCode::PAYMENT_REQUIRED,
                 errorCode: $e->member ? 'member_credits_exhausted' : 'credits_exhausted',
                 previous: $e,
             );
-        } catch (HttpException $e) {
-            $this->turns->release($conversation);
-            throw $e;
-        } catch (\Throwable $e) {
-            $this->turns->release($conversation);
-            throw $e;
         }
-
-        if ($answer) {
-            $this->after->later($this->turns->later($conversation, $user));
-        } else {
-            $this->turns->release($conversation);
+        if ($work !== null) {
+            $this->after->later($this->turns->later($work));
         }
 
         return new JsonResponse([
             'status' => $call->getStatus()->value,
             'after' => $since,
-            // False for a call made at the voice: no turn of Claude, the browser tells GPT.
-            'answering' => $answer,
+            // False while other cards of the same answer wait, and for a call made at the voice: the browser tells GPT.
+            'answering' => $work !== null,
             'tool_call' => $this->turns->callView($call),
         ], StatusCode::ACCEPTED);
     }

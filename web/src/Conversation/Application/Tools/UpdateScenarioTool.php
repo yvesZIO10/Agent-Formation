@@ -41,7 +41,8 @@ final class UpdateScenarioTool extends TrainingTool
         return [
             'name' => $this->name(),
             'description' => "Remplace les étapes du scénario par une version corrigée, puis la fait répéter aussitôt par l'agent, sans film. "
-                . 'Envoie la liste complète des étapes, pas seulement celles qui changent. Lis-les d’abord avec get_job_status.',
+                . 'Envoie la liste complète des étapes, pas seulement celles qui changent. Pars de la dernière version, lue avec get_job_status : le créateur la corrige aussi lui-même dans le canevas, et ses commentaires se gardent. '
+                . "Chaque étape a son `commentaire`, ce que le tuto dit à ce moment. La répétition s'arrête juste avant l'étape irréversible, faite seulement au film. Si elle échoue, dis quelle étape bloque et propose une correction.",
             'input_schema' => $this->schema([
                 'steps' => [
                     'type' => 'array',
@@ -169,7 +170,7 @@ final class UpdateScenarioTool extends TrainingTool
                     'steps' => $rehearsalSteps,
                 ],
                 'next' => $ok
-                    ? "La version {$version->getNumber()} a été répétée avec succès dans le navigateur cloud. Propose maintenant sa validation au créateur avec `validate_scenario`."
+                    ? "La version {$version->getNumber()} a été répétée avec succès dans le navigateur cloud." . self::leftToTheFilm($rehearsed) . ' Propose maintenant sa validation au créateur avec `validate_scenario`.'
                     : "Une étape a échoué pendant la répétition cloud ({$reason}). Corrige le scénario avec `update_scenario` ou propose au créateur de filmer son onglet Chrome.",
             ] + $this->requests->progress($request);
         }

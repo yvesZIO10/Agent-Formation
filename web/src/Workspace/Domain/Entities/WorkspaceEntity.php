@@ -100,6 +100,14 @@ class WorkspaceEntity
     #[ORM\Column(name: 'assistant_show_names', type: Types::BOOLEAN, options: ['default' => false])]
     private bool $assistantShowNames = false;
 
+    /** The credits one work of the agent may take here. Empty: what the platform says (Ai\Application\AgentLimits). */
+    #[ORM\Column(name: 'agent_budget', type: Types::INTEGER, nullable: true)]
+    private ?int $agentBudget = null;
+
+    /** Since when no agent works in this company: its emergency stop. */
+    #[ORM\Column(name: 'agent_stopped_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeInterface $agentStoppedAt = null;
+
     #[ORM\Column(type: Types::JSON, name: "address", nullable: true)]
     protected null|array|Address $address = null;
 
@@ -478,6 +486,27 @@ class WorkspaceEntity
     public function showAssistantNames(bool $show): void
     {
         $this->assistantShowNames = $show;
+    }
+
+    public function getAgentBudget(): ?int
+    {
+        return $this->agentBudget;
+    }
+
+    public function setAgentBudget(?int $credits): void
+    {
+        $this->agentBudget = $credits;
+    }
+
+    public function getAgentStoppedAt(): ?DateTimeInterface
+    {
+        return $this->agentStoppedAt;
+    }
+
+    /** Kept as it was when it is already stopped. */
+    public function stopAgents(bool $stop): void
+    {
+        $this->agentStoppedAt = $stop ? $this->agentStoppedAt ?? new DateTimeImmutable() : null;
     }
 
     public function getCreatedAt(): DateTimeInterface

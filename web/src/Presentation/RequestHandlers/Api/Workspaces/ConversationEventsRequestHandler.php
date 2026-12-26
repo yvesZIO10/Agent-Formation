@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
 use Conversation\Application\ConversationEvents;
+use Conversation\Application\ConversationWorks;
 use Conversation\Domain\Entities\ConversationEntity;
-use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
@@ -22,6 +22,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  * `?after`) on: what was missed first, then what comes, for `wait` seconds
  * at most. The browser reconnects by itself and reads on from the last id,
  * as the missions of Avatawork did. Closing it changes nothing to the turn.
+ *
+ * `idle` ends it: the agent has nothing left to do in the thread, and all it wrote up to `after` was sent. It is not an
+ * event of the thread. A `finish` does not say as much: what the creator wrote meanwhile may be next.
  */
 #[Route(path: '/[uuid:id]/conversations/[uuid:cid]/events', method: RequestMethod::GET)]
 class ConversationEventsRequestHandler extends ConversationApi implements RequestHandlerInterface
@@ -35,6 +38,7 @@ class ConversationEventsRequestHandler extends ConversationApi implements Reques
         private WorkspaceAccessControl $ac,
         private EntityManagerInterface $em,
         private ConversationEvents $events,
+        private ConversationWorks $works,
     ) {
     }
 
@@ -74,42 +78,47 @@ class ConversationEventsRequestHandler extends ConversationApi implements Reques
         while (ob_get_level() > 0) {
             ob_end_flush();
         }
-        $end = microtime(true) + $wait;
-        $ping = microtime(true) + self::PING_SECONDS;
-        echo "retry: 1000\n\n";
-        flush();
-        while (microtime(true) < $end && !connection_aborted()) {
-            $events = $this->events->after($conversation, $after);
-            foreach ($events as $event) {
-                echo self::frame($event);
-                $after = $event['seq'];
+        foreach ($this->frames($conversation, $after, $wait) as $frames) {
+            echo $frames;
+            flush();
+            if (connection_aborted()) {
+                break;
             }
-            if ($events !== []) {
-                flush();
-                $ping = microtime(true) + self::PING_SECONDS;
-                if (end($events)['type'] === 'finish' && !$this->running($conversation)) {
-                    break;
-                }
-                continue;
-            }
-            if (microtime(true) >= $ping) {
-                echo ": ping\n\n";
-                flush();
-                $ping = microtime(true) + self::PING_SECONDS;
-            }
-            usleep(self::POLL_MICROSECONDS);
         }
 
         return '';
     }
 
-    private function running(ConversationEntity $conversation): bool
+    /** @return iterable<string> */
+    public function frames(ConversationEntity $conversation, int $after, int $wait): iterable
     {
-        return $this->em->getConnection()->fetchOne(
-            'SELECT turn_started_at IS NOT NULL FROM conversation WHERE id = ?',
-            [$conversation->getId()->getValue()->getBytes()],
-            [ParameterType::BINARY],
-        ) == 1;
+        $end = microtime(true) + $wait;
+        $ping = microtime(true) + self::PING_SECONDS;
+        // Looked at first: the agent may have ended while the page was away.
+        $look = true;
+        yield "retry: 1000\n\n";
+        while (microtime(true) < $end) {
+            // The work, then its events: found over, all it wrote is there to read.
+            $over = $look && !$this->works->isActive($conversation);
+            $events = $this->events->after($conversation, $after);
+            if ($events !== []) {
+                yield implode('', array_map(self::frame(...), $events));
+                [$after, $look] = [end($events)['seq'], in_array(end($events)['type'], ['finish', 'agent-progress', 'tool-result'], true)];
+                $ping = microtime(true) + self::PING_SECONDS;
+                continue;
+            }
+            if ($over) {
+                yield "event: idle\ndata: {\"after\":{$after}}\n\n";
+
+                return;
+            }
+            $look = microtime(true) >= $ping;
+            if ($look) {
+                yield ": ping\n\n";
+                $ping = microtime(true) + self::PING_SECONDS;
+            }
+            usleep(self::POLL_MICROSECONDS);
+        }
     }
 
     /** @param array{seq:int,type:string,data:array<string,mixed>} $event */

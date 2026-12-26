@@ -34,8 +34,8 @@ final class GetReplayDiffTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Lit le détail des écarts chapitre par chapitre d'un rejeu de mise à jour logicielle, les formations publiées "
-                . "impactées et l'état de validation. Si replay_id est omis, lit le rejeu actif du tuto de ce fil.",
+            'description' => 'Donne ce qui a changé, chapitre par chapitre, quand un tuto a été rejoué sur une nouvelle version du logiciel : les écarts, les formations publiées concernées et ce qui reste à valider. '
+                . "Sans `replay_id`, c'est la vérification en cours du tuto de ce fil.",
             'input_schema' => $this->schema([
                 'replay_id' => ['type' => 'string', 'description' => 'Identifiant UUID du rejeu (optionnel).'],
             ]),

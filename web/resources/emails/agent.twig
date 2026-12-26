@@ -1,0 +1,19 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{{ subject }}{% endblock %}
+
+{% block content %}
+	<div>
+		<p><strong>{{ subject }}</strong></p>
+
+		{% if body %}<p>{{ body }}</p>{% endif %}
+
+		<p>
+			<a href="{{ url }}" class="button">Ouvrir la conversation</a>
+		</p>
+
+		{% if not asked %}
+			<p>Vous recevez ce message parce qu'un travail de l'agent s'est terminé en votre absence. Vous pouvez couper ces e-mails dans « Mon compte », avec vos préférences.</p>
+		{% endif %}
+	</div>
+{% endblock %}

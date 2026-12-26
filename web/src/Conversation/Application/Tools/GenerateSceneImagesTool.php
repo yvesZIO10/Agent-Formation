@@ -6,9 +6,6 @@ namespace Conversation\Application\Tools;
 
 use Agent\Application\MediaPlayback;
 use Agent\Application\TrainingRequests;
-use Agent\Domain\Entities\MediaAssetEntity;
-use Agent\Domain\Entities\TrainingRequestEntity;
-use Agent\Domain\ValueObjects\TrainingSoftware;
 use Agent\Infrastructure\MediaStore;
 use Agent\Infrastructure\SceneVisualGenerator;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -27,6 +24,11 @@ final class GenerateSceneImagesTool extends TrainingTool
 {
     public const MAX_IMAGES = 4;
     private const SAFE_NAME = '/\A[a-z0-9][a-z0-9_-]{0,40}\.(png|jpg|jpeg|webp)\z/';
+
+    /** How a shot is asked for, still or moving: facts that can be seen, not a mood. */
+    public const SHOT = "Écris `prompt` en anglais, en faits visibles : le geste précis, ce que font les mains et sur quoi (« gloved hand pressed flat on the front tyre », plutôt que « inspecting the forklift ») ; les visages utiles de face ou de trois quarts ; deux ou trois détails réels du pays et du métier (mobilier, lumière, tenue) ; le cadrage ; aucun texte dans l'image. "
+        . "Des mots comme « cinematic », « stunning » ou « professional » ne décrivent rien : remplace-les par ce qu'on voit. "
+        . "Rien ne doit contredire le message de la formation, comme un atelier sale pour une leçon d'hygiène.";
 
     public function __construct(
         TrainingRequests $requests,
@@ -48,12 +50,10 @@ final class GenerateSceneImagesTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Génère jusqu'à 4 images haute qualité sur mesure (photographie studio, illustration éditoriale, décor 3D réaliste, visuel produit ou scène métier) et les enregistre localement sous `assets/<nom>.png` (ou `.jpg`) pour les intégrer et animer dans `make_film` (parallaxe 2.5D, léger zoom Ken Burns dans une carte arrondie ou écran partagé, ou fond stylisé sous un voile sombre + typographie cinétique). "
-                . "UTILISE CET OUTIL en Directeur Artistique dès qu'un visuel photographique, un portrait métier, un décor ou une illustration éditoriale enrichit l'objectif du créateur (même s'il n'a pas explicitement demandé une image), sans jamais tomber dans le diaporama de photos fixes. "
-                . "RÈGLE ANTI-DIAPORAMA : n'enchaîne jamais 5 photos fixes plein écran à la suite ; combine tes images IA avec de vraies animations 2D/3D fluides, des cartes UI interactives, des compteurs et des transitions cinéma. "
-                . "CONSEIL DE QUALITÉ : écris le `prompt` en ANGLAIS descriptif précis (éclairage, cadrage, palette harmonisée avec les scènes, zéro texte dans l'image). "
-                . "RÈGLES DU PLAN (une image de formation montre un geste, pas une ambiance) : 1) le geste métier précis, nommé par ce que font les mains et sur quoi (« gloved hand pressed flat on the front tyre », jamais « inspecting the forklift ») ; 2) les visages utiles visibles : la personne qui apprend ou écoute est vue de face ou de trois quarts, jamais de dos ; 3) le lieu ancré dans deux ou trois détails réels du pays et du métier (mobilier, lumière, tenue), pas un décor de banque d'images ; 4) aucun mot creux (« cinematic », « stunning », « epic », « beautiful lighting », « professional ») : remplace chacun par un fait visible. N'ajoute jamais d'usure, de saleté ni de désordre qui contredirait le message de la formation (hygiène, sécurité, qualité). "
-                . "Ne mentionne jamais les noms techniques des modèles ni des fournisseurs au créateur.",
+            'description' => "Crée jusqu'à 4 images sur mesure (photo, illustration, décor) pour le film en préparation dans ce fil : l'atelier les reçoit, les cadre et les anime. "
+                . "Sers-t'en quand une scène gagne à montrer un lieu, un geste ou une personne. "
+                . "Pour l'écran d'un logiciel ou d'un site, utilise capture_product_visual : une image générée inventerait l'interface. Pour un schéma, generate_visual. "
+                . self::SHOT,
             'input_schema' => $this->schema([
                 'title' => ['type' => 'string', 'description' => 'Titre court du film en préparation (si pas encore créé).'],
                 'images' => [
@@ -86,21 +86,9 @@ final class GenerateSceneImagesTool extends TrainingTool
         }
 
         $title = is_string($input['title'] ?? null) && trim($input['title']) !== ''
-            ? mb_substr(trim($input['title']), 0, Draft2dVideoTool::TITLE_MAX)
+            ? mb_substr(trim($input['title']), 0, MakeFilmTool::TITLE_MAX)
             : 'Film animé';
-        $request = $conversation->getTrainingRequest();
-        if ($request === null || $request->getSoftware() !== TrainingSoftware::ANIMATION_2D) {
-            $request = new TrainingRequestEntity($conversation->getWorkspace(), $user, $title, TrainingSoftware::ANIMATION_2D);
-            $request->entitle($title);
-            $request->markServerRendered();
-            $this->em->persist($request);
-            $conversation->attach($request);
-        }
-        $asset = $this->playback->ofRequest($request);
-        if ($asset === null) {
-            $asset = MediaAssetEntity::for2d($request, 10000, [['step' => 1, 'start_ms' => 0, 'end_ms' => 10000]]);
-            $this->em->persist($asset);
-        }
+        $asset = Studio2dProjects::ensure($this->em, $this->playback, $conversation->getWorkspace(), $user, $conversation, $title)['asset'];
         $this->em->flush();
 
         $narration = $asset->getNarration() ?? [];

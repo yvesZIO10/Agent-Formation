@@ -19,13 +19,22 @@ export function safeRedirect(path, origin = window.location.origin) {
 }
 
 /** True for an address of this site: a path, or an absolute URL of the same origin. */
-export function isSameOriginUrl(value, origin = window.location.origin) {
+export function isSameOriginUrl(value, origin = globalThis.location?.origin || 'http://localhost') {
     try {
         return new URL(String(value || '').trim(), origin).origin === origin;
     } catch {
         return false;
     }
 }
+
+/** The picture of a drawing: of this site or carried in the drawing itself. Any other, and showing it would call its site. */
+export const ownPicture = (src, origin) => (/^\s*data:image\//i.test(src || '') || isSameOriginUrl(src, origin) ? src : '');
+
+/**
+ * A mermaid diagram that would fetch something: an image, or a style with an address in it. Written with an escape (\75 is
+ * « u »), it hides one. Its words are shown instead.
+ */
+export const drawsFromOutside = (source) => /\bimg["']?\s*:|\b(url|image-set|src)\s*\(|@import|themecss|\\[0-9a-fxu]/i.test(source);
 
 /**
  * The Markdown images of a document that are not on this site: //host, /\host,

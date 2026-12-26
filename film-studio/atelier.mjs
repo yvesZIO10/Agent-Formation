@@ -93,6 +93,7 @@ async function fabriquer(tache) {
   const medias = path.join(dossier, 'medias');
   fs.rmSync(medias, { recursive: true, force: true });
   const recus = [];
+  const sons = [];
   const references = [];
   for (const media of Array.isArray(tache.media) ? tache.media : []) {
     if (typeof media?.name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$/.test(media.name)) continue;
@@ -110,10 +111,11 @@ async function fabriquer(tache) {
       references.push(`- \`${media.name}\`${fiche?.ok ? ` : sa fiche est \`${media.name}.reference.md\`` : ''}`);
       continue;
     }
-    recus.push(`- \`${media.name}\` : ${media.kind === 'video' ? 'vidéo' : 'image'}`);
+    (media.kind === 'audio' ? sons : recus).push(`- \`${media.name}\` : ${{ video: 'vidéo', audio: 'son' }[media.kind] ?? 'image'}`);
   }
   const lisezMoi = [
     recus.length && `Médias fournis par le créateur pour ce film : de vraies captures de son produit, des photos ou des plans.\nMontre-les tels qu'ils sont (cadrés, zoomés, annotés, animés), sans les redessiner.\n\n${recus.join('\n')}\n`,
+    sons.length && `Sons fournis par le créateur : sauf si le brief leur donne un autre rôle, c'est la musique du film, à mixer sous la voix au lieu d'en composer une.\n\n${sons.join('\n')}\n`,
     references.length && `Vidéos de référence : le film s'en inspire, il ne les montre jamais.\nLis chaque fiche en entier, regarde la vidéo (images extraites avec ffmpeg), puis reprends-en le style, le rythme, le cadrage, les transitions et l'habillage sonore comme le brief le demande. N'en copie ni le texte, ni la marque, ni le logo.\n\n${references.join('\n')}\n`,
   ].filter(Boolean);
   if (lisezMoi.length) {

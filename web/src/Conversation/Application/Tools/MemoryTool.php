@@ -7,7 +7,9 @@ namespace Conversation\Application\Tools;
 use Agent\Infrastructure\MediaStore;
 use Ai\Application\Agent\AgentContext;
 use Ai\Application\Agent\AgentToolInterface;
+use Conversation\Application\ConfirmedWhen;
 use Conversation\Application\ConversationTool;
+use Conversation\Application\ShownByServer;
 use Conversation\Domain\Entities\ConversationEntity;
 use RuntimeException;
 use Throwable;
@@ -22,11 +24,14 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * Lets Claude remember company brand rules, voice preferences, target audience, recurring
  * terminology, and artistic choices across every conversation — strictly isolated per workspace.
  */
-final class MemoryTool implements ConversationTool, AgentToolInterface
+final class MemoryTool implements ConversationTool, AgentToolInterface, ConfirmedWhen, ShownByServer
 {
     public const MAX_FILES = 40;
     public const MAX_FILE_BYTES = 32 * 1024;
     private const ROOT = '/memories';
+
+    /** The folder of the ways of working of the company: told by their first line, opened when they serve. */
+    public const KNOW_HOW = 'savoir-faire/';
 
     public function __construct(private MediaStore $store)
     {
@@ -37,21 +42,19 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
         return 'memory';
     }
 
-    /** Native Anthropic Messages API tool declaration (`memory_20250818`). */
-    public static function anthropicDefinition(): array
-    {
-        return [
-            'type' => 'memory_20250818',
-            'name' => 'memory',
-        ];
-    }
-
-    /** Fallback JSON schema for non-Anthropic / OpenRouter providers. */
+    /**
+     * Ours, for every model: with the one of the provider comes an order of its own (« record status / progress in your
+     * memory, assume interruption ») and the memory of the company filled up with the progress of each work.
+     */
     public function definition(): array
     {
         return [
             'name' => $this->name(),
-            'description' => "Mémoire persistante de l'entreprise sous `/memories` (conservée entre toutes les conversations) : enregistre et relis la charte, le ton, les préférences de voix, le public cible et les décisions durables.",
+            'description' => "La mémoire de l'entreprise, gardée d'une conversation à l'autre dans des fichiers sous `/memories`, que le créateur peut lire et effacer. "
+                . "Note ce qui resservira : préférences, charte, ton, voix, public, vocabulaire, règles, décisions durables ; un sujet par fichier, au nom parlant, en complétant celui qui existe. "
+                . "Un savoir-faire, la méthode d'un travail qui revient, va dans `/memories/savoir-faire/<nom>.md`, au nom parlant et avec ses accents (`fiche-sécurité.md`) : la première ligne dit quand l'utiliser, c'est la seule que tu verras sans l'ouvrir ; puis les étapes, ce qu'il faut vérifier, et le modèle ou le document à reprendre s'il y en a un. "
+                . "N'y mets ni l'avancement d'un travail, ni le contenu d'un document, ni un mot de passe ou une clé. "
+                . "`create` écrit un nouveau fichier ; `delete` attend l'accord du créateur, car toute l'entreprise perd ce fichier.",
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
@@ -77,20 +80,62 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
      */
     public function promptSummary(WorkspaceEntity $workspace): string
     {
+        $files = $this->listing($workspace);
+
+        return $files === [] ? '' : "\n\n" . $this->contents($workspace, $files, 0);
+    }
+
+    /** @return list<array{path:string,size:int,modified:?string}> The files of the memory, the latest first. */
+    public function listing(WorkspaceEntity $workspace): array
+    {
         if (!$this->store->isConfigured()) {
-            return '';
+            return [];
         }
         $prefix = $this->prefix($workspace);
-        $items = $this->store->listKeys($prefix, self::MAX_FILES);
-        if ($items === []) {
-            return '';
-        }
-        $lines = ["\n\nMémoire persistante de cette entreprise (fichiers disponibles dans /memories — utilise l'outil `memory` pour lire ou mettre à jour) :"];
-        foreach ($items as $item) {
+        $files = [];
+        foreach ($this->store->listKeys($prefix, self::MAX_FILES) as $item) {
             $rel = substr($item['key'], strlen($prefix));
             if ($rel !== '') {
-                $lines[] = '- /memories/' . $rel . ' (' . self::humanSize($item['size']) . ')';
+                $files[] = ['path' => $rel, 'size' => $item['size'], 'modified' => $item['modified']];
             }
+        }
+        usort($files, static fn(array $a, array $b): int => strcmp((string) $b['modified'], (string) $a['modified']) ?: strcmp($a['path'], $b['path']));
+
+        return $files;
+    }
+
+    /**
+     * The memory as the agent is told it: the files themselves as long as they fit, then their names.
+     *
+     * @param list<array{path:string,size:int,modified:?string}> $files
+     */
+    public function contents(WorkspaceEntity $workspace, array $files, int $bytes): string
+    {
+        $lines = ["Mémoire de l'entreprise, gardée d'une conversation à l'autre (dossier /memories, outil `memory`) :"];
+        foreach ($files as $file) {
+            $whole = $file['size'] > 0 && $file['size'] <= $bytes;
+            $bytes -= $whole ? $file['size'] : 0;
+            $lines[] = $whole
+                ? "--- /memories/{$file['path']}\n" . trim($this->store->read($this->prefix($workspace) . $file['path']))
+                : "--- /memories/{$file['path']} (" . self::humanSize($file['size']) . ', à lire si utile)';
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * The ways of working, each by its first line: the agent opens the one the work asks for.
+     *
+     * ponytail: one read each, when they changed for a thread. Their first lines in a table if companies keep dozens.
+     *
+     * @param list<array{path:string,size:int,modified:?string}> $files Those of the folder KNOW_HOW.
+     */
+    public function knowHow(WorkspaceEntity $workspace, array $files): string
+    {
+        $lines = ["Savoir-faire de l'entreprise, la façon dont elle mène un travail qui revient. Avant un de ces travaux, ouvre le sien avec `memory` et suis-le :"];
+        foreach ($files as $file) {
+            $first = explode("\n", trim($this->store->read($this->prefix($workspace) . $file['path'])), 2)[0];
+            $lines[] = "- /memories/{$file['path']} : " . mb_strimwidth(ltrim($first, '#* '), 0, 200, '…');
         }
 
         return implode("\n", $lines);
@@ -176,6 +221,24 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
         return true;
     }
 
+    /** The whole company loses a file, and nothing brings it back. */
+    public function needsConfirmation(ConversationEntity $conversation, array $input): bool
+    {
+        return self::command($input) === 'delete';
+    }
+
+    /** What would be lost is read before it is. */
+    public function shown(ConversationEntity $conversation, array $input): array
+    {
+        if (self::command($input) !== 'delete') {
+            return $input;
+        }
+        $path = self::ROOT . '/' . self::normalizePath((string) ($input['path'] ?? ''), allowRoot: false);
+
+        return ['command' => 'delete', 'path' => $path, 'lost' => $this->readWorkspaceFile($conversation->getWorkspace(), $path)
+            ?? throw new RuntimeException("{$path} n'est pas un fichier de la mémoire. Un dossier s'efface fichier par fichier.")];
+    }
+
     public function call(ConversationEntity $conversation, UserEntity $user, array $input): array
     {
         return $this->runInWorkspace($conversation->getWorkspace(), $input);
@@ -183,7 +246,17 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
 
     public function execute(AgentContext $context, array $input): array
     {
+        if (self::command($input) === 'delete') {
+            throw new RuntimeException("Ici, rien ne s'efface de la mémoire de l'entreprise : le créateur le fait dans une conversation, ou dans « Mémoire de l'entreprise ».");
+        }
+
         return $this->runInWorkspace($context->workspace, $input);
+    }
+
+    /** @param array<string,mixed> $input */
+    private static function command(array $input): string
+    {
+        return is_string($input['command'] ?? null) ? strtolower(trim($input['command'])) : '';
     }
 
     /** @param array<string,mixed> $input */
@@ -192,7 +265,7 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
         if (!$this->store->isConfigured()) {
             throw new RuntimeException("Le stockage mémoire n'est pas configuré sur cette plateforme.");
         }
-        $cmd = is_string($input['command'] ?? null) ? strtolower(trim($input['command'])) : '';
+        $cmd = self::command($input);
 
         $output = match ($cmd) {
             'view' => $this->view($workspace, $input),
@@ -224,7 +297,7 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
             $lines = ["Here are the files in /memories" . ($rel === '' ? '' : "/{$rel}") . ":"];
             foreach ($items as $it) {
                 $sub = substr($it['key'], strlen($prefix));
-                $lines[] = sprintf('%s\t/memories/%s', self::humanSize($it['size']), $sub);
+                $lines[] = self::humanSize($it['size']) . "\t/memories/" . $sub;
             }
 
             return implode("\n", $lines);
@@ -238,7 +311,7 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
                 $lines = ["Here are the files in /memories/{$rel}:"];
                 foreach ($subItems as $it) {
                     $sub = substr($it['key'], strlen($prefix));
-                    $lines[] = sprintf('%s\t/memories/%s', self::humanSize($it['size']), $sub);
+                    $lines[] = self::humanSize($it['size']) . "\t/memories/" . $sub;
                 }
 
                 return implode("\n", $lines);
@@ -260,7 +333,7 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
 
         $out = ["Here's the content of /memories/{$rel} with line numbers:"];
         for ($i = $start; $i <= $end; $i++) {
-            $out[] = sprintf('%6d\t%s', $i, $allLines[$i - 1] ?? '');
+            $out[] = sprintf("%6d\t%s", $i, $allLines[$i - 1] ?? '');
         }
 
         return implode("\n", $out);
@@ -276,7 +349,10 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
         }
         $prefix = $this->prefix($workspace);
         $key = $prefix . $rel;
-        if ($this->store->size($key) === null && count($this->store->listKeys($prefix, self::MAX_FILES + 1)) >= self::MAX_FILES) {
+        if ($this->store->size($key) !== null) {
+            throw new RuntimeException("Le fichier /memories/{$rel} existe déjà : lis-le, puis complète-le ou corrige-le avec insert ou str_replace.");
+        }
+        if (count($this->store->listKeys($prefix, self::MAX_FILES + 1)) >= self::MAX_FILES) {
             throw new RuntimeException('Limite atteinte (' . self::MAX_FILES . ' fichiers mémoire). Supprime ou fusionne un fichier existant.');
         }
         $this->store->put($key, $text, 'text/plain; charset=utf-8');
@@ -339,23 +415,13 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
     /** @param array<string,mixed> $input */
     private function delete(WorkspaceEntity $workspace, array $input): string
     {
-        $rel = $this->normalizePath((string) ($input['path'] ?? ''), allowRoot: false);
-        $key = $this->prefix($workspace) . $rel;
-        if ($this->store->size($key) !== null) {
-            $this->store->delete($key);
-
-            return "Successfully deleted /memories/{$rel}";
+        $path = (string) ($input['path'] ?? '');
+        if ($this->readWorkspaceFile($workspace, $path) !== ($input['lost'] ?? null)) {
+            throw new RuntimeException("{$path} a changé depuis la demande : relis-le, puis propose de nouveau de l'effacer si c'est toujours utile.");
         }
-        $sub = $this->store->listKeys($key . '/', self::MAX_FILES);
-        if ($sub !== []) {
-            foreach ($sub as $it) {
-                $this->store->delete($it['key']);
-            }
+        $this->deleteWorkspaceFile($workspace, $path);
 
-            return "Successfully deleted directory /memories/{$rel}";
-        }
-
-        return "Error: The path /memories/{$rel} does not exist.";
+        return "Successfully deleted {$path}";
     }
 
     /** @param array<string,mixed> $input */
@@ -407,7 +473,7 @@ final class MemoryTool implements ConversationTool, AgentToolInterface
             throw new RuntimeException('Indique un nom de fichier valide sous /memories/.');
         }
         foreach (explode('/', $rel) as $seg) {
-            if ($seg === '' || $seg === '.' || $seg === '..' || preg_match('/\A[A-Za-z0-9._-]{1,64}\z/', $seg) !== 1) {
+            if ($seg === '' || $seg === '.' || $seg === '..' || preg_match('/\A[\p{L}\p{N}._-]{1,64}\z/u', $seg) !== 1) {
                 throw new RuntimeException("Chemin mémoire invalide : {$raw}");
             }
         }

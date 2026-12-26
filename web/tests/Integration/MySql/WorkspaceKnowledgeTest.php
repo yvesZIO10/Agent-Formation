@@ -134,7 +134,7 @@ final class WorkspaceKnowledgeTest extends AssistantTestCase
 
         // 6. Creator AI tools (`search_knowledge_base`, `use_knowledge_asset`) + promptSummary
         $kb = $this->service(WorkspaceKnowledge::class);
-        $summary = $kb->promptSummary($this->c->workspace);
+        $summary = $kb->promptSummary($this->c->workspace, $this->c->creator);
         self::assertStringContainsString('Base de connaissances', $summary);
         self::assertStringContainsString($imgItem['id'], $summary);
 

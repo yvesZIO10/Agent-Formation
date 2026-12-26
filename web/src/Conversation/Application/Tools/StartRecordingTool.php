@@ -42,8 +42,8 @@ final class StartRecordingTool extends TrainingTool
     {
         return [
             'name' => $this->name(),
-            'description' => "Propose au créateur de lancer l'enregistrement de la version validée. Une carte apparaît dans le fil : seul son clic lance le film, "
-                . "étape irréversible comprise. Ne dis jamais que l'enregistrement a commencé avant le résultat de cet outil.",
+            'description' => 'Propose au créateur, sur une carte, de filmer la version validée du scénario, étape irréversible comprise. '
+                . "L'enregistrement n'a commencé que lorsque cet outil le dit.",
             'input_schema' => $this->schema([
                 'version' => ['type' => 'integer', 'description' => 'Le numéro de la version validée.'],
                 'execution_target' => ['type' => 'string', 'enum' => ['workstation', 'cloud'], 'description' => "Cible d'enregistrement ('workstation' ou 'cloud')."],

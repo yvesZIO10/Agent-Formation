@@ -49,11 +49,8 @@ final class ManageCourseLessonsTool extends TrainingTool implements ConfirmedWhe
     {
         return [
             'name' => $this->name(),
-            'description' => "Complète ou ajuste le programme d'une formation existante : "
-                . "remplit une leçon « à produire » (`fill_lesson` en passant son `lesson_id` + le type final `tutorial`/`webinar`/`text`/`link`/`quiz` et son contenu), "
-                . "ajoute une leçon (`add_lesson`), ajoute une section (`add_section`), supprime une leçon (`remove_lesson`) ou met à jour la fiche (`edit_course`). "
-                . "Sur un brouillon, l'action s'exécute immédiatement sans carte de confirmation ; sur une formation déjà publiée, la plateforme demande le clic du créateur. "
-                . "Lis d'abord les identifiants avec `read_course` si tu ne les as pas encore.",
+            'description' => "Complète ou change le programme d'une formation qui existe : remplir une leçon « à produire » (`fill_lesson`, avec son `lesson_id`, le type final et le contenu), ajouter une leçon (`add_lesson`) ou une section (`add_section`), retirer une leçon (`remove_lesson`), corriger la fiche (`edit_course`). "
+                . "Les identifiants se lisent avec read_course. Sur un brouillon, c'est fait tout de suite ; sur une formation publiée, une carte demande le clic du créateur.",
             'input_schema' => $this->schema([
                 'course' => ['type' => 'string', 'description' => "L'identifiant de la formation."],
                 'action' => ['type' => 'string', 'enum' => ['fill_lesson', 'add_lesson', 'add_section', 'remove_lesson', 'edit_course']],

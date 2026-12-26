@@ -59,7 +59,7 @@ final class ConversationDocumentsTest extends AgentTestCase
         [$read] = $this->tool(['document_id' => $doc['id']], name: 'read_document');
         self::assertSame(['Deux', 2], [$read['content'], $read['version']]);
         [$list] = $this->tool([], name: 'read_document');
-        self::assertSame([['id' => $doc['id'], 'title' => 'Fiche', 'version' => 2]], $list['documents']);
+        self::assertSame([[$doc['id'], 'Fiche', 2]], array_map(static fn(array $d): array => [$d['id'], $d['title'], $d['version']], $list['documents']));
 
         $big = $this->save($doc['id'], str_repeat('a', 100_001), 2);
         self::assertSame(422, $big->getStatusCode(), 'bounded in size');
@@ -132,12 +132,108 @@ final class ConversationDocumentsTest extends AgentTestCase
             self::assertContains($this->save($doc['id'], 'Pris', 1, $other)->getStatusCode(), [403, 404]);
         }
 
-        // A document of another thread of the same creator is not found from this one.
+        // From a thread of theirs, someone else neither reads it nor corrects it, whatever the id they give.
+        $theirs = $this->json($this->request('POST', "/api/workspaces/{$this->c->id()}/conversations", $this->c->owner, []))['id'];
+        self::assertSame(404, $this->request('GET', "/api/workspaces/{$this->c->id()}/conversations/$theirs/documents/{$doc['id']}", $this->c->owner)->getStatusCode());
+        foreach (['read_document' => [], 'write_document' => ['title' => 'x', 'content' => 'y'], 'edit_document' => ['edits' => [['old_text' => 'Secret', 'new_text' => 'Pris']]], 'edit_presentation' => ['theme' => 'dark']] as $name => $input) {
+            [$refused, $failed] = $this->tool($input + ['document_id' => $doc['id']], $theirs, $name, $this->c->owner);
+            self::assertTrue($failed, $name);
+            self::assertStringContainsString('Aucun document du canevas', $refused['error']);
+        }
+        self::assertSame(['documents' => [], 'other_conversations' => []], $this->tool([], $theirs, 'read_document', $this->c->owner)[0]);
+    }
+
+    public function testADocumentIsFoundFromEveryThreadOfItsCreator(): void
+    {
+        [$doc] = $this->tool(['title' => 'Fiche', 'content' => 'Un']);
         $other = $this->json($this->request('POST', "/api/workspaces/{$this->c->id()}/conversations", $this->c->creator, []))['id'];
-        self::assertSame(404, $this->request('GET', "/api/workspaces/{$this->c->id()}/conversations/$other/documents/{$doc['id']}", $this->c->creator)->getStatusCode());
-        [$refused, $failed] = $this->tool(['title' => 'x', 'content' => 'y', 'document_id' => $doc['id']], $other);
+
+        [$list] = $this->tool([], $other, 'read_document');
+        self::assertSame([[], [$doc['id']]], [$list['documents'], array_column($list['other_conversations'], 'id')]);
+        self::assertSame('Un', $this->tool(['document_id' => $doc['id']], $other, 'read_document')[0]['content']);
+        [$edited, $failed] = $this->tool(['document_id' => $doc['id'], 'edits' => [['old_text' => 'Un', 'new_text' => 'Deux']]], $other, 'edit_document');
+        self::assertFalse($failed, json_encode($edited) ?: '');
+        self::assertSame(200, $this->request('GET', "/api/workspaces/{$this->c->id()}/conversations/$other/documents/{$doc['id']}", $this->c->creator)->getStatusCode(), 'the canvas opens it there');
+    }
+
+    public function testACorrectionTouchesNothingElse(): void
+    {
+        $text = "# Réunion\n\nMardi à 9 h, salle B.\n\n- Budget\n- Budget\n\nMardi, apporter les chiffres.";
+        [$doc] = $this->tool(['title' => 'Réunion', 'content' => $text]);
+        $edit = fn(array $edits, array $more = []): array => $this->tool(['document_id' => $doc['id'], 'edits' => $edits] + $more, name: 'edit_document');
+
+        [$done, $failed] = $edit([['old_text' => 'Mardi à 9 h', 'new_text' => 'Jeudi à 10 h'], ['old_text' => "- Budget\n- Budget", 'new_text' => "- Budget\n- Calendrier"]]);
+        self::assertFalse($failed, json_encode($done) ?: '');
+        self::assertSame([2, 2], [$done['version'], $done['replacements']]);
+        self::assertSame("# Réunion\n\nJeudi à 10 h, salle B.\n\n- Budget\n- Calendrier\n\nMardi, apporter les chiffres.", $this->read($doc['id']));
+
+        // One that does not fit, and nothing is done, the first included.
+        foreach (['absent' => ['Mercredi', "n'est pas dans le document"], 'ambiguous' => ['i', 'fois']] as $case => [$old, $why]) {
+            [$refused, $failed] = $edit([['old_text' => 'salle B', 'new_text' => 'salle C'], ['old_text' => $old, 'new_text' => 'x']]);
+            self::assertTrue($failed, $case);
+            self::assertStringContainsString($why, $refused['error']);
+        }
+        self::assertTrue($edit([['old_text' => 'salle B', 'new_text' => 'salle B']])[1], 'a version is a change');
+        self::assertStringContainsString('salle B', $this->read($doc['id']));
+
+        // Every place at once, then back to the first version: a new one, none is lost.
+        $edit([['old_text' => 'Budget', 'new_text' => 'Prix', 'replace_all' => true]]);
+        self::assertStringNotContainsString('Budget', $this->read($doc['id']));
+        [$back] = $edit([], ['restore_version' => 1]);
+        self::assertSame([4, 1, $text], [$back['version'], $back['restored'], $this->read($doc['id'])]);
+        [$read] = $this->tool(['document_id' => $doc['id'], 'version' => 2], name: 'read_document');
+        self::assertStringContainsString('Jeudi à 10 h', $read['content']);
+        self::assertSame([1, 2, 3, 4], array_column($read['versions'], 'number'));
+    }
+
+    public function testACorrectionKeepsTheDesignOfTheSlides(): void
+    {
+        [$doc] = $this->tool(['title' => 'Accueil', 'content' => "# Un\n\nA\n\n---\n\n# Deux\n\nB", 'layout' => 'slides']);
+        $this->tool(['document_id' => $doc['id'], 'theme' => 'dark'], name: 'edit_presentation');
+
+        self::assertFalse($this->tool(['document_id' => $doc['id'], 'edits' => [['old_text' => 'B', 'new_text' => 'C']]], name: 'edit_document')[1]);
+        self::assertStringContainsString('"theme":"dark"', $this->read($doc['id']));
+        self::assertTrue($this->tool(['document_id' => $doc['id'], 'edits' => [['old_text' => '"theme":"dark"', 'new_text' => '"theme":"minimal"']]], name: 'edit_document')[1], 'the design is not text to correct');
+    }
+
+    public function testWhatTheCreatorWroteIsNotLostUnderARewrite(): void
+    {
+        [$doc] = $this->tool(['title' => 'Fiche', 'content' => "Un\n\nDeux"]);
+        $this->save($doc['id'], "Un\n\nDeux, écrit par moi", 1);
+
+        [$refused, $failed] = $this->tool(['title' => 'Fiche', 'content' => 'Tout neuf', 'document_id' => $doc['id']]);
         self::assertTrue($failed);
-        self::assertStringContainsString("n'a pas de document", $refused['error']);
+        self::assertStringContainsString('base_version = 2', $refused['error']);
+        self::assertStringContainsString('écrit par moi', $this->read($doc['id']));
+
+        self::assertFalse($this->tool(['document_id' => $doc['id'], 'edits' => [['old_text' => 'Un', 'new_text' => 'Une']]], name: 'edit_document')[1]);
+        self::assertSame("Une\n\nDeux, écrit par moi", $this->read($doc['id']), 'a correction starts from what they wrote');
+        $this->save($doc['id'], 'Encore moi', 3);
+        self::assertFalse($this->tool(['title' => 'Fiche', 'content' => 'Tout neuf', 'document_id' => $doc['id'], 'base_version' => 4])[1], 'it read it: it may');
+    }
+
+    /** Whoever opens the document asks the other site for its picture, with whatever its address carries: the agent places none. */
+    public function testTheAgentShowsNoPictureOfAnotherSite(): void
+    {
+        $outside = 'https://exemple.ci/logo.png?dit=tout';
+        $deck = static fn(string $src): string => "# Un\n\n<!-- slides-deck:v1\n" . json_encode(['slides' => [['elements' => [['type' => 'image', 'src' => $src]]]]], JSON_UNESCAPED_SLASHES) . "\n-->\n";
+        foreach (["![Logo]($outside)", '![Logo](<//exemple.ci/logo.png>)', '![Logo](/\\exemple.ci/logo.png)', $deck($outside)] as $content) {
+            [$refused, $failed] = $this->tool(['title' => 'Fiche', 'content' => $content]);
+            self::assertTrue($failed, $content);
+            self::assertStringContainsString('une image vient de DemoBox', $refused['error']);
+        }
+        self::assertSame([], $this->tool([], name: 'read_document')[0]['documents']);
+
+        $ours = "Un\n\n![Photo](/api/media/1.png)\n\n![Point](data:image/png;base64,AAAA)\n\nVoir [le site]($outside).";
+        [$doc, $failed] = $this->tool(['title' => 'Fiche', 'content' => $ours]);
+        self::assertFalse($failed, json_encode($doc) ?: '');
+
+        // The creator places one by its address: the agent works around it, and adds none.
+        self::assertSame(200, $this->save($doc['id'], "$ours\n\n![Logo]($outside)", 1)->getStatusCode());
+        $edit = fn(string $old, string $new): array => $this->tool(['document_id' => $doc['id'], 'edits' => [['old_text' => $old, 'new_text' => $new]]], name: 'edit_document');
+        self::assertFalse($edit('Un', 'Deux')[1]);
+        self::assertTrue($edit("![Logo]($outside)", '![Logo](https://exemple.ci/autre.png)')[1]);
+        self::assertStringContainsString("![Logo]($outside)", $this->read($doc['id']));
     }
 
     public function testAskingTheAiChecksWhatItIsGiven(): void
@@ -154,13 +250,19 @@ final class ConversationDocumentsTest extends AgentTestCase
     }
 
     /** @return array{0: array<string,mixed>, 1: bool} */
-    private function tool(array $input, ?string $thread = null, string $name = 'write_document'): array
+    private function tool(array $input, ?string $thread = null, string $name = 'write_document', ?UserEntity $user = null): array
     {
         $this->em()->clear();
-        $result = $this->service(ConversationToolbox::class)->call($name, $this->conversation($thread), $this->em()->find(UserEntity::class, $this->c->creator->getId()), $input);
+        $result = $this->service(ConversationToolbox::class)->call($name, $this->conversation($thread), $this->em()->find(UserEntity::class, ($user ?? $this->c->creator)->getId()), $input);
         $this->em()->clear();
 
         return $result;
+    }
+
+    /** What the canvas shows of the latest version. */
+    private function read(string $id): string
+    {
+        return $this->json($this->request('GET', $this->path("/documents/$id"), $this->c->creator))['data']['content'];
     }
 
     private function conversation(?string $thread = null): ConversationEntity

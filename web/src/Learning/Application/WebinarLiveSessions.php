@@ -1699,7 +1699,7 @@ final class WebinarLiveSessions
         $filters = WebinarSources::filters($ctx['webinar']);
         if ($this->workspaceKnowledge !== null && ($filters['item_ids'] ?? null) !== []) {
             try {
-                $result = $this->workspaceKnowledge->search($ctx['workspace'], $q, $filters, 5);
+                $result = $this->workspaceKnowledge->search($ctx['workspace'], $q, null, $filters, 5);
                 foreach ($result['chunks'] as $hit) {
                     $matches[] = WebinarSources::knowledge($hit, $q);
                 }
@@ -3112,6 +3112,7 @@ TXT;
 
     /**
      * Loads indexed chunks for the attached PDF deck (`deck_kb_item_id`) when `deck_pages` has not been generated.
+     * Never a process: its slides are written in `deck_pages`, by someone who may read it.
      *
      * @param array<string,mixed> $webinar
      * @return list<array{page:int|string|null,position:int|string|null,label:?string,body:?string}>
@@ -3127,7 +3128,7 @@ TXT;
         try {
             /** @var list<array{page:int|string|null,position:int|string|null,label:?string,body:?string}> $rows */
             $rows = $this->db->fetchAllAssociative(
-                'SELECT page, position, label, body FROM kb_chunk WHERE item_id = ? AND workspace_id = ? ORDER BY COALESCE(page, position) ASC, position ASC LIMIT 60',
+                "SELECT c.page, c.position, c.label, c.body FROM kb_chunk c INNER JOIN kb_item i ON i.id = c.item_id AND i.kind <> 'sop' WHERE c.item_id = ? AND c.workspace_id = ? ORDER BY COALESCE(c.page, c.position) ASC, c.position ASC LIMIT 60",
                 [$deckId, $wsId],
                 [ParameterType::BINARY, ParameterType::BINARY],
             );

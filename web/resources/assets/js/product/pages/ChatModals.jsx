@@ -4,6 +4,7 @@ import { IconArrowLeft as ArrowLeft, IconBrain as Brain, IconCheck as Check, Ico
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { api, cn, dateOf, humanError, humanMemoryTitle, keysOf } from '../lib';
+import { SegmentedControl } from '../components/ui/Controls';
 import { useUnsavedGuard } from '../ui/unsaved-guard';
 import { pagesOf, useSession } from '../shell';
 import { Button } from '../ui/button';
@@ -261,6 +262,48 @@ const MEMORY_TEMPLATES = [
     },
 ];
 
+/** The two halves of the memory: what the assistant always has in mind, and the methods it opens when they serve. */
+const MEMORY_HALVES = {
+    notes: {
+        folder: '',
+        label: 'Notes',
+        search: 'Rechercher une note…',
+        create: 'Nouvelle note',
+        name: 'Nom de la note',
+        save: 'Créer la note',
+        empty: 'Aucune note mémorisée pour le moment.',
+        changed: 'Modifiée le',
+        taken: 'Une note porte déjà ce nom. Choisissez un autre nom pour ne pas la remplacer.',
+        hint: 'Ex. : Nous tutoyons toujours nos apprenants. Palette bleu nuit et or. Voix off chaleureuse et posée.',
+        title: 'Guidez l’assistant sur votre entreprise',
+        about: 'Ajoutez votre ton éditorial, vos règles vidéo ou votre vocabulaire métier pour qu’il les applique automatiquement.',
+        templates: MEMORY_TEMPLATES,
+    },
+    methods: {
+        folder: 'savoir-faire/',
+        label: 'Savoir-faire',
+        search: 'Rechercher un savoir-faire…',
+        create: 'Nouveau savoir-faire',
+        name: 'Nom du savoir-faire',
+        save: 'Créer le savoir-faire',
+        empty: 'Aucun savoir-faire pour le moment.',
+        changed: 'Modifié le',
+        taken: 'Un savoir-faire porte déjà ce nom. Choisissez un autre nom pour ne pas le remplacer.',
+        hint: 'Première ligne : quand l’utiliser. Puis les étapes, et ce qu’il faut vérifier.',
+        title: 'Apprenez-lui vos méthodes',
+        about: 'Décrivez comment se fait un travail qui revient. L’assistant ouvrira cette méthode le moment venu et la suivra. Vous pouvez aussi lui dire, dans une conversation : « garde cette façon de faire ».',
+        templates: [{
+            label: 'Partir d’un modèle',
+            filename: 'methode.md',
+            name: '',
+            content: 'À utiliser pour : \n\nÉtapes :\n1. \n2. \n3. \n\nÀ vérifier avant de rendre :\n- \n\nModèle ou document à reprendre : ',
+        }],
+    },
+};
+/** Two names a person would take for the same one. */
+const sameName = (a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
+const halfOf = (path) => (String(path || '').startsWith(`/memories/${MEMORY_HALVES.methods.folder}`) ? 'methods' : 'notes');
+
 /**
  * Workspace Memory Manager Dialog (`/memories/...`): Claude Duet-inspired flush split-pane dialog
  * with fixed height (independent sidebar & editor scroll, zero nested boxes), instant search,
@@ -280,6 +323,8 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
     const [query, setQuery] = useState('');
     const [copied, setCopied] = useState(false);
     const [mobileEditor, setMobileEditor] = useState(false);
+    const [half, setHalf] = useState('notes');
+    const words = MEMORY_HALVES[half];
     const filenameInputRef = useRef(null);
     const editorRef = useRef(null);
 
@@ -312,7 +357,20 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
         }
     };
 
-    const loadList = async (keepSelected = true, preferPath = null) => {
+    /** Nothing open: the first of the list, or the page that invites to write one. */
+    const openFirst = (list, of) => {
+        const first = list.find((f) => halfOf(f.path) === of);
+        if (first) {
+            // On a phone the list comes first: the note opens behind it.
+            openFile(first.path, false);
+        } else {
+            setSelected(null);
+            setContent('');
+            setSavedContent('');
+        }
+    };
+
+    const loadList = async (keepSelected = true, preferPath = null, of = half) => {
         if (!base) return;
         try {
             const { data } = await api('GET', base);
@@ -329,14 +387,7 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                 }
                 return;
             }
-            if (list.length > 0) {
-                // On a phone the list comes first: the note opens behind it.
-                openFile(list[0].path, false);
-            } else {
-                setSelected(null);
-                setContent('');
-                setSavedContent('');
-            }
+            openFirst(list, of);
         } catch (e) {
             setFiles([]);
             toast.error(humanError(e));
@@ -350,9 +401,19 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
             setCreating(false);
             setConfirmDelete(false);
             setMobileEditor(false);
-            loadList(false);
+            setHalf(halfOf(note?.path));
+            loadList(false, null, halfOf(note?.path));
         }
     }, [open, base]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const show = (next) => {
+        setHalf(next);
+        setCreating(false);
+        setConfirmDelete(false);
+        setMobileEditor(false);
+        setQuery('');
+        openFirst(files || [], next);
+    };
 
     // Opened from the thread: what was just written is selected, in sight.
     const shownNote = useRef(null);
@@ -377,11 +438,11 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
         setSelected(null);
         setConfirmDelete(false);
         setMobileEditor(true);
-        setNewName(template ? template.label : '');
+        setNewName(template ? template.name ?? template.label : '');
         setContent(template?.content || '');
         setSavedContent(template?.content || '');
         setTimeout(() => {
-            if (template) {
+            if (template?.name ?? template?.label) {
                 editorRef.current?.focus();
             } else {
                 filenameInputRef.current?.focus();
@@ -393,15 +454,15 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
     const save = async () => {
         if (saving) return false;
         // The person gives a name; the file behind it is ours.
-        const file = newName.trim().replace(/\.md$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
-        const target = creating ? `/memories/${file}.md` : selected;
+        const file = newName.trim().replace(/\.md$/i, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 60).replace(/^-+|-+$/g, '');
+        const target = creating ? `/memories/${words.folder}${file}.md` : selected;
         if (creating ? !file : !target) {
-            toast.error('Donnez un nom à la note.');
+            toast.error('Donnez-lui un nom.');
             filenameInputRef.current?.focus();
             return false;
         }
-        if (creating && files?.some((f) => f.path.toLowerCase() === target.toLowerCase() || humanMemoryTitle(f.name).toLowerCase() === humanMemoryTitle(`${file}.md`).toLowerCase())) {
-            toast.error('Une note porte déjà ce nom. Choisissez un autre nom pour ne pas la remplacer.');
+        if (creating && files?.some((f) => halfOf(f.path) === half && sameName(humanMemoryTitle(f.name), humanMemoryTitle(`${file}.md`)))) {
+            toast.error(words.taken);
             filenameInputRef.current?.focus();
             return false;
         }
@@ -429,7 +490,7 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
         setDeleting(true);
         try {
             await api('DELETE', `${base}?path=${encodeURIComponent(path)}`);
-            toast.success('Note supprimée.');
+            toast.success(half === 'methods' ? 'Savoir-faire supprimé.' : 'Note supprimée.');
             setConfirmDelete(false);
             if (selected === path) {
                 setSelected(null);
@@ -458,14 +519,13 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
     };
 
     const filteredFiles = useMemo(() => {
-        if (!Array.isArray(files)) return [];
         const q = query.trim().toLowerCase();
-        if (!q) return files;
-        return files.filter((f) => {
+        return (files || []).filter((f) => {
+            if (halfOf(f.path) !== half) return false;
             const hay = `${f.name || ''} ${humanMemoryTitle(f.name)} ${f.path || ''}`.toLowerCase();
             return hay.includes(q);
         });
-    }, [files, query]);
+    }, [files, query, half]);
 
     const selectedFile = useMemo(
         () => (Array.isArray(files) && selected ? files.find((f) => f.path === selected) || null : null),
@@ -485,7 +545,7 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
         <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : ask(() => onOpenChange(false)))}>
             <DialogContent
                 title="Mémoire de l'entreprise"
-                description="Préférences durables retenues par l'assistant entre toutes vos conversations."
+                description="Ce que l'assistant retient d'une conversation à l'autre : vos préférences et vos méthodes."
                 flush
                 headerClassName="shrink-0 border-b border-[var(--ds-border-divider)] px-5 py-3.5 pr-12"
                 closeClassName="right-3.5 top-3.5"
@@ -501,14 +561,21 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                         )}
                     >
                         <div className="grid shrink-0 gap-2 p-3">
+                            <SegmentedControl
+                                ariaLabel="Partie de la mémoire"
+                                value={half}
+                                onChange={(next) => next !== half && ask(() => show(next))}
+                                items={Object.entries(MEMORY_HALVES).map(([id, { label }]) => ({ id, label, testId: `memory-${id}` }))}
+                                className="flex w-full [&>button]:flex-1"
+                            />
                             <div className="relative flex items-center">
                                 <Search stroke={1.5} className="pointer-events-none absolute left-2.5 size-3.5 text-[var(--ds-text-muted)]" aria-hidden="true" />
                                 <input
                                     type="text"
                                     value={query}
                                     onChange={(e) => setQuery(e.target.value)}
-                                    placeholder="Rechercher une note…"
-                                    aria-label="Rechercher une note"
+                                    placeholder={words.search}
+                                    aria-label={words.search}
                                     data-testid="memory-search"
                                     className="h-8 w-full rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] pl-8 pr-7 text-[13px] text-[var(--ds-text-primary)] placeholder:text-[var(--ds-text-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-border-strong)]"
                                 />
@@ -525,7 +592,7 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                             </div>
                             <button
                                 type="button"
-                                onClick={() => ask(() => startCreating())}
+                                onClick={() => ask(() => startCreating(half === 'methods' ? words.templates[0] : null))}
                                 data-testid="memory-new"
                                 className={cn(
                                     'flex hit h-8 w-full items-center gap-2 rounded-[var(--ds-radius-base)] px-2.5 text-left text-[13px] font-medium transition-colors duration-[var(--ds-dur-hover)]',
@@ -535,7 +602,7 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                                 )}
                             >
                                 <Plus stroke={1.5} className="size-4 shrink-0" />
-                                <span>Nouvelle note</span>
+                                <span>{words.create}</span>
                             </button>
                         </div>
 
@@ -544,18 +611,14 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                                 <div className="flex justify-center py-8">
                                     <Loader2 stroke={1.5} className="size-4 animate-spin text-[var(--ds-text-muted)]" />
                                 </div>
-                            ) : files.length === 0 ? (
-                                <p className="px-2.5 py-6 text-center text-xs leading-5 text-[var(--ds-text-muted)]">
-                                    Aucune note mémorisée pour le moment.
-                                </p>
                             ) : filteredFiles.length === 0 ? (
                                 <p className="px-2.5 py-6 text-center text-xs leading-5 text-[var(--ds-text-muted)]">
-                                    Aucune note trouvée pour « {query.trim()} ».
+                                    {query.trim() ? `Rien ne correspond à « ${query.trim()} ».` : words.empty}
                                 </p>
                             ) : (
-                                <div className="grid gap-0.5">
+                                <div className="grid grid-cols-1 gap-0.5">
                                     <p className="px-2.5 pb-1 pt-0.5 text-[12px] font-medium text-[var(--ds-text-muted)]">
-                                        {filteredFiles.length} note{filteredFiles.length > 1 ? 's' : ''}
+                                        {filteredFiles.length}{half === 'methods' ? ' savoir-faire' : ` note${filteredFiles.length > 1 ? 's' : ''}`}
                                     </p>
                                     {filteredFiles.map((f) => {
                                         const active = selected === f.path && !creating;
@@ -617,13 +680,13 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                                             editorRef.current?.focus();
                                         }
                                     }}
-                                    placeholder="Nom de la note"
-                                    aria-label="Nom de la note"
+                                    placeholder={words.name}
+                                    aria-label={words.name}
                                     className="h-8 min-w-[160px] max-w-[260px] flex-1 text-[13px]"
                                     data-testid="memory-filename"
                                 />
                                 <div className="ml-auto flex flex-wrap items-center gap-1">
-                                    {MEMORY_TEMPLATES.map((tpl) => (
+                                    {half === 'notes' && words.templates.map((tpl) => (
                                         <button
                                             key={tpl.filename}
                                             type="button"
@@ -652,7 +715,7 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                                         </h3>
                                         {selectedFile?.updated_at && (
                                             <p className="truncate text-[12px] leading-4 text-[var(--ds-text-muted)]">
-                                                Modifiée le {dateOf(selectedFile.updated_at)}
+                                                {words.changed} {dateOf(selectedFile.updated_at)}
                                             </p>
                                         )}
                                     </div>
@@ -686,7 +749,7 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                                             <IconButton
                                                 size="sm"
                                                 tooltip="bottom"
-                                                label="Supprimer cette note"
+                                                label="Supprimer"
                                                 onClick={() => setConfirmDelete(true)}
                                                 data-testid="memory-delete"
                                                 className="text-[var(--ds-text-secondary)] hover:bg-[var(--ds-danger-bg)] hover:text-[var(--ds-danger)]"
@@ -712,7 +775,8 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                                             value={content}
                                             onChange={(e) => setContent(e.target.value)}
                                             onKeyDown={onEditorKeyDown}
-                                            placeholder="Ex. : Nous tutoyons toujours nos apprenants. Palette bleu nuit et or. Voix off chaleureuse et posée."
+                                            aria-label={creating ? words.name : humanMemoryTitle(selected)}
+                                            placeholder={words.hint}
                                             className="chat-scroll size-full resize-none bg-transparent px-5 py-4 text-[14.5px] leading-7 text-[var(--ds-text-primary)] placeholder:text-[var(--ds-text-muted)] focus:outline-none"
                                             data-testid="memory-content"
                                         />
@@ -724,7 +788,7 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                                         {isDirty ? (
                                             <>
                                                 <span className="size-1.5 shrink-0 rounded-full bg-[var(--ds-brand)]" aria-hidden="true" />
-                                                <span className="truncate">Modifications non enregistrées</span>
+                                                <span className="truncate">Non enregistré</span>
                                             </>
                                         ) : (
                                             <>
@@ -741,11 +805,8 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                                                 disabled={saving}
                                                 onClick={() => ask(() => {
                                                     setCreating(false);
-                                                    if (files?.length > 0) {
-                                                        openFile(files[0].path);
-                                                    } else {
-                                                        setMobileEditor(false);
-                                                    }
+                                                    setMobileEditor(false);
+                                                    openFirst(files || [], half);
                                                 })}
                                             >
                                                 Annuler
@@ -768,7 +829,7 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                                             onClick={save}
                                             data-testid="memory-save"
                                         >
-                                            {creating ? 'Créer la note' : 'Enregistrer'}
+                                            {creating ? words.save : 'Enregistrer'}
                                         </Button>
                                     </div>
                                 </div>
@@ -779,15 +840,11 @@ export function MemoryDialog({ open, onOpenChange, workspace, note = null }) {
                                     <Brain stroke={1.5} className="size-5" />
                                 </span>
                                 <div className="grid max-w-sm gap-1">
-                                    <p className="text-[15px] font-semibold text-[var(--ds-text-primary)]">
-                                        Guidez l&apos;assistant sur votre entreprise
-                                    </p>
-                                    <p className="text-[13px] leading-relaxed text-[var(--ds-text-secondary)]">
-                                        Ajoutez votre ton éditorial, vos règles vidéo ou votre vocabulaire métier pour qu&apos;il les applique automatiquement.
-                                    </p>
+                                    <p className="text-[15px] font-semibold text-[var(--ds-text-primary)]">{words.title}</p>
+                                    <p className="text-[13px] leading-relaxed text-[var(--ds-text-secondary)]">{words.about}</p>
                                 </div>
                                 <div className="flex flex-wrap items-center justify-center gap-2">
-                                    {MEMORY_TEMPLATES.map((tpl) => (
+                                    {words.templates.map((tpl) => (
                                         <button
                                             key={tpl.filename}
                                             type="button"
