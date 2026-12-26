@@ -157,7 +157,7 @@ export function FilmStyleGallery({ workspace, onApplyPrompt }) {
                                     }}
                                     data-testid="film-style-estimates-popover"
                                 >
-                                    <p className="mb-2 text-xs font-medium text-[var(--ds-text-primary)]">Estimations pour le film seul</p>
+                                    <p className="mb-2 text-xs font-medium text-[var(--ds-text-primary)]">Scénario et fabrication compris</p>
                                     <dl className="grid gap-1.5 text-xs">
                                         {estimates.map(({ seconds, credits }) => (
                                             <div key={seconds} className="flex items-center justify-between gap-3">

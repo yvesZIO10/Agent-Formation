@@ -307,6 +307,7 @@ class FilmJobs
                 'progress' => null,
                 'started_at' => null,
                 'reached' => null,
+                'draft' => null,
             ] + $narration['film'];
             $asset->narrate($narration);
             $asset->resetTries();
@@ -439,6 +440,12 @@ class FilmJobs
     {
         $step = $said['step'] ?? null;
         $narration = $asset->getNarration() ?? [];
+        // The words of the scenario, before its pictures: to read, not to validate yet. `planned` replaces them. One too
+        // long is left out, never refused: this call is also the sign of life of the try.
+        $draft = is_string($said['treatment'] ?? null) ? trim($said['treatment']) : '';
+        if ($draft !== '' && strlen($draft) <= self::MAX_PLAN_BYTES && self::stage($asset) === self::PLAN) {
+            $narration['film']['draft'] = ['text' => $draft, 'at' => time()];
+        }
         if ($step === null) {
             // Nothing new to say: only the sign of life.
             $asset->narrate($narration);

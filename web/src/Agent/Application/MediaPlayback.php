@@ -308,6 +308,7 @@ class MediaPlayback
                 'new_style' => $film['new_style'],
                 'reached' => $asset->getNarration()['film']['reached'] ?? null,
                 'step' => $film['progress']['step'] ?? null,
+                'draft_at' => $film['draft']['at'] ?? null,
                 'detail' => $film['progress']['detail'] ?? '',
                 // What the film looks like so far: its latest drawings, or the pictures of its scenario.
                 'pictures' => array_map(
@@ -339,6 +340,7 @@ class MediaPlayback
             [MediaAssetEntity::UPLOADING, $asset->getId()->getValue()->getBytes(), $asset->getUpdatedAt()->format('Y-m-d H:i:s')],
         );
         $plan = is_array($film['plan'] ?? null) ? $film['plan'] : null;
+        $draft = $stage === FilmJobs::PLAN && is_string($film['draft']['text'] ?? null) ? $film['draft'] : null;
 
         return [
             'stage' => $stage,
@@ -349,6 +351,8 @@ class MediaPlayback
             'started_at' => $working && is_int($film['started_at'] ?? null) ? $film['started_at'] : null,
             'progress' => $working && is_array($film['progress'] ?? null) ? $film['progress'] : null,
             'steps' => FilmJobs::STEPS,
+            // The words of the scenario being written, its pictures still to come.
+            'draft' => $draft === null ? null : ['text' => $draft['text'], 'at' => (int) ($draft['at'] ?? 0)],
             'plan' => $plan === null ? null : [
                 'version' => (int) ($plan['version'] ?? 1),
                 'text' => (string) ($plan['text'] ?? ''),

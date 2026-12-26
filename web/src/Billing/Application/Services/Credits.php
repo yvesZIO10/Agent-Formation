@@ -935,6 +935,19 @@ class Credits
         return number_format((float) $value, 6, '.', '');
     }
 
+    /**
+     * What a film was debited, one amount per passage of the studio (a scenario, its corrections, its making).
+     *
+     * @return list<float>
+     */
+    public function filmDebits(WorkspaceEntity $workspace, string $film): array
+    {
+        return array_map(static fn(mixed $amount): float => -(float) $amount, $this->db()->fetchFirstColumn(
+            "SELECT amount FROM credit_entry WHERE workspace_id = ? AND kind = 'film' AND reference = ? AND amount < 0 ORDER BY created_at",
+            [$this->bytes($workspace->getId()), $film],
+        ));
+    }
+
     private function bytes(Id $id): string
     {
         return $id->getValue()->getBytes();

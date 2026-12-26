@@ -4,7 +4,7 @@ import { IconBook as BookOpen, IconCheck as Check, IconPencil as Pencil, IconDev
 import { toast } from 'sonner';
 import { markdownToHtml } from '../../base/markdown';
 import { __ } from '../../base/translate';
-import { api, cn, humanError } from '../lib';
+import { api, cn, creditsText, humanError } from '../lib';
 import { VideoProgressCard } from '../media/VideoProgressCard';
 import { Button } from '../ui/button';
 
@@ -16,7 +16,7 @@ const DocumentEditor = lazy(() => import('./Canvas.jsx').then((m) => ({ default:
  * read, and the two decisions of its creator. Validating starts hours of work and real money: a button, with what it
  * commits written above it. Cancelling loses what was made: two clicks.
  */
-export function FilmMaking({ film, progress, workspace, mediaId, onChanged, footer = null }) {
+export function FilmMaking({ film, progress, workspace, mediaId, onChanged, credits = null, estimate = null, footer = null }) {
     const [busy, setBusy] = useState(null);
     const [sure, setSure] = useState(false);
     const [editing, setEditing] = useState(false);
@@ -87,7 +87,29 @@ export function FilmMaking({ film, progress, workspace, mediaId, onChanged, foot
                 )}
             />
 
-            {film.plan && (
+            {/* Only what the studio finished is debited: the passage under way is said to come, never counted. */}
+            {(credits != null || !review) && (
+                <p className="px-1 text-[13px] text-[var(--ds-text-secondary)]" data-testid="film-credits">
+                    {credits != null && <>Déjà débité pour ce film : <span className="font-medium tabular-nums text-[var(--ds-text-primary)]">{creditsText(credits)}</span>. </>}
+                    {!review && (film.stage === 'plan' ? 'Le scénario sera débité quand il sera prêt.' : 'La fabrication sera débitée une fois le film terminé.')}
+                </p>
+            )}
+            {/* The words of the scenario, while its pictures are drawn: only to read, the version before them is gone. */}
+            {film.draft && (
+                <section className="grid gap-3 rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-5" data-testid="film-draft">
+                    <h2 className="text-sm font-semibold text-[var(--ds-text-primary)]">
+                        {style ? 'Le style, en mots' : 'Le scénario'}
+                        <span className="font-normal text-[var(--ds-text-muted)]"> · images à venir</span>
+                    </h2>
+                    <div
+                        className="prose-thread min-w-0 break-words text-sm"
+                        // The Markdown is sanitised by markdownToHtml, as in a text lesson.
+                        // eslint-disable-next-line react/no-danger
+                        dangerouslySetInnerHTML={{ __html: markdownToHtml(film.draft.text, false, '', { localImages: true }) }}
+                    />
+                </section>
+            )}
+            {film.plan && !film.draft && (
                 <section className="grid gap-3 rounded-2xl border border-[var(--ds-border-divider)] bg-[var(--ds-surface-1)] p-5" data-testid="film-plan">
                     <div className="flex flex-wrap items-center gap-2">
                         <h2 className="mr-auto text-sm font-semibold text-[var(--ds-text-primary)]">
@@ -122,6 +144,13 @@ export function FilmMaking({ film, progress, workspace, mediaId, onChanged, foot
                             </Button>
                         )}
                     </div>
+                    {film.plan.images.length > 0 && !style && (
+                        <p className="text-[13px] text-[var(--ds-text-secondary)]" data-testid="film-plan-images-hint">
+                            {review
+                                ? 'Un aperçu du style : voici à quoi ressembleront les personnages, le décor et les couleurs. Ce ne sont que quelques exemples, pas toutes les scènes. Si un détail ne va pas, demandez le changement dans le chat avant de valider.'
+                                : 'L’aperçu du style que vous avez validé : le film garde ces personnages, ce décor et ces couleurs.'}
+                        </p>
+                    )}
                     {film.plan.images.length > 0 && (
                         <div className={cn('grid gap-2', film.plan.images.length > 1 ? 'sm:grid-cols-2' : '')}>
                             {film.plan.images.map((url, i) => {
@@ -154,6 +183,11 @@ export function FilmMaking({ film, progress, workspace, mediaId, onChanged, foot
                     {/* What the click commits, in a few words beside it: hours of work, and it can still be cancelled. */}
                     <p className="mr-auto text-xs text-[var(--ds-text-muted)]" data-testid="film-validate-warning">
                         {style ? 'Lance un court film de démonstration dans ce style.' : 'De quelques minutes à plusieurs heures selon le style, annulable.'}
+                        {estimate && (
+                            <span className={cn('block tabular-nums', estimate.sufficient ? '' : 'font-medium text-[var(--ds-text-primary)]')} data-testid="film-estimate">
+                                Fabrication : environ {creditsText(estimate.estimated_credits)}. Solde : {creditsText(estimate.available_credits)}{estimate.sufficient ? '.' : ', il pourrait ne pas suffire.'}
+                            </span>
+                        )}
                     </p>
                     <Button size="sm" busy={busy === 'validate'} disabled={busy !== null} onClick={() => decide('validate')} data-testid="film-validate">
                         <Check />{style ? 'Valider et lancer le film de démonstration' : 'Valider et lancer la fabrication'}

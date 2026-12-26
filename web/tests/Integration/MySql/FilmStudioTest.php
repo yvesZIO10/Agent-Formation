@@ -161,6 +161,15 @@ final class FilmStudioTest extends AgentTestCase
         $seen = $this->seen($id);
         self::assertSame(['plan', true, 0, 'dessin', 'Je dessine les personnages.'], [$seen['stage'], $seen['working'], $seen['ahead'], $seen['progress']['step'], $seen['progress']['detail']]);
 
+        // The words of the scenario come before its pictures: to read at once, not to validate. Too long: left out, still a sign of life.
+        self::assertNull($seen['draft']);
+        self::assertNull($this->under($id)['film']['draft_at']);
+        self::assertSame(200, $this->studio("/jobs/$id/progress", ['step' => 'dessin', 'treatment' => "# Les trois réflexes\n\nBrouillon."])->getStatusCode());
+        self::assertSame(200, $this->studio("/jobs/$id/progress", ['step' => 'dessin', 'treatment' => str_repeat('a', FilmJobs::MAX_PLAN_BYTES + 1)])->getStatusCode());
+        self::assertSame("# Les trois réflexes\n\nBrouillon.", $this->seen($id)['draft']['text']);
+        self::assertIsInt($this->under($id)['film']['draft_at']);
+        self::assertSame(409, $this->decide($id, 'validate')->getStatusCode(), 'words alone are not validated');
+
         // A drawing is asked for the film being made, and only for it: never without a prompt, never for a film not taken.
         self::assertSame(422, $this->studio("/jobs/$id/image", ['prompt' => ''])->getStatusCode());
         self::assertSame(404, $this->studio('/jobs/' . self::SESSION . '/image', ['prompt' => 'A panel.'])->getStatusCode());
@@ -201,7 +210,17 @@ final class FilmStudioTest extends AgentTestCase
         self::assertSame(404, $this->studio("/jobs/$id/progress")->getStatusCode(), 'the studio no longer holds it');
         $seen = $this->seen($id);
         self::assertSame(['review', false, 1, "# Les trois réflexes\n\n1. Les allées."], [$seen['stage'], $seen['working'], $seen['plan']['version'], $seen['plan']['text']]);
+        self::assertNull($seen['draft'], 'the scenario, whole, replaces its first words');
         self::assertCount(1, $seen['plan']['images'], 'only a picture of this version that is in the storage');
+
+        // Before the click: what the scenario was debited, and the price of the making read from it.
+        $em->getConnection()->executeStatement(
+            "INSERT INTO credit_entry (id, workspace_id, user_id, kind, reference, amount, created_at) SELECT UUID_TO_BIN(UUID()), workspace_id, NULL, 'film', ?, ?, NOW() FROM media_asset WHERE id = UUID_TO_BIN(?)",
+            [$id, -200, $id],
+        );
+        $price = fn(): array => $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id", $this->c->owner))['data'];
+        self::assertEquals([200, 740], [$price()['film_credits'], $price()['film_estimate']['estimated_credits']]);
+        self::assertTrue($price()['film_estimate']['sufficient']);
 
         // The creator asks for a change, in the thread: the same conversation of the studio writes it again.
         [$conversation, $owner] = $this->again($conversation);
@@ -214,6 +233,7 @@ final class FilmStudioTest extends AgentTestCase
         // A click of the creator, and only then, starts the film.
         self::assertSame(200, $this->decide($id, 'validate')->getStatusCode());
         self::assertSame(409, $this->decide($id, 'validate')->getStatusCode(), 'validated once');
+        self::assertEquals([200, null], [$price()['film_credits'], $price()['film_estimate']], 'started: the debit stays said, the price to accept goes');
         $make = $this->json($this->studio('/jobs/next'));
         self::assertSame([$id, 1, 'make', 'produce', self::SESSION, ''], [$make['id'], $make['attempt'], $make['stage'], $make['mode'], $make['resume'], $make['brief']]);
 

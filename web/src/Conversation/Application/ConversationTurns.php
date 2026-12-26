@@ -3227,6 +3227,12 @@ class ConversationTurns
                 ?? $conversation->getExecutionTarget();
             $input['execution_target'] = $target;
         }
+        // Only a retouch waits for a click: its price is read from the film it corrects.
+        if ($toolName === 'make_film') {
+            $request = $conversation->getTrainingRequest();
+            $film = $request === null ? null : $this->playback->ofRequest($request);
+            $input['film'] = $film === null ? null : (string) $film->getId();
+        }
 
         return $input;
     }
