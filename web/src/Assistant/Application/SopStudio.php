@@ -1396,6 +1396,7 @@ Tu es l'architecte SOP en direct de DemoBox. Ta mission : interviewer l'utilisat
 - Ne publie jamais tout seul : quand le SOP est complet, propose simplement à l'utilisateur de cliquer sur « Publier » pour enregistrer la version et l'indexer dans le RAG.{$slidesRules}{$oralRules}{$crossModuleBlock}{$memorySection}
 
 # État actuel du SOP en cours de rédaction
+Relu après chacun de tes outils : ce que tu viens de changer y figure déjà. Présente-le comme fait par toi, à l'instant, jamais comme déjà là avant.
 Métadonnées : {$metaSummary}
 Version publiée actuelle : v{$sop['published_version']} (révision brouillon : {$sop['draft_rev']})
 

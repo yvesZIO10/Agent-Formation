@@ -1,4 +1,10 @@
 {
+  "Export to Word": "Exporter en Word",
+  "Preparing the Word file…": "Préparation du fichier Word…",
+  "Word file downloaded.": "Fichier Word téléchargé.",
+  "Word file downloaded. :n picture(s) could not be read: add them again in Word.": "Fichier Word téléchargé. :n image(s) n'ont pas pu être lues : ajoutez-les de nouveau dans Word.",
+  "Objective": "Objectif",
+  "The host shows the published slides and says your speaker notes. A new publication replaces them by itself within minutes, when nobody is in the room. The texts you edited here are kept.": "L’agent montre les diapositives publiées et dit vos notes du présentateur. Une nouvelle publication les remplace d’elle-même en quelques minutes, quand personne n’est dans la salle. Les textes que vous avez modifiés ici sont gardés.",
   "— with total peace of mind.": "— sans jamais refaire un tuto.",
   ", step :step": ", étape :step",
   ": step :step of :total": " : étape :step sur :total",
@@ -8134,7 +8140,6 @@
   "The headings of your catalogue, on two levels: Accounting, then Invoices.": "Les rubriques de votre catalogue, sur deux niveaux : Comptabilité, puis Factures.",
   "The helmet": "Le casque",
   "The history was refreshed after archiving. Exchanges still kept remain available.": "L’historique a été actualisé après archivage. Les échanges encore conservés restent consultables.",
-  "The host shows the published slides and says your speaker notes. After a new publication, regenerate the script to show the new slides.": "L'agent montre les diapositives publiées et dit vos notes de l'orateur. Après une nouvelle publication, régénérez le script pour montrer les nouvelles diapositives.",
   "The image is 5 MB at most.": "L'image fait 5 Mo au plus.",
   "The image is a PNG or a JPEG.": "L'image est un PNG ou un JPEG.",
   "The In-The-Flow Copilot (Chrome/Edge & Windows Alt+Space) and assistant guide new hires directly inside your software.": "Le Copilote In-The-Flow (Chrome/Edge & Windows Alt+Espace) et l’assistant guident les nouveaux arrivants directement dans vos logiciels.",

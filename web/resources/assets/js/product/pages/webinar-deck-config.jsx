@@ -276,7 +276,7 @@ export function WebinarDeckConfigPanel({ workspace, webinar, meta, setMeta, onRe
 
                         {isPresentation && (
                             <p className="text-xs text-[var(--ds-text-secondary)]" data-testid="webinar-presentation-hint">
-                                {__('The host shows the published slides and says your speaker notes. After a new publication, regenerate the script to show the new slides.')}
+                                {__('The host shows the published slides and says your speaker notes. A new publication replaces them by itself within minutes, when nobody is in the room. The texts you edited here are kept.')}
                             </p>
                         )}
 

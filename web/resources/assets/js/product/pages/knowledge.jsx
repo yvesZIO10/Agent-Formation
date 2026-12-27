@@ -6,7 +6,7 @@ import { __ } from '../../base/translate';
 import { AudioFile, VideoFile } from '../media/VideoFile.jsx';
 import { ConfirmDialog, EmptyState, LoadError, Loading, NextStep } from '../common';
 import { api, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
-import { downloadSlidesPdf, downloadSlidesPptx } from '../canvas/slide-export.js';
+import { downloadDocx, downloadSlidesPdf, downloadSlidesPptx } from '../canvas/slide-export.js';
 import { useConversations, useSession } from '../shell';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, SheetContent } from '../ui/dialog';
@@ -1476,6 +1476,13 @@ export function KnowledgeBase() {
                                 onClick={() => { close(); downloadSlidesPdf(`${base}/sop/${item.id}/pdf`); }}
                             />
                         )}
+                        {item.kind === 'sop' && kindKey(item) !== 'presentation' && (
+                            <MenuRowItem
+                                icon={FileText}
+                                label={__('Export to Word')}
+                                onClick={() => { close(); downloadDocx({ url: `${base}/sop/${item.id}`, title: item.title }); }}
+                            />
+                        )}
                         {kindKey(item) === 'presentation' && (
                             <MenuRowItem
                                 icon={Presentation}
@@ -1583,6 +1590,11 @@ export function KnowledgeBase() {
                         {kindKey(item) === 'presentation' && (
                             <DropdownMenuItem className="whitespace-nowrap" onSelect={() => downloadSlidesPdf(`${base}/sop/${item.id}/pdf`)}>
                                 <Download /><span>{__('Export as PDF (16:9)')}</span>
+                            </DropdownMenuItem>
+                        )}
+                        {item.kind === 'sop' && kindKey(item) !== 'presentation' && (
+                            <DropdownMenuItem className="whitespace-nowrap" onSelect={() => downloadDocx({ url: `${base}/sop/${item.id}`, title: item.title })}>
+                                <FileText /><span>{__('Export to Word')}</span>
                             </DropdownMenuItem>
                         )}
                         {kindKey(item) === 'presentation' && (

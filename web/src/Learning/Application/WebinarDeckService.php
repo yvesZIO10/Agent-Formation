@@ -17,6 +17,7 @@ use Easy\Container\Attributes\Inject;
 use InvalidArgumentException;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
@@ -25,6 +26,7 @@ use Shared\Infrastructure\Pdf\PdfText;
 use Shared\Infrastructure\Pdf\StudioPdfRenderer;
 use Throwable;
 use User\Domain\Entities\UserEntity;
+use User\Domain\Repositories\UserRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 use Workspace\Domain\Repositories\WorkspaceRepositoryInterface;
@@ -52,11 +54,13 @@ final class WebinarDeckService
         private StudioPdfRenderer $studioPdf,
         private OrganizationRoles $orgRoles,
         private WorkspaceMembershipRepositoryInterface $memberships,
+        private UserRepositoryInterface $users,
         #[Inject('option.openai.api_key')]
         private ?string $apiKey = null,
         private string $baseUrl = 'https://api.openai.com',
         #[Inject(LlmGateway::class)]
         private ?LlmGateway $llm = null,
+        private ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -102,26 +106,8 @@ final class WebinarDeckService
             throw new InvalidArgumentException('Sélectionnez une présentation publiée ou un document au format PDF pour la scène de présentation.');
         }
 
-        $tmp = tempnam(sys_get_temp_dir(), 'wbdeck_') . '.pdf';
-        try {
-            file_put_contents($tmp, $asset['bytes']);
-            $extracted = $this->fileTexts->pdf($tmp);
-            $byPage = [];
-            $maxExtractedPage = 0;
-            foreach ($extracted as $p) {
-                $num = max(1, (int) $p['page']);
-                $byPage[$num] = (string) $p['text'];
-                $maxExtractedPage = max($maxExtractedPage, $num);
-            }
-            $totalPages = max($maxExtractedPage, FileTexts::pageCount($tmp));
-            if ($totalPages <= 0) {
-                $totalPages = 1;
-            }
-            $totalPages = min(WebinarSchedule::MAX_DECK_PAGES, $totalPages);
-        } finally {
-            @unlink($tmp);
-            @unlink(substr($tmp, 0, -4));
-        }
+        $rawPages = $this->readPages($asset['bytes'], (string) $asset['title']);
+        $totalPages = count($rawPages);
 
         $existingCfg = WebinarSchedule::cleanConfig($row['webinar_config_json'] ?? null);
         $existingByPage = [];
@@ -129,19 +115,8 @@ final class WebinarDeckService
             $existingByPage[(int) $ep['page']] = $ep;
         }
 
-        $rawPages = [];
-        for ($n = 1; $n <= $totalPages; $n++) {
-            $text = trim((string) ($byPage[$n] ?? ''));
-            $fallbackTitle = self::inferSlideTitle($text, $n, (string) $asset['title']);
-            $rawPages[] = [
-                'page' => $n,
-                'title' => $fallbackTitle,
-                'extracted_text' => mb_substr($text, 0, 3500),
-            ];
-        }
-
         // The notes of the speaker are what the host says. A page made of several slides could not be told apart.
-        $notes = $presentation !== null && min(WebinarSchedule::MAX_DECK_PAGES, count($presentation['notes'])) === $totalPages ? $presentation['notes'] : [];
+        $notes = $presentation !== null && self::onePageASlide($presentation['notes'], $totalPages) ? $presentation['notes'] : [];
 
         $aiGenerated = false;
         $aiScriptsByPage = [];
@@ -186,6 +161,7 @@ final class WebinarDeckService
                 'extracted_text' => $rp['extracted_text'],
                 'speaker_script' => $script,
                 'duration_sec' => $dur,
+                ...(!$generateScripts && $prev && $script === $prev['speaker_script'] ? array_intersect_key($prev, ['script_hash' => 1]) : ['script_hash' => WebinarSchedule::scriptHash($script)]),
             ];
         }
 
@@ -223,7 +199,7 @@ final class WebinarDeckService
     /**
      * The slides of the published version of a presentation, printed (16:9), or null when the item is not one.
      *
-     * @return array{bytes:string,mime:string,name:string,title:string,version:int,notes:list<string>}|null
+     * @return array{bytes:string,mime:string,name:string,title:string,version:int,notes:list<string>,ids:list<string>}|null
      */
     private function publishedSlides(WorkspaceEntity $workspace, UserEntity $user, string $itemId): ?array
     {
@@ -252,7 +228,6 @@ final class WebinarDeckService
         if ($version < 1) {
             throw new InvalidArgumentException('Publiez d’abord cette présentation : l’Agent Live montre sa version publiée.');
         }
-        $design = $row['published_deck'] === null ? null : json_decode((string) $row['published_deck'], true);
         $title = PdfText::cleanPlain((string) $row['title']);
 
         return [
@@ -265,11 +240,208 @@ final class WebinarDeckService
             'name' => $title . '.pdf',
             'title' => $title,
             'version' => $version,
-            'notes' => array_map(
-                static fn(mixed $slide): string => is_array($slide) && is_string($slide['notes'] ?? null) ? trim($slide['notes']) : '',
-                is_array($design) && is_array($design['slides'] ?? null) ? array_values($design['slides']) : [],
-            ),
+            ...self::notesAndIds($row['published_deck']),
         ];
+    }
+
+    /** @return array{notes:list<string>,ids:list<string>} Of each slide of a design, in their order. */
+    private static function notesAndIds(?string $deck): array
+    {
+        $design = $deck === null ? null : json_decode($deck, true);
+        $slides = is_array($design) && is_array($design['slides'] ?? null) ? array_values($design['slides']) : [];
+        $of = static fn(string $key): array => array_map(
+            static fn(mixed $slide): string => is_array($slide) && is_string($slide[$key] ?? null) ? trim($slide[$key]) : '',
+            $slides,
+        );
+
+        return ['notes' => $of('notes'), 'ids' => $of('id')];
+    }
+
+    /** @param list<string> $slides */
+    private static function onePageASlide(array $slides, int $pages): bool
+    {
+        return min(WebinarSchedule::MAX_DECK_PAGES, count($slides)) === $pages;
+    }
+
+    /** @return list<array{page:int,title:string,extracted_text:string}> Every page, those without text included. */
+    private function readPages(string $pdf, string $docTitle): array
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'wbdeck_') . '.pdf';
+        try {
+            file_put_contents($tmp, $pdf);
+            $byPage = [];
+            foreach ($this->fileTexts->pdf($tmp) as $p) {
+                $byPage[max(1, (int) $p['page'])] = trim((string) $p['text']);
+            }
+            $total = min(WebinarSchedule::MAX_DECK_PAGES, max(1, FileTexts::pageCount($tmp), ...array_keys($byPage)));
+        } finally {
+            @unlink($tmp);
+            @unlink(substr($tmp, 0, -4));
+        }
+
+        return array_map(static fn(int $n): array => [
+            'page' => $n,
+            'title' => self::inferSlideTitle($byPage[$n] ?? '', $n, $docTitle),
+            'extracted_text' => mb_substr($byPage[$n] ?? '', 0, 3500),
+        ], range(1, $total));
+    }
+
+    /**
+     * Every minute: the sessions whose presentation was published again show its new version. Never under the eyes of
+     * someone: a room that was used in the last ten minutes waits. What was edited by hand in the script is kept.
+     *
+     * @return list<array{workspace:WorkspaceEntity,webinar_id:string}> The sessions whose recorded voice is to complete
+     */
+    public function followPublications(): array
+    {
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $sql = static fn(string $ago): string => $now->modify($ago)->format('Y-m-d H:i:s');
+        // Each minute at first. What could not be done in ten minutes is tried again four times an hour.
+        $since = (int) $now->format('i') % 15 === 0 ? '1970-01-01 00:00:00' : $sql('-10 minutes');
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT w.*, k.published_version, v.deck AS shown_deck
+             FROM webinar w
+             JOIN kb_item k ON k.id = w.deck_kb_item_id AND k.workspace_id = w.workspace_id
+             LEFT JOIN kb_item_version v ON v.item_id = k.id
+                 AND v.version_number = CAST(JSON_UNQUOTE(JSON_EXTRACT(w.webinar_config_json, '$.deck_version')) AS UNSIGNED)
+             WHERE w.status NOT IN ('ended', 'archived')
+               AND CAST(JSON_UNQUOTE(JSON_EXTRACT(w.webinar_config_json, '$.deck_version')) AS UNSIGNED) >= 1
+               AND CAST(JSON_UNQUOTE(JSON_EXTRACT(w.webinar_config_json, '$.deck_version')) AS UNSIGNED) < k.published_version
+               AND k.synced_at >= ?
+               AND NOT EXISTS (SELECT 1 FROM webinar_registration r WHERE r.webinar_id = w.id AND GREATEST(COALESCE(r.last_seen_at, r.attended_at), COALESCE(r.attended_at, r.last_seen_at)) >= ?)
+               AND NOT EXISTS (SELECT 1 FROM webinar_live_turn t WHERE t.webinar_id = w.id AND t.created_at >= ?)
+             ORDER BY k.synced_at DESC
+             LIMIT 5",
+            [$since, $sql('-10 minutes'), $sql('-10 minutes')],
+        );
+
+        $voices = [];
+        foreach ($rows as $row) {
+            $id = Uuid::fromBytes($row['id'])->toString();
+            try {
+                $workspace = $this->workspaces->ofId(new Id(Uuid::fromBytes($row['workspace_id'])->toString()));
+                if ($this->showNewVersion($workspace, $row)) {
+                    $voices[] = ['workspace' => $workspace, 'webinar_id' => $id];
+                }
+            } catch (Throwable $error) {
+                // It keeps the slides it had.
+                $this->logger?->warning('A live session could not follow its presentation.', ['webinar' => $id, 'exception' => $error]);
+            }
+        }
+
+        return $voices;
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @return bool Whether the session had a recorded voice
+     */
+    private function showNewVersion(WorkspaceEntity $workspace, array $row): bool
+    {
+        $user = is_string($row['created_by']) ? $this->users->ofId(new Id(Uuid::fromBytes($row['created_by'])->toString())) : $workspace->getOwner();
+        $itemId = Uuid::fromBytes($row['deck_kb_item_id'])->toString();
+        // Refused when the one who made the session may no longer read the presentation.
+        $new = $this->publishedSlides($workspace, $user, $itemId);
+        if ($new === null) {
+            return false;
+        }
+        $cfg = WebinarSchedule::cleanConfig($row['webinar_config_json']);
+        $workspaceId = (string) $workspace->getId();
+        $pages = $this->readPages($new['bytes'], $new['title']);
+        $before = $this->readPages($this->knowledge->readSlides($workspaceId, $itemId, $cfg['deck_version']), $new['title']);
+        $shown = self::notesAndIds($row['shown_deck']);
+        if (!self::onePageASlide($shown['ids'], count($before))) {
+            $shown = ['notes' => [], 'ids' => []];
+        }
+        if (!self::onePageASlide($new['ids'], count($pages))) {
+            $new = ['notes' => [], 'ids' => []] + $new;
+        }
+
+        $next = self::followScripts($cfg['deck_pages'], $before, $shown, $pages, $new);
+        $toWrite = array_values(array_filter($pages, static fn(array $page): bool => array_key_exists($page['page'], $next) && $next[$page['page']]['speaker_script'] === null));
+        $written = $toWrite === [] ? [] : $this->draftScriptsWithAi(
+            $workspace,
+            (string) $row['title'],
+            (string) ($row['agent_name'] ?: 'Clara'),
+            (string) ($row['language'] ?: 'fr'),
+            (string) ($row['presenter_instructions'] ?? ''),
+            $toWrite,
+        );
+        foreach ($toWrite as $page) {
+            $n = $page['page'];
+            $script = mb_substr(trim($written[$n]['speaker_script'] ?? ''), 0, 3500)
+                ?: self::fallbackScript($page['title'], $page['extracted_text'], $n, count($pages), (string) ($row['language'] ?: 'fr'));
+            $next[$n] = [
+                'title' => mb_substr(trim($written[$n]['title'] ?? ''), 0, 180) ?: $page['title'],
+                'speaker_script' => $script,
+                'duration_sec' => WebinarSchedule::estimateDurationSec($script),
+                'script_hash' => WebinarSchedule::scriptHash($script),
+            ] + $next[$n];
+        }
+
+        $this->knowledge->keepSlides($workspaceId, $itemId, $new['version'], $new['bytes']);
+        $hadVoice = array_filter(array_column($cfg['deck_pages'], 'audio_key')) !== [];
+        // Saved meanwhile by someone: their change stays, and the next minute starts from it.
+        $saved = $this->db->executeStatement(
+            'UPDATE webinar SET webinar_config_json = ?, updated_at = ? WHERE id = ? AND deck_kb_item_id = ? AND updated_at = ?',
+            [
+                json_encode(WebinarSchedule::cleanConfig(['deck_pages' => array_values($next), 'deck_version' => $new['version']] + $cfg), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s'),
+                $row['id'],
+                $row['deck_kb_item_id'],
+                $row['updated_at'],
+            ],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY, ParameterType::STRING],
+        );
+
+        return $saved > 0 && $hadVoice;
+    }
+
+    /**
+     * The script of the new slides from the one of the slides shown until now. A slide is found again by its id, else by
+     * its text. A null script is one to write; a slide taken out of the session stays out.
+     *
+     * @param list<array<string,mixed>> $script The pages of the session, as they were edited
+     * @param list<array{page:int,title:string,extracted_text:string}> $before
+     * @param array{notes:list<string>,ids:list<string>} $shown
+     * @param list<array{page:int,title:string,extracted_text:string}> $pages
+     * @param array{notes:list<string>,ids:list<string>,...} $new
+     * @return array<int,array<string,mixed>> By page
+     */
+    public static function followScripts(array $script, array $before, array $shown, array $pages, array $new): array
+    {
+        $edited = array_column($script, null, 'page');
+        $texts = array_column($before, 'extracted_text', 'page');
+        $next = [];
+        foreach ($pages as $page) {
+            $n = $page['page'];
+            $id = $new['ids'][$n - 1] ?? '';
+            $at = $id === '' ? false : array_search($id, $shown['ids'], true);
+            $byText = ($id === '' || array_filter($shown['ids']) === []) && $page['extracted_text'] !== '';
+            $was = $at !== false ? $at + 1 : ($byText ? array_search($page['extracted_text'], $texts, true) : false);
+            $note = mb_substr($new['notes'][$n - 1] ?? '', 0, 3500);
+            $fresh = ['speaker_script' => $note === '' ? null : $note, 'duration_sec' => WebinarSchedule::estimateDurationSec($note), 'script_hash' => WebinarSchedule::scriptHash($note)] + $page;
+            if ($was === false) {
+                $next[$n] = $fresh;
+                continue;
+            }
+            $old = $edited[$was] ?? null;
+            if ($old === null) {
+                continue;
+            }
+            $said = (string) $old['speaker_script'];
+            $oldNote = mb_substr($shown['notes'][$was - 1] ?? '', 0, 3500);
+            $isNote = $oldNote !== '' && $said === $oldNote;
+            $byHand = !$isNote && ($old['script_hash'] ?? '') !== WebinarSchedule::scriptHash($said);
+            $same = $page['extracted_text'] === ($texts[$was] ?? null);
+            if ($byHand || $said === $note || ($same && $note === '' && !$isNote)) {
+                $next[$n] = ['page' => $n, 'extracted_text' => $page['extracted_text'], 'title' => $same ? $old['title'] : $page['title']] + $old;
+            } else {
+                $next[$n] = ['title' => $same ? $old['title'] : $page['title']] + $fresh;
+            }
+        }
+
+        return $next;
     }
 
     /**

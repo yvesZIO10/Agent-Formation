@@ -195,13 +195,26 @@ test('what the assistant wrote and laid out is drawn, the slides around it do no
     const neuf = after.slides[1];
     assert.deepEqual([neuf.id, neuf.bg, neuf.notes, neuf.layout, neuf.elements[0].fontSize, neuf.elements[0].color], ['neuf', '#0f172a', 'À dire', 'bullets', 60, '#ff0000']);
     assert.equal(after.slides[2].layout, 'bullets');
-    assert.equal(after.slides.length, 7, 'the diagram has a slide of its own');
+    assert.equal(after.slides.length, 6, 'a short text and its diagram are one slide');
+    assert.deepEqual(after.slides[4].elements.map((e) => e.type), ['text', 'text', 'visual']);
     // Saved by the editor, nothing is left to draw and it reads back the same.
     const saved = refreshDeckMarkdown(raw);
     assert.doesNotMatch(saved, /"relayout"|"looks"|"text":"# /);
     assert.deepEqual(parseDeck(saved).slides.map(said), after.slides.map(said));
     // Its text edited before it was drawn is what is drawn.
     assert.match(said(parseDeck(raw.replace('- Un\n- Deux', '- Trois')).slides[1]), /Neuf[\s\S]*Trois/);
+});
+
+test('a slide of the assistant is one slide on the screen: its title is not left alone before its diagram', () => {
+    const fence = (title) => `\`\`\`visual\n{"title":"${title}","items":[{"label":"A"},{"label":"B"}]}\n\`\`\``;
+    const deck = parseDeck(`# Accueil\n\nBonjour\n\n---\n\n# La journée\n\n${fence('La journée')}\n\n---\n\n# Fin`);
+    assert.deepEqual(deck.slides.map((s) => s.elements.map((e) => e.type).join()), ['text,text', 'text,visual', 'text,text']);
+    const [title, visual] = deck.slides[1].elements;
+    assert.ok(title.y + title.h <= visual.y && visual.y + visual.h <= 720 && visual.x >= 0, 'one under the other, inside the slide');
+    assert.equal(visual.spec.title, '', 'the title is not said twice');
+    assert.equal(parseDeck(serializeDeck(deck)).slides.length, 3);
+    // A long text keeps its slide, and the diagram has its own.
+    assert.equal(parseDeck(`# Long\n\n${'mot '.repeat(80)}\n\n${fence('Flux')}`).slides.length, 2);
 });
 
 test('duplicateSlide creates fresh IDs without mutating the original', () => {

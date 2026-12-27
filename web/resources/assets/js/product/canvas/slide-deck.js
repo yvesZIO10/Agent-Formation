@@ -1018,6 +1018,42 @@ function visualFenceToSlide(rawJson) {
 }
 
 /**
+ * A title, three short lines at most and one diagram: one slide, as the assistant counts them. A longer text would leave
+ * no room for the diagram, and one already taken apart fills its slide: null for them.
+ */
+function titleAndVisualToSlide(rawChunk, match) {
+    const lines = rawChunk.replace(match[0], '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const heading = lines.shift()?.match(/^#{1,3}\s+(.+?)\s*#*$/)?.[1];
+    const words = lines.join(' ');
+    const drawn = visualFenceToSlide(match[1]);
+    const visual = drawn.elements.length === 1 && drawn.elements[0].type === 'visual' ? drawn.elements[0] : null;
+    if (!heading || !visual || lines.length > 3 || words.length > 240 || lines.some((l) => /^(#|\||!\[|```)/.test(l))) return null;
+
+    const slide = createSlideFromLayout('title-body', {
+        bg: drawn.bg,
+        headingHtml: `<p>${inlineMdToHtml(heading)}</p>`,
+        bodyHtml: lines.length ? textLinesToHtml(lines) : '',
+    });
+    const body = slide.elements.find((e) => e.slot === 'body');
+    let top = 164;
+    if (lines.length) {
+        body.y = top;
+        body.h = 44 * Math.max(lines.length, Math.ceil(words.length / 90)) + 8;
+        top += body.h + 8;
+    } else {
+        slide.elements = slide.elements.filter((e) => e !== body);
+    }
+    const h = SLIDE_H - top - 28;
+    const w = Math.round((h * 16) / 9);
+    slide.elements.push({
+        ...visual, x: Math.round((SLIDE_W - w) / 2), y: top, w, h, zIndex: 3,
+        // Its title is not said twice.
+        ...(visual.spec.title?.trim().toLowerCase() === heading.trim().toLowerCase() ? { spec: { ...visual.spec, title: '' } } : {}),
+    });
+    return slide;
+}
+
+/**
  * Hydrate a Markdown chunk into 1 or more positioned 16:9 slides.
  * Any ` ```visual ` fenced blocks inside a Document are preserved intact as native atomic 16:9 slides
  * (never flattened into raw JSON text!), alongside any surrounding prose slides in exact document order.
@@ -1028,6 +1064,9 @@ export function markdownChunkToSlides(chunk, startIndex = 0) {
     if (matches.length === 0) {
         return [markdownChunkToSlide(rawChunk, startIndex)];
     }
+
+    const together = matches.length === 1 ? titleAndVisualToSlide(rawChunk, matches[0]) : null;
+    if (together) return [together];
 
     const slides = [];
     let cursor = 0;

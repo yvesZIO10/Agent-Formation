@@ -32,11 +32,16 @@ final class WebinarSchedule
         'broadcast_speaker_audio' => true,
     ];
 
+    public static function scriptHash(string $script): string
+    {
+        return substr(hash('sha256', trim($script)), 0, 12);
+    }
+
     /**
      * Normalizes `webinar_config_json` payloads from API or DB into a strict shape.
      *
      * @return array{
-     *   deck_pages:list<array{page:int,title:string,extracted_text:string,speaker_script:string,duration_sec:int,audio_key?:?string}>,
+     *   deck_pages:list<array{page:int,title:string,extracted_text:string,speaker_script:string,duration_sec:int,audio_key?:?string,script_hash?:string}>,
      *   deck_version:int,
      *   qa_duration_min:int,
      *   recurrence:array{type:string,days:list<int>,time:string,skip_holidays:bool},
@@ -83,6 +88,10 @@ final class WebinarSchedule
                 ];
                 if (is_string($item['audio_key'] ?? null) && trim($item['audio_key']) !== '') {
                     $entry['audio_key'] = mb_substr(trim($item['audio_key']), 0, 255);
+                }
+                // Of the script as the machine wrote it: once edited by hand it no longer matches, and the text is kept.
+                if (is_string($item['script_hash'] ?? null) && preg_match('/\A[0-9a-f]{12}\z/', $item['script_hash']) === 1) {
+                    $entry['script_hash'] = $item['script_hash'];
                 }
                 $pages[] = $entry;
                 if (count($pages) >= self::MAX_DECK_PAGES) {
