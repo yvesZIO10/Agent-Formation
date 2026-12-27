@@ -1,5 +1,6 @@
 // Le facteur de l'atelier : il prend le prochain film commandé à la plateforme, lance le réalisateur (produire.mjs),
-// puis envoie le film au stockage et le dit à la plateforme. Un film à la fois.
+// puis envoie le film au stockage et le dit à la plateforme. Un film à la fois par atelier ; plusieurs ateliers peuvent
+// tourner sur le même /data (docker-compose.yml), dont certains gardés pour les scénarios (FILM_SCENARIOS_ONLY=1).
 //
 // Le facteur tourne en root, le réalisateur sous le compte `studio`, avec un environnement réduit : l'agent, qui a
 // tous les droits dans son dossier, ne voit ni le jeton de la plateforme, ni les projets et les styles des autres
@@ -11,7 +12,8 @@ import { deposer } from './livraison.mjs';
 import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import { execFile, spawn, spawnSync, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 
 const PLATEFORME = process.env.PLATFORM_URL;
 const JETON = process.env.FILM_STUDIO_TOKEN;
@@ -20,7 +22,10 @@ const MES_STYLES = '/home/studio/lemo-my-styles';
 const TAILLE_MAX = 2 * 1024 ** 3;
 const PORT_IMAGES = 8090;
 const UUID = /^[0-9a-f-]{36}$/i;
-const EN_COURS = path.join(DONNEES, 'en-cours.json');
+const SCENARIOS_SEULS = process.env.FILM_SCENARIOS_ONLY === '1';
+// Un atelier en vie touche la marque de son film toutes les 20 secondes : au-delà de ce délai, il est mort.
+const SILENCE_MS = 90_000;
+const EN_COURS = /^en-cours.*\.json$/;
 const SOUS_STUDIO = ['--reuid=studio', '--regid=studio', '--init-groups'];
 // La clé du réalisateur vient de la plateforme avec chaque film (Paramètres → Claude, la clé principale). Une clé
 // posée dans .env.film est une clé à part pour l'atelier : elle passe devant.
@@ -36,6 +41,68 @@ const appel = (chemin, corps = {}) => fetch(`${PLATEFORME}/api/film-studio${chem
   headers: { Authorization: `Bearer ${JETON}`, 'Content-Type': 'application/json' },
   body: JSON.stringify(corps),
 });
+
+/** Marque ce film comme tenu par cet atelier, tant que la fonction rendue n'est pas appelée. */
+export function tenir(tache, donnees = DONNEES) {
+  const marque = path.join(donnees, `en-cours-${tache.id}.json`);
+  fs.writeFileSync(marque, JSON.stringify(tache));
+  const vie = setInterval(() => { try { fs.utimesSync(marque, new Date(), new Date()); } catch {} }, 20_000);
+  return () => { clearInterval(vie); fs.rmSync(marque, { force: true }); };
+}
+
+/** Les films que d'autres ateliers tiennent, ou tenaient. */
+const marques = (donnees) => fs.readdirSync(donnees).filter((nom) => EN_COURS.test(nom)).map((nom) => path.join(donnees, nom));
+
+/**
+ * Les films dont l'atelier s'est arrêté (redémarrage, panne), chacun pris par un seul des ateliers encore là : le
+ * renommage ne réussit qu'une fois. Rendre deux fois un film le ferait fabriquer, et payer, deux fois.
+ */
+export function orphelins(donnees = DONNEES, maintenant = Date.now()) {
+  return marques(donnees).flatMap((marque) => {
+    try {
+      if (maintenant - fs.statSync(marque).mtimeMs < SILENCE_MS) return [];
+      const prise = path.join(donnees, `en-cours-${crypto.randomUUID()}.json`);
+      fs.renameSync(marque, prise);
+      fs.utimesSync(prise, new Date(maintenant), new Date(maintenant));
+      return [prise];
+    } catch { return []; }
+  });
+}
+
+/** Rend ces films à la plateforme sans compter d'essai : ils sont repris aussitôt, dans leur session. */
+async function rendreLesOrphelins() {
+  for (const marque of orphelins()) {
+    try {
+      const { id, stage, attempt } = JSON.parse(fs.readFileSync(marque, 'utf8'));
+      const interruption = stage === 'rgb'
+        ? { stage, attempt, interrupted: true }
+        : { reason: 'atelier redémarré', interrupted: true };
+      const rendu = UUID.test(id) ? await appel(`/jobs/${id}/fail`, interruption) : null;
+      if (!rendu || rendu.ok || rendu.status === 404) {
+        fs.rmSync(marque, { force: true });
+        if (rendu?.ok) console.log(`film ${id} interrompu : rendu à la plateforme pour être repris`);
+      }
+    } catch (e) {
+      // Plateforme injoignable : la marque reste, et sera reprise après le même délai.
+      console.error(`film interrompu non rendu : ${e.message}`);
+    }
+  }
+}
+
+/**
+ * Le groupe système d'une entreprise : lui seul ouvre ses dossiers. Les agents de tous les ateliers ont le même
+ * utilisateur (`studio`) et partagent /data : sans ce groupe, l'un lirait le film qu'un autre fabrique à côté.
+ */
+export const groupeDe = (entreprise) => 100_000 + crypto.createHash('sha256').update(entreprise).digest().readUInt32BE(0) % 2_000_000_000;
+
+/** Ouvre ces dossiers à ce groupe seulement. Leur contenu est à `studio`, jamais les dossiers eux-mêmes. */
+function reserver(groupe, dossiers) {
+  for (const dossier of dossiers) {
+    execFileSync('chown', [`root:${groupe}`, dossier]);
+    execFileSync('chmod', ['770', dossier]);
+  }
+  execFileSync('find', [...dossiers, '-mindepth', '1', '!', '-user', 'studio', '-exec', 'chown', '-h', 'studio:studio', '{}', '+']);
+}
 
 /** Un fichier que l'agent nomme : seulement dans le dossier de son film, jamais ailleurs (pas même par un lien). */
 export function dansLeDossier(dossier, chemin) {
@@ -160,9 +227,11 @@ async function fabriquer(tache) {
   try { dernier = fs.readFileSync(marque, 'utf8').trim(); } catch {}
   const continuer = dernier === cetEssai && UUID.test(coupee);
   fs.writeFileSync(marque, cetEssai);
-  execFileSync('chown', ['-R', 'studio:studio', dossier, styles]);
+  const groupe = groupeDe(tache.workspace);
+  const sousEntreprise = ['--reuid=studio', '--regid=studio', `--groups=studio,${groupe}`];
+  reserver(groupe, [dossier, styles]);
   const images = relaisImages(tache.id);
-  fs.writeFileSync(EN_COURS, JSON.stringify({ id: tache.id }));
+  const lacher = tenir({ id: tache.id });
   const lire = (nom) => { try { return JSON.parse(fs.readFileSync(path.join(dossier, nom), 'utf8')); } catch { return null; } };
   let annule = false;
   let battement = null;
@@ -171,7 +240,7 @@ async function fabriquer(tache) {
   try {
     const code = await new Promise((fini) => {
       // Dans son propre groupe : une annulation l'arrête avec tout ce qu'il a lancé.
-      const enfant = spawn('setpriv', [...SOUS_STUDIO, 'node', '/opt/film-studio/produire.mjs'], {
+      const enfant = spawn('setpriv', [...sousEntreprise, 'node', '/opt/film-studio/produire.mjs'], {
         cwd: dossier,
         stdio: 'inherit',
         detached: true,
@@ -188,6 +257,8 @@ async function fabriquer(tache) {
           FILM_BUDGET_USD: process.env.FILM_BUDGET_USD || '15',
           FILM_MAX_WORKERS: process.env.FILM_MAX_WORKERS || '2',
           FILM_IMAGE_RELAY: `http://127.0.0.1:${PORT_IMAGES}`,
+          // La mémoire de l'API vit 1 h au lieu de 5 min : la voix et les rendus durent plus, et chaque attente la faisait repayer en entier.
+          ENABLE_PROMPT_CACHING_1H: '1',
           DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
           BASH_DEFAULT_TIMEOUT_MS: '1800000', BASH_MAX_TIMEOUT_MS: '3600000', CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0',
         },
@@ -207,7 +278,8 @@ async function fabriquer(tache) {
         delete corps.treatment;
         if (reponse?.status === 404 && !annule) {
           annule = true;
-          try { process.kill(-enfant.pid, 'SIGTERM'); } catch {}
+          // Sous `studio` : root n'a pas le droit d'arrêter ses processus ici (cap_drop), et le film continuait, payé.
+          spawnSync('setpriv', [...SOUS_STUDIO, 'sh', '-c', `kill -TERM -${enfant.pid}`], { stdio: 'ignore' });
         } else if (corps.step && JSON.stringify(corps) !== dit) {
           dit = JSON.stringify(corps);
           console.log(`  · ${corps.step} : ${corps.detail}`);
@@ -230,7 +302,7 @@ async function fabriquer(tache) {
         // Toujours un PNG de 1920 de large au plus, quoi que le réalisateur ait rendu.
         const png = path.join('/tmp', `plan-${envoyees.length}.png`);
         try {
-          execFileSync('setpriv', [...SOUS_STUDIO, 'ffmpeg', '-loglevel', 'error', '-y', '-i', image, '-vf', "scale='min(1920,iw)':-2", '-frames:v', '1', png]);
+          execFileSync('setpriv', [...sousEntreprise, 'ffmpeg', '-loglevel', 'error', '-y', '-i', image, '-vf', "scale='min(1920,iw)':-2", '-frames:v', '1', png]);
           const nom = noms[envoyees.length];
           const envoi = await deposer(tache.plan_upload_urls[nom], 'image/png', fs.readFileSync(png));
           if (envoi.ok) envoyees.push(nom);
@@ -257,7 +329,7 @@ async function fabriquer(tache) {
     if (code !== 0 || !film) throw new Error(String(livraison?.echec || "l'atelier n'a pas livré de film").slice(0, 280));
     const octets = fs.statSync(film).size;
     if (octets > TAILLE_MAX) throw new Error('le film dépasse 2 Go');
-    const duree = Number(execFileSync('setpriv', [...SOUS_STUDIO, 'ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', film], { encoding: 'utf8' }));
+    const duree = Number(execFileSync('setpriv', [...sousEntreprise, 'ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', film], { encoding: 'utf8' }));
     const contenu = fs.readFileSync(film);
     const envoi = await deposer(tache.upload_url, 'video/mp4', contenu);
     if (!envoi.ok) throw new Error(`le stockage a refusé le film (${envoi.status})`);
@@ -294,12 +366,9 @@ async function fabriquer(tache) {
   } finally {
     clearInterval(battement);
     images.close();
-    fs.rmSync(EN_COURS, { force: true });
+    lacher();
     // Rien du réalisateur ne survit à son film : ni rendu en arrière-plan, ni navigateur oublié.
     spawnSync('setpriv', [...SOUS_STUDIO, 'sh', '-c', 'kill -KILL -1'], { stdio: 'ignore' });
-    // Fermé jusqu'au prochain film de cette entreprise : l'agent d'une autre ne peut rien y lire.
-    execFileSync('chown', ['-R', 'root:root', dossier, styles]);
-    execFileSync('chmod', ['700', dossier, styles]);
     spawn('find', ['/tmp', '-mindepth', '1', '-user', 'studio', '-delete'], { stdio: 'ignore' });
   }
 }
@@ -309,17 +378,19 @@ async function exporterCouleurs(tache) {
   const dir = fs.mkdtempSync('/tmp/film-rvb-');
   const source = path.join(dir, 'source.mp4');
   const copie = path.join(dir, 'film.webm');
+  const lacher = tenir({ id: tache.id, stage: 'rgb', attempt: tache.attempt });
   try {
-    fs.writeFileSync(EN_COURS, JSON.stringify({ id: tache.id, stage: 'rgb', attempt: tache.attempt }));
     const entree = await fetch(tache.source_url, { redirect: 'error', signal: AbortSignal.timeout(600_000) });
     const taille = Number(entree.headers.get('content-length'));
     if (!entree.ok || !Number.isSafeInteger(taille) || taille < 1 || taille > TAILLE_MAX) throw new Error('Film source absent ou trop grand.');
     await pipeline(entree.body, fs.createWriteStream(source, { flags: 'wx' }));
     if (fs.statSync(source).size !== taille) throw new Error('Film source incomplet.');
     execFileSync('chown', ['-R', 'studio:studio', dir]);
-    const info = JSON.parse(execFileSync('setpriv', [...SOUS_STUDIO, 'node', '/opt/film-studio/couleurs.mjs', source, copie, ...tache.palette], {
+    // Sans bloquer : la marque de ce film doit rester touchée pendant l'encodage.
+    const { stdout } = await promisify(execFile)('setpriv', [...SOUS_STUDIO, 'node', '/opt/film-studio/couleurs.mjs', source, copie, ...tache.palette], {
       encoding: 'utf8', timeout: 2400_000, cwd: dir, env: { PATH: process.env.PATH },
-    }));
+    });
+    const info = JSON.parse(stdout);
     if (!fs.lstatSync(copie).isFile() || info.bytes < 1 || info.bytes > TAILLE_MAX) throw new Error('Export RVB non valide.');
     const envoi = await deposer(tache.upload_url, 'video/webm', await fs.openAsBlob(copie));
     if (!envoi.ok) throw new Error('Dépôt de la copie RVB impossible.');
@@ -330,34 +401,20 @@ async function exporterCouleurs(tache) {
     }
     throw new Error('Export RVB non confirmé.');
   } finally {
-    fs.rmSync(EN_COURS, { force: true });
+    lacher();
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  console.log(`atelier de films : à l'écoute de ${PLATEFORME}`);
-  // Un film était en cours quand l'atelier s'est arrêté (redémarrage, panne) : il est rendu à la plateforme sans compter
-  // d'essai, et repris aussitôt dans sa session. Sans cela, il attendrait trois heures avant d'être repris.
-  for (let essai = 0; fs.existsSync(EN_COURS) && essai < 40; essai++) {
-    try {
-      const { id, stage, attempt } = JSON.parse(fs.readFileSync(EN_COURS, 'utf8'));
-      const interruption = stage === 'rgb'
-        ? { stage, attempt, interrupted: true }
-        : { reason: 'atelier redémarré', interrupted: true };
-      const rendu = UUID.test(id) ? await appel(`/jobs/${id}/fail`, interruption) : null;
-      if (!rendu || rendu.ok || rendu.status === 404) {
-        fs.rmSync(EN_COURS, { force: true });
-        if (rendu?.ok) console.log(`film ${id} interrompu : rendu à la plateforme pour être repris`);
-      }
-    } catch {
-      await attendre(15);
-    }
-  }
+  console.log(`atelier de films : à l'écoute de ${PLATEFORME}${SCENARIOS_SEULS ? ', scénarios seulement' : ''}`);
+  // Des films étaient tenus : attendre de savoir lesquels ne le sont plus, pour les reprendre avant d'en prendre un autre.
+  if (marques(DONNEES).length) await attendre(SILENCE_MS / 1000);
   for (;;) {
     let tache = null;
+    await rendreLesOrphelins();
     try {
-      const reponse = await appel('/jobs/next', { own_key: CLE_PROPRE !== '', rgb: true });
+      const reponse = await appel('/jobs/next', { own_key: CLE_PROPRE !== '', rgb: !SCENARIOS_SEULS, scenarios_only: SCENARIOS_SEULS });
       if (reponse.status === 200) tache = await reponse.json();
       else if (reponse.status !== 204) console.error(`la plateforme répond ${reponse.status}`);
     } catch (e) {
