@@ -47,7 +47,7 @@ import { Switch } from '../ui/switch';
 import { Tooltip } from '../ui/tooltip';
 import { createDraftQueue } from '../canvas/draft-queue.js';
 import { refreshDeckMarkdown, stripSlideDeckBlock, withDeckOf } from '../canvas/slide-deck.js';
-import { downloadSlidesPdf, downloadSlidesPptx } from '../canvas/slide-export.js';
+import { downloadDocx, downloadSlidesPdf, downloadSlidesPptx } from '../canvas/slide-export.js';
 import { RoleMentionPicker, roleColorStyle } from './roles';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 
@@ -2255,11 +2255,22 @@ function SopStudio({ sopId }) {
                                             )}
                                         </>
                                     ) : (
-                                        <DropdownMenuItem asChild className="whitespace-nowrap">
-                                            <a href={`${base}/sop/${sopId}/pdf`} data-testid="sop-export-pdf">
-                                                <Download /><span>{__('Export SOP as PDF')}</span>
-                                            </a>
-                                        </DropdownMenuItem>
+                                        <>
+                                            <DropdownMenuItem asChild className="whitespace-nowrap">
+                                                <a href={`${base}/sop/${sopId}/pdf`} data-testid="sop-export-pdf">
+                                                    <Download /><span>{__('Export SOP as PDF')}</span>
+                                                </a>
+                                            </DropdownMenuItem>
+                                            {canEdit && (
+                                                <DropdownMenuItem
+                                                    className="whitespace-nowrap"
+                                                    onSelect={() => downloadDocx({ content: displayedDocMd, meta, title })}
+                                                    data-testid="sop-export-docx"
+                                                >
+                                                    <FileText /><span>{__('Export to Word')}</span>
+                                                </DropdownMenuItem>
+                                            )}
+                                        </>
                                     )}
                                     <DropdownMenuItem
                                         className="whitespace-nowrap"

@@ -112,6 +112,12 @@ final class WebinarBroadcastService
             }
             $hash = substr(hash('sha256', $ttsVoice . '|' . $script), 0, 12);
             $audioKey = "webinars/{$widLower}/audio/slide-{$page['page']}-{$hash}.mp3";
+            // Already said by this voice: neither made nor paid again.
+            if (($page['audio_key'] ?? null) === $audioKey) {
+                $rendered++;
+                $totalSec += $page['duration_sec'];
+                continue;
+            }
             $bytes = $this->synthesizeSpeech($script, $ttsVoice);
             if ($bytes !== null && strlen($bytes) > 256) {
                 $this->writeAudio($audioKey, $bytes);

@@ -18,7 +18,7 @@ import { CommentMarks, commentMarksKey } from './comment-marks.js';
 import { markdown, wordExtensions } from './extensions.js';
 import { BLOCKS, BlockHandle, BubbleBar, RoleMention, SlashCommand } from './menus.jsx';
 import { stripSlideDeckBlock, withDeckOf } from './slide-deck.js';
-import { downloadSlidesPptx } from './slide-export.js';
+import { downloadDocx, downloadSlidesPptx } from './slide-export.js';
 import { VisualCodeBlock } from '../visuals/visual-code-block.jsx';
 import { VisualStudioView } from '../visuals/VisualStudioView.jsx';
 import { serializeVisualJson } from '../visuals/visual-spec.js';
@@ -1199,6 +1199,9 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                         <DropdownMenuContent align="end" className="w-56">
                             <DropdownMenuItem onSelect={copy} data-testid="canvas-copy-btn"><Copy stroke={1.5} />{__('Copy the text')}</DropdownMenuItem>
                             <DropdownMenuItem onSelect={download}><Download stroke={1.5} />{__('Download (.md)')}</DropdownMenuItem>
+                            {!slides && !editing && (
+                                <DropdownMenuItem onSelect={() => downloadDocx({ content: view.content.replace(PREVIEW_LINE, ''), title: view.title })} data-testid="canvas-docx"><FileText stroke={1.5} />{__('Export to Word')}</DropdownMenuItem>
+                            )}
                             {slides && !editing && (
                                 <>
                                     <DropdownMenuItem onSelect={() => exportSlidesPdf()} data-testid="canvas-slides-pdf"><Download stroke={1.5} />{__('Export as PDF (16:9)')}</DropdownMenuItem>

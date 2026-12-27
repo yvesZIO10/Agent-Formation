@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { followDeck, SpokenAnswers } from './presentation.mjs';
+import { followDeck, SpokenAnswers, hostAudible } from './presentation.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -1229,8 +1229,8 @@ function attachHostWs(room, ws) {
         if (isBinary) {
             const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
             if (buf.length > 1 && buf[0] === 0x01) {
-                // Suppress stale AI speech frames while a human speaker holds the floor (clean zero-overlap barge-in).
-                if (room.activeSpeaker === null) {
+                // No stale AI speech over a human question (clean zero-overlap barge-in); its answer is heard.
+                if (hostAudible(room.activeSpeaker, Date.now())) {
                     broadcastBinary(room, buf);
                 }
             }
