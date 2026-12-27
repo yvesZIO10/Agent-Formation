@@ -44,7 +44,7 @@ class NextFilmRequestHandler extends FilmStudioApi implements RequestHandlerInte
         $this->heartbeat->holdsKey($own);
         $key = $this->options->resolve('option.anthropic.api_key');
         $key = is_string($key) ? trim($key) : '';
-        $job = $key === '' && !$own ? null : $this->films->next();
+        $job = $key === '' && !$own ? null : $this->films->next(is_array($body) && ($body['scenarios_only'] ?? false) === true);
 
         if ($job === null && ($body['rgb'] ?? false) === true && ($rgb = $this->colors->next()) !== null) {
             return new JsonResponse($rgb);

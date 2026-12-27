@@ -25,3 +25,23 @@ test('the scenario written in this try is read, never the one of a try before no
   assert.equal(texteDuScenario(dossier, 0), '');
   fs.rmSync(racine, { recursive: true });
 });
+
+test("le film d'un atelier arrêté est rendu une seule fois, celui d'un atelier en vie jamais", async () => {
+  const { tenir, orphelins } = await import('./atelier.mjs');
+  const donnees = fs.mkdtempSync(path.join(os.tmpdir(), 'ateliers-'));
+  const lacher = tenir({ id: 'vivant' }, donnees);
+  // Un atelier mort, et la marque unique d'une version d'avant.
+  for (const nom of ['en-cours-mort.json', 'en-cours.json']) {
+    fs.writeFileSync(path.join(donnees, nom), JSON.stringify({ id: nom }));
+    fs.utimesSync(path.join(donnees, nom), new Date(Date.now() - 120_000), new Date(Date.now() - 120_000));
+  }
+  const pris = orphelins(donnees);
+  assert.deepEqual(pris.map((m) => JSON.parse(fs.readFileSync(m, 'utf8')).id).sort(), ['en-cours-mort.json', 'en-cours.json']);
+  assert.deepEqual(orphelins(donnees), [], 'un autre atelier ne les reprend pas');
+  // L'atelier qui les avait pris s'arrête à son tour : ils ne sont pas perdus.
+  assert.equal(orphelins(donnees, Date.now() + 80_000).length, 0);
+  lacher();
+  assert.equal(fs.existsSync(path.join(donnees, 'en-cours-vivant.json')), false);
+  assert.equal(orphelins(donnees, Date.now() + 100_000).length, 2);
+  fs.rmSync(donnees, { recursive: true, force: true });
+});

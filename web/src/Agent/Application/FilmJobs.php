@@ -11,6 +11,7 @@ use Agent\Infrastructure\MediaStore;
 use Agent\Infrastructure\SceneVisualGenerator;
 use Conversation\Application\ConversationNotes;
 use DateTimeImmutable;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Ramsey\Uuid\Uuid;
@@ -51,7 +52,6 @@ class FilmJobs
     public const PLAN_IMAGES = 3;
     /** What the studio says it is doing, in the order it does it. */
     public const STEPS = ['plan', 'voix', 'dessin', 'controle', 'rendu', 'son', 'verification', 'livraison'];
-    private const STAGE = "JSON_UNQUOTE(JSON_EXTRACT(narration, '$.film.stage'))";
     /** What the studio may take: a scenario to write, or a film to make. */
     public const WAITING = "status = ? AND JSON_UNQUOTE(JSON_EXTRACT(narration, '$.film.stage')) IN ('plan', 'make')";
 
@@ -97,23 +97,14 @@ class FilmJobs
     /**
      * The next film to make, taken: a try is counted at once, so two studios never make the same one.
      *
+     * @param bool $plansOnly a studio kept for the scenarios: its creators read theirs while the others make films
      * @return array<string,mixed>|null
      */
-    public function next(): ?array
+    public function next(bool $plansOnly = false): ?array
     {
         $this->retire();
-        $connection = $this->em->getConnection();
-        $stale = (new DateTimeImmutable())->modify('-' . self::STALE_MINUTES . ' minutes')->format('Y-m-d H:i:s');
-        $waiting = self::WAITING . ' AND attempts < ? AND (attempts = 0 OR updated_at < ?)';
-        $params = [MediaAssetEntity::UPLOADING, self::MAX_ATTEMPTS, $stale];
-        // A scenario takes minutes and its creator is waiting to read it: before a film, which takes hours.
-        $order = self::STAGE . " = 'plan' DESC, updated_at";
-        foreach ($connection->fetchFirstColumn("SELECT id FROM media_asset WHERE {$waiting} ORDER BY {$order} LIMIT 5", $params) as $id) {
-            $taken = $connection->executeStatement(
-                "UPDATE media_asset SET attempts = attempts + 1, updated_at = ? WHERE id = ? AND {$waiting}",
-                [(new DateTimeImmutable())->format('Y-m-d H:i:s'), $id, ...$params],
-            );
-            $asset = $taken === 1 ? $this->em->find(MediaAssetEntity::class, new Id(Uuid::fromBytes((string) $id)->toString())) : null;
+        while (($id = $this->take($plansOnly)) !== null) {
+            $asset = $this->em->find(MediaAssetEntity::class, new Id(Uuid::fromBytes($id)->toString()));
             if (!$asset instanceof MediaAssetEntity) {
                 continue;
             }
@@ -160,6 +151,50 @@ class FilmJobs
         }
 
         return null;
+    }
+
+    /**
+     * Takes the id of the next film, one studio at a time. The scenarios first, then a film cut short, then the company
+     * least served over the last day, then the oldest. Never a film whose project another studio has open: two retouches of one film.
+     */
+    private function take(bool $plansOnly): ?string
+    {
+        $db = $this->em->getConnection();
+        if ((int) $db->fetchOne("SELECT GET_LOCK('film_next', 5)") !== 1) {
+            return null;
+        }
+        try {
+            $stale = (new DateTimeImmutable())->modify('-' . self::STALE_MINUTES . ' minutes')->format('Y-m-d H:i:s');
+            $project = static fn(string $m): string => "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT({$m}.narration, '$.film.job')), 'null'), BIN_TO_UUID({$m}.id))";
+            $stage = static fn(string $m): string => "JSON_UNQUOTE(JSON_EXTRACT({$m}.narration, '$.film.stage'))";
+            $id = $db->fetchOne(
+                "SELECT m.id FROM media_asset m
+                 WHERE m.status = :uploading AND {$stage('m')} IN (:stages) AND m.attempts < :max AND (m.attempts = 0 OR m.updated_at < :stale)
+                   AND NOT EXISTS (SELECT 1 FROM media_asset o WHERE o.workspace_id = m.workspace_id AND o.id <> m.id AND o.status = :uploading
+                       AND o.attempts > 0 AND o.updated_at >= :stale AND {$stage('o')} IN ('plan', 'make') AND {$project('o')} = {$project('m')})
+                 ORDER BY {$stage('m')} = 'plan' DESC, m.updated_at < '2001-01-01' DESC,
+                   (SELECT COUNT(*) FROM media_asset s WHERE s.workspace_id = m.workspace_id AND s.attempts > 0 AND s.updated_at >= :day
+                       AND JSON_EXTRACT(s.narration, '$.film') IS NOT NULL),
+                   m.updated_at
+                 LIMIT 1",
+                [
+                    'uploading' => MediaAssetEntity::UPLOADING,
+                    'stages' => $plansOnly ? [self::PLAN] : [self::PLAN, self::MAKE],
+                    'max' => self::MAX_ATTEMPTS,
+                    'stale' => $stale,
+                    'day' => (new DateTimeImmutable())->modify('-1 day')->format('Y-m-d H:i:s'),
+                ],
+                ['stages' => ArrayParameterType::STRING],
+            );
+            if ($id === false) {
+                return null;
+            }
+            $db->executeStatement('UPDATE media_asset SET attempts = attempts + 1, updated_at = ? WHERE id = ?', [(new DateTimeImmutable())->format('Y-m-d H:i:s'), $id]);
+
+            return (string) $id;
+        } finally {
+            $db->fetchOne("SELECT RELEASE_LOCK('film_next')");
+        }
     }
 
     /**

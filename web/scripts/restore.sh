@@ -40,7 +40,7 @@ if [ "${RESTORE_CONFIRM:-}" != "RESTAURER" ]; then
 fi
 
 # Stop only active writer services present in the current topology (1-node, 2-node Control Plane, or films profile).
-RUNNING_WRITERS="$(docker compose ps --services --status running 2>/dev/null | grep -E '^(app|media-worker|film-studio|webinar-relay)$' || true)"
+RUNNING_WRITERS="$(docker compose ps --services --status running 2>/dev/null | grep -E '^(app|media-worker|film-studio(-plus|-scenarios)?|webinar-relay)$' || true)"
 if [ -n "$RUNNING_WRITERS" ]; then
     # shellcheck disable=SC2086
     docker compose stop $RUNNING_WRITERS

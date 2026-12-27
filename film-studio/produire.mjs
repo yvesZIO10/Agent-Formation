@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { plafondRendu } from './concurrence.mjs';
-import { coutDuPassage } from './cout.mjs';
+import { coutDuPassage, coutReel, plafondPourSdk } from './cout.mjs';
 
 const JOB = process.env.FILM_JOB_DIR || '/job';
 const LIB = process.env.LEMO_OPUSCAR_HOME || '/opt/lemo-opuscar';
@@ -87,7 +87,7 @@ ${brief}`
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
       disallowedTools: ['AskUserQuestion'],
-      ...(plafond > 0 ? { maxBudgetUsd: plafond } : {}),
+      ...(plafond > 0 ? { maxBudgetUsd: plafondPourSdk(plafond, process.env.FILM_MODEL) } : {}),
     },
   })) {
     journal.write(JSON.stringify(m) + '\n');
@@ -106,9 +106,10 @@ ${brief}`
       }
     }
     if (m.type === 'result') {
+      const total = coutReel(m.total_cost_usd, m.modelUsage);
       bilan = {
         etat: m.subtype, erreur: m.is_error, session: m.session_id, duree_ms: m.duration_ms,
-        tours: m.num_turns, cout_usd_estime: coutDuPassage(m.total_cost_usd, m.session_id, avant), cout_total_usd: m.total_cost_usd, modeles: m.modelUsage,
+        tours: m.num_turns, cout_usd_estime: coutDuPassage(total, m.session_id, avant), cout_total_usd: total, modeles: m.modelUsage,
       };
     }
   }
