@@ -27,7 +27,7 @@ import { Select } from '../ui/select';
 import { Tooltip } from '../ui/tooltip';
 import { adminApi } from './lib';
 
-const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
+const DocumentEditor = lazy(() => import('../document-editor.js').then((m) => ({ default: m.DocumentEditor })));
 
 const SECTIONS = [
     { key: 'all', label: 'Tous', icon: FileText },

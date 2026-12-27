@@ -14,7 +14,7 @@ import { usePill, AdaptiveContextMenu, AdaptiveHoverPill, ClickOutsidePopover, M
 import { TaskLinkBubbleIcon } from '../components/ui/Icon';
 import { computePopdownPlacement } from './popdown';
 import { Tooltip } from './tooltip';
-import { useAppDarkMode } from '../visuals/visual-dark-adapt.js';
+import { useAppDarkMode } from '../../editor/visuals/visual-dark-adapt.js';
 
 /** Shared column width for full-page chat threads and composers (docs/DESIGN.md: 768 px). */
 export const CHAT_COLUMN = 'mx-auto w-full max-w-[768px] px-4';
@@ -236,8 +236,8 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
         if (blocks.length === 0) return undefined;
         let cancelled = false;
         Promise.all([
-            import('../visuals/visual-spec.js'),
-            import('../visuals/VisualRenderer.jsx'),
+            import('../../editor/visuals/visual-spec.js'),
+            import('../../editor/visuals/VisualRenderer.jsx'),
         ]).then(([{ parseVisualJson }, { renderVisualSvgString }]) => {
             if (cancelled) return;
             for (const el of blocks) {
@@ -278,9 +278,9 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
             event.preventDefault();
             const raw = decodeURIComponent(visualCopyBtn.getAttribute('data-visual') || '');
             const [{ parseVisualJson }, { compileVisualToDesignElements, canvasDimensions }, { setCanvasClipboard }] = await Promise.all([
-                import('../visuals/visual-spec.js'),
-                import('../visuals/visual-layouts.js'),
-                import('../canvas/scene-geometry.js'),
+                import('../../editor/visuals/visual-spec.js'),
+                import('../../editor/visuals/visual-layouts.js'),
+                import('../../editor/scene-geometry.js'),
             ]);
             const spec = parseVisualJson(raw);
             const dims = canvasDimensions(spec.aspectRatio || '16:9');
@@ -298,8 +298,8 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
             event.preventDefault();
             const raw = decodeURIComponent(visualSvgBtn.getAttribute('data-visual') || '');
             const [{ parseVisualJson }, { exportVisualAsSvg }] = await Promise.all([
-                import('../visuals/visual-spec.js'),
-                import('../visuals/VisualRenderer.jsx'),
+                import('../../editor/visuals/visual-spec.js'),
+                import('../../editor/visuals/VisualRenderer.jsx'),
             ]);
             const spec = parseVisualJson(raw);
             exportVisualAsSvg(spec, { filename: spec.title });
@@ -310,8 +310,8 @@ export function ChatMarkdown({ text, scope = '', compact = false, citations = nu
             event.preventDefault();
             const raw = decodeURIComponent(visualPngBtn.getAttribute('data-visual') || '');
             const [{ parseVisualJson }, { exportVisualAsPng }] = await Promise.all([
-                import('../visuals/visual-spec.js'),
-                import('../visuals/VisualRenderer.jsx'),
+                import('../../editor/visuals/visual-spec.js'),
+                import('../../editor/visuals/VisualRenderer.jsx'),
             ]);
             const spec = parseVisualJson(raw);
             await exportVisualAsPng(spec, { scale: 2, filename: spec.title });

@@ -7,7 +7,7 @@ import FullReload from 'vite-plugin-full-reload';
  * Rewrites named barrel imports from `@tabler/icons-react` to direct per-icon ESM imports
  * so Vite/Rollup only parses the ~250 icons actually used instead of all 5,900+ icons.
  */
-function tablerDirectImports() {
+export function tablerDirectImports() {
     const re = /import\s*\{([^}]*)\}\s*from\s*['"]@tabler\/icons-react['"]\s*;?/g;
     return {
         name: 'tabler-direct-imports',

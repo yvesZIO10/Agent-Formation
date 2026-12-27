@@ -1,7 +1,7 @@
 import { forwardRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconDots, IconPin } from '@tabler/icons-react';
-import { cn } from '../../lib';
+import { cn } from '../../lib/ui.js';
 import { Icon } from './Icon';
 import { AdaptiveContextMenu, ClickOutsidePopover, createContextAnchor } from './Overlays';
 

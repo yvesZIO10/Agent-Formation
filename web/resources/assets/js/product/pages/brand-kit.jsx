@@ -6,7 +6,7 @@ import {
 } from '../common';
 import { api, canManage, canSeeTeams, cn, humanError, upload, useResource } from '../lib';
 import { useSession } from '../shell';
-import { notifyBrandKitUpdated } from '../visuals/use-brand-kit.js';
+import { notifyBrandKitUpdated } from '../use-brand-kit.js';
 import { Button } from '../ui/button';
 import { ColorPicker } from '../ui/color-picker';
 import { Dialog, DialogContent } from '../ui/dialog';

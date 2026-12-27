@@ -1,0 +1,8 @@
+/* The styles of the editor in another project: one file to import. The colours are the --ds-* tokens, to redefine there. */
+@import "tailwindcss" source(none);
+@source "../js/editor";
+@source "../js/product/ui";
+@source "../js/product/components/ui";
+@plugin "@tailwindcss/typography";
+@import "./design-system/tokens.css";
+@import "./shared.css";

@@ -2,7 +2,7 @@ import { forwardRef } from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { IconLoader2, IconSearch, IconX } from '@tabler/icons-react';
 import { cva } from 'class-variance-authority';
-import { cn } from '../../lib';
+import { cn } from '../../lib/ui.js';
 import { Tooltip } from '../../ui/tooltip';
 import { Icon, TaskLinkBubbleIcon } from './Icon';
 

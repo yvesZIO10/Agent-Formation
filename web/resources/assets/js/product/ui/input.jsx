@@ -2,7 +2,7 @@ import { forwardRef, useState } from 'react';
 import * as LabelPrimitive from '@radix-ui/react-label';
 import { IconLoader2, IconMinus, IconPlus, IconSearch } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
-import { cn } from '../lib';
+import { cn } from '../lib/ui.js';
 
 const field = 'w-full rounded-[var(--ds-radius-base)] border border-[var(--ds-border)] bg-[var(--ds-surface-2)] text-sm text-[var(--ds-text-primary)] transition-colors duration-[var(--ds-dur-hover)] placeholder:text-[var(--ds-text-muted)] hover:border-[var(--ds-border-strong)] focus-visible:border-[var(--ds-border-strong)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-[var(--ds-danger)]';
 
