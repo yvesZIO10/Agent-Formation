@@ -417,4 +417,42 @@ final class SopPresentationTest extends AgentTestCase
         self::assertLessThan(300, $this->request('DELETE', "/api/workspaces/{$this->c->id()}/knowledge/items/$id", $this->c->owner)->getStatusCode());
         self::assertNull($decks->readDeckPdf($this->c->id(), $id, 1));
     }
+
+    public function testAnAgentLiveFollowsAPresentationPublishedAgain(): void
+    {
+        $deck = static fn(string ...$notes): string => SlideDeck::join('# Bonjour', (string) json_encode(['theme' => 'dark', 'slides' => array_map(
+            static fn(string $id, string $note): array => ['id' => $id, 'notes' => $note, 'elements' => []],
+            array_keys($notes),
+            $notes,
+        )], JSON_UNESCAPED_UNICODE));
+        $id = $this->presentation($deck(a: 'Note A', b: 'Note B'));
+        $this->publish($id);
+        $webinars = "/api/workspaces/{$this->c->id()}/webinars";
+        $webinar = $this->json($this->request('POST', $webinars, $this->c->creator, ['title' => 'Session', 'agent_mode' => 'webinar']))['data']['id'];
+        $this->printing(2, fn() => self::assertSame(200, $this->request('POST', "$webinars/$webinar/deck/prepare", $this->c->creator, ['kb_item_id' => $id])->getStatusCode()));
+        $config = fn(): array => $this->json($this->request('GET', "$webinars/$webinar", $this->c->creator))['data']['webinar_config'];
+        $pages = $config()['deck_pages'];
+        $pages[1]['speaker_script'] = 'Mon texte';
+        $this->request('PATCH', "$webinars/$webinar", $this->c->creator, ['webinar_config' => ['deck_pages' => $pages]]);
+
+        $follow = fn(): array => $this->service(WebinarDeckService::class)->followPublications();
+        self::assertSame([], $this->printing(0, $follow), 'nothing was published');
+        // A new slide first, a new note on the first one, a new note on the one edited by hand.
+        $this->save($id, ['draft_markdown' => $deck(c: 'Note C', a: 'Note A2', b: 'Note B2')]);
+        $this->publish($id);
+
+        $key = [str_replace('-', '', $webinar)];
+        $this->connection()->executeStatement("INSERT INTO webinar_registration (id, webinar_id, workspace_id, email, source, access_token_hash, registered_at, last_seen_at) SELECT UNHEX(REPLACE(UUID(), '-', '')), id, workspace_id, 'x@demo.test', 'direct', SHA2('x', 256), UTC_TIMESTAMP(), UTC_TIMESTAMP() FROM webinar WHERE id = UNHEX(?)", $key);
+        self::assertSame([], $this->printing(0, $follow), 'someone is in the room');
+        $this->connection()->executeStatement('UPDATE webinar_registration SET last_seen_at = UTC_TIMESTAMP() - INTERVAL 11 MINUTE WHERE webinar_id = UNHEX(?)', $key);
+
+        self::assertCount(1, $this->printing(0, $follow), 'the renderer is down');
+        self::assertSame(1, $config()['deck_version'], 'the session keeps the slides it had');
+
+        self::assertCount(1, $this->printing(3, $follow));
+        $now = $config();
+        self::assertSame([2, ['Note C', 'Note A2', 'Mon texte']], [$now['deck_version'], array_column($now['deck_pages'], 'speaker_script')]);
+        self::assertStringStartsWith('%PDF-', $this->service(WebinarDeckService::class)->readDeckPdf($this->c->id(), $id, 2)['bytes'] ?? '');
+        self::assertSame([], $this->printing(0, $follow), 'once');
+    }
 }

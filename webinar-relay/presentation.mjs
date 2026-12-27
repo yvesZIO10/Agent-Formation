@@ -1,5 +1,5 @@
 // Match printed evidence against the host transcript only, never against a participant's question.
-const stop = new Set('avec cette votre nous vous etre dans pour alors tout plus quand cette sans meme encore fait comme sont doit tous faire faut voila bien tres merci page slide numero donc aussi voici avec avant apres aucun dont sujet the that with from this will'.split(' '));
+const stop = new Set('avec cette votre nous vous etre dans pour alors tout plus quand cette sans meme encore fait comme sont doit tous faire faut voila bien tres merci page slide numero donc aussi voici avec avant apres aucun dont sujet poser question questions the that with from this will'.split(' '));
 const normalize = s => String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const words = s => normalize(s).split(' ').filter(w => w.length >= 4 && !stop.has(w)).map(w => w.replace(/s$/, ''));
 const numbers = 'zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize dix-sept dix-huit dix-neuf'.split(' ');
@@ -43,7 +43,8 @@ export function followDeck(pages) {
             tail = tail.slice(complete.length);
             return page === current ? null : page;
         }
-        // For an unannounced transition, require multiple distinct words exclusive to a single page.
+        // For an unannounced transition, require multiple distinct words exclusive to a single page:
+        // two for the next page, three for a jump, which everyday words would cause too easily.
         const votes = new Map();
         for (const term of new Set(words(complete).slice(-10))) {
             const candidates = index.get(term);
@@ -51,12 +52,18 @@ export function followDeck(pages) {
             const [p] = candidates;
             votes.set(p, (votes.get(p) || 0) + 1);
         }
-        const winners = [...votes].filter(([,n]) => n >= 2);
+        const winners = [...votes].filter(([p, n]) => n >= (p === current + 1 ? 2 : 3));
         if (winners.length !== 1 || winners[0][0] === current) return null;
         tail = tail.slice(complete.length);
         return winners[0][0];
     };
 }
+
+/**
+ * Who has the floor hears no stale sentence of the host while asking, but the whole room hears the answer:
+ * the voice is back as soon as the speaker has spoken and falls silent, and cut again if they go on.
+ */
+export const hostAudible = (speaker, now) => !speaker || (speaker.hasSpoken && now - speaker.lastVoiceAt > 500);
 
 // A commentary can be ignored while the host is starting up or moving between slides.
 // Serialize requests and confirm delivery from output words, not the WebSocket send.

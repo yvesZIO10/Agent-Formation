@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { followDeck, pageMention, SpokenAnswers } from './presentation.mjs';
+import { followDeck, hostAudible, pageMention, SpokenAnswers } from './presentation.mjs';
 
 test('numéros en plusieurs trames et transitions sans commande', () => {
     const follow = followDeck([
@@ -17,6 +17,23 @@ test('numéros en plusieurs trames et transitions sans commande', () => {
     assert.equal(follow('Retour à la première page.', 2), 1);
     assert.equal(pageMention('Allez à la page vingt et un.'), 21);
     assert.equal(pageMention('Page dix-huit'), 18);
+});
+
+test('des mots courants ne font pas sauter de page', () => {
+    const follow = followDeck([
+        {page: 1, text: 'Bienvenue au magasin'},
+        {page: 2, text: 'Saluer, sourire'},
+        {page: 4, text: 'Poser des questions et guider le client. Le noyer d\'informations, allonger les explications.'},
+    ]);
+    assert.equal(follow('Vous pouvez poser vos questions, je vais vous guider avec des explications. ', 1), null);
+    assert.equal(follow('Ne pas le noyer d\'informations, ni allonger les explications. ', 1), 4);
+});
+
+test('la réponse à un participant qui garde le micro est entendue', () => {
+    assert.equal(hostAudible(null, 0), true);
+    assert.equal(hostAudible({ hasSpoken: false, lastVoiceAt: 0 }, 9000), false, 'pas encore de question');
+    assert.equal(hostAudible({ hasSpoken: true, lastVoiceAt: 1000 }, 1200), false, 'il parle');
+    assert.equal(hostAudible({ hasSpoken: true, lastVoiceAt: 1000 }, 1600), true, 'il a fini');
 });
 
 test('une citation exige le numéro attendu et le contenu, sans lecture concurrente', () => {
