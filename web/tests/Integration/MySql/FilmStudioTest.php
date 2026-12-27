@@ -392,6 +392,52 @@ final class FilmStudioTest extends AgentTestCase
     }
 
     /**
+     * Several studios on one queue: never the same film twice, never two at once in the project of one film, the
+     * companies in turn, and a studio kept for the scenarios.
+     */
+    public function testSeveralStudiosShareTheQueue(): void
+    {
+        $em = $this->service(EntityManagerInterface::class);
+        $db = $em->getConnection();
+        $other = $this->company('autre');
+        $ask = function (object $company, string $title) use ($em): string {
+            $owner = $em->find(UserEntity::class, $company->owner->getId());
+            $conversation = new ConversationEntity($em->find($company->workspace::class, $company->workspace->getId()), $owner, $title);
+            $em->persist($conversation);
+            $em->flush();
+            $this->service(MakeFilmTool::class)->call($conversation, $owner, ['title' => $title, 'brief' => "Un film sur $title."]);
+
+            return Uuid::fromBytes((string) $em->getConnection()->fetchOne('SELECT id FROM media_asset ORDER BY created_at DESC, id DESC LIMIT 1'))->toString();
+        };
+        $set = static function (string $id, string $json, string $at) use ($db): void {
+            $db->executeStatement('UPDATE media_asset SET narration = JSON_MERGE_PATCH(narration, ?), updated_at = ? WHERE id = UUID_TO_BIN(?)', [$json, $at, $id]);
+        };
+        [$a1, $a2, $a3] = [$ask($this->c, 'un'), $ask($this->c, 'deux'), $ask($this->c, 'trois')];
+        $b1 = $ask($other, 'autre');
+        // a1 and a2 are two retouches of one film; b1 was asked last.
+        $make = '{"film":{"stage":"make","mode":"retouch","job":"01a2b25c-880c-70fd-8037-7a2b4c619d6f"}}';
+        $set($a1, $make, '2026-01-01 08:00:00');
+        $set($a2, $make, '2026-01-01 08:01:00');
+        $set($a3, '{"film":{"stage":"make","mode":"produce"}}', '2026-01-01 08:02:00');
+        $set($b1, '{"film":{"stage":"make","mode":"produce"}}', '2026-01-01 08:03:00');
+
+        self::assertSame(204, $this->studio('/jobs/next', ['scenarios_only' => true])->getStatusCode(), 'no scenario to write: a studio of scenarios makes no film');
+        $given = [];
+        while (($answer = $this->studio('/jobs/next'))->getStatusCode() === 200) {
+            $given[] = $this->json($answer)['id'];
+        }
+        self::assertSame([$a1, $b1, $a3], $given, 'the other company before the second film of the first, and a2 waits for its project');
+
+        // The first retouch ends: the second may open the project.
+        $db->executeStatement("UPDATE media_asset SET status = 'ready' WHERE id = UUID_TO_BIN(?)", [$a1]);
+        self::assertSame($a2, $this->json($this->studio('/jobs/next'))['id']);
+
+        // A scenario asked while every studio makes a film: the one kept for them takes it.
+        $b2 = $ask($other, 'scénario');
+        self::assertSame($b2, $this->json($this->studio('/jobs/next', ['scenarios_only' => true]))['id']);
+    }
+
+    /**
      * The key of the studio is the administration's (Settings → Claude, the one of the conversation), given with each film. A studio with no key at
      * all is given nothing: the film waits, its try is not spent, and Statut says what is missing.
      */

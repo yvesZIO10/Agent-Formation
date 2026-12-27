@@ -6,3 +6,18 @@ export function coutDuPassage(total, session, avant) {
   const paye = avant?.session === session ? Number(avant.cout_total_usd ?? avant.cout_usd_estime) || 0 : 0;
   return total >= paye ? total - paye : total;
 }
+
+// Le SDK 0.3.334 ne connaît pas ces modèles (`costBasis: "unknown"`) et les compte au tarif d'Opus : tant de fois leur vrai prix,
+// en entrée, en sortie et en cache. Vérifié le 27/12 sur les jetons d'un scénario : 2,38 $ dits, 1,19 $ réels.
+// À retirer quand le SDK les connaît : le coût se corrige alors seul (`costBasis: "list"`), le plafond non.
+const FOIS_TROP = { 'claude-sonnet-5-6': 2 };
+
+/** Le plafond à donner au SDK pour qu'il coupe au vrai prix voulu. */
+export const plafondPourSdk = (plafond, modele) => plafond * (FOIS_TROP[modele] ?? 1);
+
+/** Le vrai total de la session : celui du SDK, moins ce qu'il compte en trop pour les modèles qu'il ne connaît pas. */
+export function coutReel(total, modeles) {
+  if (!Number.isFinite(total)) return total;
+  return Object.entries(modeles || {}).reduce((somme, [modele, u]) =>
+    u?.costBasis === 'unknown' && FOIS_TROP[modele] ? somme - u.costUSD * (1 - 1 / FOIS_TROP[modele]) : somme, total);
+}

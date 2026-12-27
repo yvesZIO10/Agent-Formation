@@ -5,6 +5,47 @@
 #   Tests   : docker compose --profile test run --rm test
 #   Browser : bash scripts/e2e.sh
 
+# What every film studio has in common (film-studio, film-studio-plus, film-studio-scenarios below).
+x-film-studio: &film-studio
+  profiles: ["films"]
+  build:
+    context: ../film-studio
+  image: demobox-film-studio:proto
+  restart: unless-stopped
+  # Sized for a 6 GB Docker machine beside the rest of the stack: on 03/12 an 8 GB limit and 16 CPUs let the
+  # renders take all the memory and froze Docker. Raise both together on a real server, with FILM_MAX_WORKERS.
+  cpus: "${FILM_STUDIO_CPUS:-4}"
+  cpu_shares: 256
+  mem_limit: "${FILM_STUDIO_MEM_LIMIT:-3g}"
+  memswap_limit: "${FILM_STUDIO_MEMSWAP_LIMIT:-4g}"
+  oom_score_adj: 500
+  env_file:
+    - .env.film
+  environment:
+    PLATFORM_URL: "http://app:8080"
+    FILM_MAX_WORKERS: "${FILM_MAX_WORKERS:-2}"
+  shm_size: 1gb
+  volumes:
+    # The project of each film (a retouch reopens it) and the styles each company keeps.
+    - film_studio_data:/data
+  depends_on:
+    app:
+      condition: service_healthy
+  # Isolated from MySQL, Qdrant, SeaweedFS, webinar-relay and demo-browser:
+  # film-studio can only reach `app:8080` and public HTTPS endpoints (Lot 11, PR 11.2).
+  networks:
+    - film_isolated
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  cap_add:
+    - SETUID
+    - SETGID
+    - CHOWN
+    - DAC_OVERRIDE
+    - FOWNER
+
 services:
   app:
     build:
@@ -154,45 +195,28 @@ services:
   # minutes each. It talks to the platform with its own token (.env.film) and writes the film by a signed link.
   # Started on demand: docker compose --profile films up -d film-studio
   film-studio:
-    profiles: ["films"]
-    build:
-      context: ../film-studio
-    image: demobox-film-studio:proto
+    <<: *film-studio
     container_name: agent_formation_film_studio
-    restart: unless-stopped
-    # Sized for a 6 GB Docker machine beside the rest of the stack: on 03/12 an 8 GB limit and 16 CPUs let the
-    # renders take all the memory and froze Docker. Raise both together on a real server, with FILM_MAX_WORKERS.
-    cpus: "${FILM_STUDIO_CPUS:-4}"
-    cpu_shares: 256
-    mem_limit: "${FILM_STUDIO_MEM_LIMIT:-3g}"
-    memswap_limit: "${FILM_STUDIO_MEMSWAP_LIMIT:-4g}"
-    oom_score_adj: 500
-    env_file:
-      - .env.film
+
+  # More studios on the same machine, sharing the queue and the projects: `film-studio-plus` makes films (count about
+  # 4 cores and 3 GB each), `film-studio-scenarios` only writes scenarios, so that nobody waits for a film to read
+  # theirs. None by default: FILM_STUDIOS_PLUS and FILM_STUDIOS_SCENARIOS in .env say how many.
+  film-studio-plus:
+    <<: *film-studio
+    deploy:
+      replicas: ${FILM_STUDIOS_PLUS:-0}
+
+  film-studio-scenarios:
+    <<: *film-studio
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 3g
     environment:
       PLATFORM_URL: "http://app:8080"
-      FILM_MAX_WORKERS: "${FILM_MAX_WORKERS:-2}"
-    shm_size: 1gb
-    volumes:
-      # The project of each film (a retouch reopens it) and the styles each company keeps.
-      - film_studio_data:/data
-    depends_on:
-      app:
-        condition: service_healthy
-    # Isolated from MySQL, Qdrant, SeaweedFS, webinar-relay and demo-browser:
-    # film-studio can only reach `app:8080` and public HTTPS endpoints (Lot 11, PR 11.2).
-    networks:
-      - film_isolated
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    cap_add:
-      - SETUID
-      - SETGID
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
+      FILM_MAX_WORKERS: "1"
+      FILM_SCENARIOS_ONLY: "1"
+    deploy:
+      replicas: ${FILM_STUDIOS_SCENARIOS:-0}
 
   # Live AI Demo Browser runner (Node 22 + Chromium + Playwright Core).
   # Never published outside the compose network; Nginx proxies only signed session streams.
