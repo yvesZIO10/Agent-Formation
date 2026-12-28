@@ -219,9 +219,10 @@ final class AgentSandboxTest extends ConversationTestCase
         self::assertContains('open_in_sandbox', $offered(json_decode($this->streamed()[0]['body'], true)));
 
         $this->openRouterModel();
+        $this->creatorChat('openai/gpt-test');
         $png = (string) base64_decode(self::PNG);
         $files = [$this->drop($id, 'ecran.png', $png), $this->drop($id, 'archive.bin', str_repeat("\x00\xFF\x10\x9C", 16))];
-        $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Et lui ?', 'model' => 'openai/gpt-test', 'files' => $files]);
+        $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Et lui ?', 'files' => $files]);
         $this->service(AfterResponse::class)->run();
         $body = json_decode($this->streamed()[1]['body'], true);
         self::assertSame('openai/gpt-test', $body['model']);

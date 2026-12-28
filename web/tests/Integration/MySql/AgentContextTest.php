@@ -132,13 +132,13 @@ final class AgentContextTest extends ConversationTestCase
     public function testALongThreadIsSummedUpOnceForAModelThatDoesNotDoIt(): void
     {
         $this->openRouterModel(context: 4000);
+        $this->creatorChat('openai/gpt-test');
         $id = $this->thread();
         $this->answers([$this->text('Noté.'), $this->text('Le tarif est de 45 000 FCFA.'), $this->text('Oui.')]);
         $this->world(['title' => '<summary>Tarif décidé : 45 000 FCFA.</summary>']);
-        $model = ['model' => 'openai/gpt-test'];
-        $this->ask($id, 'Le tarif est de 45 000 FCFA. ' . str_repeat('Voici tout le reste. ', 400), $model);
-        $this->ask($id, 'Quel tarif ?', $model);
-        $this->ask($id, 'Sûr ?', $model);
+        $this->ask($id, 'Le tarif est de 45 000 FCFA. ' . str_repeat('Voici tout le reste. ', 400));
+        $this->ask($id, 'Quel tarif ?');
+        $this->ask($id, 'Sûr ?');
 
         [, $second, $third] = array_map(static fn(array $messages): array => array_map(static fn(array $m): array => array_column($m['content'], 'text'), $messages), $this->bodies());
         self::assertSame(["Résumé du début de cette conversation :\n\nTarif décidé : 45 000 FCFA.", 'Quel tarif ?'], array_slice($second[0], 0, 2));
@@ -322,7 +322,8 @@ final class AgentContextTest extends ConversationTestCase
 
         // A model of the other provider cannot search: it reads them all.
         $this->openRouterModel();
-        $this->ask($id, 'Et lui ?', ['model' => 'openai/gpt-test']);
+        $this->creatorChat('openai/gpt-test');
+        $this->ask($id, 'Et lui ?');
         $other = array_last($this->bodies(whole: true));
         self::assertSame('openai/gpt-test', $other['model']);
         self::assertSame([], array_filter($other['tools'], static fn(array $tool): bool => isset($tool['defer_loading']) || $tool['name'] === ConversationToolbox::SEARCH));
@@ -343,7 +344,8 @@ final class AgentContextTest extends ConversationTestCase
             $this->text('Voilà.'),
         ]);
 
-        $this->ask($id, 'Un gros travail', ['model' => 'claude-haiku-5-5']);
+        $this->creatorChat('claude-haiku-5-5');
+        $this->ask($id, 'Un gros travail');
         $this->ask($id, 'La suite');
 
         [$first, $second] = $this->bodies(whole: true);
@@ -354,7 +356,8 @@ final class AgentContextTest extends ConversationTestCase
         self::assertSame([['advisor', 'done'], ['advisor', 'failed']], array_map(static fn(array $m): array => [$m['tool_calls'][0]['name'], $m['tool_calls'][0]['status']], [$messages[1], $messages[3]]));
 
         // A model as strong as the adviser asks nobody.
-        $this->ask($id, 'Et toi ?', ['model' => 'claude-opus-5-5']);
+        $this->creatorChat('claude-opus-5-5');
+        $this->ask($id, 'Et toi ?');
         $strong = array_last($this->bodies(whole: true));
         self::assertNotContains('advisor', array_column($strong['tools'], 'name'));
         self::assertStringNotContainsString('`advisor`', $strong['system'][0]['text']);
