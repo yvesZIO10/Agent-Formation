@@ -75,8 +75,6 @@ class SubAgents
             ]);
             $helper = new ConversationEntity($home->getWorkspace(), $user, $title);
             $helper->delegateFrom($call);
-            $helper->useModel($home->getModel());
-            $helper->useEffort($home->getEffort());
             $this->em->persist($helper);
             $this->em->persist(new ConversationMessageEntity($helper, 1, MessageRole::USER, [
                 // The results go with the answer that called it, which a reviewer does not read.

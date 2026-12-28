@@ -28,8 +28,6 @@ final class ConversationResource
         return [
             'id' => (string) $conversation->getId(),
             'title' => $conversation->getTitle(),
-            'model' => $conversation->getModel(),
-            'effort' => $conversation->getEffort(),
             'creation_mode' => $conversation->getCreationMode(),
             'execution_target' => $conversation->getExecutionTarget(),
             'aspect_ratio' => $conversation->getAspectRatio(),

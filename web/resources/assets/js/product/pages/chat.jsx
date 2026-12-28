@@ -42,7 +42,7 @@ import { FirstSteps } from './home';
 const Canvas = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.Canvas })));
 const VIDEO_READY = 'La vidéo est prête';
 /** Video production tools whose draft, preview, and final playback live in the Canvas panel. */
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Tooltip } from '../ui/tooltip';
 
 /**
@@ -52,102 +52,6 @@ import { Tooltip } from '../ui/tooltip';
  */
 
 
-
-/** What the primary profiles are for: the three are always on top of the picker. */
-const claudeModes = () => ({
-    'demobox-fast': [__('Fast'), __('Short answers, at the lowest cost')],
-    'demobox-standard': [__('Standard'), __('The balance, by default')],
-    'demobox-deep': [__('Deep'), __('For complex software and long scenarios')],
-});
-const DEFAULT_MODEL = 'demobox-standard';
-
-const effortLabels = () => ({
-    none: __('None'),
-    minimal: __('Minimal'),
-    low: __('Low'),
-    medium: __('Medium'),
-    high: __('High'),
-    xhigh: __('Very high'),
-    max: __('Maximum'),
-});
-
-/** The models the plan offers (GET conversation-models); null while they load. */
-export function useModels(workspace, plan = true) {
-    const [models, setModels] = useState(null);
-    useEffect(() => {
-        api('GET', `/api/workspaces/${workspace.id}/conversation-models`)
-            .then((r) => setModels(r.data))
-            .catch(() => setModels([]));
-    }, [workspace.id, plan]);
-    return models;
-}
-
-function ModelItem({ model, current, onSelect }) {
-    const [mode, hint] = claudeModes()[model.key] || [null, model.description];
-    return (
-        <DropdownMenuItem onSelect={onSelect} className="h-auto items-start py-2">
-            <span className="grid min-w-0 flex-1 gap-0.5">
-                <span><span className="text-[var(--ds-text-primary)]">{model.name}</span> {mode && <span className="text-[var(--ds-text-muted)]">{mode}</span>}</span>
-                {hint && <span className="line-clamp-2 text-xs text-[var(--ds-text-muted)]">{hint}</span>}
-            </span>
-            {model.key === current && <Check className="mt-0.5 text-[var(--ds-brand)]" />}
-        </DropdownMenuItem>
-    );
-}
-
-/**
- * Claude first, the other models of the plan under "More models", and the
- * effort of the current model under its own submenu, as at Kimi.
- */
-function ModelPicker({ models, value, effort, onChange, side = 'top' }) {
-    if (!models || models.length === 0) {
-        return null;
-    }
-    const current = models.find((m) => m.key === value) || models.find((m) => m.key === DEFAULT_MODEL) || models[0];
-    const chosenEffort = current.efforts.includes(effort) ? effort : current.default_effort;
-    const claude = models.filter((m) => claudeModes()[m.key]);
-    const others = models.filter((m) => !claudeModes()[m.key]);
-    const pick = (m) => onChange(m.key, m.efforts.includes(chosenEffort) ? chosenEffort : m.default_effort);
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger
-                className="flex h-8 min-w-0 max-w-[120px] items-center gap-1 rounded-md px-1.5 text-[13px] transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] @[460px]:max-w-[168px] @[520px]:h-9 @[520px]:px-2 @[520px]:text-sm @[580px]:max-w-none"
-                aria-label={`${__('Choose the model')} (${current.name}${chosenEffort ? ` · ${effortLabels()[chosenEffort] || chosenEffort}` : ''})`}
-            >
-                <span className="min-w-0 truncate text-[var(--ds-text-primary)]">{current.name}</span>
-                {chosenEffort && <span className="hidden shrink-0 text-[var(--ds-text-muted)] @[580px]:inline">{effortLabels()[chosenEffort] || chosenEffort}</span>}
-                <ChevronDown className="size-4 shrink-0 text-[var(--ds-text-muted)]" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" side={side} className="w-72">
-                {claude.map((m) => <ModelItem key={m.key} model={m} current={current.key} onSelect={() => pick(m)} />)}
-                {others.length > 0 && (
-                    <DropdownMenuSub>
-                        <DropdownMenuSubTrigger hint={!claudeModes()[current.key] ? current.name : null}>{__('More models')}</DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent className="max-h-80 w-72 overflow-y-auto">
-                            {others.map((m) => <ModelItem key={m.key} model={m} current={current.key} onSelect={() => pick(m)} />)}
-                        </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                )}
-                {current.efforts.length > 1 && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuSub>
-                            <DropdownMenuSubTrigger hint={effortLabels()[chosenEffort] || chosenEffort}>{__('Thinking effort')}</DropdownMenuSubTrigger>
-                            <DropdownMenuSubContent>
-                                {current.efforts.map((e) => (
-                                    <DropdownMenuItem key={e} onSelect={() => onChange(current.key, e)}>
-                                        <span className="flex-1">{effortLabels()[e] || e}</span>
-                                        {e === chosenEffort && <Check className="text-[var(--ds-brand)]" />}
-                                    </DropdownMenuItem>
-                                ))}
-                            </DropdownMenuSubContent>
-                        </DropdownMenuSub>
-                    </>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
-}
 
 /** Under the composer, in its tray: the folder the thread is sorted in. */
 function FolderPicker({ workspace, thread }) {
@@ -1673,7 +1577,7 @@ function messageSpacing(prev, cur) {
     return 'mt-3';
 }
 
-function Message({ message, className, clusterPos = 'single', live = false, cost = null, onDecide, onAsk, onTryAgain = null, turnStopped = false, creditsBack, onReply, onOpenMemory, last, running, sending = false, models, suspended, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo, canvasVideoOpen = false }) {
+function Message({ message, className, clusterPos = 'single', live = false, cost = null, onDecide, onAsk, onTryAgain = null, turnStopped = false, creditsBack, onReply, onOpenMemory, last, running, sending = false, suspended, onRegenerate, onRate, editing, onStartEdit, onCancelEdit, onSubmitEdit, onZoomFile, onOpen, onOpenAnswer, workspace, video, threadVideo, canvasVideoOpen = false }) {
     if (message.role === 'user') {
         if (editing) {
             return (
@@ -1763,14 +1667,12 @@ function Message({ message, className, clusterPos = 'single', live = false, cost
             streamingLabel={__('The assistant is answering')}
             hasActivity={hasActivity}
             timestamp={formatThreadDateLabel(message.created_at)}
-            meta={[formatChatModel(message.model, models), cost && `${creditsText(cost.credits)}${cost.whole ? ' pour cette demande' : ''}`].filter(Boolean).join(' · ') || null}
+            meta={[formatChatModel(message.model), cost && `${creditsText(cost.credits)}${cost.whole ? ' pour cette demande' : ''}`].filter(Boolean).join(' · ') || null}
             onReply={onReply}
             onOpenCanvas={finished && !fromVideo && onOpenAnswer ? () => onOpenAnswer(message) : null}
             feedback={message.feedback}
             onRate={finished && !fromVideo ? (next) => onRate(message, next) : null}
             canRegenerate={Boolean(last && finished && !fromVideo)}
-            retryModels={models}
-            onRetryWithModel={onRegenerate}
             afterText={(
                 <>
                     <GeneratedMediaGallery calls={message.tool_calls} />
@@ -2381,12 +2283,41 @@ const FILM_QUALITIES = [
     { key: 'advanced', label: 'Avancé', hint: 'Images plus travaillées, plus cher' },
 ];
 
-/** The format, the length and the quality of the film, in one pill that says what is really set: « Auto », « 16:9 · Auto · Avancé ». */
-function FilmFormatPicker({ ratio, onRatio, duration, onDuration, quality, onQuality, side }) {
+/** How far the studio goes for the film: the one choice left to the creator. The models are set in the back office. */
+function FilmQualityPicker({ value, onChange, side = 'top' }) {
+    const current = FILM_QUALITIES.find((q) => q.key === value) || FILM_QUALITIES[0];
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                className="flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-[13px] text-[var(--ds-text-primary)] transition-colors duration-150 hover:bg-[var(--ds-fill-ghost-hover)] @[520px]:h-9 @[520px]:px-2 @[520px]:text-sm"
+                aria-label={`Qualité du film : ${current.label}`}
+                data-testid="composer-film-quality"
+            >
+                {current.label}
+                <ChevronDown className="size-4 shrink-0 text-[var(--ds-text-muted)]" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" side={side} className="w-72">
+                <DropdownMenuLabel>Qualité du film</DropdownMenuLabel>
+                {FILM_QUALITIES.map((q) => (
+                    <DropdownMenuItem key={q.key} onSelect={() => onChange(q.key)} className="h-auto gap-2.5 py-1.5" data-testid={`film-quality-${q.key}`}>
+                        <span className="grid flex-1">
+                            <span className="text-[var(--ds-text-primary)]">{q.label}</span>
+                            <span className="text-xs text-[var(--ds-text-muted)]">{q.hint}</span>
+                        </span>
+                        {current.key === q.key && <Check className="size-4 shrink-0 text-[var(--ds-brand)]" />}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/** The format and the length of the film, in one pill that says what is really set: « Auto », « 16:9 · Auto ». */
+function FilmFormatPicker({ ratio, onRatio, duration, onDuration, side }) {
     const [custom, setCustom] = useState(null);
     const current = ASPECT_RATIOS.find((r) => r.key === ratio) || null;
     const length = formatDurationPill(duration);
-    const label = (current || length ? `${current?.label || 'Auto'} · ${length || 'Auto'}` : 'Auto') + (quality === 'advanced' ? ' · Avancé' : '');
+    const label = current || length ? `${current?.label || 'Auto'} · ${length || 'Auto'}` : 'Auto';
     const Icon = current?.icon || RectangleHorizontal;
     const preset = !duration || DURATION_PRESETS.some((p) => p.seconds === duration);
     const applyCustom = (e) => {
@@ -2398,7 +2329,7 @@ function FilmFormatPicker({ ratio, onRatio, duration, onDuration, quality, onQua
             setCustom(null);
         }
     };
-    const said = `Format ${current?.label || 'automatique'}, durée ${length || 'automatique'}, qualité ${quality === 'advanced' ? 'Avancé' : 'Standard'}`;
+    const said = `Format ${current?.label || 'automatique'}, durée ${length || 'automatique'}`;
     return (
         <DropdownMenu onOpenChange={(o) => !o && setCustom(null)}>
             <Tooltip label={said} side="top">
@@ -2465,17 +2396,6 @@ function FilmFormatPicker({ ratio, onRatio, duration, onDuration, quality, onQua
                         <Button type="button" size="xs" onClick={applyCustom} data-testid="duration-custom-apply">OK</Button>
                     </div>
                 )}
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Qualité</DropdownMenuLabel>
-                {FILM_QUALITIES.map((q) => (
-                    <DropdownMenuItem key={q.key} onSelect={(e) => { e.preventDefault(); onQuality(q.key); }} className="h-auto gap-2.5 py-1.5" data-testid={`film-quality-${q.key}`}>
-                        <span className="grid flex-1">
-                            <span className="text-[var(--ds-text-primary)]">{q.label}</span>
-                            <span className="text-xs text-[var(--ds-text-muted)]">{q.hint}</span>
-                        </span>
-                        {quality === q.key && <Check className="size-4 shrink-0 text-[var(--ds-brand)]" />}
-                    </DropdownMenuItem>
-                ))}
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -2559,7 +2479,7 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickPill
     );
 }
 
-export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, filmQuality = 'standard', setFilmQuality = null, selectedTemplate = null, onSelectTemplate = null, workspace, conversationId = null, files = [], onFiles, onVideoUrlImported = null, onRemoveFile, onZoomFile, onEditLast, onPause = null, stopping = false, runHint = null, folder = null, onVoice, planLink = false, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null, menuSide = 'top' }) {
+export function Composer({ text, setText, onSend, onStop, running = false, sending = false, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, filmQuality = 'standard', setFilmQuality = null, selectedTemplate = null, onSelectTemplate = null, workspace, conversationId = null, files = [], onFiles, onVideoUrlImported = null, onRemoveFile, onZoomFile, onEditLast, onPause = null, stopping = false, runHint = null, folder = null, onVoice, planLink = false, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null, menuSide = 'top' }) {
     const innerArea = useRef(null);
     const area = textareaRef || innerArea;
     const picker = useRef(null);
@@ -2834,7 +2754,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     )}
                     {workspace?.id && <BrandKitDotPicker workspace={workspace} side={menuSide} open={kitOpen} onOpenChange={setKitOpen} />}
                     {showExecutionTarget && <ExecutionTargetPicker value={executionTarget} onChange={setExecutionTarget} side={menuSide} />}
-                    {videoFormat && <FilmFormatPicker ratio={aspectRatio} onRatio={setAspectRatio} duration={targetDurationS} onDuration={setTargetDurationS} quality={filmQuality} onQuality={setFilmQuality} side={menuSide} />}
+                    {videoFormat && <FilmFormatPicker ratio={aspectRatio} onRatio={setAspectRatio} duration={targetDurationS} onDuration={setTargetDurationS} side={menuSide} />}
                     {folder}
                 </>
             )}
@@ -2842,7 +2762,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                 <>
                     {planLink
                         ? <Link to={PLANS} className={badgeLink} data-testid="composer-choose-plan">{__('Choose a plan')}</Link>
-                        : <ModelPicker models={models} value={model} effort={effort} onChange={setModel} side={menuSide} />}
+                        : videoFormat && setFilmQuality && <FilmQualityPicker value={filmQuality} onChange={setFilmQuality} side={menuSide} />}
                     <ChatDictation
                         size="sm"
                         endpoint={`/api/workspaces/${workspace.id}/conversations/transcriptions`}
@@ -2886,7 +2806,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
 }
 
 /** The last work of the agent did not go to its end: how it stands, and the way on. What is done is not done again. */
-function WorkEnd({ work, onResume, models, creditsBack, agentStopped }) {
+function WorkEnd({ work, onResume, creditsBack, agentStopped }) {
     const spent = work.status === 'budget' && !creditsBack;
     if (work.status === 'failed' || spent) {
         return (
@@ -2894,8 +2814,6 @@ function WorkEnd({ work, onResume, models, creditsBack, agentStopped }) {
                 className="mt-3"
                 message={spent ? 'Les crédits se sont épuisés pendant ce travail. Ce qui est fait est gardé.' : work.problem || 'Une erreur a arrêté le travail. Ce qui est fait est gardé.'}
                 onRetry={() => onResume()}
-                retryModels={models}
-                onRetryWithModel={onResume}
                 disabled={Boolean(agentStopped)}
                 creditsBack={creditsBack}
             />
@@ -2992,12 +2910,9 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const noPlan = credit?.state === 'no_subscription';
     const { role } = useSession();
     const owner = role === 'owner';
-    const models = useModels(workspace, !noPlan);
     // Asked without a plan: the request stays in the thread and leaves by itself once the plan is there.
     const [awaiting, setAwaiting] = useState(() => readPlanRequest(id));
     const planTried = useRef(false);
-    const [model, setModel] = useState(DEFAULT_MODEL);
-    const [effort, setEffort] = useState(null);
     const [creationMode, setCreationMode] = useState(() => location.state?.creationMode || null);
     const [executionTarget, setExecutionTarget] = useState(() => location.state?.executionTarget || 'workstation');
     const [aspectRatio, setAspectRatio] = useState(() => location.state?.aspectRatio || null);
@@ -3290,8 +3205,6 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 return;
             }
             show.current(thread);
-            setModel(thread.model || DEFAULT_MODEL);
-            setEffort(thread.effort || null);
             if (thread.creation_mode) setCreationMode(thread.creation_mode);
             if (thread.execution_target) setExecutionTarget(thread.execution_target);
             if (thread.aspect_ratio) setAspectRatio(thread.aspect_ratio);
@@ -3401,12 +3314,6 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     // The message the server may have taken without this page knowing it: sent again, it is the same one.
     const unsure = useRef(null);
     /** Sends one message, whether the agent works or not; answers whether the server took it. */
-    /** The model sent is one the plan offers: the picker shows no other. */
-    const chosen = () => {
-        const offered = models?.find((m) => m.key === model) || models?.find((m) => m.key === DEFAULT_MODEL) || models?.[0];
-        return { model: offered?.key, effort: (offered?.efforts.includes(effort) ? effort : offered?.default_effort) || undefined };
-    };
-
     const post = async (value, attached, { videoJobId, settings } = {}) => {
         const asked = settings || { creationMode, executionTarget, aspectRatio, targetDurationS, filmQuality };
         const what = JSON.stringify([value, attached.map((f) => f.id)]);
@@ -3420,7 +3327,6 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         try {
             const sent = await api('POST', `${path}/messages`, videoJobId ? { course_from_video: videoJobId } : {
                 text: value,
-                ...chosen(),
                 creation_mode: asked.creationMode || undefined,
                 execution_target: asked.creationMode === 'tutorial' ? asked.executionTarget : undefined,
                 aspect_ratio: usesVideoFormat(asked.creationMode) ? asked.aspectRatio ?? null : null,
@@ -3532,7 +3438,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         if (noPlan) {
             planTried.current = false;
         }
-        if (!awaiting || noPlan || planTried.current || !credit || messages === null || models === null || running || sending) {
+        if (!awaiting || noPlan || planTried.current || !credit || messages === null || running || sending) {
             return;
         }
         const kept = awaiting;
@@ -3547,7 +3453,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 setFiles((now) => [...kept.files, ...now]);
             }
         });
-    }, [awaiting, noPlan, credit, messages === null, models === null, running, sending]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [awaiting, noPlan, credit, messages === null, running, sending]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const stopSoon = useRef(false);
     useEffect(() => {
@@ -3615,14 +3521,10 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         };
     }, [running, escArmed, stopping]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    /** `regenerate` answers the last words again; `resume` goes on from where the work was. Another model may take over. */
-    const goAgain = async (how, otherModel = null, otherEffort = null) => {
+    /** `regenerate` answers the last words again; `resume` goes on from where the work was. */
+    const goAgain = async (how) => {
         try {
-            const again = await api('POST', `${path}/${how}`, otherModel ? { model: otherModel, ...(otherEffort ? { effort: otherEffort } : {}) } : {});
-            if (otherModel) {
-                setModel(otherModel);
-                setEffort(otherEffort || null);
-            }
+            const again = await api('POST', `${path}/${how}`);
             viewportRef.current?.pin();
             follow(again.after);
         } catch (e) {
@@ -3630,8 +3532,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             refresh();
         }
     };
-    const regenerate = (otherModel, otherEffort) => goAgain('regenerate', otherModel, otherEffort);
-    const resume = (otherModel, otherEffort) => goAgain('resume', otherModel, otherEffort);
+    const regenerate = () => goAgain('regenerate');
+    const resume = () => goAgain('resume');
 
     const editMessage = async (messageId, newText) => {
         setSending(true);
@@ -3934,7 +3836,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             <Composer
                 textareaRef={composerTextareaRef}
                 menuSide={shown.length > 0 ? 'top' : 'bottom'}
-                onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation'), sessionBody: chosen() })}
+                onVoice={() => voiceSession?.start({ id, path, title: title || __('New conversation') })}
                 folder={thread?.folder_id ? <FolderPicker workspace={workspace} thread={thread} /> : null}
                 text={text}
                 setText={setText}
@@ -3945,11 +3847,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 runHint={escArmed ? 'Échap encore pour arrêter' : pausing ? 'Pause à la fin de l’action en cours…' : null}
                 running={running}
                 sending={sending}
-                models={models}
                 planLink={noPlan && owner}
-                model={model}
-                effort={effort}
-                setModel={(key, e) => { setModel(key); setEffort(e || null); }}
                 creationMode={creationMode}
                 setCreationMode={(next) => {
                     const seed = location.state?.draft;
@@ -4175,7 +4073,6 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                                         onOpenMemory={openMemory}
                                         running={running}
                                         sending={sending}
-                                        models={models}
                                         suspended={Boolean(cardWaits) || (idx > lastTurnShown && work.status === 'paused')}
                                         last={!running && message.id === lastAssistant}
                                         onRegenerate={regenerate}
@@ -4198,7 +4095,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                             );
                         });
                     })()}
-                    {unfinished && <WorkEnd work={work} onResume={resume} models={models} creditsBack={creditsBack} agentStopped={agentStopped} />}
+                    {unfinished && <WorkEnd work={work} onResume={resume} creditsBack={creditsBack} agentStopped={agentStopped} />}
                     {/* Where the film is: one card at the end of the thread, which becomes the player once the film is made. */}
                     <div className="mt-3 flex min-w-0 empty:hidden">
                         <RequestProgress

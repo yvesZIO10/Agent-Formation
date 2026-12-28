@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { IconArrowLeft as ArrowLeft, IconArrowBackUp as ArrowBackUp, IconArrowDown as ArrowDown, IconArrowUp as ArrowUp, IconWaveSine as AudioLines, IconCheck as Check, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconClock as Clock, IconCopy as Copy, IconCornerDownRight as CornerDownRight, IconFilePencil as FilePen, IconFileText as FileText, IconMovie as Film, IconInfoCircle as Info, IconLoader2 as Loader2, IconMicrophone as Mic, IconSchool as GraduationCap, IconRadio as Radio, IconMinus as Minus, IconDots as MoreHorizontal, IconPencil as Pencil, IconPlayerPause as Pause, IconPlayerPlay as Play, IconPlus as Plus, IconRotate as RotateCcw, IconMoodSmile as SmilePlus, IconSparkles as Sparkles, IconSquare as Square, IconThumbDown as ThumbsDown, IconThumbUp as ThumbsUp, IconX as X } from '@tabler/icons-react';
+import { IconArrowBackUp as ArrowBackUp, IconArrowDown as ArrowDown, IconArrowUp as ArrowUp, IconWaveSine as AudioLines, IconCheck as Check, IconAlertCircle as CircleAlert, IconCircleCheck as CircleCheck, IconClock as Clock, IconCopy as Copy, IconCornerDownRight as CornerDownRight, IconFilePencil as FilePen, IconFileText as FileText, IconMovie as Film, IconInfoCircle as Info, IconLoader2 as Loader2, IconMicrophone as Mic, IconSchool as GraduationCap, IconRadio as Radio, IconMinus as Minus, IconDots as MoreHorizontal, IconPencil as Pencil, IconPlayerPause as Pause, IconPlayerPlay as Play, IconPlus as Plus, IconRotate as RotateCcw, IconMoodSmile as SmilePlus, IconSparkles as Sparkles, IconSquare as Square, IconThumbDown as ThumbsDown, IconThumbUp as ThumbsUp, IconX as X } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { loadKatex, markdownToProductHtml, wholeWords } from '../../base/markdown';
@@ -1110,26 +1110,22 @@ export function ChatStreamingDots({ label }) {
     );
 }
 
-/** Claude Duet ActionableErrorCard inside an assistant turn: calm elevated card with contextual recovery CTAs, model switch & expandable details. */
+/** Claude Duet ActionableErrorCard inside an assistant turn: calm elevated card with contextual recovery CTAs & expandable details. */
 export function ChatErrorBanner({
     message,
     heading = 'La réponse a été interrompue',
     className,
     details = null,
     onRetry = null,
-    retryModels = null,
-    onRetryWithModel = null,
     disabled = false,
     creditsBack = false,
 }) {
     const [showDetails, setShowDetails] = useState(false);
-    const [modelMenuOpen, setModelMenuOpen] = useState(false);
     const text = String(message || '');
     const isCredits = /crédit|quota|forfait|solde|exhausted|402/i.test(text);
     const title = isCredits ? 'Crédits insuffisants' : heading;
     // Without credit a new try fails again: only what brings the credit back is offered.
     const blocked = isCredits && !creditsBack;
-    const hasModelSwitch = !blocked && !disabled && Array.isArray(retryModels) && retryModels.length > 1 && Boolean(onRetryWithModel);
 
     return (
         <section
@@ -1166,38 +1162,6 @@ export function ChatErrorBanner({
                         <RotateCcw stroke={1.5} className="size-3.5" />
                         {__('Try again')}
                     </Button>
-                )}
-                {hasModelSwitch && (
-                    <ClickOutsidePopover
-                        open={modelMenuOpen}
-                        onClose={() => setModelMenuOpen(false)}
-                        side="bottom"
-                        align="start"
-                        popover={(
-                            <MenuPanel>
-                                {retryModels.slice(0, 5).map((m) => (
-                                    <MenuRowItem
-                                        key={m.key}
-                                        icon={Sparkles}
-                                        label={m.name}
-                                        onPress={() => {
-                                            setModelMenuOpen(false);
-                                            onRetryWithModel(m.key, m.default_effort);
-                                        }}
-                                    />
-                                ))}
-                            </MenuPanel>
-                        )}
-                    >
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setModelMenuOpen((v) => !v)}
-                        >
-                            Changer de modèle
-                        </Button>
-                    </ClickOutsidePopover>
                 )}
                 {details && (
                     <Button
@@ -1305,8 +1269,6 @@ export function ChatAssistantTurn({
     onReply = null,
     feedback = null,
     onRate = null,
-    retryModels = null,
-    onRetryWithModel = null,
     canRegenerate = false,
     clusterPos = 'single',
     testId = 'assistant-message',
@@ -1314,8 +1276,6 @@ export function ChatAssistantTurn({
     const [ctxAnchor, setCtxAnchor] = useState(null);
     const [menuOpen, setMenuOpen] = useState(false);
     const [reactOpen, setReactOpen] = useState(false);
-    // The menu shows the models to try again with.
-    const [picking, setPicking] = useState(false);
     const [copied, setCopied] = useState(false);
 
     const copyText = async () => {
@@ -1455,20 +1415,7 @@ export function ChatAssistantTurn({
                                 onClose={() => setMenuOpen(false)}
                                 side="bottom"
                                 align="end"
-                                popover={picking ? (
-                                    <MenuPanel>
-                                        <MenuRowItem icon={ArrowLeft} label="Réessayer avec…" onPress={() => setPicking(false)} />
-                                        <MenuDivider />
-                                        {retryModels.map((m) => (
-                                            <MenuRowItem
-                                                key={m.key}
-                                                icon={Sparkles}
-                                                label={m.name}
-                                                onPress={() => { setMenuOpen(false); onRetryWithModel(m.key, m.default_effort); }}
-                                            />
-                                        ))}
-                                    </MenuPanel>
-                                ) : (
+                                popover={(
                                     <MenuPanel>
                                         <MenuRowItem icon={copied ? Check : Copy} label={__('Copy')} onPress={() => { setMenuOpen(false); copyText(); }} />
                                         {onReply && (
@@ -1479,9 +1426,6 @@ export function ChatAssistantTurn({
                                         )}
                                         {canRegenerate && onRetry && !retryDisabled && (
                                             <MenuRowItem icon={RotateCcw} label={__('Regenerate')} onPress={() => { setMenuOpen(false); onRetry(); }} />
-                                        )}
-                                        {canRegenerate && !retryDisabled && Array.isArray(retryModels) && retryModels.length > 1 && onRetryWithModel && (
-                                            <MenuRowItem icon={Sparkles} label="Réessayer avec…" onPress={() => setPicking(true)} />
                                         )}
                                         {footerMeta && (
                                             <>
@@ -1496,7 +1440,7 @@ export function ChatAssistantTurn({
                                     tooltip="top"
                                     label={__('More actions')}
                                     active={menuOpen}
-                                    onClick={() => { setReactOpen(false); setPicking(false); setMenuOpen((o) => !o); }}
+                                    onClick={() => { setReactOpen(false); setMenuOpen((o) => !o); }}
                                     data-testid="assistant-message-more"
                                 >
                                     <MoreHorizontal stroke={1.5} />
@@ -1520,8 +1464,6 @@ export function ChatAssistantTurn({
                 <ChatErrorBanner
                     message={error}
                     onRetry={onRetry}
-                    retryModels={retryModels}
-                    onRetryWithModel={onRetryWithModel}
                     disabled={retryDisabled}
                     creditsBack={creditsBack}
                 />
@@ -2047,21 +1989,9 @@ export function ChatFollowUps({ items, onPick, disabled = false, compact = false
     );
 }
 
-/** Human-readable model display name shared by Creator Chat and Learner Assistant metadata bars. */
-export function formatChatModel(key, models = null) {
-    if (!key) {
-        return null;
-    }
-    const known = models?.find((m) => m.key === key)?.name;
-    if (known) {
-        return known;
-    }
-    // A model the plan no longer offers: its real name, never its supplier.
-    const real = key.match(/^claude-([a-z]+)-(\d+)-(\d+)/);
-    if (real) {
-        return `${real[1][0].toUpperCase()}${real[1].slice(1)} ${real[2]}.${real[3]}`;
-    }
-    return key.startsWith('gpt-live') || key.startsWith('gpt-realtime') ? 'Vocal en direct' : null;
+/** An answer spoken live says so; the model of a written one is never shown: it is set in the back office. */
+export function formatChatModel(key) {
+    return key?.startsWith('gpt-live') || key?.startsWith('gpt-realtime') ? 'Vocal en direct' : null;
 }
 
 /** Wait briefly for WebRTC ICE gathering to complete without stalling connection start. */

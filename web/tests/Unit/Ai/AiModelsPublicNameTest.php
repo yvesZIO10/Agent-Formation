@@ -8,23 +8,9 @@ use Ai\Application\AiModels;
 use Ai\Domain\Entities\AiModelEntity;
 use PHPUnit\Framework\TestCase;
 
-/** The picker shows a model by its own name, never by its supplier (the founder, 11/12). */
+/** `demobox-standard` and its sisters follow the newest version of their line. */
 final class AiModelsPublicNameTest extends TestCase
 {
-    public function testTheSupplierBeforeTheColonIsDropped(): void
-    {
-        $model = new AiModelEntity('openrouter', 'openai/gpt-6.3-astra', 'llm', 'OpenAI: GPT-6.3 Astra', []);
-
-        self::assertSame('GPT-6.3 Astra', AiModels::publicLabel($model, 5));
-    }
-
-    public function testTheMainModelsShowTheirNameWithoutTheirSupplier(): void
-    {
-        $model = new AiModelEntity('anthropic', 'claude-sonnet-5-5', 'llm', 'Claude Sonnet 5.5', []);
-
-        self::assertSame('Sonnet 5.5', AiModels::publicLabel($model));
-    }
-
     public function testTheNewestVersionOfferedTakesThePlaceOfItsLine(): void
     {
         $model = static fn(string $key, bool $converses = true, string $provider = 'anthropic'): AiModelEntity
@@ -49,22 +35,5 @@ final class AiModelsPublicNameTest extends TestCase
         );
         self::assertCount(2, AiModels::byPublicKey([$model('claude-sonnet-5-5'), $model('claude-sonnet-5-6')]), 'the older one is still offered');
         self::assertSame(['demobox-standard' => 'claude-sonnet-5-5'], $places($model('claude-sonnet-5-5')), 'the newest turned off, the one before takes the place back');
-    }
-
-    public function testANameWithoutSupplierStaysAsItIs(): void
-    {
-        $model = new AiModelEntity('openrouter', 'amazon/ergo-1.0', 'llm', 'Amazon Ergo', []);
-
-        self::assertSame('Amazon Ergo', AiModels::publicLabel($model, 5));
-    }
-
-    public function testADescriptionThatNamesItsSupplierIsNotShown(): void
-    {
-        $model = new AiModelEntity('openrouter', 'openai/gpt-6.3-astra', 'llm', 'OpenAI: GPT-6.3 Astra', []);
-        $model->configure(null, 'GPT-6.3 Astra is the flagship model from OpenAI.', null, null, null, null);
-        self::assertNull(AiModels::publicDescription($model));
-
-        $model->configure(null, 'Raisonne longtemps sur les tâches complexes.', null, null, null, null);
-        self::assertSame('Raisonne longtemps sur les tâches complexes.', AiModels::publicDescription($model));
     }
 }

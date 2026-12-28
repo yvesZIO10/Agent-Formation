@@ -9,7 +9,7 @@ use Agent\Infrastructure\ClaudeRelay;
 use Agent\Infrastructure\MediaStore;
 use Ai\Application\Agent\AgentRuntime;
 use Ai\Application\AgentLimits;
-use Ai\Application\AiModels;
+use Ai\Application\ChatModels;
 use Ai\Application\LlmGateway;
 use Ai\Domain\Entities\AiModelEntity;
 use Ai\Domain\Exceptions\AgentStoppedException;
@@ -72,8 +72,6 @@ use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
  */
 class ConversationTurns
 {
-    public const DEFAULT_MODEL = 'claude-sonnet-5-5';
-
     /** What Claude reads first in the result of a card the creator confirmed. */
     public const CLICKED = ['confirmed' => 'Le créateur a cliqué : c\'est fait, la carte n\'attend plus rien. Dis ce qui a été fait, au passé.'];
 
@@ -231,7 +229,8 @@ class ConversationTurns
         private MediaPlayback $playback,
         private Schedules $schedules,
         private ShortTitles $titles,
-        private AiModels $models,
+        private ChatModels $chatModels,
+        private LlmGateway $llm,
         private AgentLimits $limits,
         private WorkspaceScope $scope,
         private CreditMeter $meter,
@@ -240,12 +239,8 @@ class ConversationTurns
         private LoggerInterface $logger,
         #[Inject('config.dirs.root')]
         private string $root,
-        #[Inject('option.conversation.model')]
-        private ?string $model = null,
         #[Inject(MediaStore::class)]
         private ?MediaStore $mediaStore = null,
-        #[Inject(LlmGateway::class)]
-        private ?LlmGateway $llm = null,
         #[Inject(AgentRuntime::class)]
         private ?AgentRuntime $runtime = null,
         #[Inject(CreditEstimator::class)]
@@ -1793,7 +1788,7 @@ class ConversationTurns
     {
         $model = $this->model($conversation);
         $openRouter = $model->getProvider() === 'openrouter';
-        $adviser = $openRouter ? null : $this->llm?->adviserOf($model);
+        $adviser = $openRouter ? null : $this->llm->adviserOf($model);
         $systemText = $this->instructions(!$openRouter, $adviser !== null);
         $history = $this->history($conversation, $this->timeline($conversation, $before), $openRouter);
 
@@ -1816,7 +1811,7 @@ class ConversationTurns
             $body['fallbacks'] = 'default';
         }
         // The same field at Anthropic and on the Messages API of OpenRouter.
-        $effort = $this->effort($conversation, $model);
+        $effort = $this->effort($model);
         if ($effort !== null) {
             $body['output_config'] = ['effort' => $effort];
         }
@@ -3149,34 +3144,15 @@ class ConversationTurns
         );
     }
 
-    /**
-     * The model of the thread if the plan still offers it, else the platform primary role
-     * via `LlmGateway`, else the first model the plan offers.
-     */
+    /** The model the back office gives to this chat if the plan offers it, else another one the plan offers. */
     private function model(ConversationEntity $conversation): AiModelEntity
     {
-        $workspace = $conversation->getWorkspace();
-        if ($this->llm !== null) {
-            return $this->llm->resolveModel(
-                $workspace,
-                LlmGateway::ROLE_PRIMARY,
-                trim((string) $conversation->getModel()) !== '' ? (string) $conversation->getModel() : null,
-                enforcePlan: true,
-            );
-        }
-        $default = trim((string) $this->model) !== '' ? (string) $this->model : self::DEFAULT_MODEL;
-        foreach ([(string) $conversation->getModel(), $default] as $key) {
-            if ($key !== '' && ($model = $this->models->forConversation($workspace, $key)) !== null) {
-                return $model;
-            }
-        }
-        foreach ($this->models->offeredTo($workspace, 'llm') as $model) {
-            if ($model->canConverse()) {
-                return $model;
-            }
-        }
-
-        throw new RuntimeException("Aucun modèle n'est proposé à votre forfait.");
+        return $this->llm->resolveModel(
+            $conversation->getWorkspace(),
+            LlmGateway::ROLE_PRIMARY,
+            $this->chatModels->of(ChatModels::CREATOR)[0] ?? ChatModels::CREATOR_DEFAULT,
+            enforcePlan: true,
+        );
     }
 
     /** Generous output budget so Opus/Sonnet adaptive thinking + code/HTML compositions never truncate prematurely. */
@@ -3192,12 +3168,13 @@ class ConversationTurns
         return 32000;
     }
 
-    /** The effort chosen, if the model offers it, else its default. */
-    private function effort(ConversationEntity $conversation, AiModelEntity $model): ?string
+    /** The effort the back office gives to this chat, if the model offers it, else its default. */
+    private function effort(AiModelEntity $model): ?string
     {
         $efforts = $model->getEfforts();
-        if (in_array($conversation->getEffort(), $efforts, true)) {
-            return $conversation->getEffort();
+        $set = $this->chatModels->of(ChatModels::CREATOR)[1];
+        if (in_array($set, $efforts, true)) {
+            return $set;
         }
 
         return in_array($model->getDefaultEffort(), $efforts, true) ? $model->getDefaultEffort() : null;

@@ -1124,15 +1124,6 @@ export function handleMockApi(req, res, url) {
             ],
         });
     }
-    if (p === '/api/workspaces/ws-1/conversation-models') {
-        return json({
-            data: [
-                { key: 'demobox-fast', name: 'Rapide', description: 'Réponses rapides', efforts: ['low', 'medium'], default_effort: 'low' },
-                { key: 'demobox-standard', name: 'Équilibré', description: 'Équilibre qualité/coût', efforts: ['low', 'medium', 'high'], default_effort: 'medium' },
-                { key: 'demobox-deep', name: 'Approfondi', description: 'Scénarios complexes', efforts: ['medium', 'high'], default_effort: 'high' },
-            ],
-        });
-    }
     const convDetailMatch = p.match(/^\/api\/workspaces\/ws-1\/conversations\/([^/]+)$/);
     if (convDetailMatch) {
         if (convDetailMatch[1].startsWith('conv-new-')) {

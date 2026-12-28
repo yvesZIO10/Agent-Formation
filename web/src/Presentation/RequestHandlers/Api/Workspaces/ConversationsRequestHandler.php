@@ -70,8 +70,6 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
         $this->validator->validateRequest($request, [
             'title' => 'nullable|string|max:200',
             'folder_id' => 'nullable|uuid',
-            'model' => 'nullable|string|max:120',
-            'effort' => 'nullable|string|max:20',
             'creation_mode' => 'nullable|string|max:32',
             'execution_target' => 'nullable|string|in:workstation,cloud',
             'aspect_ratio' => 'nullable|string|in:16:9,1:1,9:16',
@@ -82,12 +80,6 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
         $conversation = new ConversationEntity($workspace, $user, is_string($body['title'] ?? null) ? $body['title'] : '');
         if (is_string($body['folder_id'] ?? null) && trim($body['folder_id']) !== '') {
             $conversation->moveTo($this->folder($this->em, $request, $workspace, trim($body['folder_id']), 'folder_id'));
-        }
-        if (is_string($body['model'] ?? null) && trim($body['model']) !== '') {
-            $conversation->useModel(trim($body['model']));
-        }
-        if (is_string($body['effort'] ?? null) && trim($body['effort']) !== '') {
-            $conversation->useEffort(trim($body['effort']));
         }
         if (is_string($body['creation_mode'] ?? null) && trim($body['creation_mode']) !== '') {
             $conversation->useCreationMode(trim($body['creation_mode']));
@@ -114,7 +106,7 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
         $like = '%' . mb_strtolower(str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search)) . '%';
         $db = $this->em->getConnection();
         $rows = $db->fetchAllAssociative(
-            "SELECT BIN_TO_UUID(c.id) AS id, c.title, c.model, c.effort,
+            "SELECT BIN_TO_UUID(c.id) AS id, c.title,
                     IF(c.folder_id IS NULL, NULL, BIN_TO_UUID(c.folder_id)) AS folder_id,
                     c.pinned_at IS NOT NULL AS pinned,
                     c.created_at, c.updated_at,
@@ -158,8 +150,6 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
             return [
                 'id' => (string) $row['id'],
                 'title' => (string) $row['title'],
-                'model' => $row['model'],
-                'effort' => $row['effort'],
                 'folder_id' => $row['folder_id'],
                 'pinned' => (bool) $row['pinned'],
                 'created_at' => (new \DateTimeImmutable((string) $row['created_at']))->format(\DateTimeInterface::ATOM),

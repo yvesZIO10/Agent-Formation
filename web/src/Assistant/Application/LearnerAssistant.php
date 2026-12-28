@@ -87,7 +87,7 @@ final class LearnerAssistant
     /**
      * The settings of the super-admin, read at each question (an option injected stays as it was in a process).
      *
-     * @return array{model: string, model_complex: string, daily_limit: int}
+     * @return array{model: string, effort: ?string, model_complex: string, effort_complex: ?string, daily_limit: int}
      */
     public function settings(): array
     {
@@ -97,7 +97,15 @@ final class LearnerAssistant
         $complex = trim((string) ($set['model_complex'] ?? '')) ?: self::DEFAULTS['model_complex'];
         $limit = is_numeric($set['daily_limit'] ?? null) ? max(1, (int) $set['daily_limit']) : self::DEFAULTS['daily_limit'];
 
-        return ['model' => $model, 'model_complex' => $complex, 'daily_limit' => $limit];
+        $effort = static fn(string $key): ?string => trim((string) ($set[$key] ?? '')) ?: null;
+
+        return [
+            'model' => $model,
+            'effort' => $effort('effort'),
+            'model_complex' => $complex,
+            'effort_complex' => $effort('effort_complex'),
+            'daily_limit' => $limit,
+        ];
     }
 
     public function isConfigured(?WorkspaceEntity $workspace = null): bool
@@ -892,10 +900,15 @@ final class LearnerAssistant
         $open = false;
         $hadToolCall = false;
 
+        $set = $this->settings();
+        $effort = $set[$complex ? 'effort_complex' : 'effort'];
         $run = $this->runtime->run($context, $profile, $messages, [
+            'model' => $set[$complex ? 'model_complex' : 'model'],
+            'effort' => $effort,
             'system' => (string) file_get_contents($this->root . '/resources/prompts/assistant.md'),
-            'max_tokens' => 1500,
-            'thinking' => $complex ? ['type' => 'between_tools'] : ['type' => 'disabled'],
+            // A level chosen in the back office lets the model think, with room for it; without one, it answers at once.
+            'max_tokens' => $effort === null ? 1500 : 6000,
+            'thinking' => $effort !== null ? ['type' => 'adaptive'] : ($complex ? ['type' => 'between_tools'] : ['type' => 'disabled']),
             'on_tool_start' => static function () use (&$held, &$hadToolCall): void {
                 $hadToolCall = true;
                 $held = '';

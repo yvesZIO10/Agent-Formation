@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Infrastructure\ClaudeRelay;
-use Ai\Application\AiModels;
 use Ai\Domain\Entities\AiModelEntity;
 use Conversation\Application\ConversationTool;
 use Conversation\Application\ConversationToolbox;
@@ -270,31 +269,37 @@ final class ConversationTest extends ConversationTestCase
         ));
     }
 
-    public function testTheChosenModelAnswersAndStaysWithTheThread(): void
+    public function testTheBackOfficeAloneChoosesTheModelAndItsEffort(): void
     {
+        $sonnet = new AiModelEntity('anthropic', 'claude-sonnet-5-6', 'llm', 'Claude Sonnet 5.6', ['tools' => true, 'messages_api' => true, 'reasoning' => ['supported_efforts' => ['low', 'medium', 'high']]]);
+        $sonnet->configure(null, null, true, ['low', 'medium', 'high'], 'medium', 19);
+        $this->em()->persist($sonnet);
+        $this->em()->flush();
         $id = $this->thread();
-        $this->answers([$this->text('Réponse approfondie.'), $this->text('Toujours approfondie.')]);
+        $this->answers([$this->text('Un.'), $this->text('Deux.'), $this->text('Trois.')]);
 
-        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'claude-opus-5-5']);
+        // What a page sends is ignored: without a setting, the newest Sonnet.
+        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'claude-opus-5-5', 'effort' => 'low']);
         self::assertSame(202, $sent->getStatusCode(), (string) $sent->getBody());
         $this->service(AfterResponse::class)->run();
+        // The same thread follows the setting at the next question.
+        $this->creatorChat('claude-opus-5-5', 'high');
         $this->say($id, 'Deux');
+        // An effort this model does not take: its own.
+        $this->creatorChat('claude-opus-5-5', 'xhigh');
+        $this->say($id, 'Trois');
 
-        self::assertSame(['claude-opus-5-5', 'claude-opus-5-5'], array_map(
-            static fn(array $r): string => json_decode($r['body'], true)['model'],
-            $this->streamed(),
-        ));
-        self::assertSame('claude-opus-5-5', $this->json($this->request('GET', "$this->base/$id", $this->a->creator))['model']);
-    }
+        self::assertSame(
+            [['claude-sonnet-5-6', 'medium'], ['claude-opus-5-5', 'high'], ['claude-opus-5-5', 'medium']],
+            array_map(static function (array $sent): array {
+                $body = json_decode($sent['body'], true);
 
-    public function testAModelOutsideTheListIsRefused(): void
-    {
-        $id = $this->thread();
-
-        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'claude-fable-5-1']);
-
-        self::assertSame(400, $sent->getStatusCode());
-        self::assertSame([], $this->streamed());
+                return [$body['model'], $body['output_config']['effort']];
+            }, $this->streamed()),
+        );
+        $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
+        self::assertArrayNotHasKey('model', $thread);
+        self::assertArrayNotHasKey('effort', $thread);
     }
 
     public function testAModelOfOpenRouterAnswersThroughOpenRouterWithItsEffort(): void
@@ -303,8 +308,8 @@ final class ConversationTest extends ConversationTestCase
         $id = $this->thread();
         $this->answers([$this->text('Réponse de GPT.')]);
 
-        self::assertSame(400, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'openai/gpt-test', 'effort' => 'max'])->getStatusCode(), 'An effort the model does not offer.');
-        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'openai/gpt-test', 'effort' => 'high']);
+        $this->creatorChat('openai/gpt-test', 'high');
+        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un']);
         self::assertSame(202, $sent->getStatusCode(), (string) $sent->getBody());
         $this->service(AfterResponse::class)->run();
 
@@ -312,8 +317,6 @@ final class ConversationTest extends ConversationTestCase
         $body = json_decode($request['body'], true);
         self::assertSame(['/v1/messages', 'Bearer ' . self::OPENROUTER_KEY, ''], [$request['path'], $request['authorization'], $request['api_key']], 'The key of OpenRouter, never that of Anthropic.');
         self::assertSame(['openai/gpt-test', ['effort' => 'high'], ['data_collection' => 'deny'], $id], [$body['model'], $body['output_config'], $body['provider'], $body['session_id']]);
-        $thread = $this->json($this->request('GET', "$this->base/$id", $this->a->creator));
-        self::assertSame(['openai/gpt-test', 'high'], [$thread['model'], $thread['effort']]);
     }
 
     public function testClaudeGetsTheEffortByDefaultAndNoProvider(): void
@@ -327,50 +330,16 @@ final class ConversationTest extends ConversationTestCase
         self::assertSame(self::KEY, $this->streamed()[0]['api_key']);
     }
 
-    public function testAModelThePlanDoesNotOfferIsNeitherListedNorAccepted(): void
+    public function testAModelThePlanDoesNotOfferGivesWayToAnother(): void
     {
         $model = $this->openRouterModel();
         $model->offerTo(['00000000-0000-4000-8000-000000000000']);
         $this->em()->flush();
-        $id = $this->thread();
-        $models = "/api/workspaces/{$this->a->id()}/conversation-models";
+        $this->creatorChat('openai/gpt-test');
 
-        // The keys a company reads are neutral (#322): never the name of a supplier.
-        self::assertSame(['demobox-fast', 'demobox-standard', 'demobox-deep', 'demobox-fable'], array_column($this->json($this->request('GET', $models, $this->a->creator))['data'], 'key'));
-        self::assertSame(400, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Un', 'model' => 'openai/gpt-test'])->getStatusCode());
+        $this->say($this->thread(), 'Un');
 
-        // A request clears the entity manager: the model is read again.
-        $model = $this->em()->find(AiModelEntity::class, $model->getId());
-        $model->offerTo([(string) $this->a->subscription->getPlan()->getPlan()?->getId()]);
-        $this->em()->flush();
-        $listed = $this->json($this->request('GET', $models, $this->a->creator))['data'];
-        self::assertSame([array_key_first(AiModels::byPublicKey([$model])), ['low', 'medium', 'high']], [$listed[4]['key'], $listed[4]['efforts']]);
-        self::assertStringNotContainsString('openai', $listed[4]['key']);
-
-        $model = $this->em()->find(AiModelEntity::class, $model->getId());
-        $model->configure(null, null, false, null, null, null);
-        $this->em()->flush();
-        self::assertCount(4, $this->json($this->request('GET', $models, $this->a->creator))['data'], 'A model turned off leaves every plan.');
-    }
-
-    public function testTheModelChosenInThePickerIsTheOneThatAnswers(): void
-    {
-        $sonnet = new AiModelEntity('anthropic', 'claude-sonnet-5-6', 'llm', 'Claude Sonnet 5.6', ['tools' => true, 'messages_api' => true]);
-        $sonnet->configure(null, null, true, ['low', 'medium', 'high'], 'medium', 19);
-        $this->em()->persist($sonnet);
-        $this->em()->flush();
-        $id = $this->thread();
-        $this->answers([$this->text('Un.'), $this->text('Deux.')]);
-
-        foreach (['demobox-deep', 'demobox-standard'] as $key) {
-            self::assertSame(202, $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Bonjour', 'model' => $key])->getStatusCode());
-            $this->service(AfterResponse::class)->run();
-        }
-
-        self::assertSame(
-            ['claude-opus-5-5', 'claude-sonnet-5-6'],
-            array_map(static fn(array $sent): string => json_decode($sent['body'], true)['model'], $this->streamed()),
-        );
+        self::assertSame('claude-sonnet-5-5', json_decode($this->streamed()[0]['body'], true)['model']);
     }
 
     public function testAnotherModelDoesNotGetTheReasoningOfThePreviousOne(): void
@@ -382,7 +351,8 @@ final class ConversationTest extends ConversationTestCase
         ]);
         $this->say($id, 'Un');
 
-        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Deux', 'model' => 'claude-haiku-5-5']);
+        $this->creatorChat('claude-haiku-5-5');
+        $sent = $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Deux']);
         self::assertSame(202, $sent->getStatusCode());
         $this->service(AfterResponse::class)->run();
 

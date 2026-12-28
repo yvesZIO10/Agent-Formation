@@ -50,14 +50,6 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\JoinColumn(name: 'folder_id', nullable: true, onDelete: 'SET NULL')]
     private ?ConversationFolderEntity $folder = null;
 
-    /** The key of the model the creator chose, among those of his plan (AiModels). Empty: the default. */
-    #[ORM\Column(type: Types::STRING, length: 191, nullable: true)]
-    private ?string $model = null;
-
-    /** The effort the creator chose for that model. Empty: the default of the model. */
-    #[ORM\Column(type: Types::STRING, length: 16, nullable: true)]
-    private ?string $effort = null;
-
     /** Selected creation mode (tutorial | capsule | webinar), or null for automatic routing (Lot 10). */
     #[ORM\Column(name: 'creation_mode', type: Types::STRING, length: 16, nullable: true)]
     private ?string $creationMode = null;
@@ -217,26 +209,6 @@ class ConversationEntity implements WorkspaceScoped
         return $this->pinnedAt;
     }
 
-    public function getModel(): ?string
-    {
-        return $this->model;
-    }
-
-    public function useModel(?string $model): void
-    {
-        $this->model = $model;
-    }
-
-    public function getEffort(): ?string
-    {
-        return $this->effort;
-    }
-
-    public function useEffort(?string $effort): void
-    {
-        $this->effort = $effort;
-    }
-
     public function getCreationMode(): ?string
     {
         return $this->creationMode;
@@ -360,7 +332,7 @@ class ConversationEntity implements WorkspaceScoped
         $opened = new self($this->workspace, $this->owner);
         $opened->rename($title);
         $opened->openedFrom = $this;
-        foreach (['folder', 'model', 'effort', 'executionTarget', 'aspectRatio', 'targetDurationS', 'filmQuality', 'timezone'] as $choice) {
+        foreach (['folder', 'executionTarget', 'aspectRatio', 'targetDurationS', 'filmQuality', 'timezone'] as $choice) {
             $opened->{$choice} = $this->{$choice};
         }
 

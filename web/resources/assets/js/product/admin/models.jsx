@@ -94,7 +94,7 @@ function ModelDialog({ model, plans, onClose, reload }) {
             <DialogContent title={model.name} description={model.key}>
                 <form className="grid gap-4" onSubmit={save}>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="model-label">{__('Name shown to the creators')}</Label>
+                        <Label htmlFor="model-label">Nom affiché au back-office</Label>
                         <Input id="model-label" value={form.label} maxLength={200} onChange={(e) => set({ label: e.target.value })} required />
                     </div>
                     <div className="grid gap-1.5">
@@ -103,7 +103,7 @@ function ModelDialog({ model, plans, onClose, reload }) {
                     </div>
                     {supported.length > 0 && (
                         <fieldset className="grid gap-2">
-                            <legend className="mb-1 text-sm font-medium">{__('Efforts offered to the creators')}</legend>
+                            <legend className="mb-1 text-sm font-medium">Niveaux de réflexion permis</legend>
                             <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
                                 {supported.map((effort) => (
                                     <label key={effort} className="flex cursor-pointer items-center gap-2">

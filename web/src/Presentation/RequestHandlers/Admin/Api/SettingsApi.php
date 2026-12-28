@@ -114,7 +114,7 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
         return $languages;
     }
 
-    /** @return list<array{value:string,label:string,provider:string}> */
+    /** @return list<array{value:string,label:string,provider:string,efforts:list<string>}> */
     private function aiModelsList(): array
     {
         if ($this->aiModels === null) {
@@ -129,6 +129,7 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
                         ? $model->getLabel() . ' (OpenRouter)'
                         : $model->getLabel(),
                     'provider' => $model->getProvider(),
+                    'efforts' => $model->getEfforts(),
                 ];
             }
         }

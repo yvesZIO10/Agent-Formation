@@ -9,6 +9,7 @@ use Ai\Application\Agent\AgentContext;
 use Ai\Application\Agent\AgentRuntime;
 use Ai\Application\Agent\CapabilityProfile;
 use Ai\Application\Agent\CapabilityRegistry;
+use Ai\Application\ChatModels;
 use Ai\Application\InlineAssistService;
 use Ai\Application\LlmGateway;
 use Ai\Application\VisualGeneratorService;
@@ -43,7 +44,6 @@ use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
  */
 final class SopStudio
 {
-    public const CHAT_MODEL = 'claude-sonnet-5-5';
     private const MAX_CONTENT_BYTES = 512 * 1024;
     private const MAX_HISTORY = 24;
     /** The pictures of an imported document kept: each one becomes a file of the knowledge base. */
@@ -81,6 +81,7 @@ final class SopStudio
         private WorkspaceMembershipRepositoryInterface $memberships,
         private SecurityAuditTrail $audit,
         private DocumentMarkdown $documents,
+        private ChatModels $chatModels,
     ) {
     }
 
@@ -1707,7 +1708,10 @@ TXT;
             metadata: ['said' => self::said($sop)],
         );
 
+        [$model, $effort] = $this->chatModels->of(ChatModels::SOP);
         $run = $this->runtime->run($context, $profile, $messages, [
+            'model' => $model,
+            'effort' => $effort,
             'system' => self::interviewerPrompt($sop, false, $memorySummary),
             'transform_system' => function () use ($workspace, $itemId, $memorySummary): string {
                 $current = $this->get($workspace, $itemId);

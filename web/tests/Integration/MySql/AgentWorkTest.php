@@ -301,9 +301,10 @@ class AgentWorkTest extends ConversationTestCase
         self::assertSame(['failed', $problem], [$work['status'], $work['problem']], 'said again to a page opened later');
 
         $this->world(['cut' => false, 'answers' => [$this->text('Me revoici.')]]);
-        $this->press($id, 'resume', ['model' => 'demobox-fast']);
+        $this->creatorChat('demobox-fast');
+        $this->press($id, 'resume');
         $models = array_column($this->streamed(), 'model');
-        self::assertNotSame($models[0], end($models), 'by the model chosen to take over');
+        self::assertNotSame($models[0], end($models), 'by the model the back office has since chosen');
         self::assertSame(['Bonjour', 'Me revoici.'], $this->words($id), 'nothing left of the failure');
         self::assertSame('complete', $this->ending($id));
     }
