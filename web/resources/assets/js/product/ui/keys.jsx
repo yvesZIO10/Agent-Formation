@@ -1,4 +1,4 @@
-import { cn } from '../lib';
+import { cn } from '../lib/ui.js';
 
 /** A shortcut, one pill per key: `keys` comes from `keysOf('Ctrl', 'Maj', 'O')`. */
 export const Keys = ({ keys, className }) => (

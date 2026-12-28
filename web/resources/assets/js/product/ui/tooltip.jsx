@@ -1,6 +1,6 @@
 import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { cn } from '../lib';
+import { cn } from '../lib/ui.js';
 import { Keys } from './keys';
 
 const GAP = 8;

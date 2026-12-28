@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { IconX } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
-import { cn, giveFocusBack } from '../lib';
+import { cn, giveFocusBack } from '../lib/ui.js';
 
 export { ModalShell } from '../components/ui/Overlays';
 

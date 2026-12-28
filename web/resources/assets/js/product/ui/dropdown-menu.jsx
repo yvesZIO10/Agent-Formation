@@ -1,6 +1,6 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { IconChevronRight } from '@tabler/icons-react';
-import { cn } from '../lib';
+import { cn } from '../lib/ui.js';
 
 export {
     MenuPanel,

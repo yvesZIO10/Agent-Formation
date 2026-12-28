@@ -1,0 +1,5 @@
+@import "../resources/assets/css/editor.css";
+@source "./main.jsx";
+
+/* The colour of this project, in place of the orange of DemoBox. */
+:root, html[data-mode] { --ds-brand: #0f766e; --ds-brand-emphasized: #115e59; }

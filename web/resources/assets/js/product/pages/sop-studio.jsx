@@ -46,7 +46,7 @@ import { Select } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { Tooltip } from '../ui/tooltip';
 import { createDraftQueue } from '../canvas/draft-queue.js';
-import { refreshDeckMarkdown, stripSlideDeckBlock, withDeckOf } from '../canvas/slide-deck.js';
+import { refreshDeckMarkdown, stripSlideDeckBlock, withDeckOf } from '../../editor/slide-deck.js';
 import { downloadDocx, downloadSlidesPdf, downloadSlidesPptx } from '../canvas/slide-export.js';
 import { RoleMentionPicker, roleColorStyle } from './roles';
 import { VoiceConsole, useVoice } from './VoiceMode.jsx';
@@ -54,11 +54,11 @@ import { VoiceConsole, useVoice } from './VoiceMode.jsx';
 /** A procedure nobody has named yet, under its title of today or the one it had before. */
 const untitled = (title) => title === 'Nouvelle procédure' || title === 'Nouveau process SOP';
 
-const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
+const DocumentEditor = lazy(() => import('../document-editor.js').then((m) => ({ default: m.DocumentEditor })));
 // A presentation: the same document read as 16:9 slides.
-const SlidesEditor = lazy(() => import('../canvas/Slides.jsx').then((m) => ({ default: m.SlidesEditor })));
-const SlidesView = lazy(() => import('../canvas/Slides.jsx').then((m) => ({ default: m.SlidesView })));
-const Presenter = lazy(() => import('../canvas/Slides.jsx').then((m) => ({ default: m.Presenter })));
+const SlidesEditor = lazy(() => import('../slides-editor.js').then((m) => ({ default: m.SlidesEditor })));
+const SlidesView = lazy(() => import('../slides-editor.js').then((m) => ({ default: m.SlidesView })));
+const Presenter = lazy(() => import('../slides-editor.js').then((m) => ({ default: m.Presenter })));
 
 const SOURCE_LABELS = {
     live_interview: 'Interview vocale IA',
@@ -1868,7 +1868,7 @@ function SopStudio({ sopId }) {
     };
 
     const exportSlidesPdf = async (deckOverride = null) => {
-        const { printSlides } = await import('../canvas/Slides.jsx');
+        const { printSlides } = await import('../slides-editor.js');
         printSlides(deckOverride || displayedDocMd);
     };
 

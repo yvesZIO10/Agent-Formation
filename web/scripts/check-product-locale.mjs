@@ -5,11 +5,11 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'resources/assets/locales/generated/fr-FR.json'), 'utf8'));
-const source = path.join(root, 'resources/assets/js/product');
+const source = path.join(root, 'resources/assets/js');
 
 const missing = new Set();
 for (const entry of fs.readdirSync(source, { recursive: true })) {
-    if (!/\.jsx?$/.test(entry)) {
+    if (!/^(product|editor)[\\/].*\.jsx?$/.test(entry)) {
         continue;
     }
     const code = fs.readFileSync(path.join(source, entry), 'utf8');

@@ -1,10 +1,9 @@
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCsrfToken } from '../helpers';
 import { __ } from '../base/translate';
+import { cn, focusComposer, giveFocusBack, keysOf, onPhone } from './lib/ui.js';
 
-export const cn = (...inputs) => twMerge(clsx(inputs));
+export { cn, focusComposer, giveFocusBack, keysOf, onPhone };
 
 export const boot = JSON.parse(document.getElementById('boot').textContent);
 boot.providers = Object.values(boot.providers);
@@ -465,30 +464,6 @@ export function humanMemoryTitle(name) {
     if (!stem) return name;
     return stem.charAt(0).toUpperCase() + stem.slice(1);
 }
-
-/** A narrow window, where the canvas would cover the whole thread. */
-export const onPhone = () => window.matchMedia('(max-width: 767px)').matches;
-
-/** The cursor back in the message field of the page, if it has one. On a phone it would open the keyboard: only a person does. */
-export const focusComposer = () => window.requestAnimationFrame(() => {
-    if (!onPhone()) {
-        document.querySelector('textarea[data-composer]:not(:disabled)')?.focus({ preventScroll: true });
-    }
-});
-
-/** Something closed: the cursor returns where it was, else to the message field. */
-export const giveFocusBack = (before) => {
-    if (before && before !== document.body && before.isConnected && before.getClientRects().length > 0) {
-        before.focus({ preventScroll: true });
-    } else {
-        focusComposer();
-    }
-};
-
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-const MAC_KEYS = { Ctrl: '⌘', Maj: '⇧', Alt: '⌥' };
-/** The keys of a shortcut, as this computer names them. */
-export const keysOf = (...keys) => (isMac ? keys.map((key) => MAC_KEYS[key] || key) : keys);
 
 /** What is being written in a thread, kept on this device until it is sent. */
 const DRAFT_KEY = (id) => `chat-draft:${id}`;

@@ -69,6 +69,7 @@ jobs:
           npm run build
           node scripts/check-product-locale.mjs
           node scripts/check-ui-primitives.mjs
+          node scripts/check-editor-module.mjs
 
       - name: Tests du front
         run: node --test "resources/assets/js/**/*.test.mjs"

@@ -72,7 +72,7 @@ test('Claude input cut anywhere still shows what is written', () => {
 });
 
 test('the gestures survive the editor, which escapes some characters', async () => {
-    const { markdown } = await import('./extensions.js');
+    const { markdown } = await import('../../editor/extensions.js');
     const md = markdown();
     const steps = [{ action: 'type', cible: 'Client_1', valeur: 'A*B [x] ctrl+s', avant: 'Vide', attendu: 'Rempli', facultative: true, irreversible: false }];
     const edited = md.serialize(md.parse(toMarkdown({ etapes: steps })));
@@ -81,7 +81,7 @@ test('the gestures survive the editor, which escapes some characters', async () 
 });
 
 test('a table Claude writes stays a table in the editor', async () => {
-    const { markdown } = await import('./extensions.js');
+    const { markdown } = await import('../../editor/extensions.js');
     const md = markdown();
     const edited = md.serialize(md.parse(['| Champ | Valeur |', '| --- | --- |', '| HT | 60,00 € |'].join('\n')));
     assert.match(edited, /^\| Champ +\| Valeur +\|$/m);
@@ -89,7 +89,7 @@ test('a table Claude writes stays a table in the editor', async () => {
 });
 
 test('the screenshots stay in the editor and are left out when read back', async () => {
-    const { markdown } = await import('./extensions.js');
+    const { markdown } = await import('../../editor/extensions.js');
     const md = markdown();
     const steps = [{ action: 'left_click', cible: 'Ligne 1', valeur: '', avant: 'A', attendu: 'B', facultative: false, irreversible: false, commentaire: 'Texte.' }];
     const edited = md.serialize(md.parse(toMarkdown({ etapes: steps }, () => '/api/previews/1/1')));
