@@ -27,8 +27,15 @@ final class CreditEstimator
      * ponytail: two films measured; measure again after a few made by Opus, or when FILM_MODEL changes.
      */
     private const FILM_USD_BY_SECOND = 0.057;
-    /** The making against its own scenario: 3.6 and 3.7 measured. It follows the model, the style and the length by itself. */
+    /**
+     * The « Standard » quality against the « Avancé » one above.
+     * ponytail: one film measured on 27/12 (3.45 $ for 155 s, a quarter), with a margin; measure again after a few.
+     */
+    private const STANDARD_SHARE = 0.3;
+    /** The making against its own scenario: 3.6 and 3.7 measured. It follows the style and the length by itself. */
     private const MAKING_BY_SCENARIO = 3.7;
+    /** The same in « Standard »: 1.9 measured once, with a margin. */
+    private const STANDARD_MAKING_BY_SCENARIO = 2.5;
     /** A retouch against the film it corrects: from 1.35 to 2.1 measured. */
     private const RETOUCH_BY_MAKING = 1.7;
 
@@ -84,14 +91,14 @@ final class CreditEstimator
      *
      * @return array{debited:?float,making:array{estimated_credits:float,available_credits:float,share_pct:?float,sufficient:bool}|null}
      */
-    public function ofFilm(WorkspaceEntity $workspace, string $film): array
+    public function ofFilm(WorkspaceEntity $workspace, string $film, ?string $quality = null): array
     {
         $debits = $this->credits->filmDebits($workspace, $film);
 
         return $debits === [] ? ['debited' => null, 'making' => null] : [
             'debited' => round(array_sum($debits), 6),
             // The dearest passage is the first writing: its corrections, cheaper, say nothing of the making.
-            'making' => $this->against($workspace, round(max($debits) * self::MAKING_BY_SCENARIO, 2)),
+            'making' => $this->against($workspace, round(max($debits) * ($quality === 'standard' ? self::STANDARD_MAKING_BY_SCENARIO : self::MAKING_BY_SCENARIO), 2)),
         ];
     }
 
@@ -152,7 +159,7 @@ final class CreditEstimator
                 ? max(10, min(300, (int) $input['duration_sec']))
                 : 30;
 
-            return round($base + $duration * self::FILM_USD_BY_SECOND, 3);
+            return round(($base + $duration * self::FILM_USD_BY_SECOND) * (($input['quality'] ?? null) === 'standard' ? self::STANDARD_SHARE : 1), 3);
         }
 
         if ($toolName === 'start_chapter_replay') {

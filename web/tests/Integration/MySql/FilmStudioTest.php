@@ -142,6 +142,7 @@ final class FilmStudioTest extends AgentTestCase
         $job = $this->json($this->studio('/jobs/next'));
         $id = $job['id'];
         self::assertSame([1, 'plan', 'first', $id, null], [$job['attempt'], $job['stage'], $job['mode'], $job['job'], $job['resume']]);
+        self::assertSame('standard', $job['quality'], 'the cheaper one, unless the creator says otherwise');
         self::assertStringContainsString('sécurité en entrepôt', $job['brief']);
         self::assertStringContainsString('"primary":"#2563eb"', $job['brief']);
         self::assertStringContainsString('"accent":"#ea580c"', $job['brief']);
@@ -219,7 +220,7 @@ final class FilmStudioTest extends AgentTestCase
             [$id, -200, $id],
         );
         $price = fn(): array => $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id", $this->c->owner))['data'];
-        self::assertEquals([200, 740], [$price()['film_credits'], $price()['film_estimate']['estimated_credits']]);
+        self::assertEquals([200, 500], [$price()['film_credits'], $price()['film_estimate']['estimated_credits']]);
         self::assertTrue($price()['film_estimate']['sufficient']);
 
         // The creator asks for a change, in the thread: the same conversation of the studio writes it again.
@@ -421,20 +422,25 @@ final class FilmStudioTest extends AgentTestCase
         $set($a3, '{"film":{"stage":"make","mode":"produce"}}', '2026-01-01 08:02:00');
         $set($b1, '{"film":{"stage":"make","mode":"produce"}}', '2026-01-01 08:03:00');
 
-        self::assertSame(204, $this->studio('/jobs/next', ['scenarios_only' => true])->getStatusCode(), 'no scenario to write: a studio of scenarios makes no film');
+        $waiting = fn(): int => $this->json($this->studio('/jobs/waiting'))['films'];
+        self::assertSame(4, $waiting(), 'one studio is lit for each');
         $given = [];
         while (($answer = $this->studio('/jobs/next'))->getStatusCode() === 200) {
             $given[] = $this->json($answer)['id'];
         }
         self::assertSame([$a1, $b1, $a3], $given, 'the other company before the second film of the first, and a2 waits for its project');
+        self::assertSame(0, $waiting(), 'no studio is lit for a film that waits for its project');
 
         // The first retouch ends: the second may open the project.
         $db->executeStatement("UPDATE media_asset SET status = 'ready' WHERE id = UUID_TO_BIN(?)", [$a1]);
+        self::assertSame(1, $waiting());
         self::assertSame($a2, $this->json($this->studio('/jobs/next'))['id']);
 
-        // A scenario asked while every studio makes a film: the one kept for them takes it.
+        // A scenario goes before the films asked earlier: its creator is waiting to read it.
+        $a4 = $ask($this->c, 'encore');
+        $set($a4, '{"film":{"stage":"make","mode":"produce"}}', '2026-01-01 08:04:00');
         $b2 = $ask($other, 'scénario');
-        self::assertSame($b2, $this->json($this->studio('/jobs/next', ['scenarios_only' => true]))['id']);
+        self::assertSame($b2, $this->json($this->studio('/jobs/next'))['id']);
     }
 
     /**
@@ -447,6 +453,7 @@ final class FilmStudioTest extends AgentTestCase
         $conversation = new ConversationEntity($this->c->workspace, $this->c->owner, 'Vœux');
         $em->persist($conversation);
         $em->flush();
+        $conversation->useFilmQuality('advanced');
         $this->service(MakeFilmTool::class)->call($conversation, $this->c->owner, ['title' => 'Vœux', 'brief' => 'Un film de vœux.']);
         $heartbeat = $this->service(FilmStudioHeartbeat::class);
         $films = $this->service(FilmJobs::class);
@@ -461,11 +468,13 @@ final class FilmStudioTest extends AgentTestCase
         $setKey('');
 
         self::assertSame(204, $this->studio('/jobs/next', ['own_key' => false])->getStatusCode(), 'no key anywhere: nothing is given');
+        self::assertSame(0, $this->json($this->studio('/jobs/waiting', ['own_key' => false]))['films'], 'and no studio is lit for nothing');
         self::assertSame(1, $films->waiting(), 'the film waits, its try is not spent');
         self::assertSame(['healthy', false, 1], array_values(array_intersect_key(StatusApi::films($heartbeat, $films->waiting(), false), ['studio' => 0, 'key' => 0, 'waiting' => 0])));
 
         // A studio of before this change says nothing of its key: it holds one, and is served as before.
         $old = $this->json($this->studio('/jobs/next'));
+        self::assertSame('advanced', $old['quality']);
         self::assertNull($old['api_key']);
         self::assertTrue(StatusApi::films($heartbeat, 0, false)['key'], 'its own key (.env.film) counts');
         self::assertSame(200, $this->studio("/jobs/{$old['id']}/fail", ['reason' => 'atelier redémarré', 'interrupted' => true])->getStatusCode());
@@ -474,6 +483,12 @@ final class FilmStudioTest extends AgentTestCase
         $job = $this->json($this->studio('/jobs/next', ['own_key' => false]));
         self::assertSame('sk-ant-film-test', $job['api_key'], 'the key of the administration comes with the film');
         self::assertSame(0, $films->waiting());
+
+        // The composer sends it with the thread; anything else is refused.
+        $threads = "/api/workspaces/{$this->c->id()}/conversations";
+        self::assertSame('advanced', $this->json($this->request('POST', $threads, $this->c->owner, ['film_quality' => 'advanced']))['film_quality']);
+        self::assertSame('standard', $this->json($this->request('POST', $threads, $this->c->owner, []))['film_quality']);
+        self::assertGreaterThanOrEqual(400, $this->request('POST', $threads, $this->c->owner, ['film_quality' => 'gratuit'])->getStatusCode());
     }
 
     public function testAHybridFilmCarriesItsMediaAndACompanyKeepsTheStyleItMade(): void

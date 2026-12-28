@@ -59,6 +59,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             'execution_target' => 'nullable|string|in:workstation,cloud',
             'aspect_ratio' => 'nullable|string|in:16:9,1:1,9:16',
             'target_duration_s' => 'nullable|integer|min:5|max:600',
+            'film_quality' => 'nullable|string|in:standard,advanced',
             'course_from_video' => 'nullable|string|uuid',
             'client_message_id' => 'nullable|string|max:128',
             'files' => 'nullable|array|max:10',
@@ -137,6 +138,9 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
             }
             if ($hasDuration) {
                 $conversation->useTargetDurationS($targetDurationS);
+            }
+            if (is_string($body->film_quality ?? null)) {
+                $conversation->useFilmQuality($body->film_quality);
             }
             // Never refused because the agent is at work: it reads the message at its next step.
             [$message, $work] = $this->turns->ask($conversation, $user, $text, $files, $idemKey, $since);

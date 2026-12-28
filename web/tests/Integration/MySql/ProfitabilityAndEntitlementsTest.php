@@ -202,7 +202,9 @@ final class ProfitabilityAndEntitlementsTest extends PaystackTestCase
         $credits->consume($ws, null, 'film', 100.0, $film);
         self::assertSame(170.0, $estimator->forToolCall($ws, 'make_film', ['retouch' => true, 'film' => $film])['estimated_credits']);
         self::assertSame(370.0, $estimator->ofFilm($ws, $film)['making']['estimated_credits']);
+        self::assertSame(250.0, $estimator->ofFilm($ws, $film, 'standard')['making']['estimated_credits']);
         self::assertNull($estimator->ofFilm($ws, 'inconnu')['making']);
+        self::assertLessThan($estimate['estimated_credits'] / 3, $estimator->forToolCall($ws, 'make_film', ['duration_sec' => 60, 'quality' => 'standard'])['estimated_credits']);
 
         // Reserve & release round-trip.
         $reserved = $estimator->reserveForToolCall($ws, 'make_film', ['duration_sec' => 60]);

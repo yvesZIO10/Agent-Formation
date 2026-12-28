@@ -13,6 +13,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 /** An optional export of an already paid film, independent from its MP4, streaming and billing. */
 final class FilmColorExports
 {
+    private const WAITING = "(e.status='queued' OR (e.status='encoding' AND e.updated_at < UTC_TIMESTAMP() - INTERVAL 65 MINUTE))";
+
     public function __construct(private Connection $db, private MediaStore $store)
     {
     }
@@ -87,10 +89,16 @@ final class FilmColorExports
         ];
     }
 
+    /** The copies a studio could take right now. */
+    public function ready(): int
+    {
+        return (int) $this->db->fetchOne('SELECT COUNT(*) FROM film_rgb_export e JOIN media_asset m ON m.id=e.media_id WHERE ' . self::WAITING);
+    }
+
     /** Only called by an RGB-capable studio. The leased output key cannot overwrite a newer attempt. */
     public function next(): ?array
     {
-        $where = "(e.status='queued' OR (e.status='encoding' AND e.updated_at < UTC_TIMESTAMP() - INTERVAL 65 MINUTE))";
+        $where = self::WAITING;
         $row = $this->db->fetchAssociative(
             "SELECT BIN_TO_UUID(e.media_id) mid, BIN_TO_UUID(m.workspace_id) wid, e.revision, e.palette
              FROM film_rgb_export e JOIN media_asset m ON m.id=e.media_id

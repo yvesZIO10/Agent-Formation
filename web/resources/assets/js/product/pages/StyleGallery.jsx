@@ -159,14 +159,14 @@ export function FilmStyleGallery({ workspace, onApplyPrompt }) {
                                 >
                                     <p className="mb-2 text-xs font-medium text-[var(--ds-text-primary)]">Scénario et fabrication compris</p>
                                     <dl className="grid gap-1.5 text-xs">
-                                        {estimates.map(({ seconds, credits }) => (
-                                            <div key={seconds} className="flex items-center justify-between gap-3">
-                                                <dt className="text-[var(--ds-text-secondary)] tabular-nums">Film de {seconds} s</dt>
+                                        {[['standard', 'Standard'], ['advanced', 'Avancé']].flatMap(([quality, label]) => estimates.map(({ seconds, [quality]: credits }) => (
+                                            <div key={`${quality}-${seconds}`} className="flex items-center justify-between gap-3">
+                                                <dt className="text-[var(--ds-text-secondary)] tabular-nums">{label}, {seconds} s</dt>
                                                 <dd className="font-medium text-[var(--ds-text-primary)] tabular-nums">
                                                     {credits == null ? 'Tarif indisponible' : `≈ ${credits.toLocaleString('fr-FR')} crédits`}
                                                 </dd>
                                             </div>
-                                        ))}
+                                        )))}
                                     </dl>
                                     <p className="mt-2.5 border-t border-[var(--ds-border-divider)] pt-2 text-[12px] leading-relaxed text-[var(--ds-text-muted)]">
                                         Le rendu 3D peut demander plusieurs heures et reste annulable avant lancement.

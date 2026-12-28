@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coutDuPassage, coutReel, plafondPourSdk } from './cout.mjs';
+import { coutDuPassage, coutReel, modeleDe, plafondPourSdk } from './cout.mjs';
 
 test('le scénario, le film puis la retouche ne paient chacun que leur part', () => {
   assert.equal(coutDuPassage(0.86, 's', null), 0.86);
@@ -27,4 +27,12 @@ test('Sonnet 5.6 est compté à son vrai prix, les autres modèles ne bougent pa
   assert.equal(coutReel(undefined, dit), undefined);
   assert.equal(plafondPourSdk(15, 'claude-sonnet-5-6'), 30);
   assert.equal(plafondPourSdk(15, 'claude-opus-5-6'), 15);
+});
+
+test('la qualité choisie décide du modèle', () => {
+  const env = { FILM_MODEL: 'claude-opus-5-6' };
+  assert.equal(modeleDe('standard', env), 'claude-sonnet-5-6');
+  assert.equal(modeleDe('advanced', env), 'claude-opus-5-6');
+  assert.equal(modeleDe(null, env), 'claude-opus-5-6', "un film demandé avant ce choix ne change pas de modèle");
+  assert.equal(modeleDe('standard', { ...env, FILM_MODEL_STANDARD: 'autre' }), 'autre');
 });

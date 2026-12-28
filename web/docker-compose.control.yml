@@ -24,9 +24,5 @@ services:
     profiles: [workers-remote]
   film-studio:
     profiles: [workers-remote]
-  film-studio-plus:
-    profiles: [workers-remote]
-  film-studio-scenarios:
-    profiles: [workers-remote]
   demo-browser:
     profiles: [workers-remote]

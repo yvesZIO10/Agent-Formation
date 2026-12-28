@@ -254,6 +254,7 @@ function FolderPageInner() {
     const [executionTarget, setExecutionTarget] = useState('workstation');
     const [aspectRatio, setAspectRatio] = useState(null);
     const [targetDurationS, setTargetDurationS] = useState(null);
+    const [filmQuality, setFilmQuality] = useState('standard');
     const [model, setModel] = useState(null);
     const [effort, setEffort] = useState(null);
     const [files, setFiles] = useState([]);
@@ -369,6 +370,7 @@ function FolderPageInner() {
                 ...(creationMode === 'tutorial' ? { execution_target: executionTarget } : {}),
                 ...(aspectRatio && usesVideoFormat(creationMode) ? { aspect_ratio: aspectRatio } : {}),
                 ...(targetDurationS && usesVideoFormat(creationMode) ? { target_duration_s: targetDurationS } : {}),
+                ...(usesVideoFormat(creationMode) ? { film_quality: filmQuality } : {}),
             };
             const thread = await api('POST', `/api/workspaces/${workspace.id}/conversations`, payload);
             const threadPath = `/api/workspaces/${workspace.id}/conversations/${thread.id}`;
@@ -394,6 +396,7 @@ function FolderPageInner() {
                 ...(creationMode === 'tutorial' ? { execution_target: executionTarget } : {}),
                 ...(aspectRatio && usesVideoFormat(creationMode) ? { aspect_ratio: aspectRatio } : {}),
                 ...(targetDurationS && usesVideoFormat(creationMode) ? { target_duration_s: targetDurationS } : {}),
+                ...(usesVideoFormat(creationMode) ? { film_quality: filmQuality } : {}),
                 ...(uploadedIds.length > 0 ? { files: uploadedIds } : {}),
             });
             setText('');
@@ -623,6 +626,8 @@ function FolderPageInner() {
                             setAspectRatio={setAspectRatio}
                             targetDurationS={targetDurationS}
                             setTargetDurationS={setTargetDurationS}
+                            filmQuality={filmQuality}
+                            setFilmQuality={setFilmQuality}
                             workspace={workspace}
                             files={files}
                             onFiles={addFiles}

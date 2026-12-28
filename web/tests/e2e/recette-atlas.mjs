@@ -30,7 +30,7 @@ async function openPage(mode, mobile = false) {
         film_styles: styles,
         company_film_styles: [{ slug: 'custom-atlas', base: 'ink-wash', name: 'Atlas lavis' }],
         film_previews: { 'custom-atlas': '/unavailable.mp4' },
-        film_estimates: [{ seconds: 15, credits: 1375 }],
+        film_estimates: [{ seconds: 15, standard: 412, advanced: 1375 }],
     } }));
     await page.route('**/unavailable.mp4', r => r.fulfill({ status: 404, body: '' }));
     return page;

@@ -40,11 +40,13 @@ if [ "${RESTORE_CONFIRM:-}" != "RESTAURER" ]; then
 fi
 
 # Stop only active writer services present in the current topology (1-node, 2-node Control Plane, or films profile).
-RUNNING_WRITERS="$(docker compose ps --services --status running 2>/dev/null | grep -E '^(app|media-worker|film-studio(-plus|-scenarios)?|webinar-relay)$' || true)"
+RUNNING_WRITERS="$(docker compose ps --services --status running 2>/dev/null | grep -E '^(app|media-worker|film-studio|webinar-relay)$' || true)"
 if [ -n "$RUNNING_WRITERS" ]; then
     # shellcheck disable=SC2086
     docker compose stop $RUNNING_WRITERS
 fi
+# The studios the launcher lit write too. Their films are taken up again after the restore.
+docker ps -q --filter label=demobox.film | xargs -r docker stop > /dev/null
 # As the administrator of the database, inside its container: an empty base, then the backup.
 docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "DROP DATABASE IF EXISTS \`$MYSQL_DATABASE\`; CREATE DATABASE \`$MYSQL_DATABASE\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON \`$MYSQL_DATABASE\`.* TO \`$MYSQL_USER\`@\`%\`;"' < /dev/null
 decrypt < "$WORK/base.sql.gz.enc" | gunzip \
