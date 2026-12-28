@@ -50,6 +50,7 @@ import {
     saveLocalDocBoards,
     saveLocalWorkspaceBoards,
 } from './visual-boards-store.js';
+import { visualText } from './visual-node.jsx';
 import { NapkinPageContext, NapkinVisualCodeBlock } from './NapkinVisualNode.jsx';
 import { CanvasZoomControl } from '../CanvasZoomControl.jsx';
 
@@ -129,6 +130,11 @@ function resolveProseSection(doc, targetIndex) {
     if (!text) return null;
     return { startIdx, endIdx, fromPos, toPos, text };
 }
+
+/** What a page says: a drawing counts for its words, never for its code. */
+const wordsOf = (editor) => editor?.getText({
+    textSerializers: { codeBlock: ({ node }) => (node.attrs.language === 'visual' ? visualText(node.textContent) : node.textContent) },
+}) || '';
 
 /**
  * True Infinite Napkin Notebook Page ("Atelier Visuel"):
@@ -330,7 +336,7 @@ export function VisualStudioView({
         onUpdate: ({ editor: e }) => {
             if (suppressEditorSyncRef.current) return;
             const serialized = napkinMd.serialize(e.getJSON());
-            const firstLine = e.getText().split('\n').map((l) => l.trim()).find(Boolean) || '';
+            const firstLine = wordsOf(e).split('\n').map((l) => l.trim()).find(Boolean) || '';
             updateActiveBoard((b) => {
                 const autoName = (!b.name || /^Canevas \d+$/i.test(b.name)) && firstLine
                     ? firstLine.slice(0, 46)
@@ -339,7 +345,7 @@ export function VisualStudioView({
                     ...b,
                     name: autoName || b.name,
                     contentMarkdown: serialized,
-                    sourceText: e.getText().trim().slice(0, 6000),
+                    sourceText: wordsOf(e).trim().slice(0, 6000),
                 };
             });
         },
@@ -565,7 +571,7 @@ export function VisualStudioView({
         instruction = '',
     } = {}) => {
         const ed = editorRef.current;
-        const rawText = String(text || sparkAnchor?.text || ed?.getText() || '').trim();
+        const rawText = String(text || sparkAnchor?.text || wordsOf(ed) || '').trim();
         if (!rawText) {
             toast.error(__('Write or paste text first to generate a diagram.'));
             return;
@@ -631,7 +637,7 @@ export function VisualStudioView({
     // Auto-generate once when launched from a fresh text selection in a Slide or SOP!
     useEffect(() => {
         if (!editor || autoGenRanRef.current || !initialBoot.needsGenerate) return;
-        const seed = initialBoot.seedToGenerate || editor.getText().trim();
+        const seed = initialBoot.seedToGenerate || wordsOf(editor).trim();
         if (!seed) return;
         autoGenRanRef.current = true;
         runGenerateVisual({ text: seed, insertPos: editor.state.doc.content.size });
@@ -857,7 +863,7 @@ export function VisualStudioView({
     const activeFrameSpec = useMemo(() => {
         const s = activeFrameHandle?.getSpec?.();
         if (s && !s.blank && s.archetype !== 'blank') return s;
-        const txt = sparkAnchor?.text || editor?.getText()?.trim() || 'Processus en 3 étapes\nCapturer\ncollecter le besoin\nStructurer\norganiser les idées\nPartager\ndiffuser un visuel';
+        const txt = sparkAnchor?.text || wordsOf(editor).trim() || 'Processus en 3 étapes\nCapturer\ncollecter le besoin\nStructurer\norganiser les idées\nPartager\ndiffuser un visuel';
         return buildVisualFromText(txt, { style: DEFAULT_VISUAL_STYLE, palette: DEFAULT_VISUAL_PALETTE });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeFrameHandle, frameListTick, sparkAnchor?.text]);
@@ -1085,7 +1091,7 @@ export function VisualStudioView({
                             <div className="flex h-10 shrink-0 items-center justify-between border-b border-[var(--ds-border-divider)] px-3">
                                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ds-text-primary)]">
                                     <Zap className="size-3.5 fill-current text-sky-500" />
-                                    <span>{__('AI Suggestions')}</span>
+                                    <span>{host.generateVisual ? __('AI Suggestions') : __('Layouts')}</span>
                                 </span>
                                 <button
                                     type="button"
@@ -1277,7 +1283,7 @@ export function VisualStudioView({
                         data-testid="visual-studio-dock"
                     >
                         {/* 1. Spark / Generate Visual */}
-                        <Tooltip label={__('AI layouts & variations')} side="top">
+                        <Tooltip label={host.generateVisual ? __('AI layouts & variations') : __('Layouts')} side="top">
                             <button
                                 type="button"
                                 onClick={() => {

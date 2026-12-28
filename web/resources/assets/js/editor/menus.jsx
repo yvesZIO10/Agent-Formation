@@ -11,6 +11,7 @@ import { __ } from '../base/translate';
 import { markdownToHtml } from '../base/markdown';
 import { cn } from '../product/lib/ui.js';
 import { Button } from '../product/ui/button';
+import { layerElement } from '../product/ui/layer.js';
 import { computePopdownPlacement } from '../product/ui/popdown';
 import { Tooltip } from '../product/ui/tooltip';
 import { markdown } from './extensions.js';
@@ -267,7 +268,7 @@ export const SlashCommand = Extension.create({
                         renderer.element.style.position = 'fixed';
                         renderer.element.style.zIndex = '70';
                         renderer.element.style.pointerEvents = 'auto';
-                        document.body.appendChild(renderer.element);
+                        layerElement().appendChild(renderer.element);
                         window.addEventListener('scroll', onViewportChange, true);
                         window.addEventListener('resize', onViewportChange);
                         schedulePlace(props);
@@ -594,7 +595,7 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
     useLayoutEffect(() => {
         const el = document.createElement('div');
         el.dataset.bubbleBarHost = '';
-        document.body.appendChild(el);
+        layerElement().appendChild(el);
         portalHostRef.current = el;
         setPortalHost(el);
         return () => {
@@ -786,7 +787,7 @@ export function BubbleBar({ editor, assist, onComment = null, onGenerateVisual =
         setAi({ phase: 'menu', range: { from, to }, text: editor.state.doc.textBetween(from, to, '\n\n'), result: '' });
     };
 
-    const appendTo = useCallback(() => portalHostRef.current || document.body, []);
+    const appendTo = useCallback(() => portalHostRef.current || layerElement(), []);
     const shouldShow = useCallback(({ editor: e, state, view }) => open.current
         || (e.isEditable && view.hasFocus() && state.selection instanceof TextSelection && !state.selection.empty && !e.isActive('codeBlock')), []);
 
@@ -1008,7 +1009,7 @@ export function BlockHandle({ editor, onGenerateVisual = null }) {
     };
     const turnInto = (block) => run(({ pos }) => block.apply(editor.chain().focus().setTextSelection(pos + 1)).run());
     const activeTarget = lockedRef.current || target;
-    const isVisualBlock = activeTarget?.node?.type?.name === 'codeBlock' && activeTarget?.node?.attrs?.language === 'visual';
+    const isVisualBlock = activeTarget?.node?.type?.name === 'visual' || (activeTarget?.node?.type?.name === 'codeBlock' && activeTarget?.node?.attrs?.language === 'visual');
     const isText = Boolean(activeTarget?.node?.isTextblock) && !isVisualBlock;
     const canSpark = Boolean(onGenerateVisual && isText && activeTarget?.node?.textContent?.trim());
     const headingLevel = activeTarget?.node?.type?.name === 'heading' ? Number(activeTarget.node.attrs?.level || 0) : 0;
@@ -1289,7 +1290,7 @@ export const RoleMention = Extension.create({
                 return {
                     onStart: (props) => {
                         renderer = new ReactRenderer(MentionList, { props, editor: props.editor });
-                        document.body.appendChild(renderer.element);
+                        layerElement().appendChild(renderer.element);
                         place(props);
                         window.addEventListener('resize', onViewport);
                         window.addEventListener('scroll', onViewport, true);

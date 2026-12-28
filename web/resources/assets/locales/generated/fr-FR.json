@@ -10172,5 +10172,6 @@
   "Asked for a second opinion by the agent of the chat before a big job, or when it is stuck. It must be stronger than the model of the conversation; otherwise nobody is asked. Its tokens are charged at its own price.": "L'agent du chat lui demande un second avis avant un gros travail, ou quand il est bloqué. Il doit être plus fort que le modèle de la conversation, sinon personne n'est consulté. Ses jetons sont comptés à son propre prix.",
   "Standard format": "Format standard",
   "WebM (exact Brand Kit colors)": "WebM (couleurs fidèles)",
-  "Exact Brand Kit colors": "Couleurs fidèles au Brand Kit"
+  "Exact Brand Kit colors": "Couleurs fidèles au Brand Kit",
+  "This picture is not available.": "Cette image n’est pas disponible."
 }

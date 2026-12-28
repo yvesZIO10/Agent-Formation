@@ -2,13 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { IconChevronRight, IconX } from '@tabler/icons-react';
 import { cn, giveFocusBack } from '../../lib/ui.js';
+import { layerElement } from '../../ui/layer.js';
 import { Icon } from './Icon';
 
 export const POPOVER_MARGIN = 12;
 
 function getPortalTarget() {
     if (typeof document === 'undefined') return null;
-    return document.fullscreenElement || document.body;
+    return layerElement();
 }
 
 /**
