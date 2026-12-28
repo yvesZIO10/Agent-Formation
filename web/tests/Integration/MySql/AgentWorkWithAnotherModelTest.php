@@ -13,15 +13,7 @@ final class AgentWorkWithAnotherModelTest extends AgentWorkTest
     {
         parent::setUp();
         $this->openRouterModel();
-    }
-
-    protected function thread(): string
-    {
-        $id = parent::thread();
-        $this->connection()->executeStatement("UPDATE conversation SET model = 'openai/gpt-test' WHERE id = UUID_TO_BIN(?)", [$id]);
-        $this->em()->clear();
-
-        return $id;
+        $this->creatorChat('openai/gpt-test');
     }
 
     /** The start of a long thread is summed up by another model before the answer: the work counts all the company pays. */
