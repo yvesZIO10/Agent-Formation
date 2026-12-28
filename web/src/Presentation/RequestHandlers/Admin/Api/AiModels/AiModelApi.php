@@ -19,8 +19,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
 
 /**
- * One model: its label, description, efforts offered, on or off. Claude can
- * be turned off, not removed; a model of OpenRouter can be removed.
+ * One model: its label, description, efforts offered, on or off. Claude and
+ * OpenAI can be turned off, not removed; a model of OpenRouter can be removed.
  */
 #[Route(path: '/[uuid:id]', method: RequestMethod::PATCH)]
 #[Route(path: '/[uuid:id]', method: RequestMethod::DELETE)]
@@ -40,8 +40,8 @@ class AiModelApi extends AiModelsApi implements RequestHandlerInterface
         }
 
         if ($request->getMethod() === RequestMethod::DELETE->value) {
-            if ($model->getProvider() === 'anthropic') {
-                throw new ValidationException('Claude can be turned off, not removed.', 'id');
+            if ($model->getProvider() !== 'openrouter') {
+                throw new ValidationException('Claude and OpenAI can be turned off, not removed.', 'id');
             }
             $this->em->remove($model);
 

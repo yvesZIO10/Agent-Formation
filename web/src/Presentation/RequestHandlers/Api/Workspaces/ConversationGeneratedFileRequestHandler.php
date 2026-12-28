@@ -63,7 +63,7 @@ class ConversationGeneratedFileRequestHandler extends ConversationApi implements
             throw new NotFoundException(param: 'fid');
         }
 
-        if (!$this->relay->isConfigured(false)) {
+        if (!$this->relay->isConfigured()) {
             throw new HttpException(message: "Claude n'est pas configuré sur cette plateforme.", statusCode: StatusCode::SERVICE_UNAVAILABLE);
         }
 

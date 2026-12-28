@@ -359,9 +359,9 @@ final class CreditRates
         }
         foreach ($this->models->all() as $model) {
             $prices = $model->getFacts()['prices'] ?? [];
-            if ($model->getProvider() === 'openrouter' && $model->getType() === 'llm') {
+            if ($model->getProvider() !== 'anthropic' && $model->getType() === 'llm') {
                 try {
-                    $prices = $this->catalog->find($model->getModelKey())['prices'] ?? $prices;
+                    $prices = $this->catalog->find(($model->getProvider() === 'openai' ? 'openai/' : '') . $model->getModelKey())['prices'] ?? $prices;
                 } catch (Throwable) {
                     // Those kept with the model.
                 }
@@ -374,7 +374,8 @@ final class CreditRates
             }
             foreach (['prompt' => ['input', 'entrée'], 'completion' => ['output', 'sortie'], 'cache_read' => ['cache_read', 'cache lu'], 'cache_write' => ['cache_write', 'cache écrit']] as $part => [$name, $word]) {
                 $price = is_numeric($prices[$part] ?? null) ? (float) $prices[$part] * self::MILLION : null;
-                $lines[$model->getProvider() . '/' . $model->getModelKey() . ':' . $name] = [
+                // The grid keeps the lines it already has.
+                $lines[$model->getProvider() . '/' . $model->getModelKey() . ':' . $name] ??= [
                     'group' => 'text',
                     'label' => $model->getLabel() . ' — ' . $word,
                     'size' => self::MILLION,

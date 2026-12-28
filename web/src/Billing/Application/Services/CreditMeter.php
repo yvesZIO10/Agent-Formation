@@ -120,7 +120,7 @@ class CreditMeter
      *
      * @param array<string,mixed> $usage
      */
-    public function chargeTokens(bool $openRouter, string $model, array $usage): float
+    public function chargeTokens(string $provider, string $model, array $usage): float
     {
         $passes = is_array($usage['iterations'] ?? null) ? array_values(array_filter($usage['iterations'], is_array(...))) : [];
         $quantities = [];
@@ -129,16 +129,16 @@ class CreditMeter
             if (($passes[$i + 1]['type'] ?? '') === 'fallback_message' && (float) ($pass['output_tokens'] ?? 0) === 0.0) {
                 continue;
             }
-            $prefix = ($openRouter ? 'openrouter/' : 'anthropic/');
+            $prefix = $provider . '/';
             $by = is_string($pass['model'] ?? null) ? $pass['model'] : $model;
             // A model the back office gives no price to is paid as the one that was asked for, never free.
             $prefix .= ($by !== $model && $this->rates->creditsFor($prefix . $by . ':output', 1.0) === null ? $model : $by) . ':';
             $read = array_sum(array_map(static fn(string $f): float => (float) ($pass[$f] ?? 0), ['input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens']));
-            $prefix .= !$openRouter && $read > (self::LONG_PROMPT[$by] ?? INF) ? 'long:' : '';
+            $prefix .= $provider === 'anthropic' && $read > (self::LONG_PROMPT[$by] ?? INF) ? 'long:' : '';
             foreach (self::TOKENS as $field => $part) {
                 $count = is_numeric($pass[$field] ?? null) ? (float) $pass[$field] : 0.0;
                 // What is kept an hour costs twice the input, against 1.25 for five minutes, the price of the line.
-                $count += $part === 'cache_write' && !$openRouter ? 0.6 * (float) ($pass['cache_creation']['ephemeral_1h_input_tokens'] ?? 0) : 0.0;
+                $count += $part === 'cache_write' && $provider === 'anthropic' ? 0.6 * (float) ($pass['cache_creation']['ephemeral_1h_input_tokens'] ?? 0) : 0.0;
                 $quantities[$prefix . $part] = ($quantities[$prefix . $part] ?? 0.0) + $count;
             }
         }

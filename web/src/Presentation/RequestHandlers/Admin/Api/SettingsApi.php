@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api;
 
+use Agent\Infrastructure\ClaudeRelay;
 use Ai\Application\AiModels;
 use Ai\Application\VideoVision\VideoVisionEngine;
 use Billing\Infrastructure\Currency\RateProviderCollectionInterface;
@@ -125,9 +126,9 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
             if ($model->isEnabled() && $model->canConverse()) {
                 $out[] = [
                     'value' => $model->getModelKey(),
-                    'label' => $model->getProvider() === 'openrouter'
-                        ? $model->getLabel() . ' (OpenRouter)'
-                        : $model->getLabel(),
+                    'label' => $model->getProvider() === 'anthropic'
+                        ? $model->getLabel()
+                        : $model->getLabel() . ' (' . ClaudeRelay::PROVIDERS[$model->getProvider()] . ')',
                     'provider' => $model->getProvider(),
                     'efforts' => $model->getEfforts(),
                 ];

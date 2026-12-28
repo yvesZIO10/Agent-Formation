@@ -99,10 +99,10 @@ class AgentRuntime
             $profile->modelRole,
             isset($options['model']) ? (string) $options['model'] : null,
         );
-        $openRouter = $model->getProvider() === 'openrouter';
+        $elsewhere = $model->getProvider() !== 'anthropic';
 
         $compacted = false;
-        if ($openRouter) {
+        if ($elsewhere) {
             [$history, $compacted] = $this->compactHistoryIfNeeded($history, $context->workspace);
         }
 
@@ -124,7 +124,7 @@ class AgentRuntime
         for ($round = 0; $round < $profile->maxRounds; $round++) {
             $rounds++;
             $system = $transformSystem instanceof Closure ? (string) $transformSystem() : $options['system'];
-            $tools = $this->toolsForRequest($profile, $openRouter);
+            $tools = $this->toolsForRequest($profile, $elsewhere);
 
             $reader = new ClaudeStreamReader(
                 onText: static function (string $delta) use ($onText, $shouldStop, $context): void {
@@ -158,14 +158,14 @@ class AgentRuntime
             if (isset($options['max_tokens'])) {
                 $reqOptions['max_tokens'] = (int) $options['max_tokens'];
             }
-            if (!$openRouter && isset($options['thinking'])) {
+            if (!$elsewhere && isset($options['thinking'])) {
                 $reqOptions['thinking'] = $options['thinking'];
             }
             // A level the model does not take would have the whole request refused.
             if (in_array($options['effort'] ?? null, $model->getEfforts(), true)) {
                 $reqOptions['output_config'] = ['effort' => $options['effort']];
             }
-            if (!$openRouter) {
+            if (!$elsewhere) {
                 $reqOptions['betas'] = ['context-management-2025-06-27', 'compact-2026-01-12'];
                 $reqOptions['context_management'] = [
                     'edits' => [
@@ -454,10 +454,10 @@ class AgentRuntime
     }
 
     /** @return list<array<string,mixed>> */
-    private function toolsForRequest(CapabilityProfile $profile, bool $openRouter): array
+    private function toolsForRequest(CapabilityProfile $profile, bool $elsewhere): array
     {
         $tools = $this->registry->definitionsFor($profile);
-        if (!$openRouter) {
+        if (!$elsewhere) {
             $last = array_key_last($tools);
             if ($last !== null) {
                 $tools[$last]['cache_control'] = ['type' => 'ephemeral'];

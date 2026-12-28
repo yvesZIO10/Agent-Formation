@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cron\Domain\Events;
 
 use Ai\Application\ClaudeCatalog;
+use Ai\Application\OpenAiCatalog;
 use Assistant\Application\KnowledgeIndex;
 use Assistant\Application\UnansweredQuestions;
 use Billing\Application\Services\LiveVoices;
@@ -69,6 +70,8 @@ use Learning\Application\Reminders;
 #[Listener(LiveVoices::class)]
 // The new Claude models, from Anthropic's own list, four times a day.
 #[Listener(ClaudeCatalog::class)]
+// The GPT models of the platform's own OpenAI key, as often.
+#[Listener(OpenAiCatalog::class)]
 // The serious errors, in one e-mail every 15 minutes at most (mise en service pilote, PR 4).
 #[Listener(SendAlerts::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker

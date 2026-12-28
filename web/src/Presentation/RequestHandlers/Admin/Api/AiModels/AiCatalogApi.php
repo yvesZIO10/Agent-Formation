@@ -6,6 +6,7 @@ namespace Presentation\RequestHandlers\Admin\Api\AiModels;
 
 use Ai\Application\AiModels;
 use Ai\Application\ClaudeCatalog;
+use Ai\Application\OpenAiCatalog;
 use Ai\Infrastructure\OpenRouterCatalog;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -21,7 +22,7 @@ use Throwable;
 /**
  * The catalog of OpenRouter, searched: name, author, id, type. POST reads it
  * again from OpenRouter and refreshes the facts of the models added, Claude's
- * from Anthropic.
+ * from Anthropic and GPT's from OpenAI.
  */
 #[Route(path: '/catalog', method: RequestMethod::GET)]
 #[Route(path: '/catalog', method: RequestMethod::POST)]
@@ -31,6 +32,7 @@ class AiCatalogApi extends AiModelsApi implements RequestHandlerInterface
         private OpenRouterCatalog $catalog,
         private AiModels $models,
         private ClaudeCatalog $claude,
+        private OpenAiCatalog $openAi,
     ) {
     }
 
@@ -40,11 +42,13 @@ class AiCatalogApi extends AiModelsApi implements RequestHandlerInterface
             if ($request->getMethod() === RequestMethod::POST->value) {
                 $this->catalog->all(refresh: true);
                 $this->models->refreshFromCatalog();
-                try {
-                    $this->claude->sync();
-                } catch (Throwable $e) {
-                    // Without a key, or Anthropic away: the catalog of OpenRouter is still read; the cron tries again.
-                    error_log('Claude catalog: ' . $e->getMessage());
+                foreach ([$this->claude, $this->openAi] as $own) {
+                    try {
+                        $own->sync();
+                    } catch (Throwable $e) {
+                        // Without a key, or its provider away: the catalog of OpenRouter is still read; the cron tries again.
+                        error_log($own::class . ': ' . $e->getMessage());
+                    }
                 }
             }
             $query = $request->getQueryParams();
