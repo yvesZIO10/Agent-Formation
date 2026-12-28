@@ -10,7 +10,7 @@ import { IconButton } from '../ui/icon-button';
 import { SearchField } from '../ui/input';
 
 // The editor of the documents and of the text lessons, in Markdown: it comes with the first note written.
-const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
+const DocumentEditor = lazy(() => import('../document-editor.js').then((m) => ({ default: m.DocumentEditor })));
 
 /** The editor in a box of its own, as in a text lesson. */
 export function Editor({ content, onChange, placeholder, autofocus = false, className }) {

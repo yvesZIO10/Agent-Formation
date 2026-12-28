@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import './ui/unsaved-guard'; // Before the router: it holds the Back button.
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { __, isLocaleScopeLoaded, loadLocaleCatalog } from '../base/translate';
+import { isLocaleScopeLoaded, loadLocaleCatalog } from '../base/locale-catalog';
+import { __ } from '../base/translate';
 import { boot, prefetchAccount } from './lib';
 import { prefetchPricing } from './pages/welcome/pricing-data';
 import { EmptyState, Loading } from './common';

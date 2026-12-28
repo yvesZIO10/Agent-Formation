@@ -5,7 +5,7 @@ import path from 'node:path';
 import { build } from 'esbuild';
 
 const root = path.resolve(import.meta.dirname, '..');
-const visuals = path.join(root, 'resources/assets/js/product/visuals');
+const visuals = path.join(root, 'resources/assets/js/editor/visuals');
 const outdir = path.join(root, 'public/assets');
 
 fs.mkdirSync(outdir, { recursive: true });

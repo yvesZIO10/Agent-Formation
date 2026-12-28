@@ -15,12 +15,12 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const cssPath = path.join(root, 'resources/assets/css/product.css');
 const tokensPath = path.join(root, 'resources/assets/css/design-system/tokens.css');
-const jsRoot = path.join(root, 'resources/assets/js/product');
+const jsRoot = path.join(root, 'resources/assets/js');
 
 const errors = [];
 
 // 1. Check root scrollbar & Suite DS rules in product.css and tokens.css.
-const css = fs.readFileSync(cssPath, 'utf8');
+const css = fs.readFileSync(cssPath, 'utf8') + fs.readFileSync(path.join(root, 'resources/assets/css/shared.css'), 'utf8');
 const requiredCss = [
     ['./design-system/tokens.css', 'product.css must import ./design-system/tokens.css'],
     ['svg.tabler-icon', 'product.css must enforce uniform 1.5 stroke-width on Tabler icons'],
@@ -50,7 +50,7 @@ if (!fs.existsSync(tokensPath)) {
 
 // 2. Scan product JSX/JS files for primitive bypasses, lucide-react regressions, and title= popups.
 for (const entry of fs.readdirSync(jsRoot, { recursive: true })) {
-    if (!/\.jsx?$/.test(entry)) {
+    if (!/^(product|editor)[\\/].*\.jsx?$/.test(entry)) {
         continue;
     }
     const fullPath = path.join(jsRoot, entry);
@@ -77,7 +77,7 @@ for (const entry of fs.readdirSync(jsRoot, { recursive: true })) {
         }
     }
     // The shop window (landing, module pages) keeps its own drawn scenes.
-    const file = entry.replace(/\\/g, '/');
+    const file = entry.replace(/\\/g, '/').replace(/^product\//, '');
     if (!/^pages\/(welcome|modules)\//.test(file)) {
         const at = (index) => content.slice(0, index).split('\n').length;
         if (!/^(ui|media)\//.test(file)) {

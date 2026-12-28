@@ -26,7 +26,7 @@ import { QuizEditor, quizInput, quizValue } from './quiz-editor';
 import { RoleplayEditor, roleplayInput, roleplayValue } from './roleplay-editor';
 
 /** The block editor of the documents, for a text lesson: heavy, loaded when one is written. */
-const DocumentEditor = lazy(() => import('../canvas/Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
+const DocumentEditor = lazy(() => import('../document-editor.js').then((m) => ({ default: m.DocumentEditor })));
 /** The player of a video sent by the creator, with hls.js: loaded when one is shown. */
 const VideoFile = lazy(() => import('../media/VideoFile.jsx').then((m) => ({ default: m.VideoFile })));
 

@@ -38,6 +38,7 @@ const APP_ONLY_PREFIXES = [
     path.join(jsRoot, 'product', 'admin'),
     path.join(jsRoot, 'product', 'shell.jsx'),
     path.join(jsRoot, 'product', 'canvas'),
+    path.join(jsRoot, 'editor'),
 ];
 
 const files = new Set();
