@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { themeElement } from '../../product/ui/layer.js';
 
 /** Whether a visual style is explicitly authored for dark backgrounds (`dark` or `blueprint`). */
 export function isDarkVisualStyle(styleId) {
@@ -73,7 +74,7 @@ export function isDarkHexSurface(color) {
 /** Read current DemoBox app dark mode (`<html data-mode="dark">`). */
 export function isAppDarkMode() {
     if (typeof document === 'undefined') return false;
-    return document.documentElement.getAttribute('data-mode') === 'dark';
+    return themeElement().getAttribute('data-mode') === 'dark';
 }
 
 /** React hook that reactively tracks DemoBox's light/dark theme (`data-mode="dark"`). */
@@ -84,7 +85,7 @@ export function useAppDarkMode() {
         const sync = () => setDark(isAppDarkMode());
         sync();
         const mo = new MutationObserver(sync);
-        mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] });
+        mo.observe(themeElement(), { attributes: true, attributeFilter: ['data-mode'] });
         return () => mo.disconnect();
     }, []);
     return dark;

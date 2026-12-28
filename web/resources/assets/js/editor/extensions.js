@@ -44,9 +44,10 @@ const DocumentShortcuts = Extension.create({
 export function wordExtensions(options = {}) {
     return [
         StarterKit.configure({
-            heading: { levels: [1, 2, 3] },
+            heading: { levels: options.shared ? [1, 2, 3, 4, 5, 6] : [1, 2, 3] },
             link: { openOnClick: false, autolink: true },
-            undoRedo: { depth: 200, newGroupDelay: 350 },
+            // Several people writing: each undoes their own changes, and opening the page must not change it.
+            ...(options.shared ? { undoRedo: false, trailingNode: false } : { undoRedo: { depth: 200, newGroupDelay: 350 } }),
             ...(options.codeBlock === false ? { codeBlock: false } : {}),
         }),
         TaskList,
@@ -55,7 +56,7 @@ export function wordExtensions(options = {}) {
         // A table Claude writes stays a table once edited.
         TableKit.configure({ table: { resizable: false } }),
         // The screenshots of the scenario; the page keeps only those of this site.
-        Image.configure({ allowBase64: false }),
+        ...(options.shared ? [] : [Image.configure({ allowBase64: false })]),
         DocumentShortcuts,
     ];
 }
