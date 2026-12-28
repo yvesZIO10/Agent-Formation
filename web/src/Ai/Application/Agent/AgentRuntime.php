@@ -85,8 +85,9 @@ class AgentRuntime
      *   rounds: int,
      *   tool_runs: list<array{id:string,name:string,input:array<string,mixed>,result:array<string,mixed>,failed:bool}>,
      *   pending_confirmations: list<array{id:string,name:string,input:array<string,mixed>}>,
-     *   compacted: bool
-     * }
+     *   compacted: bool,
+     *   cut_short?: bool
+     * } `cut_short`: the answer reached its longest length, a call half written was not run
      */
     public function run(
         AgentContext $context,
@@ -244,6 +245,7 @@ class AgentRuntime
                     'tool_runs' => $toolRuns,
                     'pending_confirmations' => [],
                     'compacted' => $compacted,
+                    'cut_short' => $reader->stopReason() === 'max_tokens',
                 ];
             }
 
