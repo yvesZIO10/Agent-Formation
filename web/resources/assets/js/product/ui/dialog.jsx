@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { IconX } from '@tabler/icons-react';
 import { __ } from '../../base/translate';
 import { cn, giveFocusBack } from '../lib/ui.js';
+import { layerElement } from './layer.js';
 
 export { ModalShell } from '../components/ui/Overlays';
 
@@ -47,7 +48,7 @@ function Close({ flush = false, className }) {
 export function DialogContent({ className, headerClassName, closeClassName, flush = false, title, description, children }) {
     const focus = useFocusReturn();
     return (
-        <DialogPrimitive.Portal>
+        <DialogPrimitive.Portal container={layerElement()}>
             <Overlay />
             <DialogPrimitive.Content
                 {...focus}
@@ -85,7 +86,7 @@ export function DialogContent({ className, headerClassName, closeClassName, flus
 export function SheetContent({ side = 'left', className, title, children }) {
     const focus = useFocusReturn();
     return (
-        <DialogPrimitive.Portal>
+        <DialogPrimitive.Portal container={layerElement()}>
             <Overlay />
             <DialogPrimitive.Content
                 {...focus}
@@ -111,7 +112,7 @@ export function ImageView({ src, alt = '', onClose }) {
     const focus = useFocusReturn();
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogPrimitive.Portal>
+            <DialogPrimitive.Portal container={layerElement()}>
                 <Overlay />
                 <DialogPrimitive.Content
                     {...focus}

@@ -176,6 +176,9 @@
 .prose-thread .code-block .code-expand:hover { background: var(--ds-fill-ghost-selected); color: var(--ds-text-primary); }
 .prose-thread .code-block pre { margin: 0; border-radius: 0; background: transparent; padding: 14px 16px; box-shadow: none; }
 
+/* The small headings of documents that come from elsewhere: our own menus stop at the third level. */
+.canvas-doc :is(h4, h5, h6) { margin: 16px 0 6px; font-size: 1em; font-weight: 600; color: var(--ds-text-primary); }
+
 /* Tables, read or edited */
 .canvas-doc .comment-mark {
   background: color-mix(in oklab, var(--ds-brand) 20%, transparent);

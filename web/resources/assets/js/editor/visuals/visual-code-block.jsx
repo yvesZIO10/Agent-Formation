@@ -40,7 +40,7 @@ import { isDarkVisualStyle, useAppDarkMode } from './visual-dark-adapt.js';
  *   Presentations & Atelier Visuel — directly editable inline (drag cards, bend connectors,
  *   marquee multi-select, double-click text) with 1-click "Atelier" view switch & Copy!
  */
-function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) {
+export function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) {
     const wrapperRef = useRef(null);
     const [selectedIds, setSelectedIds] = useState([]);
     const [editingId, setEditingId] = useState(null);
@@ -62,7 +62,9 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
         document.addEventListener('pointerdown', onPointerDown, true);
         return () => document.removeEventListener('pointerdown', onPointerDown, true);
     }, [selectedIds.length, editingId]);
-    const rawContent = node.textContent || '{}';
+    // In a shared document the drawing is one value of its node: two people cannot mix the letters of its JSON.
+    const isNode = node.type.name === 'visual';
+    const rawContent = (isNode ? node.attrs.spec : node.textContent) || '{}';
     const spec = useMemo(() => parseVisualJson(rawContent), [rawContent]);
     const dims = useMemo(() => canvasDimensions(spec.aspectRatio || '16:9'), [spec.aspectRatio]);
     const styleObj = useMemo(
@@ -89,6 +91,10 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
         const pos = getPos();
         if (typeof pos !== 'number') return;
         const json = serializeVisualJson(nextSpec);
+        if (isNode) {
+            editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { spec: json }));
+            return;
+        }
         const tr = editor.state.tr.replaceWith(
             pos + 1,
             pos + node.nodeSize - 1,
@@ -170,9 +176,11 @@ function VisualCodeBlockCanvas({ node, editor, getPos, deleteNode, extension }) 
             className="group/vis relative my-4 select-none"
         >
             {/* Hidden contentDOM required by ProseMirror so CodeBlock's JSON text never leaks visibly */}
-            <div className="hidden" aria-hidden="true">
-                <NodeViewContent as="code" />
-            </div>
+            {!isNode && (
+                <div className="hidden" aria-hidden="true">
+                    <NodeViewContent as="code" />
+                </div>
+            )}
 
             <div
                 ref={wrapperRef}

@@ -13,12 +13,16 @@ import { Tooltip } from '../product/ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../product/ui/dropdown-menu';
 import { CommentMarks, commentMarksKey } from './comment-marks.js';
 import { markdown, wordExtensions } from './extensions.js';
+import { host } from './host.js';
 import { BLOCKS, BlockHandle, BubbleBar, RoleMention, SlashCommand } from './menus.jsx';
 import { VisualCodeBlock } from './visuals/visual-code-block.jsx';
+import { VisualNode } from './visuals/visual-node.jsx';
+import { pictureInDrawing } from './shared-pictures.js';
 import { VisualStudioView } from './visuals/VisualStudioView.jsx';
 import { serializeVisualJson } from './visuals/visual-spec.js';
 
 const md = markdown();
+const IMAGES = 'image/png,image/jpeg,image/webp,image/gif';
 
 /**
  * The page of a document: the block editor itself, read only, so that what
@@ -142,6 +146,11 @@ export function DocumentEditor({
     hideTopBar = false,
     dock = null,
     onVisualStudioOpenChange = null,
+    // A document written by several people (shared-document.jsx): its extensions, which hold the text. `content`, `onChange`
+    // and Markdown are then left aside, and `onReady(editor)` gives the project the editor.
+    shared = null,
+    editable = true,
+    onReady = null,
 }) {
     const opened = useRef(null);
     const change = useRef(onChange);
@@ -157,6 +166,9 @@ export function DocumentEditor({
     const slashItemsRef = useRef(slashItems);
     slashItemsRef.current = slashItems;
     const [scrollEl, setScrollEl] = useState(null);
+    const uploadRef = useRef(onUploadImage);
+    uploadRef.current = onUploadImage;
+    const picker = useRef(null);
     const [visualStudio, setVisualStudio] = useState(null); // { initialText, initialSpec, autoGenerate, insertPos, onSave } | null
     const studioOpenChangeRef = useRef(onVisualStudioOpenChange);
     studioOpenChangeRef.current = onVisualStudioOpenChange;
@@ -177,13 +189,33 @@ export function DocumentEditor({
         });
     }, []);
 
+    /** Pictures chosen, pasted or dropped: sent to the project, then written where the cursor was, wherever that has moved. */
+    const insertImages = async (ed, files, at = ed.state.selection.to) => {
+        let pos = at;
+        const follow = ({ transaction }) => { pos = transaction.mapping.map(pos); };
+        ed.on('transaction', follow);
+        try {
+            for (const file of files) {
+                const src = await uploadRef.current(file);
+                if (src && !ed.isDestroyed && ed.isEditable) ed.chain().insertContentAt(pos, { type: 'image', attrs: { src, alt: file.name.replace(/\.\w+$/, '') } }).run();
+            }
+        } catch (error) {
+            toast.error(host.errorMessage(error));
+        } finally {
+            ed.off('transaction', follow);
+        }
+    };
+    const pictures = (data) => (shared && uploadRef.current ? [...(data?.files || [])].filter((file) => IMAGES.includes(file.type) && file.type) : []);
+
     const openVisualRef = useRef(openVisualGenerator);
     openVisualRef.current = openVisualGenerator;
 
+    const editorRef = useRef(null);
     const editor = useEditor({
+        editable,
         extensions: [
-            ...wordExtensions({ codeBlock: false }),
-            VisualCodeBlock.configure({
+            ...(shared || wordExtensions({ codeBlock: false })),
+            (shared ? VisualNode : VisualCodeBlock).configure({
                 onEditVisual: ({ spec, onSave: saveFn }) => openVisualRef.current({ spec, onSaveVisual: saveFn }),
                 onResyncVisual: ({ spec, sourceText, onSave: saveFn }) => openVisualRef.current({
                     text: sourceText,
@@ -196,10 +228,11 @@ export function DocumentEditor({
             SlashCommand.configure({
                 scenario,
                 getExtraItems: () => [
-                    {
+                    // A shared document whose project takes no picture is only made of words.
+                    ...(shared && !uploadRef.current ? [] : [{
                         key: 'visual-diagram',
                         group: __('Visuals'),
-                        label: __('AI Visual diagram'),
+                        label: host.generateVisual || !shared ? __('AI Visual diagram') : __('Visual diagram'),
                         description: __('Turn text into a hand-drawn or vector diagram'),
                         keywords: 'visual visuel schema diagramme napkin croquis mindmap workflow',
                         icon: Zap,
@@ -209,7 +242,14 @@ export function DocumentEditor({
                             if (range) ed.chain().focus().deleteRange(range).run();
                             openVisualRef.current({ insertPos: ed.state.selection.to });
                         },
-                    },
+                    }]),
+                    ...(shared && uploadRef.current ? [{
+                        key: 'image', group: __('Visuals'), label: __('Image'), keywords: 'image photo picture', icon: ImageIcon,
+                        run: (ed, range) => {
+                            if (range) ed.chain().focus().deleteRange(range).run();
+                            picker.current?.click();
+                        },
+                    }] : []),
                     ...(slashItemsRef.current || []),
                 ],
             }),
@@ -220,11 +260,24 @@ export function DocumentEditor({
             CommentMarks.configure({ onOpen: (id) => openCommentRef.current?.(id) }),
         ],
         // The same page as when reading, screenshots included: they are left out when the scenario is read back.
-        content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')),
+        ...(shared ? {} : { content: md.parse((content || '').replace(OUTSIDE_IMAGE, '')) }),
         immediatelyRender: true,
         autofocus,
         editorProps: {
             attributes: { class: cn('prose-thread canvas-doc py-5 pl-16 pr-5 outline-none sm:py-6 sm:pl-[68px] sm:pr-8', pageFooter ? 'min-h-[84px]' : 'min-h-full', dock && 'pb-24'), 'data-testid': 'canvas-editor' },
+            handlePaste: (view, event) => {
+                const files = pictures(event.clipboardData);
+                if (files.length) insertImages(editorRef.current, files);
+                return files.length > 0;
+            },
+            handleDrop: (view, event) => {
+                const files = pictures(event.dataTransfer);
+                if (files.length) {
+                    event.preventDefault();
+                    insertImages(editorRef.current, files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
+                }
+                return files.length > 0;
+            },
             handleKeyDown: (view, event) => {
                 const mod = event.ctrlKey || event.metaKey;
                 const key = event.key.toLowerCase();
@@ -247,16 +300,23 @@ export function DocumentEditor({
             },
         },
         onCreate: ({ editor: e }) => {
-            opened.current ??= md.serialize(e.getJSON());
+            editorRef.current = e;
             e.storage.parseMarkdown = (raw) => md.parse((raw || '').replace(OUTSIDE_IMAGE, ''));
+            onReady?.(e);
+            if (shared) return;
+            opened.current ??= md.serialize(e.getJSON());
         },
         onUpdate: ({ editor: e }) => {
+            if (shared) return;
             const next = md.serialize(e.getJSON());
             // Opening the page already updates it once, before anyone typed.
             opened.current ??= next;
             change.current(next, next !== opened.current);
         },
-    });
+    }, shared ? [shared] : []);
+    useEffect(() => {
+        if (editor && !editor.isDestroyed && editor.isEditable !== editable) editor.setEditable(editable);
+    }, [editor, editable]);
     // The passages of the open comments, underlined in the page.
     const quoted = JSON.stringify((comments || []).filter((c) => c.quote).map((c) => ({ id: c.id, quote: c.quote })));
     useEffect(() => {
@@ -274,7 +334,7 @@ export function DocumentEditor({
     }
     return (
         <>
-            {!hideTopBar && !visualStudio && (
+            {!hideTopBar && editable && !visualStudio && (
                 <div className="shrink-0 border-b border-[var(--ds-border-divider)] bg-[var(--ds-surface-2)]/35">
                     <div className={cn('flex h-10 items-center gap-1 px-4', pageClassName && cn(pageClassName, 'pl-16 pr-5 sm:pl-[68px] sm:pr-8'))}>
                         <IconButton size="sm" label={__('Undo')} disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 /></IconButton>
@@ -296,15 +356,15 @@ export function DocumentEditor({
                         return;
                     }
                     const own = e.target.closest('.ProseMirror, button, input, textarea, select, a, [role=menu], [role=dialog], [data-page-header], [data-sop-starter], [data-sop-dock]');
-                    if (!own) {
+                    if (!own && editor.isEditable) {
                         e.preventDefault();
                         editor.commands.focus('end');
                     }
                 }}
             >
-                <div className={cn('relative min-h-full', pageClassName)} style={pageStyle}>
+                <div className={cn('relative min-h-full', !editable && 'max-sm:[&_.canvas-doc]:pl-5 max-sm:[&>[data-page-footer]]:pl-5', pageClassName)} style={pageStyle}>
                     {pageHeader}
-                    {!visualStudio && (
+                    {!visualStudio && editable && (
                         <>
                             <BubbleBar
                                 editor={editor}
@@ -327,11 +387,11 @@ export function DocumentEditor({
                         </>
                     )}
                     <EditorContent editor={editor} />
-                    {pageFooter}
+                    {pageFooter && <div data-page-footer className="pl-16 pr-5 sm:pl-[68px] sm:pr-8">{pageFooter}</div>}
                 </div>
 
                 {/* Claude-Docs-style centered floating bottom dock (exact 7-item cadence: TT · Table · Image · Checklist · More · Comment · Ask AI) */}
-                {dock && (
+                {dock && editable && (
                     <div
                         className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-2 pb-1 sm:px-4"
                         data-sop-dock
@@ -382,14 +442,14 @@ export function DocumentEditor({
                             </Tooltip>
 
                             {/* 3. Insert Image / Screenshot */}
-                            {dock.onInsertImage && (
+                            {(dock.onInsertImage || (shared && onUploadImage)) && (
                                 <Tooltip label={__('Insert screenshot')} side="top">
                                     <button
                                         type="button"
                                         aria-label={__('Insert screenshot')}
                                         data-testid="dock-insert-image"
                                         onMouseDown={(e) => e.preventDefault()}
-                                        onClick={dock.onInsertImage}
+                                        onClick={dock.onInsertImage || (() => picker.current?.click())}
                                         className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-text-secondary)] transition-colors hover:bg-[var(--ds-fill-ghost-hover)] hover:text-[var(--ds-text-primary)]"
                                     >
                                         <ImageIcon className="size-4" />
@@ -518,6 +578,21 @@ export function DocumentEditor({
                 )}
             </div>
 
+            {shared && onUploadImage && (
+                <input
+                    ref={picker}
+                    type="file"
+                    accept={IMAGES}
+                    multiple
+                    className="hidden"
+                    data-testid="document-image-input"
+                    onChange={(e) => {
+                        insertImages(editor, [...e.target.files]);
+                        e.target.value = '';
+                    }}
+                />
+            )}
+
             {/* In-place Atelier Visuel view switch (zero modal — TipTap stays mounted preserving cursor & scroll!) */}
             {visualStudio && (
                 <VisualStudioView
@@ -530,13 +605,13 @@ export function DocumentEditor({
                     autoGenerate={Boolean(visualStudio.autoGenerate)}
                     serverDocBoards={visualBoards}
                     onSaveDocBoards={onSaveVisualBoards}
-                    onUploadImage={onUploadImage}
+                    onUploadImage={shared ? pictureInDrawing : onUploadImage}
                     onClose={() => setVisualStudio(null)}
                     onInsert={({ spec: nextSpec }) => {
                         if (visualStudio.onSaveVisual) {
                             visualStudio.onSaveVisual(nextSpec);
                         } else {
-                            const nodeJson = {
+                            const nodeJson = shared ? { type: 'visual', attrs: { spec: serializeVisualJson(nextSpec) } } : {
                                 type: 'codeBlock',
                                 attrs: { language: 'visual' },
                                 content: [{ type: 'text', text: serializeVisualJson(nextSpec) }],

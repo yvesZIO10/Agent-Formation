@@ -1,6 +1,7 @@
 import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../lib/ui.js';
+import { layerElement } from './layer.js';
 import { Keys } from './keys';
 
 const GAP = 8;
@@ -70,7 +71,7 @@ function TooltipBubble({ anchor, label, side = 'bottom', shortcut = null, id, cl
         return null;
     }
 
-    const portalTarget = (typeof document !== 'undefined' && document.fullscreenElement) || document.body;
+    const portalTarget = layerElement();
     const ready = place !== null;
 
     return createPortal(
