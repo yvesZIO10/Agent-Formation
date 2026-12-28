@@ -1,6 +1,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { IconChevronRight } from '@tabler/icons-react';
 import { cn } from '../lib/ui.js';
+import { layerElement } from './layer.js';
 
 export {
     MenuPanel,
@@ -20,7 +21,7 @@ export const DropdownMenuTrigger = Menu.Trigger;
  * MenuPanel (rayon 14 px, padding 6 px, shadowPopover, marge viewport >= 12 px, bascule auto).
  */
 export const DropdownMenuContent = ({ className, avoidCollisions = true, collisionPadding = 12, ...props }) => (
-    <Menu.Portal>
+    <Menu.Portal container={layerElement()}>
         <Menu.Content
             sideOffset={6}
             avoidCollisions={avoidCollisions}
@@ -53,7 +54,7 @@ export const DropdownMenuSubTrigger = ({ className, children, hint, ...props }) 
 );
 
 export const DropdownMenuSubContent = ({ className, avoidCollisions = true, collisionPadding = 12, ...props }) => (
-    <Menu.Portal>
+    <Menu.Portal container={layerElement()}>
         <Menu.SubContent
             sideOffset={6}
             avoidCollisions={avoidCollisions}

@@ -9,7 +9,7 @@ const shared = [
     'base/highlight.js', 'base/markdown.js', 'base/safe-urls.js', 'base/translate.js',
     'product/lib/ui.js', 'product/components/ui/Controls.jsx', 'product/components/ui/Icon.jsx', 'product/components/ui/Overlays.jsx',
     ...['button', 'dialog', 'dropdown-menu', 'icon-button', 'input', 'keys', 'tooltip'].map((name) => `product/ui/${name}.jsx`),
-    'product/ui/popdown.js',
+    'product/ui/layer.js', 'product/ui/popdown.js',
 ].map((file) => js + file);
 
 const { metafile } = await build({
