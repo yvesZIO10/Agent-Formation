@@ -592,7 +592,7 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
                             </Tooltip>
                         )}
 
-                        <Tooltip label={__('AI layouts & variations')} side="left">
+                        <Tooltip label={host.generateVisual ? __('AI layouts & variations') : __('Layouts')} side="left">
                             <button
                                 type="button"
                                 onClick={() => pageCtx?.openVariationsForFrame?.(frameId)}
