@@ -129,10 +129,9 @@ final class VoiceModeTest extends AgentTestCase
         $this->said($id, 'user', 'Je veux un tuto sur Word');
 
         // No WebRTC offer: the browser opens the socket itself with the token.
-        $response = $this->request('POST', "$this->base/$id/voice/session", $this->c->creator, ['model' => 'claude-haiku-5-5', 'effort' => 'low']);
+        $response = $this->request('POST', "$this->base/$id/voice/session", $this->c->creator, []);
 
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
-        self::assertSame(['claude-haiku-5-5', 'low'], $this->connection()->fetchNumeric('SELECT model, effort FROM conversation WHERE id = UUID_TO_BIN(?)', [$id]), 'The model chosen on the page is the one of the agent.');
         $session = $this->json($response);
         self::assertArrayNotHasKey('provider', $session, 'The supplier is never named to the browser (#322).');
         self::assertArrayNotHasKey('model', $session);

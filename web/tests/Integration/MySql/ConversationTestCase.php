@@ -198,6 +198,16 @@ abstract class ConversationTestCase extends HttpTestCase
     }
 
     /** A model of OpenRouter able to converse, added by the administrator, offered to every plan. */
+    /** What the back office sets for the chat of the creators. */
+    protected function creatorChat(?string $model, ?string $effort = null): void
+    {
+        $this->connection()->executeStatement('DELETE FROM `option` WHERE `key` = ?', ['ai']);
+        $this->connection()->executeStatement(
+            'INSERT INTO `option` (id, `key`, value, created_at) VALUES (UUID_TO_BIN(UUID()), ?, ?, NOW())',
+            ['ai', json_encode(['creator_model' => $model, 'creator_effort' => $effort])],
+        );
+    }
+
     protected function openRouterModel(int $context = 200_000): AiModelEntity
     {
         $model = new AiModelEntity('openrouter', 'openai/gpt-test', 'llm', 'GPT Test', [

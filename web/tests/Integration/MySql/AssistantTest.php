@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\MySql;
 
+use Ai\Application\ChatModels;
 use Assistant\Application\KnowledgeIndex;
 use Assistant\Application\LearnerAssistant;
 use Doctrine\DBAL\ParameterType;
@@ -169,7 +170,38 @@ final class AssistantTest extends AssistantTestCase
             self::assertSame(422, $this->request('POST', '/admin/api/options', $root, ['assistant' => $set])->getStatusCode(), $case);
         }
         self::assertSame(204, $this->request('POST', '/admin/api/options', $root, ['assistant' => ['model' => 'claude-sonnet-5-5', 'model_complex' => 'claude-opus-5-5', 'daily_limit' => '12']])->getStatusCode());
-        self::assertSame(['model' => 'claude-sonnet-5-5', 'model_complex' => 'claude-opus-5-5', 'daily_limit' => 12], $this->service(LearnerAssistant::class)->settings());
+        self::assertSame(['model' => 'claude-sonnet-5-5', 'effort' => null, 'model_complex' => 'claude-opus-5-5', 'effort_complex' => null, 'daily_limit' => 12], $this->service(LearnerAssistant::class)->settings());
+    }
+
+    public function testEachChatRunsOnTheModelAndTheEffortOfTheBackOffice(): void
+    {
+        $root = $this->user('root@platform.test');
+        $root->setRole(Role::ADMIN);
+        $this->em()->flush();
+        self::assertSame(422, $this->request('POST', '/admin/api/options', $root, ['ai' => ['sop_effort' => 'beaucoup']])->getStatusCode());
+        self::assertSame(422, $this->request('POST', '/admin/api/options', $root, ['ai' => ['creator_model' => 'gpt-5']])->getStatusCode());
+        $saved = $this->request('POST', '/admin/api/options', $root, [
+            'ai' => ['creator_model' => 'auto', 'creator_effort' => 'auto', 'sop_model' => 'claude-opus-5-5', 'sop_effort' => 'high'],
+            'assistant' => ['model' => 'claude-sonnet-5-5', 'effort' => 'low'],
+        ]);
+        self::assertSame(204, $saved->getStatusCode(), (string) $saved->getBody());
+        self::assertSame([null, null], $this->service(ChatModels::class)->of(ChatModels::CREATOR));
+
+        $this->course($this->c, 'Mettre en forme un texte', self::BOLD);
+        $this->service(KnowledgeIndex::class)->run();
+        $this->claudeSays('Cliquez sur G [1].');
+        $asked = $this->request('POST', $this->path, $this->c->learner, ['question' => 'Comment mettre en gras ?']);
+        self::assertSame(201, $asked->getStatusCode(), (string) $asked->getBody());
+
+        $base = "/api/workspaces/{$this->c->id()}/knowledge/sop";
+        $sop = $this->json($this->request('POST', $base, $this->c->creator, ['title' => 'Notes de repas']))['data']['id'];
+        $written = $this->request('POST', "$base/$sop/interview", $this->c->creator, ['message' => 'Écris la procédure']);
+        self::assertSame(200, $written->getStatusCode(), (string) $written->getBody());
+
+        self::assertSame(
+            [['claude-sonnet-5-5', 'low'], ['claude-opus-5-5', 'high']],
+            array_map(static fn(array $sent): array => [$sent['model'], $sent['output_config']['effort'] ?? null], $this->sentToClaude()),
+        );
     }
 
     public function testCourseSummaryAndMultiTurnFollowUpsKeepContext(): void

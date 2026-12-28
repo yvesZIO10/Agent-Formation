@@ -161,7 +161,8 @@ class AgentRuntime
             if (!$openRouter && isset($options['thinking'])) {
                 $reqOptions['thinking'] = $options['thinking'];
             }
-            if (isset($options['effort']) && $options['effort'] !== '') {
+            // A level the model does not take would have the whole request refused.
+            if (in_array($options['effort'] ?? null, $model->getEfforts(), true)) {
                 $reqOptions['output_config'] = ['effort' => $options['effort']];
             }
             if (!$openRouter) {

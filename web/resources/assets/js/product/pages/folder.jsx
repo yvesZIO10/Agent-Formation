@@ -19,7 +19,7 @@ import {
 } from '../ui/dropdown-menu';
 import { IconButton } from '../ui/icon-button';
 import { Input, Textarea } from '../ui/input';
-import { Composer, usesVideoFormat, inferFileKind, readFilePreviewLines, useModels } from './chat';
+import { Composer, usesVideoFormat, inferFileKind, readFilePreviewLines } from './chat';
 import { useVoice } from './VoiceMode.jsx';
 
 function formatRelativeDate(iso) {
@@ -247,7 +247,6 @@ function FolderPageInner() {
     const { workspace, user } = useSession();
     const { threads, folders, loaded, reload, removeFolder, openSearch, openMemory } = useConversations();
     const voiceSession = useVoice();
-    const models = useModels(workspace);
 
     const [text, setText] = useState('');
     const [creationMode, setCreationMode] = useState(() => user?.preferences?.default_creation_mode || null);
@@ -255,8 +254,6 @@ function FolderPageInner() {
     const [aspectRatio, setAspectRatio] = useState(null);
     const [targetDurationS, setTargetDurationS] = useState(null);
     const [filmQuality, setFilmQuality] = useState('standard');
-    const [model, setModel] = useState(null);
-    const [effort, setEffort] = useState(null);
     const [files, setFiles] = useState([]);
     const [zoomFile, setZoomFile] = useState(null);
     const [sending, setSending] = useState(false);
@@ -269,13 +266,6 @@ function FolderPageInner() {
     const [newFolderName, setNewFolderName] = useState('');
     const [busyAction, setBusyAction] = useState(false);
     const composerRef = useRef(null);
-
-    useEffect(() => {
-        if (models?.length && !model) {
-            setModel(models[0].key);
-            setEffort(models[0].default_effort || null);
-        }
-    }, [models, model]);
 
     const kbResource = useResource(
         () => api('GET', `/api/workspaces/${workspace.id}/knowledge`),
@@ -360,12 +350,8 @@ function FolderPageInner() {
         }
         setSending(true);
         try {
-            const offered = models?.find((m) => m.key === model) || models?.[0];
-            const chosenEffort = offered && (offered.efforts?.includes(effort) ? effort : offered.default_effort);
             const payload = {
                 folder_id: folder.id,
-                ...(offered?.key ? { model: offered.key } : {}),
-                ...(chosenEffort ? { effort: chosenEffort } : {}),
                 ...(creationMode ? { creation_mode: creationMode } : {}),
                 ...(creationMode === 'tutorial' ? { execution_target: executionTarget } : {}),
                 ...(aspectRatio && usesVideoFormat(creationMode) ? { aspect_ratio: aspectRatio } : {}),
@@ -390,8 +376,6 @@ function FolderPageInner() {
 
             await api('POST', `${threadPath}/messages`, {
                 text: trimmed,
-                ...(offered?.key ? { model: offered.key } : {}),
-                ...(chosenEffort ? { effort: chosenEffort } : {}),
                 ...(creationMode ? { creation_mode: creationMode } : {}),
                 ...(creationMode === 'tutorial' ? { execution_target: executionTarget } : {}),
                 ...(aspectRatio && usesVideoFormat(creationMode) ? { aspect_ratio: aspectRatio } : {}),
@@ -417,10 +401,8 @@ function FolderPageInner() {
         }
         setSending(true);
         try {
-            const offered = models?.find((m) => m.key === model) || models?.[0];
             const thread = await api('POST', `/api/workspaces/${workspace.id}/conversations`, {
                 folder_id: folder.id,
-                ...(offered?.key ? { model: offered.key } : {}),
                 ...(creationMode ? { creation_mode: creationMode } : {}),
             });
             const threadPath = `/api/workspaces/${workspace.id}/conversations/${thread.id}`;
@@ -611,13 +593,6 @@ function FolderPageInner() {
                             setText={setText}
                             onSend={startSessionInFolder}
                             sending={sending}
-                            models={models}
-                            model={model}
-                            effort={effort}
-                            setModel={(nextModel, nextEffort) => {
-                                setModel(nextModel);
-                                setEffort(nextEffort || null);
-                            }}
                             creationMode={creationMode}
                             setCreationMode={setCreationMode}
                             executionTarget={executionTarget}

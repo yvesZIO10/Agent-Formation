@@ -55,6 +55,9 @@ const folded = foldSteps(steppy, (m) => !m.text);
 assert.deepEqual(folded.map((m) => [m.id, m.key]), [['u1', undefined], ['a3', 'a1']]);
 assert.deepEqual([[3, 4, 5], [3, 4, null]].map((took) => foldSteps(took.map((duration_s, i) => ({ ...steppy[i + 1], duration_s })), (m) => !m.text)[0].duration_s), [12, null], 'the last one still at work: the clock says it');
 assert.deepEqual([folded[1].tool_calls.length, folded[1].thinking, folded[1].progress.steps.length, costOf(folded, 1)], [1, 'Je regarde.', 3, { credits: 6.5, whole: false }]);
+// The next request is another one: the steps folded into the answer before do not make it a part of it.
+const twice = foldSteps([paid[0], paid[1], { ...paid[3], id: 'a3', text: 'Voilà.', tool_calls: [], credits: 1 }, { ...paid[0], id: 'u9' }, { ...paid[3], id: 'a9', text: 'Bonjour.', tool_calls: [], credits: 2 }], (m) => !m.text);
+assert.deepEqual([costOf(twice, 1), costOf(twice, 3)], [{ credits: 5, whole: false }, { credits: 2, whole: false }]);
 assert.deepEqual(foldSteps(next, (m) => !m.text).map((m) => m.id), ['u1', 'a1', 'u2', 'a2']);
 assert.equal(foldSteps([...steppy.slice(0, 2).map((m) => ({ ...m, stopped: true })), steppy[3]], (m) => !m.text).length, 3, 'where it was stopped is still told');
 

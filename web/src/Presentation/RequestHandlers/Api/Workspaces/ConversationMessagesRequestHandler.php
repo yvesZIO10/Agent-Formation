@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
-use Ai\Application\AiModels;
 use Billing\Application\Services\CreditMeter;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
@@ -41,7 +40,6 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         private ConversationWorks $works,
         private ConversationEvents $events,
         private AfterResponse $after,
-        private AiModels $models,
         private CreditMeter $meter,
     ) {
     }
@@ -53,8 +51,6 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         $this->ensureSubscribed($workspace);
         $this->validator->validateRequest($request, [
             'text' => 'nullable|string|max:20000',
-            'model' => 'nullable|string|max:191',
-            'effort' => 'nullable|string|max:16',
             'creation_mode' => 'nullable|string|in:tutorial,capsule,webinar,course',
             'execution_target' => 'nullable|string|in:workstation,cloud',
             'aspect_ratio' => 'nullable|string|in:16:9,1:1,9:16',
@@ -125,7 +121,6 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
                     $this->works->unlock($conversation);
                 }
             }
-            $this->useAskedModel($this->models, $conversation, $request);
             $conversation->useTimezone($body->timezone ?? null);
             if ($creationMode !== null) {
                 $conversation->useCreationMode((string) $creationMode);

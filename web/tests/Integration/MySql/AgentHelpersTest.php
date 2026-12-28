@@ -157,8 +157,9 @@ final class AgentHelpersTest extends ConversationTestCase
         $id = $this->thread();
         $file = $this->drop($id, 'ventes.csv', 'janvier;42');
         $this->openRouterModel();
+        $this->creatorChat('openai/gpt-test');
         $this->answers([$this->toolUse('r1', 'review', ['what' => 'Le bilan']), $this->text('Rien à corriger.'), $this->text('Voilà.')]);
-        $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Fais le bilan', 'model' => 'openai/gpt-test', 'files' => [$file]]);
+        $this->request('POST', "$this->base/$id/messages", $this->a->creator, ['text' => 'Fais le bilan', 'files' => [$file]]);
         $this->service(AfterResponse::class)->run();
 
         $read = $this->streamed()[1];

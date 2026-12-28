@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
-use Ai\Application\AiModels;
 use Billing\Application\Services\Credits;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
@@ -32,7 +31,6 @@ class ConversationRegenerateRequestHandler extends ConversationApi implements Re
         private ConversationWorks $works,
         private ConversationEvents $events,
         private AfterResponse $after,
-        private AiModels $models,
         private Credits $credits,
     ) {
     }
@@ -50,7 +48,6 @@ class ConversationRegenerateRequestHandler extends ConversationApi implements Re
             throw $this->busy();
         }
         try {
-            $this->useAskedModel($this->models, $conversation, $request);
             $work = $this->turns->regenerate($conversation, $user) ?? throw new HttpException(
                 message: 'There is nothing to answer again.',
                 statusCode: StatusCode::CONFLICT,
@@ -61,6 +58,6 @@ class ConversationRegenerateRequestHandler extends ConversationApi implements Re
         }
         $this->after->later($this->turns->later($work));
 
-        return new JsonResponse(['after' => $since, 'model' => $conversation->getModel()], StatusCode::ACCEPTED);
+        return new JsonResponse(['after' => $since], StatusCode::ACCEPTED);
     }
 }

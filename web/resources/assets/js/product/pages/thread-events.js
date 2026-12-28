@@ -10,7 +10,7 @@ const isAnswer = (message) => message.role === 'assistant' && !message.note;
 /** Written while the agent worked: the answer above it had used a tool and was to go on. It does not begin a turn. */
 function interjected(messages, at) {
     const above = messages.slice(0, at).findLast(isAnswer);
-    return Boolean(above && !above.stopped && above.status !== 'failed' && above.tool_calls.some((c) => !c.confirm && !c.server));
+    return Boolean(above && !above.stopped && above.status !== 'failed' && (above.own_calls || above.tool_calls).some((c) => !c.confirm && !c.server));
 }
 
 const beginsTurn = (messages, at) => messages[at].role === 'user' && !interjected(messages, at);
@@ -63,6 +63,8 @@ export function foldSteps(messages, onlySteps) {
                 duration_s: message.duration_s == null || above.duration_s == null ? null : above.duration_s + message.duration_s,
                 thinking: [above.thinking, message.thinking].filter((words) => words?.trim()).join('\n\n'),
                 tool_calls: [...above.tool_calls, ...message.tool_calls],
+                // The steps folded in are over: only its own calls say whether it was to go on (interjected).
+                own_calls: message.tool_calls,
                 progress: { ...message.progress, steps: message.progress?.steps?.length ? message.progress.steps : above.progress?.steps || [] },
                 credits: (above.credits || 0) + (message.credits || 0),
             };

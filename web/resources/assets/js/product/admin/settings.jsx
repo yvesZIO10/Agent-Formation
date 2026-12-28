@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { IconArrowLeft as ArrowLeft, IconAward as Award, IconWaveSine as AudioLines, IconBuilding as Building2, IconChevronRight as ChevronRight, IconCode as Code, IconCopy as Copy, IconCreditCard as CreditCard, IconDatabase as Database, IconEye as Eye, IconEyeOff as EyeOff, IconFileText as FileText, IconMovie as Film, IconFingerprint as Fingerprint, IconPhoto as Image, IconLanguage as Languages, IconLoader2 as Loader2, IconMail as Mail, IconDevices as MonitorSmartphone, IconPalette as Palette, IconPlayerPlay as Play, IconPlug as Plug, IconRadio as Radio, IconReceipt as Receipt, IconRefresh as RefreshCw, IconRoute as Route, IconServer as Server, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconDeviceMobile as Smartphone, IconSparkles as Sparkles, IconUsers as Users } from '@tabler/icons-react';
+import { IconMessage as MessageSquare, IconArrowLeft as ArrowLeft, IconAward as Award, IconWaveSine as AudioLines, IconBuilding as Building2, IconChevronRight as ChevronRight, IconCode as Code, IconCopy as Copy, IconCreditCard as CreditCard, IconDatabase as Database, IconEye as Eye, IconEyeOff as EyeOff, IconFileText as FileText, IconMovie as Film, IconFingerprint as Fingerprint, IconPhoto as Image, IconLanguage as Languages, IconLoader2 as Loader2, IconMail as Mail, IconDevices as MonitorSmartphone, IconPalette as Palette, IconPlayerPlay as Play, IconPlug as Plug, IconRadio as Radio, IconReceipt as Receipt, IconRefresh as RefreshCw, IconRoute as Route, IconServer as Server, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconDeviceMobile as Smartphone, IconSparkles as Sparkles, IconUsers as Users } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -480,6 +480,31 @@ const CLAUDE_MODELS = [
     { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
 ];
 const aiModelOptions = ({ catalog }) => (catalog?.ai_models?.length ? catalog.ai_models : CLAUDE_MODELS);
+const EFFORTS = [['none', 'Aucun'], ['minimal', 'Minimal'], ['low', 'Faible'], ['medium', 'Moyen'], ['high', 'Élevé'], ['xhigh', 'Très élevé'], ['max', 'Maximum']];
+
+/** The model of one chat, and its level among those this model takes. */
+const chatFields = (modelKey, effortKey, { auto = null, fallback, hint }) => [
+    { key: modelKey, type: 'select', label: 'Modèle', default: auto ? 'auto' : fallback, options: (ctx) => [...(auto ? [{ value: 'auto', label: auto }] : []), ...aiModelOptions(ctx)], hint },
+    {
+        key: effortKey,
+        type: 'select',
+        label: 'Niveau de réflexion',
+        default: 'auto',
+        options: (ctx) => {
+            // « Automatique » may be any of them: only what all of them take.
+            const models = aiModelOptions(ctx);
+            const known = models.filter((m) => m.efforts?.length);
+            const chosen = models.find((m) => m.value === ctx.values[modelKey]);
+            const takes = (key) => (chosen ? chosen.efforts?.includes(key) : known.length > 0 && known.every((m) => m.efforts.includes(key)));
+            const saved = ctx.values[effortKey];
+            return [
+                { value: 'auto', label: 'Automatique' },
+                ...EFFORTS.filter(([key]) => takes(key) || key === saved).map(([key, label]) => ({ value: key, label: takes(key) ? label : `${label} (non pris par ce modèle, donc automatique)` })),
+            ];
+        },
+        hint: 'Plus il est élevé, plus la réponse est réfléchie, lente et chère. Les niveaux permis à chaque modèle se règlent dans Modèles.',
+    },
+];
 const sw = (key, label, hint, extra) => ({ key, type: 'switch', label, hint, ...extra });
 const txt = (key, label, extra) => ({ key, type: 'text', label, ...extra });
 const secret = (key, label, extra) => ({ key, type: 'secret', label, ...extra });
@@ -887,6 +912,16 @@ const PAGES = () => ({
             ],
         }],
     },
+    chats: {
+        title: 'Modèles des chats',
+        note: 'Vos clients ne voient ni ces modèles ni ces niveaux. Un changement vaut dès la question suivante. Si un forfait ne propose pas le modèle choisi, un autre modèle de ce forfait répond.',
+        sections: [
+            { title: 'Chat de création', fields: chatFields('ai.creator_model', 'ai.creator_effort', { auto: 'Le Sonnet le plus récent', hint: 'Répond au créateur, écrit les documents et pilote les logiciels. Les films gardent leur propre réglage, Standard ou Avancé.' }) },
+            { title: 'SOP Studio', fields: chatFields('ai.sop_model', 'ai.sop_effort', { auto: 'Le modèle principal', hint: 'Écrit les procédures avec le créateur. Le modèle principal se règle sur la page Claude.' }) },
+            { title: 'Assistant des apprenants', fields: chatFields('assistant.model', 'assistant.effort', { fallback: 'claude-haiku-5-5', hint: __('Answers the questions, from the extracts of the courses.') }) },
+            { title: 'Assistant des apprenants, questions difficiles', fields: chatFields('assistant.model_complex', 'assistant.effort_complex', { fallback: 'claude-sonnet-5-5', hint: 'Pour une longue question, ou quand la réponse vient de trois formations ou plus.' }) },
+        ],
+    },
     claude: {
         title: 'Claude',
         sections: [
@@ -894,19 +929,11 @@ const PAGES = () => ({
             {
                 title: __('Agentic engine model roles'),
                 fields: [
-                    { key: 'ai.model_primary', type: 'select', label: __('Primary model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('Powers Creator Chat, SOP Studio, Post-Production and Live Agent preparation (Anthropic or OpenRouter).') },
+                    { key: 'ai.model_primary', type: 'select', label: __('Primary model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: 'Sert partout où aucun autre modèle n’est choisi. Le modèle de chaque chat se règle dans Modèles des chats.' },
                     { key: 'ai.model_fast', type: 'select', label: __('Fast model'), default: 'claude-haiku-5-5', options: (ctx) => aiModelOptions(ctx).filter((m) => !String(m.value).startsWith('claude-fable')), hint: __('Powers short titles, slide scripts, clustering, context compaction and fast helper tasks.') },
                     { key: 'ai.model_complex', type: 'select', label: __('Complex reasoning model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('Used when an AI surface escalates multi-source or deep synthesis tasks.') },
                     { key: 'ai.model_advisor', type: 'select', label: __('Adviser'), default: 'auto', options: (ctx) => [{ value: 'auto', label: __('The newest Opus') }, { value: 'none', label: __('No adviser') }, ...aiModelOptions(ctx).filter((m) => /^claude-(sonnet|opus|fable)-/.test(m.value))], hint: __('Asked for a second opinion by the agent of the chat before a big job, or when it is stuck. It must be stronger than the model of the conversation; otherwise nobody is asked. Its tokens are charged at its own price.') },
                     { key: 'ai.work_budget', type: 'number', min: 20, max: 100000, step: 50, label: 'Limite par travail, en crédits', placeholder: '500', hint: 'Ce que l’agent peut dépenser pour une demande sans signe de son créateur. Arrivé là, il remet ce qui est fait et propose de continuer. Vide : 500. Chaque entreprise peut choisir la sienne dans ses paramètres.' },
-                ],
-            },
-            {
-                // Lot 7, PR 2: the assistant of the learners.
-                title: __('Assistant of the learners'),
-                fields: [
-                    { key: 'assistant.model', type: 'select', label: __('Model'), default: 'claude-haiku-5-5', options: aiModelOptions, hint: __('Answers the questions, from the extracts of the courses.') },
-                    { key: 'assistant.model_complex', type: 'select', label: __('Model for the questions that mix several courses'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('When the extracts found come from three courses or more.') },
                 ],
             },
         ],
@@ -1162,6 +1189,7 @@ const GROUPS = () => [
             ['mail', Mail, __('E-mail'), __('Sender of the e-mails')],
             ['smtp', Server, 'SMTP', __('Mail server')],
             ['storage', Database, __('Storage'), __('Where the files are stored')],
+            ['chats', MessageSquare, 'Modèles des chats', 'Le modèle et le niveau de réflexion de chaque chat'],
             ['claude', Sparkles, 'Claude', __('Key used by the desktop agents & assistant')],
             ['openrouter', Route, 'OpenRouter', __('Models catalog, images, videos & Lyria 3 music')],
             ['video-vision', Film, 'Analyse des vidéos', 'GPT-6.3 Astra (OpenAI), OpenRouter ou Claude — audio natif, zoom temporel et mode persistant'],

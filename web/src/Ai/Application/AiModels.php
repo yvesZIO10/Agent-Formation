@@ -8,7 +8,6 @@ use Ai\Domain\Entities\AiModelEntity;
 use Ai\Infrastructure\OpenRouterCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
-use Shared\Domain\ProviderNames;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -48,8 +47,8 @@ class AiModels
     }
 
     /**
-     * What a company sees: the models offered, enabled, offered by its plan.
-     * No subscription, no model: the server and the picker say the same.
+     * What a company may run on: the models offered, enabled, offered by its plan.
+     * No subscription, no model.
      *
      * @return list<AiModelEntity>
      */
@@ -68,12 +67,12 @@ class AiModels
         ));
     }
 
-    /** The places of the picker: the newest version offered of each line takes its own. */
+    /** The places of the lines: the newest version offered of each line takes its own. */
     private const PLACES = ['haiku' => 'demobox-fast', 'sonnet' => 'demobox-standard', 'opus' => 'demobox-deep', 'fable' => 'demobox-fable'];
 
     /**
-     * The models that can converse, by the key clients read: neutral, never the name of a supplier. A thread
-     * that keeps `demobox-standard` follows the newest Sonnet; an older version stays under a key of its own.
+     * The models that can converse, by a stable key: `demobox-standard` follows the newest Sonnet; an older version
+     * stays under a key of its own.
      *
      * @param list<AiModelEntity> $offered
      * @return array<string,AiModelEntity> In the order given.
@@ -131,23 +130,6 @@ class AiModels
         return $asking !== null && $asked !== null && version_compare($version, '5', '>=') && $rank[$asked] > $rank[$asking] ? $adviser : null;
     }
 
-    public static function publicLabel(AiModelEntity $model, int $fallbackIndex = 1): string
-    {
-        // The model's own name may be shown, its supplier never (the founder, 11/12): « OpenAI: GPT-6.3 Astra »
-        // from the catalog reads « GPT-6.3 Astra ».
-        $name = trim((string) preg_replace(['/\A[^:]{1,40}:\s*/u', '/\AClaude\s+/iu'], '', $model->getLabel()));
-
-        return $name !== '' ? $name : sprintf('DemoBox Modèle #%d', $fallbackIndex);
-    }
-
-    /** What the picker says of a model: nothing rather than a text that names its supplier. */
-    public static function publicDescription(AiModelEntity $model): ?string
-    {
-        $description = trim((string) $model->getDescription());
-
-        return $description === '' || ProviderNames::named($description) ? null : $description;
-    }
-
     /**
      * The models that can watch a video, enabled: those the catalog says read it (OpenRouter's `input_modalities`).
      *
@@ -159,19 +141,6 @@ class AiModels
             $this->all(),
             static fn(AiModelEntity $m): bool => $m->isEnabled() && in_array('video', (array) ($m->getFacts()['input'] ?? []), true),
         ));
-    }
-
-    /** A model a company may use in its conversation, by its public or internal key: offered, and able to converse. */
-    public function forConversation(WorkspaceEntity $workspace, string $key): ?AiModelEntity
-    {
-        $offered = self::byPublicKey($this->offeredTo($workspace, 'llm'));
-        foreach ($offered as $model) {
-            if ($model->getModelKey() === $key) {
-                return $model;
-            }
-        }
-
-        return $offered[$key] ?? null;
     }
 
     /** Adds a model of the OpenRouter catalog; adding it twice returns the first. */

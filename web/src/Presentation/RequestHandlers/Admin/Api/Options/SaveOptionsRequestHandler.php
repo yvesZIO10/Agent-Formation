@@ -8,6 +8,7 @@ use Adbar\Dot;
 use Ai\Application\AgentLimits;
 use Ai\Application\AiModels;
 use Ai\Application\VideoVision\VideoVisionEngine;
+use Ai\Domain\Entities\AiModelEntity;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use JsonException;
@@ -287,12 +288,12 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         }
         $allowed = $this->allowedLlmKeys();
         $ai = (array) $payload->ai;
-        foreach (['model_primary', 'model_fast', 'model_complex', 'model_advisor'] as $key) {
+        foreach (['model_primary', 'model_fast', 'model_complex', 'model_advisor', 'creator_model', 'sop_model'] as $key) {
             if (!array_key_exists($key, $ai)) {
                 continue;
             }
             $val = trim((string) $ai[$key]);
-            if ($val === '' || ($key === 'model_advisor' && $val === 'auto')) {
+            if ($val === '' || $val === 'auto') {
                 $ai[$key] = null;
                 continue;
             }
@@ -308,6 +309,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
             }
             $ai[$key] = $val;
         }
+        $this->normalizeEfforts($ai, 'ai', ['creator_effort', 'sop_effort']);
         if (array_key_exists('work_budget', $ai)) {
             $budget = trim((string) $ai['work_budget']);
             if ($budget !== '' && (!ctype_digit($budget) || (int) $budget < AgentLimits::LEAST_BUDGET || (int) $budget > AgentLimits::MOST_BUDGET)) {
@@ -319,6 +321,27 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
             $ai['work_budget'] = $budget === '' ? null : (int) $budget;
         }
         $payload->ai = $ai;
+    }
+
+    /**
+     * The level of each chat: `auto` is the one of its model. A level its model does not take is not sent (AgentRuntime,
+     * ConversationTurns), so changing the model never breaks a chat.
+     *
+     * @param array<string,mixed> $set
+     * @param list<string> $keys
+     */
+    private function normalizeEfforts(array &$set, string $group, array $keys): void
+    {
+        foreach ($keys as $key) {
+            if (!array_key_exists($key, $set)) {
+                continue;
+            }
+            $effort = trim((string) $set[$key]);
+            if (!in_array($effort, ['', 'auto', ...AiModelEntity::EFFORTS], true)) {
+                throw new UnprocessableEntityException('Choose a level of the list.', "{$group}.{$key}");
+            }
+            $set[$key] = in_array($effort, ['', 'auto'], true) ? null : $effort;
+        }
     }
 
     /** The video reading model: empty or `none` (videos are only transcribed), or a model that can watch a video. */
@@ -417,6 +440,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
                 throw new UnprocessableEntityException('Choose an enabled AI model of the list.', "assistant.{$key}");
             }
         }
+        $this->normalizeEfforts($assistant, 'assistant', ['effort', 'effort_complex']);
         if (array_key_exists('daily_limit', $assistant)) {
             $limit = $assistant['daily_limit'];
             if (!is_numeric($limit) || (int) $limit != $limit || (int) $limit < 1 || (int) $limit > 500) {

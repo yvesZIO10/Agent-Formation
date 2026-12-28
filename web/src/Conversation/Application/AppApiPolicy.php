@@ -52,7 +52,6 @@ final class AppApiPolicy
         'composio' => 'Application branchée',
         'contact' => 'Message à l\'équipe DemoBox',
         'conversation-folders' => 'Dossier de conversations',
-        'conversation-models' => 'Modèle de la discussion',
         'conversations' => 'Conversation',
         'copilot' => 'Copilote',
         'coupons' => 'Code promo',

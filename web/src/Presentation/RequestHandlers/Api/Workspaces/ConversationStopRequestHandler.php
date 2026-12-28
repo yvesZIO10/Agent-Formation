@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\Workspaces;
 
-use Ai\Application\AiModels;
 use Billing\Application\Services\CreditMeter;
 use Conversation\Application\ConversationEvents;
 use Conversation\Application\ConversationTurns;
@@ -35,7 +34,6 @@ class ConversationStopRequestHandler extends ConversationApi implements RequestH
         private ConversationTurns $turns,
         private ConversationEvents $events,
         private AfterResponse $after,
-        private AiModels $models,
         private CreditMeter $meter,
     ) {
     }
@@ -57,7 +55,6 @@ class ConversationStopRequestHandler extends ConversationApi implements RequestH
         // As for a message (402, credits_exhausted).
         $this->meter->assertCanPay($workspace, $this->user($request));
         $since = $this->events->last($conversation);
-        $this->useAskedModel($this->models, $conversation, $request);
         $work = $this->turns->resume($conversation, $this->user($request)) ?? throw new HttpException(
             message: 'There is no work to take up again.',
             statusCode: StatusCode::CONFLICT,
