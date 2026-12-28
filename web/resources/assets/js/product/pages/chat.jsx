@@ -2376,12 +2376,17 @@ function ExecutionTargetPicker({ value = 'workstation', onChange, side }) {
     );
 }
 
-/** The format and the length of the film, in one pill that says what is really set: « Auto », « 16:9 · Auto ». */
-function FilmFormatPicker({ ratio, onRatio, duration, onDuration, side }) {
+const FILM_QUALITIES = [
+    { key: 'standard', label: 'Standard', hint: 'Images simples, moins cher' },
+    { key: 'advanced', label: 'Avancé', hint: 'Images plus travaillées, plus cher' },
+];
+
+/** The format, the length and the quality of the film, in one pill that says what is really set: « Auto », « 16:9 · Auto · Avancé ». */
+function FilmFormatPicker({ ratio, onRatio, duration, onDuration, quality, onQuality, side }) {
     const [custom, setCustom] = useState(null);
     const current = ASPECT_RATIOS.find((r) => r.key === ratio) || null;
     const length = formatDurationPill(duration);
-    const label = current || length ? `${current?.label || 'Auto'} · ${length || 'Auto'}` : 'Auto';
+    const label = (current || length ? `${current?.label || 'Auto'} · ${length || 'Auto'}` : 'Auto') + (quality === 'advanced' ? ' · Avancé' : '');
     const Icon = current?.icon || RectangleHorizontal;
     const preset = !duration || DURATION_PRESETS.some((p) => p.seconds === duration);
     const applyCustom = (e) => {
@@ -2393,7 +2398,7 @@ function FilmFormatPicker({ ratio, onRatio, duration, onDuration, side }) {
             setCustom(null);
         }
     };
-    const said = `Format ${current?.label || 'automatique'}, durée ${length || 'automatique'}`;
+    const said = `Format ${current?.label || 'automatique'}, durée ${length || 'automatique'}, qualité ${quality === 'advanced' ? 'Avancé' : 'Standard'}`;
     return (
         <DropdownMenu onOpenChange={(o) => !o && setCustom(null)}>
             <Tooltip label={said} side="top">
@@ -2460,6 +2465,17 @@ function FilmFormatPicker({ ratio, onRatio, duration, onDuration, side }) {
                         <Button type="button" size="xs" onClick={applyCustom} data-testid="duration-custom-apply">OK</Button>
                     </div>
                 )}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Qualité</DropdownMenuLabel>
+                {FILM_QUALITIES.map((q) => (
+                    <DropdownMenuItem key={q.key} onSelect={(e) => { e.preventDefault(); onQuality(q.key); }} className="h-auto gap-2.5 py-1.5" data-testid={`film-quality-${q.key}`}>
+                        <span className="grid flex-1">
+                            <span className="text-[var(--ds-text-primary)]">{q.label}</span>
+                            <span className="text-xs text-[var(--ds-text-muted)]">{q.hint}</span>
+                        </span>
+                        {quality === q.key && <Check className="size-4 shrink-0 text-[var(--ds-brand)]" />}
+                    </DropdownMenuItem>
+                ))}
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -2543,7 +2559,7 @@ function ArcadeChatHome({ user, workspace, currentThreadId, composer, onPickPill
     );
 }
 
-export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, selectedTemplate = null, onSelectTemplate = null, workspace, conversationId = null, files = [], onFiles, onVideoUrlImported = null, onRemoveFile, onZoomFile, onEditLast, onPause = null, stopping = false, runHint = null, folder = null, onVoice, planLink = false, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null, menuSide = 'top' }) {
+export function Composer({ text, setText, onSend, onStop, running = false, sending = false, models, model, effort, setModel, creationMode, setCreationMode, executionTarget = 'workstation', setExecutionTarget = null, aspectRatio = null, setAspectRatio = null, targetDurationS = null, setTargetDurationS = null, filmQuality = 'standard', setFilmQuality = null, selectedTemplate = null, onSelectTemplate = null, workspace, conversationId = null, files = [], onFiles, onVideoUrlImported = null, onRemoveFile, onZoomFile, onEditLast, onPause = null, stopping = false, runHint = null, folder = null, onVoice, planLink = false, quote = '', onClearQuote = null, placeholderOverride = null, textareaRef = null, menuSide = 'top' }) {
     const innerArea = useRef(null);
     const area = textareaRef || innerArea;
     const picker = useRef(null);
@@ -2818,7 +2834,7 @@ export function Composer({ text, setText, onSend, onStop, running = false, sendi
                     )}
                     {workspace?.id && <BrandKitDotPicker workspace={workspace} side={menuSide} open={kitOpen} onOpenChange={setKitOpen} />}
                     {showExecutionTarget && <ExecutionTargetPicker value={executionTarget} onChange={setExecutionTarget} side={menuSide} />}
-                    {videoFormat && <FilmFormatPicker ratio={aspectRatio} onRatio={setAspectRatio} duration={targetDurationS} onDuration={setTargetDurationS} side={menuSide} />}
+                    {videoFormat && <FilmFormatPicker ratio={aspectRatio} onRatio={setAspectRatio} duration={targetDurationS} onDuration={setTargetDurationS} quality={filmQuality} onQuality={setFilmQuality} side={menuSide} />}
                     {folder}
                 </>
             )}
@@ -2986,6 +3002,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     const [executionTarget, setExecutionTarget] = useState(() => location.state?.executionTarget || 'workstation');
     const [aspectRatio, setAspectRatio] = useState(() => location.state?.aspectRatio || null);
     const [targetDurationS, setTargetDurationS] = useState(() => location.state?.durationS || null);
+    const [filmQuality, setFilmQuality] = useState('standard');
     const [selectedTemplate, setSelectedTemplate] = useState(() => location.state?.template || null);
     const [targetLesson, setTargetLesson] = useState(() => location.state?.targetLesson || readTargetLesson(id));
     const [placingTarget, setPlacingTarget] = useState(false);
@@ -3279,6 +3296,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
             if (thread.execution_target) setExecutionTarget(thread.execution_target);
             if (thread.aspect_ratio) setAspectRatio(thread.aspect_ratio);
             if (thread.target_duration_s) setTargetDurationS(thread.target_duration_s);
+            setFilmQuality(thread.film_quality || 'standard');
         }).catch((e) => alive && setError(e));
 
         api('GET', `${path}/video-jobs`).then((res) => {
@@ -3390,7 +3408,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     };
 
     const post = async (value, attached, { videoJobId, settings } = {}) => {
-        const asked = settings || { creationMode, executionTarget, aspectRatio, targetDurationS };
+        const asked = settings || { creationMode, executionTarget, aspectRatio, targetDurationS, filmQuality };
         const what = JSON.stringify([value, attached.map((f) => f.id)]);
         const bubble = videoJobId ? null : {
             id: unsure.current?.what === what ? unsure.current.id : `sending-${Date.now()}`, role: 'user', text: value, files: attached, status: 'complete', tool_calls: [], created_at: new Date().toISOString(), sending: true,
@@ -3407,6 +3425,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 execution_target: asked.creationMode === 'tutorial' ? asked.executionTarget : undefined,
                 aspect_ratio: usesVideoFormat(asked.creationMode) ? asked.aspectRatio ?? null : null,
                 target_duration_s: usesVideoFormat(asked.creationMode) ? asked.targetDurationS ?? null : null,
+                film_quality: usesVideoFormat(asked.creationMode) ? asked.filmQuality : undefined,
                 files: attached.map((f) => f.id),
                 timezone: timezone(),
                 client_message_id: bubble.id,
@@ -3945,6 +3964,8 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 setAspectRatio={setAspectRatio}
                 targetDurationS={targetDurationS}
                 setTargetDurationS={setTargetDurationS}
+                filmQuality={filmQuality}
+                setFilmQuality={setFilmQuality}
                 selectedTemplate={selectedTemplate}
                 onSelectTemplate={setSelectedTemplate}
                 workspace={workspace}

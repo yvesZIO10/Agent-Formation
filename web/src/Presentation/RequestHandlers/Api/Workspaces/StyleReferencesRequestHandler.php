@@ -66,7 +66,8 @@ class StyleReferencesRequestHandler extends ConversationApi implements RequestHa
             // The styles of the film studio (make_film), with their poster in public/images/film-styles/.
             'film_estimates' => array_map(fn(int $seconds): array => [
                 'seconds' => $seconds,
-                'credits' => $this->estimator->forToolCall($workspace, 'make_film', ['duration_sec' => $seconds])['estimated_credits'] ?? null,
+                'standard' => $this->estimator->forToolCall($workspace, 'make_film', ['duration_sec' => $seconds, 'quality' => 'standard'])['estimated_credits'] ?? null,
+                'advanced' => $this->estimator->forToolCall($workspace, 'make_film', ['duration_sec' => $seconds, 'quality' => 'advanced'])['estimated_credits'] ?? null,
             ], [15, 30, 60]),
             'film_styles' => $this->films->all(),
             // The styles this company made with the studio and kept, before those of the library.

@@ -76,6 +76,7 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
                 'style' => ['type' => 'string', 'description' => "Le style choisi avec le créateur, par son identifiant : un style de la bibliothèque, ou un style gardé par l'entreprise. Sans lui, l'atelier choisit le style qui sert le mieux le sujet."],
                 'new_style_name' => ['type' => 'string', 'description' => "Pour créer un style propre à l'entreprise : le nom qu'elle lui donne, 60 caractères au plus."],
                 'aspect_ratio' => ['type' => 'string', 'enum' => array_keys(self::FORMATS), 'description' => 'Le format : 16:9 par défaut.'],
+                'quality' => ['type' => 'string', 'enum' => ['standard', 'advanced'], 'description' => "La qualité : `standard` (« Standard », la moins chère) ou `advanced` (« Avancé », des images plus travaillées, plus chère). Sans elle, celle que le créateur a choisie dans la zone de saisie : ne la donne que si ses mots en demandent une autre. Elle vaut pour tout le film : pour en changer, le créateur annule le film et tu en demandes un nouveau."],
                 'brand_colors' => ['type' => 'boolean', 'description' => "Faux seulement si le créateur demande d'autres couleurs que celles de son entreprise. Vrai par défaut : l'atelier reçoit la palette du Brand Kit."],
                 'revise_plan' => ['type' => 'boolean', 'description' => 'Vrai pour corriger le scénario qui attend la validation du créateur.'],
                 'retouch' => ['type' => 'boolean', 'description' => 'Vrai pour corriger le dernier film fini de ce fil au lieu d\'en faire un nouveau.'],
@@ -113,7 +114,8 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
             throw new RuntimeException('Cette entreprise a déjà ' . FilmJobs::MAX_ACTIVE . ' films demandés et pas encore finis : il faut en attendre un, ou en annuler un dans son canevas.');
         }
         // A new film starts by its scenario, which the creator validates before anything is made.
-        $film = ['stage' => FilmJobs::PLAN, 'mode' => 'first', 'brief' => $brief, 'style' => $style, 'format' => self::FORMATS[$input['aspect_ratio'] ?? ''] ?? self::FORMATS['16:9']];
+        $film = ['stage' => FilmJobs::PLAN, 'mode' => 'first', 'brief' => $brief, 'style' => $style, 'format' => self::FORMATS[$input['aspect_ratio'] ?? ''] ?? self::FORMATS['16:9'],
+            'quality' => in_array($input['quality'] ?? null, ['standard', 'advanced'], true) ? $input['quality'] : $conversation->getFilmQuality()];
         if (($input['brand_colors'] ?? true) === false) {
             // No palette of the company: FilmJobs gives it only to a film that has none.
             $film['palette'] = [];
@@ -133,7 +135,7 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
                 throw new ToolRefusal("Ce fil n'a pas de film fini à retoucher.", 'Demande un nouveau film, sans `retouch`.');
             }
             // The same project and the same conversation of the studio: only what the brief says changes, and the film is made again.
-            $film = ['stage' => FilmJobs::MAKE, 'mode' => 'retouch', 'brief' => $brief, 'style' => $made['style'] ?? null, 'format' => $made['format'] ?? null, 'job' => $made['job'], 'session' => $made['session'], 'palette' => $made['palette'] ?? null];
+            $film = ['stage' => FilmJobs::MAKE, 'mode' => 'retouch', 'brief' => $brief, 'style' => $made['style'] ?? null, 'format' => $made['format'] ?? null, 'job' => $made['job'], 'session' => $made['session'], 'palette' => $made['palette'] ?? null, 'quality' => $made['quality'] ?? null];
         }
 
         if (!$retouch) {

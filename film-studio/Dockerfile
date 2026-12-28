@@ -38,7 +38,7 @@ USER root
 WORKDIR /opt/film-studio
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund --loglevel=error
-COPY SANS-ECRAN.md produire.mjs atelier.mjs livraison.mjs couleurs.mjs concurrence.mjs cout.mjs ./
+COPY SANS-ECRAN.md produire.mjs atelier.mjs lanceur.mjs livraison.mjs couleurs.mjs concurrence.mjs cout.mjs ./
 # Preserve the original renderer beside the entry point that enforces the runtime memory budget.
 RUN cp /opt/lemo-opuscar/core/render/video.mjs /opt/lemo-opuscar/core/render/video.lemo.mjs
 COPY entree-rendu.mjs /opt/lemo-opuscar/core/render/video.mjs
@@ -48,7 +48,7 @@ RUN mkdir /job /data && chown studio:studio /job
 # Un rendu complet dure plusieurs minutes : les délais par défaut du mode sans écran le couperaient.
 ENV DISABLE_AUTOUPDATER=1     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1     BASH_DEFAULT_TIMEOUT_MS=1800000     BASH_MAX_TIMEOUT_MS=3600000     CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0
 WORKDIR /job
-# Par défaut, le facteur (atelier.mjs) : en root, il lance le réalisateur sous `studio`, sans le jeton de la plateforme.
+# Par défaut, le lanceur : il allume un facteur (atelier.mjs) par film. Le facteur, en root, lance le réalisateur sous `studio`, sans le jeton de la plateforme.
 # Un seul film à la main : docker run --user studio -v <dossier>:/job ... node /opt/film-studio/produire.mjs
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-CMD ["node", "/opt/film-studio/atelier.mjs"]
+CMD ["node", "/opt/film-studio/lanceur.mjs"]

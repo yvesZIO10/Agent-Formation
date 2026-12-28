@@ -21,3 +21,6 @@ export function coutReel(total, modeles) {
   return Object.entries(modeles || {}).reduce((somme, [modele, u]) =>
     u?.costBasis === 'unknown' && FOIS_TROP[modele] ? somme - u.costUSD * (1 - 1 / FOIS_TROP[modele]) : somme, total);
 }
+
+/** Le modèle de la qualité choisie par le créateur : « Standard » a le sien ; « Avancé », et un film d'avant ce choix, gardent celui de l'atelier. */
+export const modeleDe = (qualite, env = process.env) => (qualite === 'standard' ? env.FILM_MODEL_STANDARD || 'claude-sonnet-5-6' : env.FILM_MODEL || '');

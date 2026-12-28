@@ -181,6 +181,9 @@ class ConversationContext
         if ($seconds !== null) {
             $lines[] = "Durée visée de la vidéo : {$seconds} secondes, à écrire dans le brief.";
         }
+        if ($conversation->getFilmQuality() === 'advanced') {
+            $lines[] = 'Qualité des films : Avancé (`quality` = « advanced » de `make_film`), des images plus travaillées et un prix plus élevé.';
+        }
 
         return $lines === [] ? '' : "Choix du créateur dans la zone de saisie (ne les redemande pas ; si ses mots disent autre chose, suis ses mots) :\n- " . implode("\n- ", $lines);
     }

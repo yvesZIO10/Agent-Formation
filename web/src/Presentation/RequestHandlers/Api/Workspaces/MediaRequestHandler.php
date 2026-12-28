@@ -40,7 +40,7 @@ class MediaRequestHandler extends MediaApi implements RequestHandlerInterface
         $user = $request->getAttribute(\User\Domain\Entities\UserEntity::class);
         if ($asset->isFilm() && $asset->getTrainingRequest()->getRequestedBy()?->getId()->equals($user->getId())) {
             $view['rgb_export'] = $this->colors->view($asset, $this->base($request));
-            $cost = $this->estimator->ofFilm($asset->getWorkspace(), (string) $asset->getId());
+            $cost = $this->estimator->ofFilm($asset->getWorkspace(), (string) $asset->getId(), $asset->getNarration()['film']['quality'] ?? null);
             $view['film_credits'] = $cost['debited'];
             // Before the click that starts the making. A style's demo is a short film of its own: its scenario says nothing of it.
             $view['film_estimate'] = FilmJobs::stage($asset) === FilmJobs::REVIEW && ($view['film']['new_style'] ?? null) === null ? $cost['making'] : null;

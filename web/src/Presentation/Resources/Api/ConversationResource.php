@@ -34,6 +34,7 @@ final class ConversationResource
             'execution_target' => $conversation->getExecutionTarget(),
             'aspect_ratio' => $conversation->getAspectRatio(),
             'target_duration_s' => $conversation->getTargetDurationS(),
+            'film_quality' => $conversation->getFilmQuality(),
             'folder_id' => $conversation->getFolder() === null ? null : (string) $conversation->getFolder()->getId(),
             'pinned' => $conversation->getPinnedAt() !== null,
             'created_at' => $conversation->getCreatedAt()->format(DateTimeInterface::ATOM),

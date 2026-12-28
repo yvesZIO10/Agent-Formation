@@ -87,6 +87,15 @@ class FilmJobs
         );
     }
 
+    /** The films a studio could take right now: as many studios are lit. */
+    public function ready(): int
+    {
+        $this->retire();
+        [$from, $params, $types] = self::takeable();
+
+        return (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) {$from}", $params, $types);
+    }
+
     public static function stage(MediaAssetEntity $asset): ?string
     {
         $stage = $asset->getNarration()['film']['stage'] ?? null;
@@ -97,13 +106,12 @@ class FilmJobs
     /**
      * The next film to make, taken: a try is counted at once, so two studios never make the same one.
      *
-     * @param bool $plansOnly a studio kept for the scenarios: its creators read theirs while the others make films
      * @return array<string,mixed>|null
      */
-    public function next(bool $plansOnly = false): ?array
+    public function next(): ?array
     {
         $this->retire();
-        while (($id = $this->take($plansOnly)) !== null) {
+        while (($id = $this->take()) !== null) {
             $asset = $this->em->find(MediaAssetEntity::class, new Id(Uuid::fromBytes($id)->toString()));
             if (!$asset instanceof MediaAssetEntity) {
                 continue;
@@ -138,6 +146,8 @@ class FilmJobs
                 'media' => $this->mediaOf($asset),
                 // The styles this company deleted: the studio removes their files. Nothing else is ever removed there.
                 'deleted_styles' => array_map('strval', array_keys(array_filter($asset->getWorkspace()->getFilmStyles(), static fn(array $s): bool => ($s['deleted'] ?? false) === true))),
+                // The studio picks its model from it. Null: a film asked before there was a choice.
+                'quality' => is_string($film['quality'] ?? null) ? $film['quality'] : null,
                 // Where the studio keeps the project and the company its own styles: a retouch reopens the same project.
                 'job' => (string) ($film['job'] ?? $asset->getId()),
                 'workspace' => (string) $asset->getWorkspace()->getId(),
@@ -157,34 +167,23 @@ class FilmJobs
      * Takes the id of the next film, one studio at a time. The scenarios first, then a film cut short, then the company
      * least served over the last day, then the oldest. Never a film whose project another studio has open: two retouches of one film.
      */
-    private function take(bool $plansOnly): ?string
+    private function take(): ?string
     {
         $db = $this->em->getConnection();
         if ((int) $db->fetchOne("SELECT GET_LOCK('film_next', 5)") !== 1) {
             return null;
         }
         try {
-            $stale = (new DateTimeImmutable())->modify('-' . self::STALE_MINUTES . ' minutes')->format('Y-m-d H:i:s');
-            $project = static fn(string $m): string => "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT({$m}.narration, '$.film.job')), 'null'), BIN_TO_UUID({$m}.id))";
-            $stage = static fn(string $m): string => "JSON_UNQUOTE(JSON_EXTRACT({$m}.narration, '$.film.stage'))";
+            [$from, $params, $types] = self::takeable();
             $id = $db->fetchOne(
-                "SELECT m.id FROM media_asset m
-                 WHERE m.status = :uploading AND {$stage('m')} IN (:stages) AND m.attempts < :max AND (m.attempts = 0 OR m.updated_at < :stale)
-                   AND NOT EXISTS (SELECT 1 FROM media_asset o WHERE o.workspace_id = m.workspace_id AND o.id <> m.id AND o.status = :uploading
-                       AND o.attempts > 0 AND o.updated_at >= :stale AND {$stage('o')} IN ('plan', 'make') AND {$project('o')} = {$project('m')})
-                 ORDER BY {$stage('m')} = 'plan' DESC, m.updated_at < '2001-01-01' DESC,
+                "SELECT m.id {$from}
+                 ORDER BY JSON_UNQUOTE(JSON_EXTRACT(m.narration, '$.film.stage')) = 'plan' DESC, m.updated_at < '2001-01-01' DESC,
                    (SELECT COUNT(*) FROM media_asset s WHERE s.workspace_id = m.workspace_id AND s.attempts > 0 AND s.updated_at >= :day
                        AND JSON_EXTRACT(s.narration, '$.film') IS NOT NULL),
                    m.updated_at
                  LIMIT 1",
-                [
-                    'uploading' => MediaAssetEntity::UPLOADING,
-                    'stages' => $plansOnly ? [self::PLAN] : [self::PLAN, self::MAKE],
-                    'max' => self::MAX_ATTEMPTS,
-                    'stale' => $stale,
-                    'day' => (new DateTimeImmutable())->modify('-1 day')->format('Y-m-d H:i:s'),
-                ],
-                ['stages' => ArrayParameterType::STRING],
+                $params + ['day' => (new DateTimeImmutable())->modify('-1 day')->format('Y-m-d H:i:s')],
+                $types,
             );
             if ($id === false) {
                 return null;
@@ -195,6 +194,31 @@ class FilmJobs
         } finally {
             $db->fetchOne("SELECT RELEASE_LOCK('film_next')");
         }
+    }
+
+    /**
+     * The films waiting for a studio, but one whose project another studio has open.
+     *
+     * @return array{string,array<string,mixed>,array<string,ArrayParameterType>}
+     */
+    private static function takeable(): array
+    {
+        $project = static fn(string $m): string => "COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT({$m}.narration, '$.film.job')), 'null'), BIN_TO_UUID({$m}.id))";
+        $stage = static fn(string $m): string => "JSON_UNQUOTE(JSON_EXTRACT({$m}.narration, '$.film.stage'))";
+
+        return [
+            "FROM media_asset m
+             WHERE m.status = :uploading AND {$stage('m')} IN (:stages) AND m.attempts < :max AND (m.attempts = 0 OR m.updated_at < :stale)
+               AND NOT EXISTS (SELECT 1 FROM media_asset o WHERE o.workspace_id = m.workspace_id AND o.id <> m.id AND o.status = :uploading
+                   AND o.attempts > 0 AND o.updated_at >= :stale AND {$stage('o')} IN ('plan', 'make') AND {$project('o')} = {$project('m')})",
+            [
+                'uploading' => MediaAssetEntity::UPLOADING,
+                'stages' => [self::PLAN, self::MAKE],
+                'max' => self::MAX_ATTEMPTS,
+                'stale' => (new DateTimeImmutable())->modify('-' . self::STALE_MINUTES . ' minutes')->format('Y-m-d H:i:s'),
+            ],
+            ['stages' => ArrayParameterType::STRING],
+        ];
     }
 
     /**

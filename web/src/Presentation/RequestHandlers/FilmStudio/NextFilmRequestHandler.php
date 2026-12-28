@@ -18,13 +18,14 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * The oldest film asked, taken by this studio; 204 when there is none.
+ * The next film, taken by this studio; 204 when there is none. `waiting` only counts them, for the launcher that lights
+ * one studio per film (film-studio/lanceur.mjs).
  *
  * With it, the key the studio works with: the one of the administration (Settings → Claude), the same as the
  * conversation's (decided on 10/12: one field). A studio that holds a key of its own (.env.film) uses that one instead.
  * With no key at all it is given nothing: the film waits, its try is not spent, and Statut says what is missing.
  */
-#[Route(path: '/jobs/next', method: RequestMethod::POST)]
+#[Route(path: '/jobs/[next|waiting:ask]', method: RequestMethod::POST)]
 class NextFilmRequestHandler extends FilmStudioApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -44,7 +45,10 @@ class NextFilmRequestHandler extends FilmStudioApi implements RequestHandlerInte
         $this->heartbeat->holdsKey($own);
         $key = $this->options->resolve('option.anthropic.api_key');
         $key = is_string($key) ? trim($key) : '';
-        $job = $key === '' && !$own ? null : $this->films->next(is_array($body) && ($body['scenarios_only'] ?? false) === true);
+        if ($request->getAttribute('ask') === 'waiting') {
+            return new JsonResponse(['films' => ($key === '' && !$own ? 0 : $this->films->ready()) + $this->colors->ready()]);
+        }
+        $job = $key === '' && !$own ? null : $this->films->next();
 
         if ($job === null && ($body['rgb'] ?? false) === true && ($rgb = $this->colors->next()) !== null) {
             return new JsonResponse($rgb);

@@ -1,6 +1,6 @@
 // Le facteur de l'atelier : il prend le prochain film commandé à la plateforme, lance le réalisateur (produire.mjs),
-// puis envoie le film au stockage et le dit à la plateforme. Un film à la fois par atelier ; plusieurs ateliers peuvent
-// tourner sur le même /data (docker-compose.yml), dont certains gardés pour les scénarios (FILM_SCENARIOS_ONLY=1).
+// puis envoie le film au stockage, le dit à la plateforme et s'arrête. Le lanceur (lanceur.mjs) en allume un par film ;
+// tous partagent le même /data.
 //
 // Le facteur tourne en root, le réalisateur sous le compte `studio`, avec un environnement réduit : l'agent, qui a
 // tous les droits dans son dossier, ne voit ni le jeton de la plateforme, ni les projets et les styles des autres
@@ -8,6 +8,7 @@
 // ponytail: le conteneur garde le réseau de la plateforme ; un réseau à part avec un relais de sortie quand on passe en production.
 import fs from 'node:fs';
 import { pipeline } from 'node:stream/promises';
+import { modeleDe } from './cout.mjs';
 import { deposer } from './livraison.mjs';
 import http from 'node:http';
 import path from 'node:path';
@@ -22,21 +23,20 @@ const MES_STYLES = '/home/studio/lemo-my-styles';
 const TAILLE_MAX = 2 * 1024 ** 3;
 const PORT_IMAGES = 8090;
 const UUID = /^[0-9a-f-]{36}$/i;
-const SCENARIOS_SEULS = process.env.FILM_SCENARIOS_ONLY === '1';
 // Un atelier en vie touche la marque de son film toutes les 20 secondes : au-delà de ce délai, il est mort.
 const SILENCE_MS = 90_000;
 const EN_COURS = /^en-cours.*\.json$/;
 const SOUS_STUDIO = ['--reuid=studio', '--regid=studio', '--init-groups'];
 // La clé du réalisateur vient de la plateforme avec chaque film (Paramètres → Claude, la clé principale). Une clé
 // posée dans .env.film est une clé à part pour l'atelier : elle passe devant.
-const CLE_PROPRE = (process.env.ANTHROPIC_API_KEY || '').trim();
+export const CLE_PROPRE = (process.env.ANTHROPIC_API_KEY || '').trim();
 if (!PLATEFORME || !JETON) {
   console.error('✗ PLATFORM_URL et FILM_STUDIO_TOKEN sont attendus');
   process.exit(2);
 }
 
-const attendre = (s) => new Promise((r) => setTimeout(r, s * 1000));
-const appel = (chemin, corps = {}) => fetch(`${PLATEFORME}/api/film-studio${chemin}`, {
+export const attendre = (s) => new Promise((r) => setTimeout(r, s * 1000));
+export const appel = (chemin, corps = {}) => fetch(`${PLATEFORME}/api/film-studio${chemin}`, {
   method: 'POST',
   headers: { Authorization: `Bearer ${JETON}`, 'Content-Type': 'application/json' },
   body: JSON.stringify(corps),
@@ -70,7 +70,7 @@ export function orphelins(donnees = DONNEES, maintenant = Date.now()) {
 }
 
 /** Rend ces films à la plateforme sans compter d'essai : ils sont repris aussitôt, dans leur session. */
-async function rendreLesOrphelins() {
+export async function rendreLesOrphelins() {
   for (const marque of orphelins()) {
     try {
       const { id, stage, attempt } = JSON.parse(fs.readFileSync(marque, 'utf8'));
@@ -253,7 +253,7 @@ async function fabriquer(tache) {
           FILM_NEW_STYLE: typeof tache.new_style === 'string' ? tache.new_style.slice(0, 60) : '',
           FILM_RESUME: continuer ? coupee : (tache.resume || ''),
           FILM_CONTINUE: continuer ? '1' : '',
-          FILM_MODEL: process.env.FILM_MODEL || '', FILM_EFFORT: process.env.FILM_EFFORT || '',
+          FILM_MODEL: modeleDe(tache.quality), FILM_EFFORT: process.env.FILM_EFFORT || '',
           FILM_BUDGET_USD: process.env.FILM_BUDGET_USD || '15',
           FILM_MAX_WORKERS: process.env.FILM_MAX_WORKERS || '2',
           FILM_IMAGE_RELAY: `http://127.0.0.1:${PORT_IMAGES}`,
@@ -369,7 +369,7 @@ async function fabriquer(tache) {
     lacher();
     // Rien du réalisateur ne survit à son film : ni rendu en arrière-plan, ni navigateur oublié.
     spawnSync('setpriv', [...SOUS_STUDIO, 'sh', '-c', 'kill -KILL -1'], { stdio: 'ignore' });
-    spawn('find', ['/tmp', '-mindepth', '1', '-user', 'studio', '-delete'], { stdio: 'ignore' });
+    spawnSync('find', ['/tmp', '-mindepth', '1', '-user', 'studio', '-delete'], { stdio: 'ignore' });
   }
 }
 
@@ -407,32 +407,34 @@ async function exporterCouleurs(tache) {
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  console.log(`atelier de films : à l'écoute de ${PLATEFORME}${SCENARIOS_SEULS ? ', scénarios seulement' : ''}`);
-  // Des films étaient tenus : attendre de savoir lesquels ne le sont plus, pour les reprendre avant d'en prendre un autre.
-  if (marques(DONNEES).length) await attendre(SILENCE_MS / 1000);
-  for (;;) {
-    let tache = null;
-    await rendreLesOrphelins();
+  let tache = null;
+  for (let essai = 1; essai <= 3 && !tache; essai++) {
     try {
-      const reponse = await appel('/jobs/next', { own_key: CLE_PROPRE !== '', rgb: !SCENARIOS_SEULS, scenarios_only: SCENARIOS_SEULS });
+      const reponse = await appel('/jobs/next', { own_key: CLE_PROPRE !== '', rgb: true });
       if (reponse.status === 200) tache = await reponse.json();
-      else if (reponse.status !== 204) console.error(`la plateforme répond ${reponse.status}`);
+      else if (reponse.status === 204) break;
+      else console.error(`la plateforme répond ${reponse.status}`);
     } catch (e) {
       console.error(`plateforme injoignable : ${e.message}`);
     }
-    if (!tache) { await attendre(15); continue; }
-    console.log(`→ film ${tache.id} (essai ${tache.attempt}, ${{ plan: 'scénario', make: 'fabrication' }[tache.stage] || tache.stage}${tache.mode && tache.mode !== 'first' ? ` · ${tache.mode}` : ''})`);
-    try {
-      if (tache.stage === 'rgb') await exporterCouleurs(tache);
-      else await fabriquer(tache);
-    } catch (e) {
-      if (tache.stage === 'rgb') {
-        console.error(`Échec de la copie RVB du film ${tache.id} (${e.code || e.name})`);
-        await appel(`/jobs/${tache.id}/fail`, { stage: 'rgb', attempt: tache.attempt }).catch(() => {});
-        continue;
-      }
+    if (!tache) await attendre(5);
+  }
+  if (!tache) {
+    console.log('aucun film à prendre');
+    process.exit(0);
+  }
+  console.log(`→ film ${tache.id} (essai ${tache.attempt}, ${{ plan: 'scénario', make: 'fabrication' }[tache.stage] || tache.stage}${tache.mode && tache.mode !== 'first' ? ` · ${tache.mode}` : ''})`);
+  try {
+    if (tache.stage === 'rgb') await exporterCouleurs(tache);
+    else await fabriquer(tache);
+  } catch (e) {
+    if (tache.stage === 'rgb') {
+      console.error(`Échec de la copie RVB du film ${tache.id} (${e.code || e.name})`);
+      await appel(`/jobs/${tache.id}/fail`, { stage: 'rgb', attempt: tache.attempt }).catch(() => {});
+    } else {
       console.error(`✗ film ${tache.id} : ${e.message}`);
       await appel(`/jobs/${tache.id}/fail`, { reason: e.message }).catch(() => {});
     }
   }
+  process.exit(0);
 }

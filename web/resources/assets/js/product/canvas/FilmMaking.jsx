@@ -185,7 +185,7 @@ export function FilmMaking({ film, progress, workspace, mediaId, onChanged, cred
                         {style ? 'Lance un court film de démonstration dans ce style.' : 'De quelques minutes à plusieurs heures selon le style, annulable.'}
                         {estimate && (
                             <span className={cn('block tabular-nums', estimate.sufficient ? '' : 'font-medium text-[var(--ds-text-primary)]')} data-testid="film-estimate">
-                                Fabrication : environ {creditsText(estimate.estimated_credits)}. Solde : {creditsText(estimate.available_credits)}{estimate.sufficient ? '.' : ', il pourrait ne pas suffire.'}
+                                Fabrication{film.quality ? ` en qualité ${film.quality === 'advanced' ? 'Avancé' : 'Standard'}` : ''} : environ {creditsText(estimate.estimated_credits)}. Solde : {creditsText(estimate.available_credits)}{estimate.sufficient ? '.' : ', il pourrait ne pas suffire.'}
                             </span>
                         )}
                     </p>

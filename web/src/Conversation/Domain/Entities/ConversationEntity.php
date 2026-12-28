@@ -74,6 +74,10 @@ class ConversationEntity implements WorkspaceScoped
     #[ORM\Column(name: 'target_duration_s', type: Types::INTEGER, nullable: true)]
     private ?int $targetDurationS = null;
 
+    /** The quality of the films asked here, which decides who makes them and at what price. */
+    #[ORM\Column(name: 'film_quality', type: Types::STRING, length: 12, options: ['default' => 'standard'])]
+    private string $filmQuality = 'standard';
+
     /** Where the creator was when they last wrote, as their browser says it. Null: not known. */
     #[ORM\Column(type: Types::STRING, length: 64, nullable: true)]
     private ?string $timezone = null;
@@ -280,6 +284,16 @@ class ConversationEntity implements WorkspaceScoped
         $this->targetDurationS = max(5, min(600, $seconds));
     }
 
+    public function getFilmQuality(): string
+    {
+        return $this->filmQuality;
+    }
+
+    public function useFilmQuality(string $quality): void
+    {
+        $this->filmQuality = $quality === 'advanced' ? 'advanced' : 'standard';
+    }
+
     public function getTimezone(): ?string
     {
         return $this->timezone;
@@ -346,7 +360,7 @@ class ConversationEntity implements WorkspaceScoped
         $opened = new self($this->workspace, $this->owner);
         $opened->rename($title);
         $opened->openedFrom = $this;
-        foreach (['folder', 'model', 'effort', 'executionTarget', 'aspectRatio', 'targetDurationS', 'timezone'] as $choice) {
+        foreach (['folder', 'model', 'effort', 'executionTarget', 'aspectRatio', 'targetDurationS', 'filmQuality', 'timezone'] as $choice) {
             $opened->{$choice} = $this->{$choice};
         }
 

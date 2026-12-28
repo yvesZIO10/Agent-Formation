@@ -344,6 +344,7 @@ class MediaPlayback
 
         return [
             'stage' => $stage,
+            'quality' => is_string($film['quality'] ?? null) ? $film['quality'] : null,
             // A style of its own the company is making: the scenario shows the style, the film is its demo.
             'new_style' => is_string($film['new_style'] ?? null) ? $film['new_style'] : null,
             'working' => $working,

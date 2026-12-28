@@ -8,40 +8,6 @@
 #
 # Horizontal scaling: add another worker node running this same file with its own private IP.
 
-# What every film studio has in common (film-studio, film-studio-plus, film-studio-scenarios below).
-x-film-studio: &film-studio
-  profiles: ["films"]
-  build:
-    context: ../film-studio
-  image: demobox-film-studio:prod
-  restart: unless-stopped
-  cpus: "${FILM_STUDIO_CPUS:-4}"
-  cpu_shares: 256
-  mem_limit: "${FILM_STUDIO_MEM_LIMIT:-4g}"
-  memswap_limit: "${FILM_STUDIO_MEMSWAP_LIMIT:-5g}"
-  oom_score_adj: 500
-  env_file:
-    - path: .env.film
-      required: true
-  environment:
-    PLATFORM_URL: "http://${CONTROL_PRIVATE_IP:?CONTROL_PRIVATE_IP must be set in .env.workers}:8080"
-    FILM_MAX_WORKERS: "${FILM_MAX_WORKERS:-2}"
-  shm_size: 1gb
-  volumes:
-    - film_studio_data:/data
-  networks:
-    - film_isolated
-  security_opt:
-    - no-new-privileges:true
-  cap_drop:
-    - ALL
-  cap_add:
-    - SETUID
-    - SETGID
-    - CHOWN
-    - DAC_OVERRIDE
-    - FOWNER
-
 services:
   media-worker:
     build:
@@ -96,29 +62,45 @@ services:
 
   # Optional on Node 2: start with `--profile films` when film-studio is enabled.
   # Lives on its own isolated Docker network so it cannot reach `demo-browser` or `media-worker`.
+  # The launcher (film-studio/lanceur.mjs): it lights one studio per film that waits, a container copied from this one
+  # (same limits), which stops when its film is done. With no film, only the launcher runs.
   film-studio:
-    <<: *film-studio
     container_name: agent_formation_film_studio
-
-  # More studios on the same machine, sharing the queue and the projects: `film-studio-plus` makes films (count about
-  # 4 cores and 3 GB each), `film-studio-scenarios` only writes scenarios, so that nobody waits for a film to read
-  # theirs. None by default: FILM_STUDIOS_PLUS and FILM_STUDIOS_SCENARIOS in .env say how many.
-  film-studio-plus:
-    <<: *film-studio
-    deploy:
-      replicas: ${FILM_STUDIOS_PLUS:-0}
-
-  film-studio-scenarios:
-    <<: *film-studio
-    cpus: 2
-    mem_limit: 2g
-    memswap_limit: 3g
+    profiles: ["films"]
+    build:
+      context: ../film-studio
+    image: demobox-film-studio:prod
+    restart: unless-stopped
+    cpus: "${FILM_STUDIO_CPUS:-4}"
+    cpu_shares: 256
+    mem_limit: "${FILM_STUDIO_MEM_LIMIT:-4g}"
+    memswap_limit: "${FILM_STUDIO_MEMSWAP_LIMIT:-5g}"
+    oom_score_adj: 500
+    env_file:
+      - path: .env.film
+        required: true
     environment:
       PLATFORM_URL: "http://${CONTROL_PRIVATE_IP:?CONTROL_PRIVATE_IP must be set in .env.workers}:8080"
-      FILM_MAX_WORKERS: "1"
-      FILM_SCENARIOS_ONLY: "1"
-    deploy:
-      replicas: ${FILM_STUDIOS_SCENARIOS:-0}
+      FILM_MAX_WORKERS: "${FILM_MAX_WORKERS:-2}"
+      # How many studios this machine carries at once: about 4 cores and 3 GB each.
+      FILM_STUDIOS_MAX: "${FILM_STUDIOS_MAX:-1}"
+    shm_size: 1gb
+    volumes:
+      - film_studio_data:/data
+      # To light the studios. The launcher alone holds it: a studio is made without it.
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - film_isolated
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
 
 networks:
   workers_net:

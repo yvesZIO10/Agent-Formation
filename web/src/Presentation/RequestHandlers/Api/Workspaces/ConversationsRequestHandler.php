@@ -76,6 +76,7 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
             'execution_target' => 'nullable|string|in:workstation,cloud',
             'aspect_ratio' => 'nullable|string|in:16:9,1:1,9:16',
             'target_duration_s' => 'nullable|integer|min:5|max:600',
+            'film_quality' => 'nullable|string|in:standard,advanced',
         ]);
         $body = (array) ($request->getParsedBody() ?? []);
         $conversation = new ConversationEntity($workspace, $user, is_string($body['title'] ?? null) ? $body['title'] : '');
@@ -99,6 +100,9 @@ class ConversationsRequestHandler extends ConversationApi implements RequestHand
         }
         if (isset($body['target_duration_s']) && is_numeric($body['target_duration_s'])) {
             $conversation->useTargetDurationS((int) $body['target_duration_s']);
+        }
+        if (is_string($body['film_quality'] ?? null)) {
+            $conversation->useFilmQuality($body['film_quality']);
         }
         $this->em->persist($conversation);
 
