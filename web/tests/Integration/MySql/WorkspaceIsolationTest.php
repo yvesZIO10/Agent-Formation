@@ -571,7 +571,7 @@ final class WorkspaceIsolationTest extends HttpTestCase
         'POST /api/media-worker/jobs/[uuid:id]/uploads',
         'POST /api/media-worker/jobs/[uuid:id]/[complete|fail:result]',
         // The film studio of the platform: its own token, 404 for anyone else (FilmStudioTest).
-        'POST /api/film-studio/jobs/next',
+        'POST /api/film-studio/jobs/[next|waiting:ask]',
         'POST /api/film-studio/jobs/[uuid:id]/[complete|fail:result]',
         'POST /api/film-studio/jobs/[uuid:id]/image',
         'POST /api/film-studio/jobs/[uuid:id]/[plan|progress:what]',
