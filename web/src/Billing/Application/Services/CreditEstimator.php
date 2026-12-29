@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Billing\Application\Services;
 
+use Ai\Application\ModuleModels;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -24,7 +25,7 @@ final class CreditEstimator
     /**
      * The studio's price is its model's: 649 credits for 30 s and 1,383 for 158 s were measured on Sonnet (11/12/2026), and
      * Opus, its model since 26/12, costs twice as much by token.
-     * ponytail: two films measured; measure again after a few made by Opus, or when FILM_MODEL changes.
+     * ponytail: two films measured; measure again after a few made by Opus.
      */
     private const FILM_USD_BY_SECOND = 0.057;
     /**
@@ -45,6 +46,7 @@ final class CreditEstimator
     public function __construct(
         private CreditRates $rates,
         private Credits $credits,
+        private ?ModuleModels $modules = null,
     ) {
     }
 
@@ -146,6 +148,15 @@ final class CreditEstimator
         }
     }
 
+    /** The price of the model set for this quality, against the one the films above were measured on (Sonnet 5.6, Opus 5.6). */
+    private function againstMeasured(bool $standard): float
+    {
+        $model = $this->modules?->of($standard ? ModuleModels::FILM_STANDARD : ModuleModels::FILM_ADVANCED)['model'] ?? null;
+        $prices = $model === null ? null : $this->modules->prices($model);
+
+        return $prices === null || $prices['output'] <= 0 ? 1.0 : $prices['output'] / ($standard ? 10.0 : 20.0);
+    }
+
     /** @param array<string,mixed> $input */
     private function estimateUsd(string $toolName, array $input): ?float
     {
@@ -159,7 +170,9 @@ final class CreditEstimator
                 ? max(10, min(300, (int) $input['duration_sec']))
                 : 30;
 
-            return round(($base + $duration * self::FILM_USD_BY_SECOND) * (($input['quality'] ?? null) === 'standard' ? self::STANDARD_SHARE : 1), 3);
+            $standard = ($input['quality'] ?? null) === 'standard';
+
+            return round(($base + $duration * self::FILM_USD_BY_SECOND) * ($standard ? self::STANDARD_SHARE : 1) * $this->againstMeasured($standard), 3);
         }
 
         if ($toolName === 'start_chapter_replay') {

@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Agent\Application;
 
 use Agent\Domain\Entities\MediaAssetEntity;
-use Agent\Infrastructure\ClaudeRelay;
-use Conversation\Application\ShortTitles;
+use Ai\Application\LlmGateway;
 use Throwable;
 
 /**
@@ -26,7 +25,7 @@ class VoiceOverTexts
         . 'La conclusion clôt simplement avec chaleur. Évite les listes mécaniques (« Un : … Deux : … ») et les slogans publicitaires. '
         . 'Texte à lire à voix haute : ni Markdown, ni guillemets autour des phrases. Une entrée par étape, dans le même ordre.';
 
-    public function __construct(private ClaudeRelay $relay)
+    public function __construct(private LlmGateway $llm)
     {
     }
 
@@ -40,7 +39,7 @@ class VoiceOverTexts
             ['introduction', ...array_map(static fn(int $n): string => "step:$n", $filmed), 'conclusion'],
             fn(string $part): bool => Narrations::said($asset, $part, $this->filmed($scenario, $part)) === '',
         );
-        if ($empty === [] || $filmed === [] || !$this->relay->isConfigured()) {
+        if ($empty === [] || $filmed === [] || !$this->llm->isConfiguredFor(null, LlmGateway::ROLE_FAST)) {
             return;
         }
 
@@ -86,13 +85,9 @@ class VoiceOverTexts
     private function ask(string $request, array $steps): ?array
     {
         try {
-            $answer = $this->relay->send(json_encode([
-                'model' => ShortTitles::MODEL,
-                'max_tokens' => 1500,
-                'thinking' => ['type' => 'disabled'],
-                'system' => self::SYSTEM,
-                'messages' => [['role' => 'user', 'content' => json_encode(['demande' => mb_substr($request, 0, 2000), 'etapes' => $steps], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]],
-                'output_config' => ['format' => ['type' => 'json_schema', 'schema' => [
+            $written = $this->llm->completeJson(
+                [['role' => 'user', 'content' => json_encode(['demande' => mb_substr($request, 0, 2000), 'etapes' => $steps], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]],
+                [
                     'type' => 'object',
                     'properties' => [
                         'introduction' => ['type' => 'string'],
@@ -101,15 +96,11 @@ class VoiceOverTexts
                     ],
                     'required' => ['introduction', 'etapes', 'conclusion'],
                     'additionalProperties' => false,
-                ]]],
-            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
-            if ($answer->getStatusCode() !== 200) {
-                return null;
-            }
-            $text = (string) (json_decode((string) $answer->getBody(), true)['content'][0]['text'] ?? '');
-            $written = json_decode($text, true);
+                ],
+                ['role' => LlmGateway::ROLE_FAST, 'max_tokens' => 1500, 'thinking' => ['type' => 'disabled'], 'system' => self::SYSTEM],
+            );
             $line = static fn(mixed $t): string => is_string($t) ? trim(mb_substr($t, 0, 600)) : '';
-            if (!is_array($written) || !is_array($written['etapes'] ?? null) || count($written['etapes']) !== count($steps)) {
+            if (!is_array($written['etapes'] ?? null) || count($written['etapes']) !== count($steps)) {
                 return null;
             }
 

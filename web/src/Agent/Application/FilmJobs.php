@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Agent\Application;
 
+use Ai\Application\ModuleModels;
 use Billing\Application\Services\CreditMeter;
 use Shared\Infrastructure\Tenancy\WorkspaceScope;
 use Agent\Domain\Entities\MediaAssetEntity;
@@ -65,6 +66,7 @@ class FilmJobs
         private SceneVisualGenerator $images,
         private CreditMeter $meter,
         private WorkspaceScope $scope,
+        private ModuleModels $modules,
     ) {
         $this->store = $store->forFilmStudio();
     }
@@ -127,6 +129,8 @@ class FilmJobs
             $asset->narrate($narration);
             $this->em->flush();
             $version = (int) ($film['plan']['version'] ?? 0) + 1;
+            // A film asked before there was a choice was made in « Avancé ».
+            $module = $this->modules->of(($film['quality'] ?? null) === 'standard' ? ModuleModels::FILM_STANDARD : ModuleModels::FILM_ADVANCED);
             $pictures = [];
             for ($n = 1; $stage === self::PLAN && $n <= self::PLAN_IMAGES; $n++) {
                 $pictures["plan{$version}_{$n}.png"] = $this->store->putUrl($asset->prefix() . "hls/plan{$version}_{$n}.png", self::LINK_SECONDS, public: true);
@@ -146,8 +150,11 @@ class FilmJobs
                 'media' => $this->mediaOf($asset),
                 // The styles this company deleted: the studio removes their files. Nothing else is ever removed there.
                 'deleted_styles' => array_map('strval', array_keys(array_filter($asset->getWorkspace()->getFilmStyles(), static fn(array $s): bool => ($s['deleted'] ?? false) === true))),
-                // The studio picks its model from it. Null: a film asked before there was a choice.
                 'quality' => is_string($film['quality'] ?? null) ? $film['quality'] : null,
+                // Set in the back office for the quality of this film, with its prices: the studio may not know them yet.
+                'model' => $module['model'],
+                'effort' => $module['effort'],
+                'prices' => $module['model'] === null ? null : $this->modules->prices($module['model']),
                 // Where the studio keeps the project and the company its own styles: a retouch reopens the same project.
                 'job' => (string) ($film['job'] ?? $asset->getId()),
                 'workspace' => (string) $asset->getWorkspace()->getId(),

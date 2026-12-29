@@ -15,12 +15,20 @@ const FOIS_TROP = { 'claude-sonnet-5-6': 2 };
 /** Le plafond à donner au SDK pour qu'il coupe au vrai prix voulu. */
 export const plafondPourSdk = (plafond, modele) => plafond * (FOIS_TROP[modele] ?? 1);
 
-/** Le vrai total de la session : celui du SDK, moins ce qu'il compte en trop pour les modèles qu'il ne connaît pas. */
-export function coutReel(total, modeles) {
-  if (!Number.isFinite(total)) return total;
-  return Object.entries(modeles || {}).reduce((somme, [modele, u]) =>
-    u?.costBasis === 'unknown' && FOIS_TROP[modele] ? somme - u.costUSD * (1 - 1 / FOIS_TROP[modele]) : somme, total);
-}
+/** Ce que ces jetons coûtent aux prix de la plateforme, en dollars par million. L'atelier garde sa mémoire une heure : l'écrire coûte deux fois l'entrée. */
+const auxJetons = (u, p) =>
+  ((u.inputTokens || 0) * p.input + (u.outputTokens || 0) * p.output + (u.cacheReadInputTokens || 0) * p.cache_read
+    + (u.cacheCreationInputTokens || 0) * p.input * 2) / 1e6;
 
-/** Le modèle de la qualité choisie par le créateur : « Standard » a le sien ; « Avancé », et un film d'avant ce choix, gardent celui de l'atelier. */
-export const modeleDe = (qualite, env = process.env) => (qualite === 'standard' ? env.FILM_MODEL_STANDARD || 'claude-sonnet-5-6' : env.FILM_MODEL || '');
+/**
+ * Le vrai total de la session : un modèle que le SDK ne connaît pas est recompté à ses jetons, aux prix de la plateforme.
+ * `prix` est celui du modèle réglé au back-office ; les autres, et un film sans prix, gardent le compte du SDK corrigé.
+ */
+export function coutReel(total, modeles, prix = null, regle = '') {
+  if (!Number.isFinite(total)) return total;
+  return Object.entries(modeles || {}).reduce((somme, [modele, u]) => {
+    if (u?.costBasis !== 'unknown') return somme;
+    if (prix && modele === regle && u.outputTokens) return somme - u.costUSD + auxJetons(u, prix);
+    return FOIS_TROP[modele] ? somme - u.costUSD * (1 - 1 / FOIS_TROP[modele]) : somme;
+  }, total);
+}

@@ -1,5 +1,5 @@
 //! L'habillage de l'agent quand il prend le poste, sans aucune fenêtre native de Windows (retours du 10/11) :
-//! - la permission, une carte aux couleurs d'Agent-Formation ;
+//! - la permission, une carte aux couleurs de DemoBox ;
 //! - un halo autour de ce qu'il pilote, comme Claude dans Chrome : tout l'écran au bureau, la fenêtre de son
 //!   navigateur au web ;
 //! - une pastille sous le curseur qui dit le geste (« Clic », « Saisie »), et un bandeau qui permet d'arrêter.
@@ -27,14 +27,17 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use crate::gestes::Arret;
 use crate::poste::large;
 
-// Les couleurs de docs/DESIGN.md : le vert d'Agent-Formation est le seul accent.
-const VERT: u32 = 0x1D4B3E;
-const VERT_CLAIR: u32 = 0x3E9A78; // le halo : le vert, éclairci pour briller sur tout fond
+// Les jetons de l'application (web/resources/assets/css/design-system/tokens.css), thème clair.
+const MARQUE: u32 = 0xFA5D19; // --ds-brand, le seul accent
+const MARQUE_CLAIRE: u32 = 0xFB783C; // la lueur du halo
 const SURFACE: u32 = 0xFFFFFF;
-const LABEL_1: u32 = 0x1A1A1A;
-const LABEL_2: u32 = 0x666666;
+const LABEL_1: u32 = 0x0B0B0B; // --ds-text-primary, aussi le fond du bouton principal
+const LABEL_2: u32 = 0x515151; // --ds-text-secondary
 const REMPLI: u32 = 0xF0F0F0;
 const REMPLI_SURVOL: u32 = 0xE6E6E6;
+const PRINCIPAL_SURVOL: u32 = 0x2B2B2B;
+const RAYON_CARTE: f32 = 12.0; // --ds-radius-card
+const RAYON_BOUTON: f32 = 8.0; // --ds-radius-base
 const ROUGE: u32 = 0xC0392B;
 
 /// Sans activité depuis ce temps, le poste est libre : le compte à rebours part (décidé le 10/11).
@@ -165,6 +168,30 @@ impl Toile {
         }
     }
 
+    /// Le logo, carré de `cote` pixels : chaque point est la moyenne de ce qu'il couvre dans l'image.
+    fn logo(&mut self, x0: i32, y0: i32, cote: i32) {
+        let (n, octets) = logo();
+        for y in 0..cote as usize {
+            for x in 0..cote as usize {
+                let bande = |v: usize| (v * n / cote as usize)..((v + 1) * n / cote as usize).max(v * n / cote as usize + 1);
+                let (mut somme, mut points) = ([0f32; 4], 0f32);
+                for (sx, sy) in bande(y).flat_map(|sy| bande(x).map(move |sx| (sx, sy))) {
+                    let p = &octets[(sy * n + sx) * 4..][..4];
+                    let a = p[3] as f32 / 255.0;
+                    for k in 0..3 {
+                        somme[k] += p[k] as f32 * a;
+                    }
+                    somme[3] += a;
+                    points += 1.0;
+                }
+                if somme[3] > 0.0 {
+                    let c = |k: usize| (somme[k] / somme[3]) as u32;
+                    self.poser(((y0 + y as i32) * self.w + x0 + x as i32) as usize, (c(0) << 16) | (c(1) << 8) | c(2), somme[3] / points);
+                }
+            }
+        }
+    }
+
     /// Du texte, sur un fond déjà opaque : GDI efface l'alpha de ce qu'il touche, on le remet.
     fn texte(&mut self, texte: &str, police: HFONT, rgb: u32, zone: RECT, format: u32) {
         let (x0, y0) = (zone.left.max(0), zone.top.max(0));
@@ -222,9 +249,33 @@ impl Drop for Toile {
     }
 }
 
-fn police(taille: i32, graisse: i32) -> HFONT {
-    // Segoe UI Variable n'est pas partout : Windows retombe sur Segoe UI.
-    unsafe { CreateFontW(-taille, 0, 0, 0, graisse, 0, 0, 0, 1, 0, 0, CLEARTYPE_QUALITY as u32, 0, large("Segoe UI Variable Text").as_ptr()) }
+// Inter et Newsreader (OFL, licences dans marque/), tirées des mêmes fichiers que le site : le poste ne les a pas.
+const TEXTE: &str = "DemoBox Texte";
+const GRAS: &str = "DemoBox Gras";
+const TITRE: &str = "DemoBox Titre";
+
+fn police(taille: i32, famille: &str) -> HFONT {
+    static CHARGEES: std::sync::Once = std::sync::Once::new();
+    CHARGEES.call_once(|| {
+        let fichiers: [&[u8]; 3] = [include_bytes!("../marque/texte.ttf"), include_bytes!("../marque/gras.ttf"), include_bytes!("../marque/titre.ttf")];
+        for f in fichiers {
+            let mut n = 0;
+            // Pour ce programme seul. En cas d'échec, Windows prend sa propre police.
+            unsafe { AddFontMemResourceEx(f.as_ptr().cast(), f.len() as u32, null(), &mut n) };
+        }
+    });
+    unsafe { CreateFontW(-taille, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, CLEARTYPE_QUALITY as u32, 0, large(famille).as_ptr()) }
+}
+
+/// Le logo de DemoBox : sa largeur et ses pixels RGBA.
+fn logo() -> &'static (usize, Vec<u8>) {
+    static LOGO: std::sync::OnceLock<(usize, Vec<u8>)> = std::sync::OnceLock::new();
+    LOGO.get_or_init(|| {
+        let mut lecteur = png::Decoder::new(std::io::Cursor::new(include_bytes!("../marque/logo.png"))).read_info().expect("logo lisible");
+        let mut octets = vec![0; lecteur.output_buffer_size().expect("taille du logo")];
+        let info = lecteur.next_frame(&mut octets).expect("logo entier");
+        (info.width as usize, octets)
+    })
 }
 
 fn echelle() -> f32 {
@@ -292,6 +343,13 @@ pub fn attente(maintenant: u32, derniere_activite: u32, montre: u32, inactif: u3
     }
 }
 
+/// L'ombre autour d'une carte : sa fenêtre est plus grande qu'elle de chaque côté.
+const OMBRE: f32 = 28.0;
+
+pub fn bord_ombre() -> i32 {
+    (OMBRE * echelle()) as i32
+}
+
 /// Une carte de marque, à la place des boîtes de Windows : un titre, quelques paragraphes, un ou deux boutons.
 /// Avec `compte`, c'est la permission : elle dit si l'agent attend un clic ou commence bientôt.
 struct Question {
@@ -300,6 +358,8 @@ struct Question {
     erreur: bool,
     secondaire: Option<&'static str>,
     principal: &'static str,
+    /// En bas à droite, pour laisser voir le logiciel, au lieu du centre.
+    coin: bool,
     /// Quand la carte est apparue, après combien d'inactivité et en combien de temps l'agent commence seul.
     compte: Option<(u32, u32, u32)>,
     survol: Option<usize>,
@@ -325,8 +385,9 @@ fn derniere_activite() -> u32 {
 fn dessiner_question(q: &mut Question) {
     let s = echelle();
     let v = |x: f32| x * s;
-    let (largeur, marge, ombre) = (v(440.0), v(28.0), v(28.0));
-    let (titre, corps, petit, bouton) = (police(v(20.0) as i32, 600), police(v(14.5) as i32, 400), police(v(13.0) as i32, 600), police(v(14.0) as i32, 600));
+    let (largeur, marge, ombre) = (v(440.0), v(28.0), v(OMBRE));
+    let (titre, corps, petit, bouton) = (police(v(18.0) as i32, GRAS), police(v(14.0) as i32, TEXTE), police(v(13.0) as i32, GRAS), police(v(14.0) as i32, GRAS));
+    let marque = police(v(18.0) as i32, TITRE);
     let Some(mesure) = Toile::nouvelle(1, 1) else { return };
     let interieur = (largeur - 2.0 * marge) as i32;
     let fmt = DT_WORDBREAK;
@@ -340,23 +401,24 @@ fn dessiner_question(q: &mut Question) {
     if etat == Some(Attente::Commencer) && q.choix.is_none() {
         q.choix = Some(true);
     }
-    let h_bouton = v(40.0);
+    let h_bouton = v(36.0);
     let h_statut = if statut.is_some() { v(28.0) } else { 0.0 };
     let hauteur = marge + v(22.0) + v(12.0) + v(28.0) + v(10.0) + hauteurs.iter().sum::<i32>() as f32 + h_statut + v(18.0) + h_bouton + marge;
     let (w, h) = ((largeur + 2.0 * ombre) as i32, (hauteur + 2.0 * ombre) as i32);
     let Some(mut t) = Toile::nouvelle(w, h) else { return };
     t.effacer();
     let carte = (ombre, ombre, largeur, hauteur);
-    t.ombre(carte, v(16.0), v(24.0), v(6.0), 0.16);
-    t.rond(carte, v(16.0), SURFACE, 1.0);
+    t.ombre(carte, v(RAYON_CARTE), v(24.0), v(6.0), 0.16);
+    // Le filet (--ds-border), puis la surface.
+    t.rond((carte.0 - s, carte.1 - s, carte.2 + 2.0 * s, carte.3 + 2.0 * s), v(RAYON_CARTE) + s, LABEL_1, 0.10);
+    t.rond(carte, v(RAYON_CARTE), SURFACE, 1.0);
     let (x, mut y) = ((ombre + marge) as i32, (ombre + marge) as i32);
-    // La marque : une pastille verte et le nom.
-    let pastille = v(10.0);
-    t.rond((x as f32, y as f32 + v(5.0), pastille, pastille), pastille / 2.0, if q.erreur { ROUGE } else { VERT }, 1.0);
+    // La marque : le logo et le nom, comme en haut de l'application.
+    t.logo(x, y + v(1.5) as i32, v(22.0) as i32);
     let ligne = |y: i32, hauteur: f32| RECT { left: x, top: y, right: x + interieur, bottom: y + hauteur as i32 };
-    t.texte("Agent-Formation", petit, VERT, RECT { left: x + (pastille + v(8.0)) as i32, ..ligne(y, v(22.0)) }, DT_SINGLELINE | DT_VCENTER);
+    t.texte("DemoBox", marque, LABEL_1, RECT { left: x + v(30.0) as i32, ..ligne(y, v(22.0)) }, DT_SINGLELINE | DT_VCENTER);
     y += v(22.0 + 12.0) as i32;
-    t.texte(&q.titre, titre, LABEL_1, ligne(y, v(28.0)), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    t.texte(&q.titre, titre, if q.erreur { ROUGE } else { LABEL_1 }, ligne(y, v(28.0)), DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     y += v(28.0 + 10.0) as i32;
     for (l, hl) in q.lignes.iter().zip(&hauteurs) {
         t.texte(l, corps, LABEL_2, ligne(y, *hl as f32), fmt);
@@ -364,10 +426,10 @@ fn dessiner_question(q: &mut Question) {
     }
     if let Some(statut) = &statut {
         y += v(8.0) as i32;
-        let couleur = if etat == Some(Attente::Accord) { LABEL_2 } else { VERT };
+        let couleur = if etat == Some(Attente::Accord) { LABEL_2 } else { LABEL_1 };
         t.texte(statut, petit, couleur, ligne(y, v(20.0)), DT_SINGLELINE | DT_VCENTER);
     }
-    // Les boutons, à droite : le secondaire (neutre), puis le principal (vert).
+    // Les boutons, à droite : le secondaire (neutre), puis le principal (noir), comme dans l'application.
     let by = ombre + hauteur - marge - h_bouton;
     let texte_l = |s: &str| mesure.mesurer(s, bouton, 1000, DT_SINGLELINE).0 as f32 + v(40.0);
     let lp = texte_l(q.principal);
@@ -377,19 +439,25 @@ fn dessiner_question(q: &mut Question) {
     if let Some(secondaire) = q.secondaire {
         let ls = texte_l(secondaire);
         let b = (principal.0 - v(10.0) - ls, by, ls, h_bouton);
-        t.rond(b, h_bouton / 2.0, if q.survol == Some(0) { REMPLI_SURVOL } else { REMPLI }, 1.0);
+        t.rond(b, v(RAYON_BOUTON), if q.survol == Some(0) { REMPLI_SURVOL } else { REMPLI }, 1.0);
         t.texte(secondaire, bouton, LABEL_1, zone(b), DT_SINGLELINE | DT_VCENTER | DT_CENTER);
         q.boutons.push(b);
     }
     let survole = q.survol == Some(q.boutons.len());
-    t.rond(principal, h_bouton / 2.0, VERT, if survole { 0.88 } else { 1.0 });
+    t.rond(principal, v(RAYON_BOUTON), if survole { PRINCIPAL_SURVOL } else { LABEL_1 }, 1.0);
     t.texte(q.principal, bouton, SURFACE, zone(principal), DT_SINGLELINE | DT_VCENTER | DT_CENTER);
     q.boutons.push(principal);
     let (ecran_l, ecran_h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-    q.position = ((ecran_l - w) / 2, (ecran_h - h) / 2);
+    q.position = if q.coin {
+        let mut travail: RECT = unsafe { zeroed() };
+        unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut travail as *mut RECT).cast(), 0) };
+        (travail.right - w, travail.bottom - h)
+    } else {
+        ((ecran_l - w) / 2, (ecran_h - h) / 2)
+    };
     t.montrer(q.hwnd, q.position, 255);
     unsafe {
-        for p in [titre, corps, petit, bouton] {
+        for p in [titre, corps, petit, bouton, marque] {
             DeleteObject(p);
         }
     }
@@ -482,10 +550,35 @@ fn carte(
     principal: &'static str,
     compte: Option<(u32, u32, u32)>,
 ) -> Option<bool> {
+    ouvrir_carte(titre, lignes, erreur, secondaire, principal, compte, false, |_| ())
+}
+
+/// C14 : la consigne et « J'ai terminé », en bas à droite, sans jamais prendre le focus. `pret` reçoit la fenêtre dès
+/// qu'elle se montre. Vrai si la personne a cliqué, rien si Windows refuse de la cacher des captures.
+pub fn consigne(texte: &str, pret: impl FnOnce(isize)) -> Option<bool> {
+    ouvrir_carte("À vous de jouer", paragraphes(texte), false, None, "J'ai terminé", None, true, pret)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ouvrir_carte(
+    titre: &str,
+    lignes: Vec<String>,
+    erreur: bool,
+    secondaire: Option<&'static str>,
+    principal: &'static str,
+    compte: Option<(u32, u32, u32)>,
+    coin: bool,
+    pret: impl FnOnce(isize),
+) -> Option<bool> {
     let nom = classe("AgentFormationPermission", Some(rappel_question));
     let hwnd = fenetre(&nom, WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, null_mut());
     if hwnd.is_null() {
         return None;
+    }
+    let mut affinite = 0u32;
+    if coin && (unsafe { GetWindowDisplayAffinity(hwnd, &mut affinite) } == 0 || affinite != WDA_EXCLUDEFROMCAPTURE) {
+        unsafe { DestroyWindow(hwnd) };
+        return None; // Visible dans la vidéo, la consigne ne doit pas exister.
     }
     let mut q = Question {
         titre: titre.into(),
@@ -493,6 +586,7 @@ fn carte(
         erreur,
         secondaire,
         principal,
+        coin,
         compte,
         survol: None,
         choix: None,
@@ -505,11 +599,13 @@ fn carte(
     unsafe {
         ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         SetTimer(hwnd, 1, 250, None);
+        pret(hwnd as isize);
         let mut msg: MSG = zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        DestroyWindow(hwnd); // Fermée de l'extérieur (WM_QUIT) ; sinon elle l'est déjà, sans effet.
     }
     Some(QUESTION.take().and_then(|q| q.choix).unwrap_or(false))
 }
@@ -564,7 +660,7 @@ fn dessiner_halo(scene: &mut Scene) {
             let a = eclat(d, filet, lueur);
             if a > 0.0 {
                 let i = (y * w + x) as usize;
-                t.poser(i, if d < filet { VERT } else { VERT_CLAIR }, a);
+                t.poser(i, if d < filet { MARQUE } else { MARQUE_CLAIRE }, a);
             }
         }
     }
@@ -581,7 +677,7 @@ fn dessiner_bandeau(scene: &mut Scene) {
     };
     // Au bureau, le bandeau tient dans la bande que le regard ne capture pas : sa hauteur est en pixels réels.
     let h_pill = if web { 40.0 * s } else { (BANDE_BAS - 10) as f32 };
-    let (corps, gras) = (police((h_pill * 0.36) as i32, 400), police((h_pill * 0.36) as i32, 600));
+    let (corps, gras) = (police((h_pill * 0.35) as i32, TEXTE), police((h_pill * 0.35) as i32, GRAS));
     let Some(mesure) = Toile::nouvelle(1, 1) else { return };
     let (lm, _) = mesure.mesurer(message, corps, 4000, DT_SINGLELINE);
     let (la, _) = mesure.mesurer("Arrêter", gras, 1000, DT_SINGLELINE);
@@ -596,15 +692,15 @@ fn dessiner_bandeau(scene: &mut Scene) {
     t.effacer();
     let pill = (ombre, ombre, l_pill, h_pill);
     t.ombre(pill, h_pill / 2.0, 10.0 * s, 3.0 * s, 0.22);
-    t.rond(pill, h_pill / 2.0, VERT, 1.0);
+    t.rond(pill, h_pill / 2.0, LABEL_1, 1.0);
     let cy = ombre + h_pill / 2.0;
-    t.rond((ombre + pad, cy - point / 2.0, point, point), point / 2.0, VERT_CLAIR, 1.0);
+    t.rond((ombre + pad, cy - point / 2.0, point, point), point / 2.0, MARQUE, 1.0);
     let tx = (ombre + pad + point + pad * 0.6) as i32;
     t.texte(message, corps, SURFACE, RECT { left: tx, top: ombre as i32, right: tx + lm + 2, bottom: (ombre + h_pill) as i32 }, DT_SINGLELINE | DT_VCENTER);
     let bouton = (ombre + l_pill - 5.0 - b_l, cy - b_h / 2.0, b_l, b_h);
-    t.rond(bouton, b_h / 2.0, SURFACE, if scene.survol { 0.85 } else { 1.0 });
+    t.rond(bouton, b_h / 2.0, if scene.survol { REMPLI_SURVOL } else { SURFACE }, 1.0);
     let zone = RECT { left: bouton.0 as i32, top: bouton.1 as i32, right: (bouton.0 + bouton.2) as i32, bottom: (bouton.1 + bouton.3) as i32 };
-    t.texte("Arrêter", gras, VERT, zone, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+    t.texte("Arrêter", gras, LABEL_1, zone, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
     scene.arreter = bouton;
     let z = scene.zone;
     let x = z.left + (z.right - z.left - w) / 2;
@@ -618,7 +714,7 @@ fn dessiner_bandeau(scene: &mut Scene) {
 
 fn dessiner_pastille(scene: &Scene, nom: &str, alpha: u8) {
     let s = echelle();
-    let gras = police((12.5 * s) as i32, 600);
+    let gras = police((12.5 * s) as i32, GRAS);
     let Some(mesure) = Toile::nouvelle(1, 1) else { return };
     let (l, _) = mesure.mesurer(nom, gras, 1000, DT_SINGLELINE);
     let (h_p, pad, ombre) = (24.0 * s, 10.0 * s, 8.0 * s);
@@ -628,7 +724,7 @@ fn dessiner_pastille(scene: &Scene, nom: &str, alpha: u8) {
     t.effacer();
     let pill = (ombre, ombre, l_p, h_p);
     t.ombre(pill, h_p / 2.0, 6.0 * s, 2.0 * s, 0.25);
-    t.rond(pill, h_p / 2.0, VERT, 1.0);
+    t.rond(pill, h_p / 2.0, LABEL_1, 1.0);
     let zone = RECT { left: ombre as i32, top: ombre as i32, right: (ombre + l_p) as i32, bottom: (ombre + h_p) as i32 };
     t.texte(nom, gras, SURFACE, zone, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
     let curseur = match scene.portee {

@@ -569,7 +569,7 @@ SYS;
                 return [];
             }
             $payload = [
-                'model' => 'gpt-4o-mini',
+                'model' => WebinarBroadcastService::RESCUE_MODEL,
                 'temperature' => 0.5,
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [

@@ -1354,9 +1354,12 @@ class WorkspaceKnowledge
         // 1. Try Qdrant hybrid (dense + sparse) vector search first.
         try {
             $meaning = null;
-            if ($this->embeddings->isConfigured()) {
+            $model = $this->embeddings->model();
+            // While the files are read again by another model: the words alone.
+            $mixed = 'SELECT 1 FROM kb_chunk c JOIN kb_item i ON i.id = c.item_id WHERE i.active = 1 AND c.embedding_model <> ? LIMIT 1';
+            if ($this->embeddings->isConfigured($model) && $this->db->fetchOne($mixed, [$model]) === false) {
                 try {
-                    $meaning = $this->embeddings->embed([$query])[0] ?? null;
+                    $meaning = $this->embeddings->embed([$query], true, $model)[0] ?? null;
                 } catch (Throwable $e) {
                     $this->logger?->warning('kb_query_embed_failed', ['reason' => $e->getMessage()]);
                 }
@@ -1619,7 +1622,8 @@ class WorkspaceKnowledge
 
         // Preserve unchanged embeddings by hash when re-indexing.
         $keptEmbeddings = [];
-        foreach ($this->db->fetchAllAssociative('SELECT hash, embedding FROM kb_chunk WHERE item_id = ? AND workspace_id = ? AND embedding IS NOT NULL', [$iid, $wid], [ParameterType::BINARY, ParameterType::BINARY]) as $old) {
+        $model = $this->embeddings->model();
+        foreach ($this->db->fetchAllAssociative('SELECT hash, embedding FROM kb_chunk WHERE item_id = ? AND workspace_id = ? AND embedding_model = ?', [$iid, $wid, $model], [ParameterType::BINARY, ParameterType::BINARY]) as $old) {
             $keptEmbeddings[(string) $old['hash']] = (string) $old['embedding'];
         }
 
@@ -1653,12 +1657,12 @@ class WorkspaceKnowledge
             }
         }
 
-        // Compute dense embeddings in batches when OpenAI key is configured.
-        if ($this->embeddings->isConfigured() && $needEmbedIndices !== []) {
+        // Compute dense embeddings in batches when its model is configured.
+        if ($this->embeddings->isConfigured($model) && $needEmbedIndices !== []) {
             foreach (array_chunk($needEmbedIndices, self::EMBED_BATCH) as $batch) {
                 $inputs = array_map(static fn(int $i): string => "{$inserted[$i]['label']}\n{$inserted[$i]['body']}", $batch);
                 try {
-                    $vectors = $this->embeddings->embed($inputs);
+                    $vectors = $this->embeddings->embed($inputs, model: $model);
                     foreach ($batch as $idx => $pos) {
                         if (isset($vectors[$idx])) {
                             $inserted[$pos]['embedding'] = Embeddings::pack($vectors[$idx]);
@@ -1683,6 +1687,7 @@ class WorkspaceKnowledge
                 'page' => $c['page'],
                 'hash' => $c['hash'],
                 'embedding' => $c['embedding'],
+                'embedding_model' => $c['embedding'] === null ? null : $model,
                 'indexed' => 0,
                 'created_at' => $now,
             ], [
@@ -1728,6 +1733,43 @@ class WorkspaceKnowledge
             'rag_status' => $ragStatus,
             'rag_error' => null,
         ], ['id' => $iid, 'workspace_id' => $wid], ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY]);
+    }
+
+    /**
+     * The meaning of the files that have none, or read by another model than the one chosen since; on a failure, the
+     * next pass. The platform pays: no company asked for it.
+     */
+    public function embedMissing(int $batches = 10): void
+    {
+        $model = $this->embeddings->model();
+        for ($i = 0; $i < $batches && $this->embeddings->isConfigured($model); $i++) {
+            $rows = $this->db->fetchAllAssociative(
+                'SELECT c.id, c.workspace_id, c.item_id, c.label, c.body, i.kind FROM kb_chunk c JOIN kb_item i ON i.id = c.item_id'
+                    . ' WHERE i.active = 1 AND (c.embedding_model IS NULL OR c.embedding_model <> ?) LIMIT 64',
+                [$model],
+            );
+            if ($rows === []) {
+                return;
+            }
+            try {
+                $vectors = $this->embeddings->embed(array_map(static fn(array $r): string => "{$r['label']}\n{$r['body']}", $rows), model: $model);
+                $this->qdrant->upsert(array_map(static fn(array $r, array $vector): array => [
+                    'id' => Uuid::fromBytes($r['id'])->toString(),
+                    'workspace' => Uuid::fromBytes($r['workspace_id'])->toString(),
+                    'item' => Uuid::fromBytes($r['item_id'])->toString(),
+                    'kind' => (string) $r['kind'],
+                    'meaning' => $vector,
+                    'words' => Words::vector("{$r['label']}\n{$r['body']}"),
+                ], $rows, $vectors));
+            } catch (Throwable $failed) {
+                $this->logger?->error('kb_embed_failed', ['reason' => $failed->getMessage()]);
+
+                return;
+            }
+            foreach ($rows as $n => $row) {
+                $this->db->update('kb_chunk', ['embedding' => Embeddings::pack($vectors[$n]), 'embedding_model' => $model, 'indexed' => 1], ['id' => $row['id']], ['embedding' => ParameterType::LARGE_OBJECT, 'id' => ParameterType::BINARY]);
+            }
+        }
     }
 
     /**

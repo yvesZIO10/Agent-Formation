@@ -18,6 +18,7 @@ const fichierBrief = path.join(JOB, 'brief.md');
 const brief = fs.existsSync(fichierBrief) ? fs.readFileSync(fichierBrief, 'utf8').trim() : '';
 if (!process.env.ANTHROPIC_API_KEY) finir(2, "✗ ANTHROPIC_API_KEY n'est pas posée");
 const plafond = Number(process.env.FILM_BUDGET_USD || 0);
+const prix = process.env.FILM_PRICES ? JSON.parse(process.env.FILM_PRICES) : null;
 // FILM_ESSAI=1 : s'arrête dès que la session est ouverte, pour vérifier que la skill est chargée sans rien dépenser.
 const essai = process.env.FILM_ESSAI === '1';
 // FILM_RESUME : la session d'un film déjà livré dans ce dossier. Le brief dit alors seulement ce qui change.
@@ -106,7 +107,7 @@ ${brief}`
       }
     }
     if (m.type === 'result') {
-      const total = coutReel(m.total_cost_usd, m.modelUsage);
+      const total = coutReel(m.total_cost_usd, m.modelUsage, prix, process.env.FILM_MODEL);
       bilan = {
         etat: m.subtype, erreur: m.is_error, session: m.session_id, duree_ms: m.duration_ms,
         tours: m.num_turns, cout_usd_estime: coutDuPassage(total, m.session_id, avant), cout_total_usd: total, modeles: m.modelUsage,

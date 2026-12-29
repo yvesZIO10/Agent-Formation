@@ -63,6 +63,7 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
         ]);
         $body = $request->getParsedBody();
         $text = trim((string) ($body->text ?? ''));
+        $hasMode = is_object($body) && property_exists($body, 'creation_mode');
         $creationMode = $body->creation_mode ?? null;
         $executionTarget = $body->execution_target ?? null;
         $hasAspect = is_object($body) && property_exists($body, 'aspect_ratio');
@@ -122,8 +123,9 @@ class ConversationMessagesRequestHandler extends ConversationApi implements Requ
                 }
             }
             $conversation->useTimezone($body->timezone ?? null);
-            if ($creationMode !== null) {
-                $conversation->useCreationMode((string) $creationMode);
+            // Null: its creator left the module.
+            if ($hasMode) {
+                $conversation->useCreationMode($creationMode === null ? null : (string) $creationMode);
             }
             if ($executionTarget !== null) {
                 $conversation->useExecutionTarget((string) $executionTarget);

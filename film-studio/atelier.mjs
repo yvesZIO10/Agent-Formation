@@ -8,7 +8,6 @@
 // ponytail: le conteneur garde le réseau de la plateforme ; un réseau à part avec un relais de sortie quand on passe en production.
 import fs from 'node:fs';
 import { pipeline } from 'node:stream/promises';
-import { modeleDe } from './cout.mjs';
 import { deposer } from './livraison.mjs';
 import http from 'node:http';
 import path from 'node:path';
@@ -253,7 +252,8 @@ async function fabriquer(tache) {
           FILM_NEW_STYLE: typeof tache.new_style === 'string' ? tache.new_style.slice(0, 60) : '',
           FILM_RESUME: continuer ? coupee : (tache.resume || ''),
           FILM_CONTINUE: continuer ? '1' : '',
-          FILM_MODEL: modeleDe(tache.quality), FILM_EFFORT: process.env.FILM_EFFORT || '',
+          FILM_MODEL: String(tache.model || ''), FILM_EFFORT: String(tache.effort || ''),
+          FILM_PRICES: tache.prices ? JSON.stringify(tache.prices) : '',
           FILM_BUDGET_USD: process.env.FILM_BUDGET_USD || '15',
           FILM_MAX_WORKERS: process.env.FILM_MAX_WORKERS || '2',
           FILM_IMAGE_RELAY: `http://127.0.0.1:${PORT_IMAGES}`,
