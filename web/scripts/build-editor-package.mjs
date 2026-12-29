@@ -13,7 +13,7 @@ import { build } from 'vite';
 import { tablerDirectImports } from '../vite.config.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
-const [folder, tokens] = process.argv.slice(2);
+const [folder, tokens, only] = process.argv.slice(2); // `only`: `slides` makes that file alone, in seconds.
 if (!folder) {
     console.error('Usage : node scripts/build-editor-package.mjs <dossier du paquet> [tokens.css du projet]');
     process.exit(1);
@@ -26,8 +26,10 @@ const all = JSON.parse(fs.readFileSync(path.join(root, 'resources/assets/locales
 const seen = new Set();
 const words = {
     name: 'editor-messages',
-    resolveId: (id) => (id === 'virtual:editor-messages' ? `\0${id}` : null),
-    load: (id) => (id === '\0virtual:editor-messages' ? 'export default __EDITOR_MESSAGES__;' : null),
+    enforce: 'pre',
+    // The files of a shared document are made by the project: ours stay out.
+    resolveId: (id) => (id === 'virtual:editor-messages' || id === './export-files.js' ? `\0${id}` : null),
+    load: (id) => ({ '\0virtual:editor-messages': 'export default __EDITOR_MESSAGES__;', '\0./export-files.js': 'export const downloadDocx = null, downloadPptx = null;' }[id] || null),
     transform(code, id) {
         if (!id.includes('node_modules')) for (const key of Object.keys(all)) if (!seen.has(key) && (code.includes(`'${key.replace(/'/g, "\\'")}'`) || code.includes(JSON.stringify(key)))) seen.add(key);
         return null;
@@ -58,8 +60,9 @@ function scopeCss(css) {
 
 const colours = tokens ? fs.readFileSync(tokens, 'utf8') : '';
 const entry = path.join(root, 'resources/assets/js/editor/package.jsx');
-fs.rmSync(outDir, { recursive: true, force: true });
-await build({
+if (!only) fs.rmSync(outDir, { recursive: true, force: true });
+const slides = path.join(root, 'resources/assets/js/editor/slides.js');
+await Promise.all([!only && build({
     root,
     configFile: false,
     publicDir: false,
@@ -80,7 +83,7 @@ await build({
     ],
     build: {
         outDir,
-        emptyOutDir: true,
+        emptyOutDir: false,
         target: 'es2022',
         cssCodeSplit: false,
         assetsInlineLimit: 0,
@@ -90,8 +93,22 @@ await build({
             output: { chunkFileNames: '[name].js', entryFileNames: '[name].js' },
         },
     },
-});
+}),
+// What a server reads of a presentation: one file, for Node, without React.
+build({
+    root,
+    configFile: false,
+    publicDir: false,
+    logLevel: 'warn',
+    build: {
+        outDir, emptyOutDir: false, target: 'node22', ssr: slides,
+        rollupOptions: { external: ['yjs'], output: { format: 'es', entryFileNames: 'slides.js', inlineDynamicImports: true } },
+    },
+    ssr: { noExternal: true, external: ['yjs'] },
+})]);
+if (/from\s*["']react/.test(fs.readFileSync(path.join(outDir, 'slides.js'), 'utf8'))) throw new Error('slides.js ne doit pas demander React.');
 for (const name of fs.readdirSync(outDir)) if (/\.(woff2?|ttf)$/.test(name)) fs.rmSync(path.join(outDir, name));
+if (only) process.exit(0);
 const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).toString().trim();
 const index = path.join(outDir, 'index.js');
 fs.writeFileSync(index, `/* Made by scripts/build-editor-package.mjs of the editor's own project (${commit}): change it there. */\n${fs.readFileSync(index, 'utf8')}`);

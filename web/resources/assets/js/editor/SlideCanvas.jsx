@@ -1,5 +1,7 @@
 import { DesignCanvas } from './DesignCanvas.jsx';
-import { SLIDE_H, SLIDE_W } from './slide-deck.js';
+import { host } from './host.js';
+import { SLIDE_H, SLIDE_W, getTheme } from './slide-deck.js';
+import { frameOps, opsToSvg } from './slide-ops.js';
 import { isDarkHexSurface } from './visuals/visual-dark-adapt.js';
 
 export { DesignCanvas };
@@ -51,7 +53,7 @@ export function SlideCanvas({
 
     const isDarkSlide = slide?.bg ? isDarkHexSurface(slide.bg) : themeId === 'dark';
 
-    return (
+    const canvas = (
         <DesignCanvas
             elements={slide?.elements || []}
             width={SLIDE_W}
@@ -83,5 +85,14 @@ export function SlideCanvas({
             onEditVisual={onEditVisual}
             className={className}
         />
+    );
+    if (!host.frame) return canvas;
+    // What the project adds on every slide: seen, never moved.
+    const svg = opsToSvg(frameOps({ ...host.frame, background: slide?.bg || getTheme(themeId).bg }), () => 'var(--ds-font-ui, sans-serif)', 'frame');
+    return (
+        <div className="relative">
+            {canvas}
+            <svg viewBox={`0 0 ${SLIDE_W} ${SLIDE_H}`} className="pointer-events-none absolute inset-0 h-full w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+        </div>
     );
 }

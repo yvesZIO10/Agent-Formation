@@ -436,6 +436,36 @@ export function createTableElement(rows = 3, cols = 3, overrides = {}) {
     };
 }
 
+/** The values of a table of two columns, « name, number », to draw as bars. Null when one cannot be read or units differ. */
+export function readBars(rows) {
+    const bars = (rows || []).map((row) => {
+        const m = row.length === 2 && /^(\d[\d \u00a0\u202f]*(?:[.,]\d+)?)[ \u00a0\u202f]*(\D*)$/.exec(String(row[1]).trim());
+        return m && { label: String(row[0]).trim(), text: String(row[1]).trim(), unit: m[2].trim(), value: Number(m[1].replace(/[ \u00a0\u202f]/g, '').replace(',', '.')) };
+    });
+    return bars.length > 1 && bars.every((b) => b && b.unit === bars[0].unit) ? bars : null;
+}
+
+/** Where a table shown as bars draws them, in its own box; null when it has to stay a table. */
+export function barsLayout(el) {
+    const bars = el.chart ? readBars(el.headerRow === false ? el.rows : el.rows.slice(1)) : null;
+    if (!bars) return null;
+    const step = el.h / bars.length;
+    const size = Math.min(el.fontSize || 20, step * 0.62);
+    const longest = (key) => Math.max(...bars.map((b) => b[key].length)) * size * 0.56 + 16;
+    const label = Math.min(el.w * 0.42, longest('label'));
+    const room = Math.max(20, el.w - label - Math.min(el.w * 0.3, longest('text')));
+    const top = Math.max(...bars.map((b) => b.value)) || 1;
+    return bars.map((b, i) => ({ ...b, size, x: label, w: Math.max(2, (room * b.value) / top), y: i * step + step * 0.2, h: step * 0.6 }));
+}
+
+/** Those bars as HTML: the editor and the printed page show the same. */
+export function barsHtml(el, theme) {
+    const text = 'position:absolute;white-space:nowrap;display:flex;align-items:center;';
+    return (barsLayout(el) || []).map((b) => `<div style="${text}left:0;width:${b.x - 12}px;top:${b.y}px;height:${b.h}px;font-size:${b.size}px;overflow:hidden;">${escapeHtml(b.label)}</div>`
+        + `<div style="position:absolute;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;border-radius:4px;background:${escapeHtml(el.stroke || theme.accent)};"></div>`
+        + `<div style="${text}left:${b.x + b.w + 10}px;top:${b.y}px;height:${b.h}px;font-size:${b.size}px;font-weight:600;">${escapeHtml(b.text)}</div>`).join('');
+}
+
 export function createVisualElement(spec, overrides = {}) {
     return {
         id: makeId('vis'),
@@ -870,7 +900,7 @@ export function withDeckOf(markdown, previous) {
 }
 
 /** Parse a Markdown table block into a 2D array of cell strings. */
-function parseMarkdownTable(lines) {
+export function parseMarkdownTable(lines) {
     const parseRow = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
     const rows = [];
     for (let i = 0; i < lines.length; i += 1) {
@@ -1092,6 +1122,17 @@ export function markdownChunkToSlides(chunk, startIndex = 0) {
 }
 
 /** Hydrate a single plain Markdown slide string into a true positioned 16:9 Slide object. */
+/** A slide added by hand takes the fonts the presentation already wears, and the weight and colour of its titles. */
+export function inheritLook(slide, slides) {
+    const worn = slides.flatMap((s) => s.elements || []).filter((el) => el.type === 'text' && el.slot && el.customFontFamily);
+    const isTitle = (el) => el.fontFamily === 'heading';
+    return { ...slide, elements: slide.elements.map((el) => {
+        const from = el.type === 'text' && worn.find((other) => isTitle(other) === isTitle(el));
+        if (!from) return el;
+        return { ...el, customFontFamily: from.customFontFamily, ...(isTitle(el) ? { fontWeight: from.fontWeight, color: from.color } : {}) };
+    }) };
+}
+
 export function markdownChunkToSlide(chunk, index = 0) {
     const rawChunk = String(chunk || '').replace(/\r\n/g, '\n');
     const visualMatch = rawChunk.match(/```visual\s*\n([\s\S]*?)```/);
@@ -1142,7 +1183,7 @@ export function markdownChunkToSlide(chunk, index = 0) {
     }
 
     // 1. Image + caption slide (image with at most 1 short caption/heading)
-    if (images.length > 0 && nonEmptyBodyCount <= 1 && tableLines.length === 0) {
+    if (images.length > 0 && nonEmptyBodyCount + (heading ? 1 : 0) <= 1 && tableLines.length === 0) {
         const caption = bodyLines[0]?.trim() || heading || images[0].alt || '';
         return createSlideFromLayout('image-caption', {
             imageSrc: images[0].src,
@@ -1344,6 +1385,7 @@ export function normalizeSceneElement(source, idx = 0) {
             rows,
             headerRow: el.headerRow !== false,
             fontSize: Number.isFinite(Number(el.fontSize)) ? Number(el.fontSize) : 20,
+            ...(el.chart ? { chart: true, stroke: el.stroke || null } : {}),
         };
     }
     return createTextElement({
@@ -1365,7 +1407,7 @@ export function normalizeSceneElement(source, idx = 0) {
 }
 
 /** Normalize a parsed deck object so every slide and element has safe valid defaults. */
-function normalizeDeck(raw) {
+export function normalizeDeck(raw) {
     const theme = SLIDE_THEMES[raw?.theme] ? raw.theme : 'minimal';
     const rawSlides = Array.isArray(raw?.slides) ? raw.slides : [];
     const slides = rawSlides.map((s) => ({
@@ -1442,7 +1484,7 @@ export function parseDeck(raw) {
 }
 
 /** The lines of a Markdown text that carry something, a table or a diagram as one. `key` ignores how it is written. */
-function markdownLines(text) {
+export function markdownLines(text) {
     const out = [];
     const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
     for (let i = 0; i < lines.length; i += 1) {
@@ -1481,7 +1523,7 @@ function lineKey(line) {
 }
 
 /** A short print of what a text says, kept with the design: when it no longer matches, the text was edited since. */
-function digest(text) {
+export function digest(text) {
     const str = splitSlides(text).map((c) => markdownLines(c).map((l) => l.key).join('\n')).join('\n---\n');
     let a = 0xdeadbeef;
     let b = 0x41c6ce57;
@@ -1564,10 +1606,12 @@ function reconcileDeck(deck, stored, markdown) {
             out.push(seen[run.a[0]].slide);
             continue;
         }
-        // Edited slides: one for one when the count is the same, else those that kept their title.
+        // Edited slides: one for one when the count is the same, else those that kept their title, else another line.
         const left = [...run.a];
+        const keys = (md) => markdownLines(md).map((l) => l.key);
+        const sameLine = (i, j) => !run.b.some((b) => texts[b].title === keys(seen[i].md)[0]) && keys(seen[i].md).some((key) => keys(texts[j].text).includes(key));
         run.b.forEach((j, k) => {
-            let from = run.a.length === run.b.length ? run.a[k] : left.find((i) => markdownLines(seen[i].md)[0]?.key === texts[j].title);
+            let from = run.a.length === run.b.length ? run.a[k] : left.find((i) => keys(seen[i].md)[0] === texts[j].title) ?? left.find((i) => sameLine(i, j));
             if (from !== undefined) {
                 left.splice(left.indexOf(from), 1);
                 showHiddenBefore(seen[from].index);
@@ -1843,7 +1887,7 @@ function buildVisualSpecFromSlideElements(clusterElements, { darkSlide = false }
 }
 
 /** What a slide says, element by element: `{ kind, els, md, heading }`, the title first, then from top to bottom. */
-function slideItems(slide, { themeId = 'minimal' } = {}) {
+export function slideItems(slide, { themeId = 'minimal' } = {}) {
     const els = slide.elements || [];
     const darkSlide = slide.bg ? isDarkHexColor(slide.bg) : themeId === 'dark';
 

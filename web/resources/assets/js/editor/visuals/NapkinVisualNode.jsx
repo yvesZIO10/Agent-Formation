@@ -36,7 +36,8 @@ import {
 } from './visual-brand-kit.js';
 import { ensureBrandFontsLoaded } from './brand-fonts.js';
 import { host } from '../host.js';
-import { isDarkVisualStyle, useAppDarkMode } from './visual-dark-adapt.js';
+import { isDarkVisualStyle } from './visual-dark-adapt.js';
+import { useAppDarkMode } from './use-app-dark-mode.js';
 
 /** Context bridging the infinite Napkin notebook (`VisualStudioView`) and each inline `NapkinVisualNode`. */
 export const NapkinPageContext = createContext(null);
