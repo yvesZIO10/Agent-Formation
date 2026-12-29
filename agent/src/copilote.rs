@@ -454,7 +454,7 @@ pub fn afficher_surlignage_click_through(zone: ZoneSurlignage, duree: Duration) 
         if hwnd.is_null() {
             return;
         }
-        // Couleur clé noire (0x000000) transparente ; bordure bleue DemoBox (#2563EB -> BGR 0x00EB6325).
+        // Couleur clé noire (0x000000) transparente ; bordure orange DemoBox (#FA5D19 -> BGR 0x00195DFA).
         SetLayeredWindowAttributes(hwnd, 0x0000_0000, 255, LWA_COLORKEY);
         ShowWindow(hwnd, SW_SHOWNOACTIVATE);
 
@@ -470,7 +470,7 @@ pub fn afficher_surlignage_click_through(zone: ZoneSurlignage, duree: Duration) 
             FillRect(hdc, &plein, fond_transparent);
             DeleteObject(fond_transparent as _);
 
-            let bordure = CreateSolidBrush(0x00EB_6325);
+            let bordure = CreateSolidBrush(0x0019_5DFA);
             for inset in 0..EPAISSEUR_BORDURE_PX {
                 let r = RECT {
                     left: inset,
