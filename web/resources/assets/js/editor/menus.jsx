@@ -15,6 +15,7 @@ import { layerElement } from '../product/ui/layer.js';
 import { computePopdownPlacement } from '../product/ui/popdown';
 import { Tooltip } from '../product/ui/tooltip';
 import { markdown } from './extensions.js';
+import { textForVisual } from './visuals/visual-spec.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../product/ui/dropdown-menu';
 
 /** The blocks a text turns into: those of Avatawork's block editor (block-editor-chrome.js, blockKinds). */
@@ -1043,7 +1044,7 @@ export function BlockHandle({ editor, onGenerateVisual = null }) {
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => {
                                 const active = lockedRef.current || target;
-                                const text = active?.node?.textContent?.trim();
+                                const text = active && textForVisual(editor.state.doc, active.node, active.pos);
                                 const insertPos = active ? active.pos + active.node.nodeSize : null;
                                 if (text && insertPos !== null) {
                                     onGenerateVisual({ text, insertPos });
@@ -1077,7 +1078,7 @@ export function BlockHandle({ editor, onGenerateVisual = null }) {
                 <DropdownMenuContent align="start" side="bottom" sideOffset={4} onCloseAutoFocus={(e) => e.preventDefault()}>
                     {canSpark && (
                         <>
-                            <DropdownMenuItem onSelect={run(({ node, pos }) => onGenerateVisual({ text: node.textContent.trim(), insertPos: pos + node.nodeSize }))}>
+                            <DropdownMenuItem onSelect={run(({ node, pos }) => onGenerateVisual({ text: textForVisual(editor.state.doc, node, pos), insertPos: pos + node.nodeSize }))}>
                                 <Zap className="!text-[var(--ds-brand)]" /><span>{__('Generate visual')}</span>
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />

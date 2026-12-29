@@ -92,6 +92,7 @@ Dernière mise à jour : 29/12/2026 — **Les présentations à plusieurs dans l
     - **Corrigé aussi dans DemoBox** (29/12) : le cadre d'un texte grandit avec lui, les dernières lignes ne sont plus coupées ; une diapositive ajoutée à la main reprend l'allure des autres. Un texte long passe à la ligne dans un tableau, et un double-clic ouvre le texte d'un schéma du premier coup.
     - En service dans l'autre projet, sur le poste du fondateur seulement : documents et présentations.
     - ☑ Essai du 29/12 avec la vraie IA dans l'autre projet : créer, modifier, présenter, retoucher et exporter en PowerPoint.
+    - **Barre du bas et bouton orange** (29/12) : l'autre projet a les mêmes options de page que DemoBox. Sur un titre, le bouton orange dessine toute la section, plus seulement le titre (dans DemoBox aussi).
     - **Reste** : un vrai téléphone, puis le ménage de l'ancien éditeur dans l'autre projet.
   - **L'éditeur utilisable dans un autre projet** (☑, fusionné et en service en local et sur la recette le 28/12, `#419`) :
     - Documents, présentations, schémas, fichiers Word et PowerPoint sont réunis dans `js/editor/`. DemoBox utilise ces mêmes fichiers : une seule version, et rien ne change à l'écran.

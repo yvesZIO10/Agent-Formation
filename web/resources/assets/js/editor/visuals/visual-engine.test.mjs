@@ -1,6 +1,8 @@
 // node --test resources/assets/js/editor/visual-engine.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { getSchema } from '@tiptap/core';
+import { wordExtensions } from '../extensions.js';
 import {
     sketchCurvePath,
     sketchEllipsePaths,
@@ -16,6 +18,7 @@ import {
     parseVisualJson,
     serializeVisualJson,
     serializeVisualMarkdown,
+    textForVisual,
 } from './visual-spec.js';
 import { compileVisualScene, compileVisualToDesignElements, explodeVisualToSlideElements } from './visual-layouts.js';
 import {
@@ -352,4 +355,19 @@ test('Brand Kit snapshot builds harmonious visual palette, applies to hand-drawn
     assert.ok(svg.includes('#6d28d9'));
     assert.ok(svg.includes('#0d9488'));
     assert.ok(svg.includes('Montserrat'));
+});
+
+test('the diagram of a heading reads what is written under it, up to the next heading', () => {
+    const p = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+    const h = (level, text) => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] });
+    const list = { type: 'bulletList', content: ['3 colis ou plus : le quai', '1 ou 2 colis : rangement'].map((t) => ({ type: 'listItem', content: [p(t)] })) };
+    const doc = getSchema(wordExtensions({})).nodeFromJSON({ type: 'doc', content: [h(2, 'La règle'), list, h(3, 'Détail'), p('Noter'), { type: 'horizontalRule' }, h(2, 'Suite'), p('Autre'), h(2, 'Seul')] });
+    const of = (index) => { let pos = 0; for (let i = 0; i < index; i += 1) pos += doc.child(i).nodeSize; return textForVisual(doc, doc.child(index), pos); };
+    const lines = of(0).split('\n').filter(Boolean);
+    assert.deepEqual(lines, ['# La règle', '3 colis ou plus : le quai', '1 ou 2 colis : rangement', 'Détail', 'Noter']);
+    const spec = buildVisualFromText(of(0));
+    assert.equal(spec.title, 'La règle');
+    assert.equal(spec.items.length, 4);
+    assert.equal(of(3), 'Noter');
+    assert.equal(of(7), 'Seul');
 });
