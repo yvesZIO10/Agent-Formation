@@ -419,7 +419,8 @@ export function applyBrandKitToElements(elements, rawBrandKit, styleObj = null) 
         if (el.type === 'text') {
             const isHeading = el.slot === 'title'
                 || el.fontFamily === 'heading'
-                || (!el.groupId && (Number(el.fontSize) || 20) >= 26);
+                || el.slot === 'heading'
+                || (!el.slot && !el.groupId && (Number(el.fontSize) || 20) >= 26);
             const customFont = isHeading ? (headingStack || bodyStack) : bodyStack;
             return {
                 ...el,

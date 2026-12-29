@@ -6,6 +6,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { IconPhotoPlus as ImagePlus, IconLoader2 as Loader2 } from '@tabler/icons-react';
 import { __ } from '../base/translate';
 import { cn } from '../product/lib/ui.js';
+import { useImageUrl } from './host.js';
 import { CommentMarks, commentMarksKey } from './comment-marks.js';
 import { BubbleBar } from './menus.jsx';
 import { VisualRenderer } from './visuals/VisualRenderer.jsx';
@@ -24,6 +25,7 @@ import {
 import {
     SLIDE_H,
     SLIDE_W,
+    barsHtml,
     createConnectorElement,
     createFreehandElement,
     getTheme,
@@ -159,7 +161,7 @@ function CanvasTextBoxEditor({
         },
         onUpdate: ({ editor: e }) => {
             const html = e.getHTML();
-            updateRef.current(isRichHtmlEmpty(html) ? '' : html);
+            updateRef.current(isRichHtmlEmpty(html) ? '' : html, e.view.dom.offsetHeight);
         },
     });
 
@@ -475,14 +477,30 @@ function ShapeVisual({ element, theme, editing, onChangeFields, onExitEdit }) {
 }
 
 /** Editable or read-only Table element rendered inside its bounding box. */
+function SlidePicture({ element, theme }) {
+    const url = useImageUrl(element.src);
+    if (!url) {
+        return (
+            <div role="img" aria-label={element.alt || __('Image')} className="grid h-full w-full place-items-center p-6 text-center" style={{ backgroundColor: theme.surface, color: theme.muted, fontSize: '20px' }}>
+                {url === '' ? __('This picture is not available.') : ''}
+            </div>
+        );
+    }
+    return <img src={url} alt={element.alt || ''} draggable={false} className="h-full w-full" style={{ objectFit: element.fit === 'contain' ? 'contain' : 'cover' }} />;
+}
+
 function TableVisual({ element, theme, readOnly, selected, onUpdateCell }) {
     const rows = Array.isArray(element.rows) && element.rows.length ? element.rows : [['', '']];
     const headerRow = element.headerRow !== false;
     const fontSize = element.fontSize || 20;
+    // Shown as bars; a click opens its values.
+    const bars = readOnly || !selected ? barsHtml(element, theme) : '';
+    if (bars) return <div className="relative h-full w-full" style={{ fontFamily: theme.bodyFont, color: theme.text }} dangerouslySetInnerHTML={{ __html: bars }} />;
 
     return (
+        // Long words go to the next line, and the table grows down with them, as in the files.
         <div
-            className="h-full w-full overflow-hidden rounded-lg"
+            className="w-full overflow-hidden rounded-lg"
             style={{
                 border: `1.5px solid ${theme.border}`,
                 backgroundColor: theme.bg,
@@ -491,7 +509,7 @@ function TableVisual({ element, theme, readOnly, selected, onUpdateCell }) {
                 color: theme.text,
             }}
         >
-            <table className="h-full w-full border-collapse table-fixed">
+            <table className="w-full border-collapse table-fixed" style={{ height: `${element.h - 3}px`, lineHeight: 1.35 }}>
                 <tbody>
                     {rows.map((row, rIdx) => {
                         const isHead = headerRow && rIdx === 0;
@@ -515,17 +533,17 @@ function TableVisual({ element, theme, readOnly, selected, onUpdateCell }) {
                                         className="overflow-hidden"
                                     >
                                         {!readOnly && selected ? (
-                                            <input
-                                                type="text"
+                                            <textarea
+                                                rows={1}
                                                 value={cell}
                                                 onPointerDown={(e) => e.stopPropagation()}
-                                                onChange={(e) => onUpdateCell?.(rIdx, cIdx, e.target.value)}
+                                                onChange={(e) => onUpdateCell?.(rIdx, cIdx, e.target.value.replace(/\s*\n\s*/g, ' '))}
                                                 placeholder={isHead ? `Colonne ${cIdx + 1}` : ''}
                                                 style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit' }}
-                                                className="w-full bg-transparent outline-none placeholder:opacity-40"
+                                                className="block w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:opacity-40"
                                             />
                                         ) : (
-                                            <span className="block truncate">{cell || '\u00a0'}</span>
+                                            <span className="block break-words">{cell || '\u00a0'}</span>
                                         )}
                                     </td>
                                 ))}
@@ -658,9 +676,9 @@ export function DesignCanvas({
 
     const commitElements = useCallback((nextElements, { commit = true, recordHistory = true } = {}) => {
         if (onChangeElements) {
-            onChangeElements(nextElements, { commit, recordHistory });
+            onChangeElements(nextElements, { commit, recordHistory, from: elements || [] });
         }
-    }, [onChangeElements]);
+    }, [elements, onChangeElements]);
 
     const patchSingleElement = useCallback((id, patch, commit = false) => {
         if (onUpdateElement && !onChangeElements) {
@@ -669,7 +687,7 @@ export function DesignCanvas({
         }
         const next = (elements || []).map((el) => (el.id === id ? { ...el, ...patch } : el));
         if (onChangeElements) {
-            onChangeElements(next, { commit, recordHistory: commit });
+            onChangeElements(next, { commit, recordHistory: commit, from: elements || [] });
         } else if (commit && onCommitElement) {
             onCommitElement(id, patch);
         } else {
@@ -1527,7 +1545,11 @@ export function DesignCanvas({
                                         startPointRef={editPointRef}
                                         element={el}
                                         theme={theme}
-                                        onUpdateHtml={(html) => patchSingleElement(el.id, { html }, true)}
+                                        // The box grows with its text, else the last lines are cut on screen and in the files.
+                                        onUpdateHtml={(html, textHeight) => {
+                                            const h = Math.ceil(textHeight + 2 * (el.padding ?? 8));
+                                            patchSingleElement(el.id, h > el.h ? { html, h } : { html }, true);
+                                        }}
                                         onBlurExit={() => onStopEdit?.()}
                                         onActiveEditorChange={onActiveEditorChange}
                                         assist={assist}
@@ -1576,13 +1598,7 @@ export function DesignCanvas({
                                     }}
                                 >
                                     {el.src ? (
-                                        <img
-                                            src={el.src}
-                                            alt={el.alt || ''}
-                                            draggable={false}
-                                            className="h-full w-full"
-                                            style={{ objectFit: el.fit === 'contain' ? 'contain' : 'cover' }}
-                                        />
+                                        <SlidePicture element={el} theme={theme} />
                                     ) : (
                                         <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center" style={{ color: theme.muted }}>
                                             {uploadingId === el.id ? (

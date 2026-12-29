@@ -264,7 +264,7 @@ export function DocumentEditor({
         immediatelyRender: true,
         autofocus,
         editorProps: {
-            attributes: { class: cn('prose-thread canvas-doc py-5 pl-16 pr-5 outline-none sm:py-6 sm:pl-[68px] sm:pr-8', pageFooter ? 'min-h-[84px]' : 'min-h-full', dock && 'pb-24'), 'data-testid': 'canvas-editor' },
+            attributes: { class: cn('prose-thread canvas-doc py-5 pl-16 pr-5 outline-none sm:py-6 sm:pl-[68px] sm:pr-8', pageFooter ? 'min-h-[84px]' : 'min-h-full', dock && !pageFooter && 'pb-24'), 'data-testid': 'canvas-editor' },
             handlePaste: (view, event) => {
                 const files = pictures(event.clipboardData);
                 if (files.length) insertImages(editorRef.current, files);
@@ -443,10 +443,10 @@ export function DocumentEditor({
 
                             {/* 3. Insert Image / Screenshot */}
                             {(dock.onInsertImage || (shared && onUploadImage)) && (
-                                <Tooltip label={__('Insert screenshot')} side="top">
+                                <Tooltip label={shared ? __('Image') : __('Insert screenshot')} side="top">
                                     <button
                                         type="button"
-                                        aria-label={__('Insert screenshot')}
+                                        aria-label={shared ? __('Image') : __('Insert screenshot')}
                                         data-testid="dock-insert-image"
                                         onMouseDown={(e) => e.preventDefault()}
                                         onClick={dock.onInsertImage || (() => picker.current?.click())}
@@ -472,28 +472,30 @@ export function DocumentEditor({
                             </Tooltip>
 
                             {/* 4b. Generate Napkin-style AI Visual */}
-                            <Tooltip label={__('Generate visual diagram')} side="top">
-                                <button
-                                    type="button"
-                                    aria-label={__('Generate visual diagram')}
-                                    data-testid="dock-insert-visual"
-                                    onMouseDown={(e) => e.preventDefault()}
-                                    onClick={() => {
-                                        const { from, to } = editor.state.selection;
-                                        const selected = from !== to ? editor.state.doc.textBetween(from, to, '\n').trim() : '';
-                                        const $to = editor.state.doc.resolve(to);
-                                        const insertPos = $to.depth >= 1 ? $to.after(1) : editor.state.doc.content.size;
-                                        openVisualGenerator({
-                                            text: selected,
-                                            autoGenerate: Boolean(selected),
-                                            insertPos,
-                                        });
-                                    }}
-                                    className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-brand)] transition-colors hover:bg-[var(--ds-tint-orange-bg)]"
-                                >
-                                    <Zap className="size-4 fill-current" />
-                                </button>
-                            </Tooltip>
+                            {(!shared || onUploadImage) && (
+                                <Tooltip label={__('Generate visual diagram')} side="top">
+                                    <button
+                                        type="button"
+                                        aria-label={__('Generate visual diagram')}
+                                        data-testid="dock-insert-visual"
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            const { from, to } = editor.state.selection;
+                                            const selected = from !== to ? editor.state.doc.textBetween(from, to, '\n').trim() : '';
+                                            const $to = editor.state.doc.resolve(to);
+                                            const insertPos = $to.depth >= 1 ? $to.after(1) : editor.state.doc.content.size;
+                                            openVisualGenerator({
+                                                text: selected,
+                                                autoGenerate: Boolean(selected),
+                                                insertPos,
+                                            });
+                                        }}
+                                        className="grid hit size-8 place-items-center rounded-lg text-[var(--ds-brand)] transition-colors hover:bg-[var(--ds-tint-orange-bg)]"
+                                    >
+                                        <Zap className="size-4 fill-current" />
+                                    </button>
+                                </Tooltip>
+                            )}
 
                             {/* 5. More actions (...) — Undo, Redo, Divider + optional extra menu items */}
                             <DropdownMenu modal={false}>

@@ -10,10 +10,9 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import { prosemirrorToYDoc, ySyncPluginKey } from '@tiptap/y-tiptap';
 import CodeBlock from '@tiptap/extension-code-block';
-import { useEffect, useState } from 'react';
 import { __ } from '../base/translate';
 import { wordExtensions } from './extensions.js';
-import { host } from './host.js';
+import { useImageUrl } from './host.js';
 import { VisualNode } from './visuals/visual-node.jsx';
 
 const FIELD = 'default';
@@ -62,13 +61,7 @@ const CommentMark = Mark.create({
 /** A picture whose address needs an account: the project says how to show it (`host.imageUrl`). */
 function Picture({ node, selected }) {
     const { src, alt } = node.attrs;
-    const [url, setUrl] = useState(null);
-    useEffect(() => {
-        let on = true;
-        setUrl(null);
-        Promise.resolve(host.imageUrl(src)).then((found) => on && setUrl(found || ''), () => on && setUrl(''));
-        return () => { on = false; };
-    }, [src]);
+    const url = useImageUrl(src);
     return (
         <NodeViewWrapper as="div" className="my-3" data-drag-handle>
             {url ? <img src={url} alt={alt || ''} className={selected ? 'outline-2 outline-[var(--ds-border-focus,var(--ds-accent))]' : undefined} /> : (

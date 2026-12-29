@@ -28,6 +28,7 @@ import {
     distributeElements,
     fitElementsIntoBox,
     getCanvasClipboard,
+    mergeElements,
     setCanvasClipboard,
     ungroupElements,
 } from './scene-geometry.js';
@@ -36,6 +37,7 @@ import { explodeVisualToSlideElements } from './visuals/visual-layouts.js';
 import { applyBrandKitToElements, isDarkBrandKitSnapshot } from './visuals/visual-brand-kit.js';
 import { ensureBrandFontsLoaded } from './visuals/brand-fonts.js';
 import { host } from './host.js';
+import { layerElement } from '../product/ui/layer.js';
 import {
     ALL_LAYOUT_KEYS,
     SLIDE_BG_SWATCHES,
@@ -47,6 +49,7 @@ import {
     createImageElement,
     createShapeElement,
     createSlideFromLayout,
+    inheritLook,
     createTableElement,
     createTextElement,
     createVisualElement,
@@ -163,6 +166,8 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
     const total = deck.slides.length;
     const [index, setIndex] = useState(() => Math.max(0, Math.min(start, Math.max(0, total - 1))));
     const [showNotes, setShowNotes] = useState(false);
+    // Where our styles apply. Chosen once: in full screen, `layerElement` answers this very element.
+    const [page] = useState(layerElement);
     const ref = useRef(null);
     const close = useRef(onClose);
     close.current = onClose;
@@ -281,7 +286,7 @@ export function Presenter({ content, slides: legacySlides, start = 0, fullscreen
                 </div>
             </div>
         </div>,
-        document.body,
+        page,
     );
 }
 
@@ -316,7 +321,7 @@ export function printSlides(input) {
 
 /** Reading mode: clean numbered 16:9 slides overview using the exact same SlideCanvas renderer. */
 export function SlidesView({ content, onPresentSlide = null }) {
-    const deck = useMemo(() => parseDeck(content), [content]);
+    const deck = useMemo(() => resolveDeckInput(content), [content]);
     if (!deck.slides.length) {
         return (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center text-sm text-[var(--ds-text-muted)]" data-testid="canvas-slides">
@@ -379,8 +384,12 @@ export function SlidesEditor({
     shareCount = 0,
     viewMenuExtra = null,
     keepRef = null,
+    // A presentation several people change at once (`openSharedDeck` of `shared-deck.js`): read and written there, not in
+    // `content`. Its files are made by the project.
+    live = null,
 }) {
-    const [deck, setDeck] = useState(() => parseDeck(content));
+    const [deck, setDeck] = useState(() => (live ? live.read() : parseDeck(content)));
+    const liveBase = useRef(deck);
     // `keepRef`: what stays when the editor is opened again on another state of the same presentation: the slide shown
     // and, after a change of the assistant (`undoable`), the slides before it, for Undo.
     const [kept] = useState(() => keepRef?.current || {});
@@ -494,6 +503,17 @@ export function SlidesEditor({
         return () => window.removeEventListener('wheel', onWheel, { capture: true });
     }, [studioOpen, viewMode, stepStageZoom]);
 
+    useEffect(() => live?.subscribe(() => {
+        const next = live.read();
+        const shown = deckRef.current.slides[activeIndexRef.current]?.id;
+        const at = next.slides.findIndex((s) => s.id === shown);
+        liveBase.current = next;
+        deckRef.current = next;
+        setDeck(next);
+        setActiveIndex((i) => (at >= 0 ? at : Math.max(0, Math.min(i, next.slides.length - 1))));
+        setHistFlags(live.flags());
+    }), [live]);
+
     const syncHistFlags = () => {
         setHistFlags({
             canUndo: historyRef.current.past.length > 0,
@@ -502,6 +522,12 @@ export function SlidesEditor({
     };
 
     const commitDeck = useCallback((nextDeck, { recordHistory = true } = {}) => {
+        if (live) {
+            deckRef.current = nextDeck;
+            setDeck(nextDeck);
+            live.write(nextDeck, liveBase.current);
+            return;
+        }
         if (recordHistory) {
             historyRef.current.past = [...historyRef.current.past.slice(-49), deckRef.current];
             historyRef.current.future = [];
@@ -510,7 +536,7 @@ export function SlidesEditor({
         deckRef.current = nextDeck;
         setDeck(nextDeck);
         onChangeRef.current?.(serializeDeck(nextDeck));
-    }, []);
+    }, [live]);
 
     const applyBrandKitToSlide = useCallback((allSlides = false) => {
         if (!brandTheme) return;
@@ -547,6 +573,7 @@ export function SlidesEditor({
     }, []);
 
     const undo = useCallback(() => {
+        if (live) return live.undo();
         const { past, future } = historyRef.current;
         if (!past.length) return;
         const previous = past[past.length - 1];
@@ -559,9 +586,10 @@ export function SlidesEditor({
         setSelectedIds([]);
         setEditingId(null);
         onChangeRef.current?.(serializeDeck(previous));
-    }, []);
+    }, [live]);
 
     const redo = useCallback(() => {
+        if (live) return live.redo();
         const { past, future } = historyRef.current;
         if (!future.length) return;
         const next = future[0];
@@ -574,7 +602,7 @@ export function SlidesEditor({
         setSelectedIds([]);
         setEditingId(null);
         onChangeRef.current?.(serializeDeck(next));
-    }, []);
+    }, [live]);
 
     const selectSlide = (idx) => {
         setActiveIndex(idx);
@@ -584,7 +612,7 @@ export function SlidesEditor({
 
     const addSlideWithLayout = (layout = 'title-body', insertAfter = activeIndexRef.current) => {
         const cur = deckRef.current;
-        const slide = createSlideFromLayout(layout);
+        const slide = inheritLook(createSlideFromLayout(layout), cur.slides);
         const at = cur.slides.length === 0 ? 0 : Math.min(cur.slides.length, insertAfter + 1);
         const nextSlides = [...cur.slides.slice(0, at), slide, ...cur.slides.slice(at)];
         commitDeck({ ...cur, slides: nextSlides });
@@ -643,10 +671,10 @@ export function SlidesEditor({
         }
     }, [commitDeck, updateDeckLive]);
 
-    const handleChangeSlideElements = useCallback((nextElements, { commit = true, recordHistory = true } = {}) => {
+    const handleChangeSlideElements = useCallback((nextElements, { commit = true, recordHistory = true, from = null } = {}) => {
         updateActiveSlide((slide) => ({
             ...slide,
-            elements: nextElements,
+            elements: from ? mergeElements(slide.elements, from, nextElements) : nextElements,
         }), { commit, recordHistory });
     }, [updateActiveSlide]);
 
@@ -1266,19 +1294,23 @@ export function SlidesEditor({
                             <span className="whitespace-nowrap">{__('Speaker notes')}</span>
                             {showNotes && <Check className="ml-auto size-3.5 shrink-0 text-[var(--ds-brand)]" />}
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={triggerExportPdf} className="whitespace-nowrap">
-                            <FileDown className="size-4 shrink-0" />
-                            <span className="whitespace-nowrap">{__('Export as PDF (16:9)')}</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            onSelect={() => downloadPptx({ read: async () => serializeDeck(deckRef.current), title })}
-                            className="whitespace-nowrap"
-                            data-testid="slides-export-pptx"
-                        >
-                            <PresentationIcon className="size-4 shrink-0" />
-                            <span className="whitespace-nowrap">{__('Export to PowerPoint')}</span>
-                        </DropdownMenuItem>
+                        {!live && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={triggerExportPdf} className="whitespace-nowrap">
+                                    <FileDown className="size-4 shrink-0" />
+                                    <span className="whitespace-nowrap">{__('Export as PDF (16:9)')}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onSelect={() => downloadPptx({ read: async () => serializeDeck(deckRef.current), title })}
+                                    className="whitespace-nowrap"
+                                    data-testid="slides-export-pptx"
+                                >
+                                    <PresentationIcon className="size-4 shrink-0" />
+                                    <span className="whitespace-nowrap">{__('Export to PowerPoint')}</span>
+                                </DropdownMenuItem>
+                            </>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
@@ -2064,10 +2096,13 @@ export function SlidesEditor({
                                             <ImagePlus className="size-4 shrink-0" />
                                             <span className="whitespace-nowrap">{__('Image placeholder')}</span>
                                         </DropdownMenuItem>
-                                        <DropdownMenuItem onSelect={() => { replaceTargetIdRef.current = null; setImageUrlDialogOpen(true); }} className="whitespace-nowrap">
-                                            <Link2 className="size-4 shrink-0" />
-                                            <span className="whitespace-nowrap">{__('Image from URL')}</span>
-                                        </DropdownMenuItem>
+                                        {/* A shared presentation shows only the pictures the project keeps. */}
+                                        {!live && (
+                                            <DropdownMenuItem onSelect={() => { replaceTargetIdRef.current = null; setImageUrlDialogOpen(true); }} className="whitespace-nowrap">
+                                                <Link2 className="size-4 shrink-0" />
+                                                <span className="whitespace-nowrap">{__('Image from URL')}</span>
+                                            </DropdownMenuItem>
+                                        )}
                                     </DropdownMenuContent>
                                 </DropdownMenu>
 

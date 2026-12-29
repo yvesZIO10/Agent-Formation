@@ -4,11 +4,14 @@
  */
 import PptxGenJS from 'pptxgenjs';
 import { VISUAL_ICONS } from './visuals/visual-icons.js';
-import { adaptElementForDarkUi, isDarkHexSurface, parseHexRgba } from './visuals/visual-dark-adapt.js';
-import { explodeVisualToSlideElements } from './visuals/visual-layouts.js';
-import { SLIDE_H, SLIDE_W, escapeHtml, getTheme, isRichHtmlEmpty, parseDeck, sanitizeSlideHtml } from './slide-deck.js';
+import { parseHexRgba } from './visuals/visual-dark-adapt.js';
+import { SLIDE_H, SLIDE_W, barsLayout, escapeHtml, getTheme, isRichHtmlEmpty, parseDeck } from './slide-deck.js';
+import { drawnElements } from './slide-ops.js';
+import { htmlToRuns } from './slide-text.js';
 import { resolveContrastTextColor, resolveFontFamily, resolveTextColor } from './slide-print.js';
 import { buildConnectorPaths, buildElementMap, buildSmoothFreehandPath } from './scene-geometry.js';
+
+export { htmlToRuns };
 
 const inch = (px) => px / 96;
 const pt = (px) => Math.round(px * 7.5) / 10;
@@ -36,65 +39,6 @@ export function pptFont(stack) {
     if (/^(Caveat|Patrick Hand|cursive)$/i.test(first)) return 'Comic Sans MS';
     if (/^(ui-monospace|SFMono|JetBrains Mono|monospace)/i.test(first)) return 'Consolas';
     return first;
-}
-
-const decode = (text) => text
-    .replace(/&nbsp;|&#160;/g, '\u00a0').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&');
-
-/** The text of a slide as the runs of PowerPoint: one that ends a paragraph has `breakLine`. */
-export function htmlToRuns(html, linkColor = null) {
-    const runs = [];
-    const lists = [];
-    const on = {};
-    let href = null;
-    let bullet = null; // set by an item, taken by its first text
-    let open = false; // a paragraph has text and is not ended
-    const end = () => {
-        if (open) runs[runs.length - 1].options.breakLine = true;
-        open = false;
-    };
-    for (const [, closing, tag, attrs, text] of sanitizeSlideHtml(html).matchAll(/<(\/?)([a-z]+)([^>]*)>|([^<]+)/g)) {
-        if (text !== undefined) {
-            if (!text.trim() && !open) continue;
-            const depth = lists.length - 1;
-            const options = {
-                ...(on.strong || on.b ? { bold: true } : {}),
-                ...(on.em || on.i ? { italic: true } : {}),
-                ...(on.u ? { underline: { style: 'sng' } } : {}),
-                ...(on.s || on.del ? { strike: 'sngStrike' } : {}),
-                ...(on.sub ? { subscript: true } : {}),
-                ...(on.sup ? { superscript: true } : {}),
-                ...(on.code ? { fontFace: 'Consolas' } : {}),
-                ...(on.mark ? { highlight: 'FEF08A' } : {}),
-                ...(href ? { hyperlink: { url: href }, ...(linkColor ? { color: linkColor } : {}) } : {}),
-                ...(bullet && !open ? { bullet } : {}),
-                ...(depth > 0 ? { indentLevel: depth } : {}),
-            };
-            runs.push({ text: decode(text), options });
-            open = true;
-            bullet = null;
-        } else if (tag === 'br') {
-            if (open) end();
-            else runs.push({ text: '', options: { breakLine: true } });
-        } else if (tag === 'ul' || tag === 'ol') {
-            end();
-            if (closing) lists.pop();
-            else lists.push(tag);
-        } else if (tag === 'li') {
-            end();
-            bullet = closing ? null : (lists[lists.length - 1] === 'ol' ? { type: 'number' } : true);
-        } else if (tag === 'p') {
-            end();
-        } else if (tag === 'a') {
-            const url = closing ? null : decode((attrs.match(/href="([^"]*)"/) || [])[1] || '');
-            href = url && /^(https?:|mailto:|tel:)/i.test(url) ? url : null;
-        } else {
-            on[tag] = !closing;
-        }
-    }
-    if (runs.length) delete runs[runs.length - 1].options.breakLine;
-    return runs;
 }
 
 /** An SVG path of straight, quadratic and cubic lines as a free shape: `{ x, y, w, h, points }`, in inches. */
@@ -149,16 +93,17 @@ const iconSvg = (paths, color, strokeWidth) => `data:image/svg+xml;charset=utf-8
 
 /**
  * `picture(src, w, h, { fit, radius })` gives a PNG or a JPEG as a data address, or null when it cannot be read: the
- * browser draws it (`exportPptx`), the tests answer for it.
+ * browser draws it (`exportPptx`), the tests answer for it. `frame(background)` gives what is added on every slide
+ * (`frameOps` of `slide-ops.js`).
  *
  * @returns {Promise<{ pptx: PptxGenJS, missing: number }>}
  */
-export async function deckToPptx(content, title, picture) {
-    const deck = parseDeck(content);
+export async function deckToPptx(content, title, picture, frame = null) {
+    const deck = typeof content === 'string' ? parseDeck(content) : content;
     const theme = getTheme(deck.theme);
     const pptx = new PptxGenJS();
-    pptx.defineLayout({ name: 'DEMOBOX', width: inch(SLIDE_W), height: inch(SLIDE_H) });
-    pptx.layout = 'DEMOBOX';
+    pptx.defineLayout({ name: 'SLIDES', width: inch(SLIDE_W), height: inch(SLIDE_H) });
+    pptx.layout = 'SLIDES';
     pptx.title = title;
     pptx.theme = { headFontFace: pptFont(theme.headingFont), bodyFontFace: pptFont(theme.bodyFont) };
     // The language PowerPoint checks the spelling in.
@@ -171,11 +116,7 @@ export async function deckToPptx(content, title, picture) {
         slide.background = { color: (pptColor(background) || { color: 'FFFFFF' }).color };
         if (source.notes) slide.addNotes(source.notes);
 
-        const dark = isDarkHexSurface(background) || theme.id === 'dark';
-        const elements = source.elements
-            // A diagram opened into its own shapes and texts, as « Dissocier » does in the editor.
-            .flatMap((el) => (el.type === 'visual' ? explodeVisualToSlideElements(el.spec, el, el.zIndex || 1).map((part) => ({ ...part, zIndex: (el.zIndex || 1) + (part.zIndex || 0) / 1000 })) : [el]))
-            .map((el) => (dark ? adaptElementForDarkUi(el, { cardDarkBg: '#1f1f24' }) : el));
+        const elements = drawnElements(source, theme);
         const byId = buildElementMap(elements);
         const place = async (src, at, options = {}) => {
             const data = await picture(src, at.w, at.h, options);
@@ -188,8 +129,7 @@ export async function deckToPptx(content, title, picture) {
             if (shape && ink) slide.addShape('custGeom', { ...shape, line: { ...ink, width: pt(width), ...(dashed ? { dashType: 'dash' } : {}) } });
         };
 
-        const order = (el) => el.zIndex ?? (el.type === 'connector' ? 5 : 1);
-        for (const el of [...elements].sort((a, b) => order(a) - order(b))) {
+        for (const el of elements) {
             if (el.type === 'text') {
                 if (isRichHtmlEmpty(el.html)) continue;
                 const size = el.fontSize || 24;
@@ -234,6 +174,20 @@ export async function deckToPptx(content, title, picture) {
                         ...pptColor(theme.text), fill: pptColor(background) || undefined,
                     });
                 }
+            } else if (el.type === 'table' && barsLayout(el)) {
+                const bars = barsLayout(el);
+                const { unit } = bars[0];
+                const text = pptColor(theme.text).color;
+                const face = pptFont(theme.bodyFont);
+                // A chart of PowerPoint: its values stay editable. « maxMin » keeps the first bar at the top.
+                slide.addChart('bar', [{ name: title || 'Valeurs', labels: bars.map((b) => b.label), values: bars.map((b) => b.value) }], {
+                    ...box(el), barDir: 'bar', catAxisOrientation: 'maxMin', valAxisHidden: true, valAxisMinVal: 0,
+                    valAxisMaxVal: Math.max(1e-9, ...bars.map((b) => b.value)) * 1.3, valGridLine: { style: 'none' }, showLegend: false, showValue: true,
+                    chartColors: [(pptColor(el.stroke) || pptColor(theme.accent)).color],
+                    dataLabelFormatCode: (bars.every((b) => Number.isInteger(b.value)) ? '#,##0' : '#,##0.00') + (unit && `"\u00a0${unit.replaceAll('"', '')}"`),
+                    catAxisLabelFontFace: face, catAxisLabelFontSize: pt(bars[0].size), catAxisLabelColor: text,
+                    dataLabelFontFace: face, dataLabelFontSize: Math.round(pt(bars[0].size) * 0.8), dataLabelColor: text,
+                });
             } else if (el.type === 'table') {
                 const border = { type: 'solid', pt: 0.75, color: pptColor(theme.border).color };
                 slide.addTable(
@@ -312,6 +266,12 @@ export async function deckToPptx(content, title, picture) {
                     });
                 }
             }
+        }
+
+        for (const op of frame?.(background) || []) {
+            if (op.type === 'path') slide.addShape('rect', { x: 0, y: 0, w: inch(SLIDE_W), h: inch(6), fill: pptColor(op.fill) });
+            else if (op.type === 'image') slide.addImage({ data: op.src, ...box(op), altText: op.alt });
+            else slide.addText(op.runs[0].text, { x: inch(op.x), y: inch(op.y - 16), w: inch(600), h: inch(22), margin: 0, valign: 'middle', lang, fontFace: pptFont(theme.bodyFont), fontSize: pt(op.size), color: pptColor(op.color).color });
         }
     }
     return { pptx, missing };

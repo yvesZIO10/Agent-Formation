@@ -4,7 +4,7 @@ import { __ } from '../../base/translate';
 import { cn } from '../../product/lib/ui.js';
 import { VISUAL_ICONS, searchVisualIcons } from './visual-icons.js';
 import { compileVisualScene } from './visual-layouts.js';
-import { useAppDarkMode } from './visual-dark-adapt.js';
+import { useAppDarkMode } from './use-app-dark-mode.js';
 import { makeVisualItemId } from './visual-spec.js';
 import { computeNodeInternals, renderVisualSvgString } from './visual-svg.js';
 import { BRAND_KIT_PALETTE_ID } from './visual-brand-kit.js';
