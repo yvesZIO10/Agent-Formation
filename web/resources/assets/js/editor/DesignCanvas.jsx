@@ -498,8 +498,9 @@ function TableVisual({ element, theme, readOnly, selected, onUpdateCell }) {
     if (bars) return <div className="relative h-full w-full" style={{ fontFamily: theme.bodyFont, color: theme.text }} dangerouslySetInnerHTML={{ __html: bars }} />;
 
     return (
+        // Long words go to the next line, and the table grows down with them, as in the files.
         <div
-            className="h-full w-full overflow-hidden rounded-lg"
+            className="w-full overflow-hidden rounded-lg"
             style={{
                 border: `1.5px solid ${theme.border}`,
                 backgroundColor: theme.bg,
@@ -508,7 +509,7 @@ function TableVisual({ element, theme, readOnly, selected, onUpdateCell }) {
                 color: theme.text,
             }}
         >
-            <table className="h-full w-full border-collapse table-fixed">
+            <table className="w-full border-collapse table-fixed" style={{ height: `${element.h - 3}px`, lineHeight: 1.35 }}>
                 <tbody>
                     {rows.map((row, rIdx) => {
                         const isHead = headerRow && rIdx === 0;
@@ -532,17 +533,17 @@ function TableVisual({ element, theme, readOnly, selected, onUpdateCell }) {
                                         className="overflow-hidden"
                                     >
                                         {!readOnly && selected ? (
-                                            <input
-                                                type="text"
+                                            <textarea
+                                                rows={1}
                                                 value={cell}
                                                 onPointerDown={(e) => e.stopPropagation()}
-                                                onChange={(e) => onUpdateCell?.(rIdx, cIdx, e.target.value)}
+                                                onChange={(e) => onUpdateCell?.(rIdx, cIdx, e.target.value.replace(/\s*\n\s*/g, ' '))}
                                                 placeholder={isHead ? `Colonne ${cIdx + 1}` : ''}
                                                 style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit' }}
-                                                className="w-full bg-transparent outline-none placeholder:opacity-40"
+                                                className="block w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:opacity-40"
                                             />
                                         ) : (
-                                            <span className="block truncate">{cell || '\u00a0'}</span>
+                                            <span className="block break-words">{cell || '\u00a0'}</span>
                                         )}
                                     </td>
                                 ))}

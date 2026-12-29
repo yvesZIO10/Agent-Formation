@@ -89,9 +89,10 @@ Dernière mise à jour : 29/12/2026 — **Les présentations à plusieurs dans l
     - **Images et schémas** : collés, déposés ou choisis au menu « / », ils deviennent des images JPEG dans le navigateur, pour les exports.
     - **Corrigé dans DemoBox** : le nom d'un canevas de schéma affichait son code au lieu de son titre.
     - **Présentations à plusieurs** (29/12) : deux personnes changent les mêmes diapositives en même temps, et chacune n'annule que ses gestes. Le serveur de l'autre projet lit et écrit les diapositives, et en tire le PowerPoint, le PDF et les images. DemoBox ne s'en sert pas encore.
-    - **Corrigé aussi dans DemoBox** (29/12) : le cadre d'un texte grandit avec lui, les dernières lignes ne sont plus coupées ; une diapositive ajoutée à la main reprend l'allure des autres.
+    - **Corrigé aussi dans DemoBox** (29/12) : le cadre d'un texte grandit avec lui, les dernières lignes ne sont plus coupées ; une diapositive ajoutée à la main reprend l'allure des autres. Un texte long passe à la ligne dans un tableau, et un double-clic ouvre le texte d'un schéma du premier coup.
     - En service dans l'autre projet, sur le poste du fondateur seulement : documents et présentations.
-    - **Reste** : ton essai, « Retoucher » avec la vraie IA, un vrai téléphone, puis le ménage de l'ancien éditeur dans l'autre projet.
+    - ☑ Essai du 29/12 avec la vraie IA dans l'autre projet : créer, modifier, présenter, retoucher et exporter en PowerPoint.
+    - **Reste** : un vrai téléphone, puis le ménage de l'ancien éditeur dans l'autre projet.
   - **L'éditeur utilisable dans un autre projet** (☑, fusionné et en service en local et sur la recette le 28/12, `#419`) :
     - Documents, présentations, schémas, fichiers Word et PowerPoint sont réunis dans `js/editor/`. DemoBox utilise ces mêmes fichiers : une seule version, et rien ne change à l'écran.
     - L'éditeur ne connaît plus ni compte, ni serveur, ni couleurs de DemoBox. Chaque projet donne le texte, l'enregistrement, l'envoi des images, ses couleurs et sa langue ; sans IA branchée, les boutons d'IA n'apparaissent pas. Mode d'emploi : `js/editor/README.md`.

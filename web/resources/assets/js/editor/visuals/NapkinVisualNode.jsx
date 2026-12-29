@@ -467,7 +467,8 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
             >
                 {/* Floating Canva/Napkin Selection Toolbar right above this frame when objects are selected or Pen is active */}
                 {isFocused && (selectedElements.length > 0 || activeTool !== 'select') && (
-                    <div className="mb-2 flex justify-center">
+                    // Over the page, never in it: pushed down, the diagram would leave the second click of a double-click.
+                    <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 mb-2 flex justify-center [&>*]:pointer-events-auto">
                         <CanvasSelectionToolbar
                             selectedElements={selectedElements}
                             activeEditor={selectedElement && editingId === selectedElement.id ? activeEditor : null}
