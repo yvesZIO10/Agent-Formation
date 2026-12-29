@@ -6,13 +6,17 @@ const SYSTEM_FONTS = new Set([
     'serif', 'monospace', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'segoe ui',
 ]);
 
+/** The page already brings this family, variable or not: nothing to fetch. */
+const brought = (family) => [...(document.fonts || [])].some((face) =>
+    face.family.replace(/["']/g, '').replace(/ Variable$/i, '').toLowerCase() === family.toLowerCase());
+
 /** Lazily load any non-system Google Fonts specified by a visual's Brand Kit snapshot. */
 export function ensureBrandFontsLoaded(brandKit) {
     if (typeof document === 'undefined' || !brandKit) return;
     const families = [brandKit.headingFont, brandKit.bodyFont, brandKit.monoFont]
         .filter((f) => typeof f === 'string' && f.trim())
         .map((f) => f.split(',')[0].replace(/^["']|["']$/g, '').trim())
-        .filter((f) => f && !SYSTEM_FONTS.has(f.toLowerCase()) && !loadedGoogleFonts.has(f.toLowerCase()));
+        .filter((f) => f && !SYSTEM_FONTS.has(f.toLowerCase()) && !loadedGoogleFonts.has(f.toLowerCase()) && !brought(f));
 
     if (families.length === 0) return;
 

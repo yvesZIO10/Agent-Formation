@@ -14,7 +14,7 @@ import { usePill, AdaptiveContextMenu, AdaptiveHoverPill, ClickOutsidePopover, M
 import { TaskLinkBubbleIcon } from '../components/ui/Icon';
 import { computePopdownPlacement } from './popdown';
 import { Tooltip } from './tooltip';
-import { useAppDarkMode } from '../../editor/visuals/visual-dark-adapt.js';
+import { useAppDarkMode } from '../../editor/visuals/use-app-dark-mode.js';
 
 /** Shared column width for full-page chat threads and composers (docs/DESIGN.md: 768 px). */
 export const CHAT_COLUMN = 'mx-auto w-full max-w-[768px] px-4';

@@ -36,7 +36,8 @@ import {
 } from './visual-brand-kit.js';
 import { ensureBrandFontsLoaded } from './brand-fonts.js';
 import { host } from '../host.js';
-import { isDarkVisualStyle, useAppDarkMode } from './visual-dark-adapt.js';
+import { isDarkVisualStyle } from './visual-dark-adapt.js';
+import { useAppDarkMode } from './use-app-dark-mode.js';
 
 /** Context bridging the infinite Napkin notebook (`VisualStudioView`) and each inline `NapkinVisualNode`. */
 export const NapkinPageContext = createContext(null);
@@ -466,7 +467,8 @@ function NapkinVisualCanvasInner({ node, editor, getPos, deleteNode }) {
             >
                 {/* Floating Canva/Napkin Selection Toolbar right above this frame when objects are selected or Pen is active */}
                 {isFocused && (selectedElements.length > 0 || activeTool !== 'select') && (
-                    <div className="mb-2 flex justify-center">
+                    // Over the page, never in it: pushed down, the diagram would leave the second click of a double-click.
+                    <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 mb-2 flex justify-center [&>*]:pointer-events-auto">
                         <CanvasSelectionToolbar
                             selectedElements={selectedElements}
                             activeEditor={selectedElement && editingId === selectedElement.id ? activeEditor : null}

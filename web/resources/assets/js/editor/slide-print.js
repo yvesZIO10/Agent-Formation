@@ -13,7 +13,7 @@ import {
     sketchRoundedRectPaths,
 } from './visuals/visual-sketch.js';
 import { renderVisualSvgString } from './visuals/visual-svg.js';
-import { SLIDE_H, SLIDE_W, escapeHtml, getTheme, isRichHtmlEmpty, sanitizeSlideHtml } from './slide-deck.js';
+import { SLIDE_H, SLIDE_W, barsHtml, escapeHtml, getTheme, isRichHtmlEmpty, sanitizeSlideHtml } from './slide-deck.js';
 import { buildConnectorPaths, buildElementMap, buildSmoothFreehandPath } from './scene-geometry.js';
 
 export const HAND_FONT = '"Caveat", "Patrick Hand", "Comic Sans MS", "Segoe Print", cursive';
@@ -185,6 +185,8 @@ export function renderSlidePrintHtml(slide, themeId = 'minimal', { width = SLIDE
         }
 
         if (el.type === 'table' && Array.isArray(el.rows) && el.rows.length) {
+            const bars = barsHtml(el, theme);
+            if (bars) return `<div style="${boxStyle}color:${theme.text};">${bars}</div>`;
             const head = el.headerRow !== false;
             const trs = el.rows.map((r, ri) => {
                 const bgRow = head && ri === 0 ? `background:${theme.surface};font-weight:600;` : '';

@@ -869,3 +869,18 @@ export function getCanvasClipboard() {
     }
     return memoryClipboard?.elements || null;
 }
+
+/**
+ * The elements of a slide after a gesture: it started from `from` and gives `next`, while `current` may already carry what
+ * others did meanwhile. Only the values the gesture changed are ours.
+ */
+export function mergeElements(current, from, next) {
+    if (current === from) return next;
+    const was = new Map(from.map((el) => [el.id, el]));
+    const now = new Map(next.map((el) => [el.id, el]));
+    const merged = current.filter((el) => !was.has(el.id) || now.has(el.id)).map((el) => {
+        const [old, ours] = [was.get(el.id), now.get(el.id)];
+        return !old || ours === old ? el : { ...el, ...Object.fromEntries(Object.entries(ours).filter(([key, value]) => value !== old[key])) };
+    });
+    return [...merged, ...next.filter((el) => !was.has(el.id))];
+}

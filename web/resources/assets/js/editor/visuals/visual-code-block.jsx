@@ -31,7 +31,8 @@ import {
 } from './visual-brand-kit.js';
 import { ensureBrandFontsLoaded } from './brand-fonts.js';
 import { host } from '../host.js';
-import { isDarkVisualStyle, useAppDarkMode } from './visual-dark-adapt.js';
+import { isDarkVisualStyle } from './visual-dark-adapt.js';
+import { useAppDarkMode } from './use-app-dark-mode.js';
 
 /**
  * TipTap NodeView for CodeBlock:

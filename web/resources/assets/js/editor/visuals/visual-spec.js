@@ -385,3 +385,17 @@ export function serializeVisualJson(spec) {
 export function serializeVisualMarkdown(spec) {
     return `\`\`\`visual\n${serializeVisualJson(spec)}\n\`\`\``;
 }
+
+/** What the diagram of a block is made from: its text and, for a heading, everything written under it. */
+export function textForVisual(doc, node, pos) {
+    const own = node.textContent.trim();
+    if (node.type.name !== 'heading') return own;
+    const under = [];
+    let on = true;
+    doc.forEach((block, at) => {
+        if (at <= pos || !on) return;
+        if (block.type.name === 'heading' && block.attrs.level <= node.attrs.level) on = false;
+        else if (block.textContent.trim()) under.push(block.textBetween(0, block.content.size, '\n', '\n'));
+    });
+    return under.length ? `# ${own}\n${under.join('\n')}` : own;
+}
