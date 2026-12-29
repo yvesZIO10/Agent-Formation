@@ -1719,7 +1719,6 @@ TXT;
 
                 return self::interviewerPrompt($current, false, $memorySummary);
             },
-            'max_tokens' => 4096,
             'should_stop' => $shouldStop !== null ? Closure::fromCallable($shouldStop) : null,
             'on_tool_result' => function (string $toolUseId, string $toolName, array $result, bool $failed) use ($workspace, $itemId, $emit, &$appliedOps, &$allChanged): void {
                 if ($failed) {
@@ -1784,11 +1783,17 @@ TXT;
                 $finalReply = "Je suis prêt à lancer cette action pour vous. Cliquez sur **Confirmer** ci-dessous pour l'exécuter.";
             } elseif ($run['status'] === 'stopped') {
                 $finalReply = 'Génération interrompue.';
-            } elseif ($appliedOps !== []) {
+            } elseif (array_intersect(array_column($appliedOps, 'tool'), self::MUTATING_TOOLS) !== []) {
                 $finalReply = "J'ai mis à jour le document SOP à gauche. Souhaitez-vous détailler une étape supplémentaire ou passer aux cas limites ?";
+            } elseif ($run['cut_short'] ?? false) {
+                $finalReply = "Je n'ai rien changé dans le document.";
             } else {
                 $finalReply = 'Bien noté ! Quelle est la prochaine étape ou précision à intégrer au process ?';
             }
+        }
+
+        if ($run['cut_short'] ?? false) {
+            $finalReply .= "\n\nMa réponse était trop longue et s'est arrêtée avant la fin. Demandez-moi la suite, ou une partie à la fois.";
         }
 
         $this->appendMessage($workspace, $itemId, 'assistant', $finalReply, $appliedOps !== [] ? $appliedOps : null, null);

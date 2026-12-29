@@ -24,7 +24,7 @@ use Shared\Domain\ValueObjects\Id;
 #[ORM\UniqueConstraint(columns: ['provider', 'model_key'])]
 class AiModelEntity
 {
-    public const PROVIDERS = ['anthropic', 'openrouter'];
+    public const PROVIDERS = ['anthropic', 'openrouter', 'openai'];
 
     /** What a model produces, from the output modalities of the catalog. */
     public const TYPES = ['llm', 'image', 'embedding', 'speech', 'transcription', 'video', 'rerank', 'other'];
@@ -170,6 +170,32 @@ class AiModelEntity
     public function supportedEfforts(): array
     {
         return self::ordered((array) ($this->facts['reasoning']['supported_efforts'] ?? []));
+    }
+
+    /**
+     * How this level is asked in a Messages request. OpenRouter refuses the two lowest there (400, seen 28/12/2026):
+     * the thinking is turned off, or put at its lowest.
+     *
+     * @return array<string,mixed>
+     */
+    public function asking(string $effort): array
+    {
+        if ($this->provider === 'openrouter' && $effort === 'none') {
+            return ['thinking' => ['type' => 'disabled']];
+        }
+
+        return ['output_config' => ['effort' => $this->provider === 'openrouter' && $effort === 'minimal' ? 'low' : $effort]];
+    }
+
+    /** The least a model that is not Claude can think: not at all (`none`), else its lowest level. Null: it does not reason. */
+    public function leastEffort(): ?string
+    {
+        $reasoning = $this->facts['reasoning'] ?? null;
+        if ($this->provider === 'openrouter' && is_array($reasoning) && !($reasoning['mandatory'] ?? false)) {
+            return 'none';
+        }
+
+        return $this->supportedEfforts()[0] ?? null;
     }
 
     /** @return list<string> */

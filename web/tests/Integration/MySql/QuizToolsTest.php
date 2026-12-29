@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\MySql;
 
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Application\LlmGateway;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\ShortTitles;
 use Conversation\Domain\Entities\ConversationEntity;
@@ -184,8 +185,10 @@ final class QuizToolsTest extends AgentTestCase
     private function fakeClaude(array $answers): FakeGuardedClient
     {
         $claude = new FakeGuardedClient($answers);
-        $relay = new ReflectionProperty(QuizWriter::class, 'relay');
-        $relay->setValue($this->service(QuizWriter::class), new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test'));
+        // A gateway of its own: the shared one serves the tests after this one.
+        $gateway = clone $this->service(LlmGateway::class);
+        (new ReflectionProperty(LlmGateway::class, 'relay'))->setValue($gateway, new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test'));
+        (new ReflectionProperty(QuizWriter::class, 'llm'))->setValue($this->service(QuizWriter::class), $gateway);
 
         return $claude;
     }

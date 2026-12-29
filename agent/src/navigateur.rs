@@ -19,7 +19,9 @@ use crate::gestes::{Arret, Bouton, Echec, Fenetre, R, banc};
 use crate::rejeu::Tache;
 
 /// Jamais en veille quand la fenêtre est cachée : la page continue de se dessiner pour la vidéo et pour le regard.
-const DRAPEAUX: [&str; 8] = [
+const DRAPEAUX: [&str; 9] = [
+    // Une extension que Windows ajoute à tout profil ouvre son onglet d'accueil devant la page : le clic attend (28/12).
+    "--disable-extensions",
     "--remote-debugging-port=0",
     "--disable-backgrounding-occluded-windows",
     "--disable-renderer-backgrounding",

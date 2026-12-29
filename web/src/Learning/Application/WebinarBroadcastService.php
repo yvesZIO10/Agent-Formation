@@ -34,6 +34,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 final class WebinarBroadcastService
 {
+    /** Answers a webinar when the fast model cannot. */
+    public const RESCUE_MODEL = 'gpt-4o-mini';
+    public const VOICE_MODEL = 'tts-1';
     public const STATUS_PENDING = 'pending';
     public const STATUS_ANSWERING = 'answering';
     public const STATUS_ANSWERED = 'answered';
@@ -885,7 +888,7 @@ final class WebinarBroadcastService
                 return ['spam' => false, 'duplicate_of' => null];
             }
             $payload = [
-                'model' => 'gpt-4o-mini',
+                'model' => self::RESCUE_MODEL,
                 'temperature' => 0.0,
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [
@@ -1015,7 +1018,7 @@ PROMPT;
         $key = trim((string) $this->apiKey);
         if ($key !== '') {
             $payload = [
-                'model' => 'gpt-4o-mini',
+                'model' => self::RESCUE_MODEL,
                 'temperature' => 0.4,
                 'messages' => [
                     ['role' => 'system', 'content' => $qaSystem],
@@ -1049,7 +1052,7 @@ PROMPT;
             return null;
         }
         $payload = [
-            'model' => 'tts-1',
+            'model' => self::VOICE_MODEL,
             'voice' => $ttsVoice,
             'input' => mb_substr(trim($text), 0, 4000),
             'response_format' => 'mp3',

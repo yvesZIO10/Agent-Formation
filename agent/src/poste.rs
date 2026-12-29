@@ -14,7 +14,6 @@ use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::Security::Credentials::*;
 use windows_sys::Win32::System::JobObjects::*;
-use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Power::*;
 use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::System::Threading::*;
@@ -538,111 +537,36 @@ struct Panneau {
     fini: Arc<AtomicBool>,
 }
 
-const ID_TERMINE: usize = 1;
-
-unsafe extern "system" fn rappel_panneau(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    if msg == WM_COMMAND && w & 0xFFFF == ID_TERMINE {
-        unsafe {
-            (*(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const AtomicBool)).store(true, Ordering::SeqCst);
-            SetWindowTextW(l as HWND, large("Fermeture…").as_ptr());
-            EnableWindow(l as HWND, 0);
-        }
-        return 0;
-    }
-    unsafe { DefWindowProcW(hwnd, msg, w, l) }
-}
-
 impl Panneau {
     fn montrer(consigne: &str) -> R<Self> {
         let fini = Arc::new(AtomicBool::new(false));
         let (envoi, reception) = mpsc::channel();
-        let (texte, drapeau) = (large(consigne), fini.clone());
-        let attente = thread::spawn(move || unsafe {
-            let instance = GetModuleHandleW(null());
-            let classe = large("AgentFormationPanneau");
-            let mut modele: WNDCLASSW = zeroed();
-            modele.lpfnWndProc = Some(rappel_panneau);
-            modele.hInstance = instance;
-            modele.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
-            modele.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
-            modele.lpszClassName = classe.as_ptr();
-            RegisterClassW(&modele); // Déjà faite au panneau précédent : sans effet.
-            let s = |v: i32| v * GetDpiForSystem() as i32 / 96;
-            let (largeur, marge, bouton_l, bouton_h) = (s(380), s(14), s(150), s(34));
-            let police = CreateFontW(-s(16), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, large("Segoe UI").as_ptr());
-            // La hauteur du texte, retours à la ligne compris.
-            let dc = GetDC(null_mut());
-            let ancien = SelectObject(dc, police);
-            let mut zone = RECT { left: 0, top: 0, right: largeur - 2 * marge, bottom: 0 };
-            DrawTextW(dc, texte.as_ptr(), -1, &mut zone, DT_CALCRECT | DT_WORDBREAK);
-            SelectObject(dc, ancien);
-            ReleaseDC(null_mut(), dc);
-            let (style, etendu) = (WS_POPUP | WS_CAPTION, WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
-            let mut cadre = RECT { left: 0, top: 0, right: largeur, bottom: 3 * marge + zone.bottom + bouton_h };
-            AdjustWindowRectEx(&mut cadre, style, 0, etendu);
-            let mut travail: RECT = zeroed();
-            SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut travail as *mut _ as *mut _, 0);
-            let (w, h) = (cadre.right - cadre.left, cadre.bottom - cadre.top);
-            let titre = large("Agent-Formation · Ctrl+Alt+Q annule");
-            let hwnd = CreateWindowExW(
-                etendu,
-                classe.as_ptr(),
-                titre.as_ptr(),
-                style,
-                travail.right - w - marge,
-                travail.bottom - h - marge,
-                w,
-                h,
-                null_mut(),
-                null_mut(),
-                instance,
-                null(),
-            );
-            if hwnd.is_null() || SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) == 0 {
-                let _ = envoi.send(Err(format!("panneau de consigne impossible (erreur {})", GetLastError())));
-                return;
+        let (texte, drapeau) = (consigne.to_string(), fini.clone());
+        let attente = thread::spawn(move || {
+            let fil = unsafe { GetCurrentThreadId() };
+            // Sans fenêtre, `envoi` est lâché sans un mot, et l'attente ci-dessous le dit.
+            if crate::habillage::consigne(&texte, move |hwnd| drop(envoi.send((fil, hwnd)))) == Some(true) {
+                drapeau.store(true, Ordering::SeqCst);
             }
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, Arc::as_ptr(&drapeau) as isize);
-            let enfant = |sorte: &str, texte: *const u16, x, y, w, h, id: usize| {
-                let e = CreateWindowExW(
-                    0,
-                    large(sorte).as_ptr(),
-                    texte,
-                    WS_CHILD | WS_VISIBLE,
-                    x,
-                    y,
-                    w,
-                    h,
-                    hwnd,
-                    id as HMENU,
-                    instance,
-                    null(),
-                );
-                SendMessageW(e, WM_SETFONT, police as usize, 1);
-            };
-            enfant("STATIC", texte.as_ptr(), marge, marge, zone.right, zone.bottom, 0);
-            let (x, y) = (largeur - marge - bouton_l, 2 * marge + zone.bottom);
-            enfant("BUTTON", large("J'ai terminé").as_ptr(), x, y, bouton_l, bouton_h, ID_TERMINE);
-            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-            let _ = envoi.send(Ok((GetCurrentThreadId(), hwnd as isize)));
-            let mut msg: MSG = zeroed();
-            while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
-            }
-            DestroyWindow(hwnd);
-            DeleteObject(police);
         });
         match reception.recv() {
-            Ok(Ok((fil, hwnd))) => Ok(Self { fil, hwnd, attente: Some(attente), fini }),
-            Ok(Err(e)) => Err(Echec::Banc(e)),
-            Err(_) => Err(Echec::Banc("panneau de consigne impossible".into())),
+            Ok((fil, hwnd)) => Ok(Self { fil, hwnd, attente: Some(attente), fini }),
+            Err(_) => Err(Echec::Banc("panneau de consigne impossible hors des captures".into())),
         }
     }
 
     fn contient(&self, (x, y): (i32, i32)) -> bool {
+        // Fermé par le clic sur « J'ai terminé » : ce clic-là reste au panneau.
+        if self.fini.load(Ordering::SeqCst) {
+            return true;
+        }
         let mut cadre: RECT = unsafe { zeroed() };
-        unsafe { GetWindowRect(self.hwnd as HWND, &mut cadre) != 0 && PtInRect(&cadre, POINT { x, y }) != 0 }
+        let ombre = crate::habillage::bord_ombre(); // Elle laisse passer les clics.
+        unsafe {
+            GetWindowRect(self.hwnd as HWND, &mut cadre) != 0
+                && InflateRect(&mut cadre, -ombre, -ombre) != 0
+                && PtInRect(&cadre, POINT { x, y }) != 0
+        }
     }
 }
 
@@ -716,9 +640,9 @@ pub fn coffre_ecrire(cible: &str, adresse: &str, jeton: &str) -> Result<(), Stri
 pub fn coffre_demander(cible: &str, site: &str) -> Result<bool, String> {
     let (mut utilisateur, mut secret) = ([0u16; CREDUI_MAX_USERNAME_LENGTH as usize + 1], [0u16; 257]);
     let message = large(&format!(
-        "Identifiant de l'agent pour {site}. Il reste dans le coffre de Windows : ni la plateforme ni Claude ne le voient."
+        "Identifiant de l'agent pour {site}. Il reste dans le coffre de Windows : ni la plateforme ni l'IA ne le voient."
     ));
-    let titre = large("Agent-Formation");
+    let titre = large("DemoBox");
     let info = CREDUI_INFOW {
         cbSize: size_of::<CREDUI_INFOW>() as u32,
         pszMessageText: message.as_ptr(),
@@ -878,7 +802,14 @@ mod tests {
         unsafe { GetWindowRect(hwnd, &mut cadre) };
         assert!(panneau.contient(((cadre.left + cadre.right) / 2, (cadre.top + cadre.bottom) / 2)) && !panneau.contient((0, 0)));
         assert!(!panneau.fini.load(Ordering::SeqCst));
-        unsafe { SendMessageW(hwnd, WM_COMMAND, ID_TERMINE, 0) };
+        // Le bouton : au coin bas droit de la carte, à une marge du bord.
+        let (l, h) = (cadre.right - cadre.left, cadre.bottom - cadre.top);
+        let retrait = 2 * crate::habillage::bord_ombre() + 18;
+        unsafe { SendMessageW(hwnd, WM_LBUTTONUP, 0, (((h - retrait) << 16) | (l - retrait - 10)) as LPARAM) };
+        let debut = Instant::now();
+        while !panneau.fini.load(Ordering::SeqCst) && debut.elapsed() < Duration::from_secs(2) {
+            thread::sleep(Duration::from_millis(10));
+        }
         assert!(panneau.fini.load(Ordering::SeqCst));
         drop(panneau);
         assert_eq!(unsafe { IsWindow(hwnd) }, 0, "retiré à la fin");

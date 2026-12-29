@@ -36,6 +36,8 @@ final class StreamedResponse
     private ?\Closure $onChunk = null;
     /** @var (\Closure():void)|null */
     private ?\Closure $onEnd = null;
+    /** @var (\Closure(string):string)|null */
+    private ?\Closure $rewrite = null;
 
     /**
      * @param array<string,list<string>> $headers Lowercased names.
@@ -92,6 +94,18 @@ final class StreamedResponse
     }
 
     /**
+     * Each piece rewritten before anyone reads it: a protocol turned into another. It keeps what is not complete yet.
+     *
+     * @param callable(string):string $rewrite
+     */
+    public function through(callable $rewrite): self
+    {
+        $this->rewrite = $rewrite(...);
+
+        return $this;
+    }
+
+    /**
      * The body, piece by piece as it arrives. Stop iterating -- and call
      * {@see cancel()} -- as soon as you have what you need.
      *
@@ -134,6 +148,10 @@ final class StreamedResponse
                             . 'was not read.',
                         GuardedHttpClient::formatBytes($this->maxBytes)
                     ));
+                }
+
+                if ($this->rewrite !== null && ($content = ($this->rewrite)($content)) === '') {
+                    continue;
                 }
 
                 if ($this->onChunk !== null) {

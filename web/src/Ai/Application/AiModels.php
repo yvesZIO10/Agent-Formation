@@ -111,6 +111,15 @@ class AiModels
         return [$m[1], str_replace('-', '.', $m[2])];
     }
 
+    /** The enabled Claude of this key; else, or without a key, the newest one enabled of this line (`sonnet`…). */
+    public function claude(?string $key, string $line): ?AiModelEntity
+    {
+        $enabled = array_values(array_filter($this->all(), static fn(AiModelEntity $m): bool => $m->isEnabled() && $m->getProvider() === 'anthropic'));
+
+        return array_find($enabled, static fn(AiModelEntity $m): bool => $m->getModelKey() === $key)
+            ?? self::byPublicKey($enabled)[self::PLACES[$line]] ?? null;
+    }
+
     /**
      * Whom a model asks for a second opinion: nobody (`none`), the model of this key, or by default the newest Opus.
      * The provider only takes a stronger model of its own and refuses the whole request for any other pair.

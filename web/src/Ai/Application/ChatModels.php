@@ -15,6 +15,8 @@ final readonly class ChatModels
 {
     public const CREATOR = 'creator';
     public const SOP = 'sop';
+    /** Its model alone: a quiz is written at once. Nothing set: the fast model. */
+    public const QUIZ = 'quiz';
 
     /** The newest Sonnet, until the back office says otherwise. */
     public const CREATOR_DEFAULT = 'demobox-standard';

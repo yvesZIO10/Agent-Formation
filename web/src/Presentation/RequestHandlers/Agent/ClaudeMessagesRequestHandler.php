@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Agent;
 
 use Agent\Application\RunUsage;
+use Agent\Infrastructure\ScreenMessages;
+use Ai\Application\ModuleModels;
 use Agent\Application\WorkstationAudit;
 use Agent\Domain\Entities\AgentRunEntity;
 use Agent\Infrastructure\ClaudeRelay;
@@ -52,6 +54,7 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
         private CreditMeter $meter,
         private PersistentRateLimiter $limiter,
         private AgentLimits $limits,
+        private ModuleModels $modules,
     ) {
     }
 
@@ -69,14 +72,14 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
         $this->ensureCanRun($request, $run);
 
         $body = $this->body($request, self::MAX_BODY_BYTES);
-        $model = $this->allowedModel($body);
+        [$model, $provider, $body, $screen] = $this->asSet($this->allowedModel($body), $body);
 
-        if (!$this->relay->isConfigured()) {
+        if (!$this->relay->isConfigured($provider)) {
             return $this->unavailable($request, $run, $model, 'not_configured');
         }
 
         try {
-            $answer = $this->relay->send($body);
+            $answer = $this->relay->send($body, provider: $provider);
         } catch (ClientExceptionInterface) {
             return $this->unavailable($request, $run, $model, 'unreachable');
         }
@@ -88,7 +91,7 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
 
             return $tokens === null
                 ? $this->unavailable($request, $run, $model, 'unreadable')
-                : $this->served($request, $run, $model, $tokens, $answer);
+                : $this->served($request, $run, $model, $provider, $tokens, $answer, $screen);
         }
 
         if (!in_array($status, self::CALLER_FAULTS, true)) {
@@ -127,6 +130,35 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
 
         // Enforce unified credit balance & per-member cap before forwarding to Anthropic.
         $this->credits->assertCanConsume($workspace, null, $workstation->getUser()->getId());
+    }
+
+    /**
+     * The agent names a model by its part: Sonnet finds its way in the software and writes the scenario, Haiku watches
+     * the filming. The back office says which one plays it, so a change needs no new agent on the workstations.
+     *
+     * @return array{string, string, string, ?ScreenMessages} The model, its provider, the body to send (as it came when
+     *                                                        nothing changes), and what turns the answer back.
+     */
+    private function asSet(string $asked, string $body): array
+    {
+        $set = $this->modules->of(str_starts_with($asked, 'claude-haiku-') ? ModuleModels::GUARD : ModuleModels::CAPTURE);
+        $model = $set['model'] ?? $asked;
+        if ($model === $asked && $set['effort'] === null) {
+            return [$asked, 'anthropic', $body, null];
+        }
+        $data = json_decode($body);
+        $data->model = $model;
+        if ($set['effort'] !== null) {
+            $data->output_config = (object) ['effort' => $set['effort'], ...array_diff_key((array) ($data->output_config ?? []), ['effort' => 1])];
+        }
+        $screen = $set['provider'] === 'anthropic' ? null : new ScreenMessages($set['provider'], $model);
+
+        return [
+            $model,
+            $set['provider'],
+            json_encode($screen?->request($data) ?? $data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION),
+            $screen,
+        ];
     }
 
     /** Streaming is refused: the usage comes from the final answer, read here. */
@@ -185,23 +217,19 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
         ServerRequestInterface $request,
         AgentRunEntity $run,
         string $model,
+        string $provider,
         array $tokens,
         ResponseInterface $answer,
+        ?ScreenMessages $screen,
     ): ResponseInterface {
         $workstation = $this->workstation($request);
-        $cost = $this->usage->add($run, $model, $tokens);
-        $this->meter->charge(
-            'text',
-            [
-                "anthropic/{$model}:input" => $tokens['input'],
-                "anthropic/{$model}:output" => $tokens['output'],
-                "anthropic/{$model}:cache_read" => $tokens['cache_read'],
-                "anthropic/{$model}:cache_write" => $tokens['cache_write'],
-            ],
-            $model,
-            $workstation->getWorkspace(),
-            $workstation->getUser(),
-        );
+        $cost = $this->usage->add($run, $model, $tokens, $provider);
+        $this->meter->chargeTokens($provider, $model, [
+            'input_tokens' => $tokens['input'],
+            'output_tokens' => $tokens['output'],
+            'cache_read_input_tokens' => $tokens['cache_read'],
+            'cache_creation_input_tokens' => $tokens['cache_write'],
+        ], $workstation->getWorkspace(), $workstation->getUser());
 
         $this->audit->record($workstation, 'agent.relay', 'agent_run', (string) $run->getId(), 'success', [
             'model' => $model,
@@ -210,7 +238,9 @@ class ClaudeMessagesRequestHandler extends WorkstationApi implements RequestHand
             'cost_micro_usd' => $cost,
         ]);
 
-        return $this->passedOn($answer);
+        return $screen === null
+            ? $this->passedOn($answer)
+            : (new JsonResponse(json_decode($screen->answer((string) $answer->getBody())), StatusCode::OK))->withHeader('Cache-Control', 'no-store');
     }
 
     private function passedOn(ResponseInterface $answer): ResponseInterface

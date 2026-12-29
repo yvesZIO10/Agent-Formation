@@ -34,7 +34,8 @@ use poste::{Reel, Surveillance};
 use rejeu::{Bilan, Essai, Etape, Guide, Tache, lire_guide, marquer_rejouable, prendre};
 
 /// L'application de capture, nommée par l'installateur du fork d'OpenScreen (`productName`).
-const CAPTURE: &str = "Agent-Formation Capture.exe";
+/// Le nom actuel, puis celui des installations d'avant DemoBox.
+const CAPTURES: [&str; 2] = ["DemoBox Capture.exe", "Agent-Formation Capture.exe"];
 
 const USAGE: &str = "agent-formation explorer <dossier> --consigne <texte> [--logiciel <nom>] [--proposer] <logiciel à ouvrir>
     Sonnet exécute la consigne et écrit <dossier>/guide.json, puis le guide est répété, puis filmé avec --openscreen.
@@ -515,7 +516,8 @@ fn servir_installe() -> Result<bool, String> {
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     // L'installateur range l'agent dans <installation>\resources\agent\ : la capture est à la racine.
-    let capture = exe.ancestors().nth(3).ok_or("dossier d'installation introuvable")?.join(CAPTURE);
+    let dossier = exe.ancestors().nth(3).ok_or("dossier d'installation introuvable")?;
+    let capture = CAPTURES.map(|nom| dossier.join(nom)).into_iter().find(|c| c.exists()).unwrap_or_else(|| dossier.join(CAPTURES[0]));
     // ponytail: Documents sous le profil. Un dossier Documents déplacé (OneDrive) demanderait SHGetKnownFolderPath.
     let dossier =
         PathBuf::from(std::env::var_os("USERPROFILE").ok_or("USERPROFILE absent")?).join("Documents").join("Agent-Formation");

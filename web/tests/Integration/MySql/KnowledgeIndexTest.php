@@ -111,6 +111,33 @@ final class KnowledgeIndexTest extends AgentTestCase
         self::assertSame('text', $this->index()->search($this->c->id(), [$course], 'souligner')[0]['kind']);
     }
 
+    /** Another model reads everything again; until it is done, the words alone: two models never mix. */
+    public function testAnotherModelReadsEverythingAgain(): void
+    {
+        $course = $this->course($this->c, 'Mettre en forme un texte', self::BOLD);
+        $this->index()->run();
+        self::assertNotNull($this->index()->meaning('gras'));
+        self::assertSame(0, $this->index()->state()['to_read']);
+
+        $this->connection()->executeStatement('DELETE FROM `option` WHERE `key` = ?', ['assistant']);
+        $this->connection()->executeStatement(
+            'INSERT INTO `option` (id, `key`, value, created_at) VALUES (UUID_TO_BIN(UUID()), ?, ?, NOW())',
+            ['assistant', json_encode(['embedding_model' => 'text-embedding-3-large'])],
+        );
+        self::assertNull($this->index()->meaning('gras'), 'the words alone');
+        self::assertSame(count($this->chunks($course)), $this->index()->state()['to_read']);
+
+        $read = count($this->openAi->texts);
+        $this->index()->run();
+        self::assertSame($read + count($this->chunks($course)), count($this->openAi->texts));
+        self::assertSame(0, $this->index()->state()['to_read']);
+        self::assertNotNull($this->index()->meaning('gras'));
+        self::assertSame(
+            ['text-embedding-3-large'],
+            $this->connection()->fetchFirstColumn('SELECT DISTINCT embedding_model FROM knowledge_chunk WHERE course_id = ?', [Uuid::fromString($course)->getBytes()], [ParameterType::BINARY]),
+        );
+    }
+
     public function testACourseBackToDraftOrDeletedLeavesTheIndex(): void
     {
         $drafted = $this->course($this->c, 'Mettre en forme un texte', self::BOLD);

@@ -30,13 +30,6 @@ final class UnansweredQuestions
 {
     public const ACTIONS = ['request' => 'requested', 'dismiss' => 'dismissed', 'reopen' => null];
     public const MODEL = 'claude-haiku-5-5';
-    /**
-     * Without Claude, two questions this close in meaning are said again in other words (cosine of
-     * text-embedding-3-small). Measured on 18/11: « je pose un congé » / « des jours de congé payé » 0.77; but
-     * « exporter la paie » / « imprimer la fiche de paie » 0.68, two needs, and « congé » / « vacances » 0.58, one
-     * need, below « congé » / « maladie » 0.60: no threshold tells them apart, Haiku does.
-     */
-    private const ALIKE = 0.75;
     private const DAYS = 180;
     private const MAX = 1000;
     private const PHRASINGS = 4;
@@ -52,6 +45,7 @@ final class UnansweredQuestions
         private ?LlmGateway $llm = null,
         private ?LoggerInterface $logger = null,
         private ?WorkspaceScope $scope = null,
+        private ?Embeddings $embeddings = null,
     ) {
     }
 
@@ -189,8 +183,10 @@ final class UnansweredQuestions
             return null;
         }
         $vector = Embeddings::unpack((string) $question['embedding']);
+        // Two questions read by two models are never close: they stay apart.
+        $alike = Embeddings::MODELS[$this->embeddings?->model() ?? Embeddings::MODEL]['alike'];
         foreach ($groups as $group) {
-            if ($group['embedding'] !== null && self::cosine($vector, Embeddings::unpack((string) $group['embedding'])) >= self::ALIKE) {
+            if ($group['embedding'] !== null && self::cosine($vector, Embeddings::unpack((string) $group['embedding'])) >= $alike) {
                 return $group;
             }
         }

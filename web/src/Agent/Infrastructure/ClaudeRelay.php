@@ -30,6 +30,9 @@ use Symfony\Component\Mime\Part\Multipart\FormDataPart;
  */
 class ClaudeRelay
 {
+    /** Who can be asked, by the `provider` of a model, and the name the administrator reads. */
+    public const PROVIDERS = ['anthropic' => 'Claude', 'openrouter' => 'OpenRouter', 'openai' => 'OpenAI'];
+
     private const API_VERSION = '2026-10-21';
     private const MAX_ANSWER_BYTES = 10 * 1024 * 1024;
     private const MAX_FILE_BYTES = 100 * 1024 * 1024;
@@ -38,6 +41,8 @@ class ClaudeRelay
     private const IDLE_SECONDS = 180.0;
     /** An answer that has started gives a sign of life every 30 seconds, even while a long command runs (measured 24/12/2026): two missed, it is cut. */
     private const QUIET_SECONDS = 75.0;
+    /** OpenAI says nothing while it thinks at its deepest levels. */
+    private const THINKING_SECONDS = 600.0;
 
     public function __construct(
         private GuardedClientInterface $http,
@@ -50,22 +55,37 @@ class ClaudeRelay
         private ?string $openRouterKey = null,
         private string $openRouterUrl = 'https://openrouter.ai/api',
         private ?CreditMeter $meter = null,
+        #[Inject('option.openai.api_key')]
+        private ?string $openAiKey = null,
+        private string $openAiUrl = 'https://api.openai.com',
     ) {
     }
 
-    public function isConfigured(bool $openRouter = false): bool
+    public function isConfigured(string $provider = 'anthropic'): bool
     {
-        return trim((string) ($openRouter ? $this->openRouterKey : $this->apiKey)) !== '';
+        return $this->key($provider) !== '';
+    }
+
+    private function key(string $provider): string
+    {
+        return trim((string) match ($provider) {
+            'openrouter' => $this->openRouterKey,
+            'openai' => $this->openAiKey,
+            default => $this->apiKey,
+        });
     }
 
     /**
      * @param list<string> $betas
      * @throws ClientExceptionInterface
      */
-    public function send(string $body, array $betas = [], bool $openRouter = false): ResponseInterface
+    public function send(string $body, array $betas = [], string $provider = 'anthropic'): ResponseInterface
     {
         $this->meter?->assertCanSpend();
-        $response = $this->client($openRouter)->sendRequest($this->request($body, $openRouter, $betas));
+        $response = $this->client($provider)->sendRequest($this->request($body, $provider, $betas));
+        if ($provider === 'openai' && $response->getStatusCode() === 200) {
+            $response = $response->withoutHeader('Content-Length')->withBody($this->streams->createStream(OpenAiMessages::answer((string) $response->getBody())));
+        }
         $model = $this->meter === null ? null : self::model($body);
         if ($model !== null && $response->getStatusCode() === 200) {
             $answer = $response->getBody();
@@ -74,7 +94,7 @@ class ClaudeRelay
                 $answer->rewind();
             }
             if (is_array($usage)) {
-                $this->meter?->chargeTokens($openRouter, $model, $usage);
+                $this->meter?->chargeTokens($provider, $model, $usage);
             }
         }
 
@@ -87,12 +107,14 @@ class ClaudeRelay
      *
      * @param list<string> $betas
      */
-    public function stream(string $body, bool $openRouter = false, array $betas = []): StreamedResponse
+    public function stream(string $body, string $provider = 'anthropic', array $betas = []): StreamedResponse
     {
         $this->meter?->assertCanSpend();
-        $response = $this->client($openRouter)->sendStreaming($this->request($body, $openRouter, $betas));
-        if (!$openRouter) {
+        $response = $this->client($provider)->sendStreaming($this->request($body, $provider, $betas));
+        if ($provider === 'anthropic') {
             $response->quietAtMost(self::QUIET_SECONDS);
+        } elseif ($provider === 'openai' && $response->getStatusCode() === 200) {
+            $response->through((new OpenAiMessages())->read(...));
         }
         $model = $this->meter === null ? null : self::model($body);
         if ($model === null || $response->getStatusCode() !== 200) {
@@ -123,10 +145,10 @@ class ClaudeRelay
                 $line = array_pop($parts);
                 array_map($read, array_map('rtrim', $parts));
             },
-            static function () use (&$line, &$usage, $read, $meter, $openRouter, $model): void {
+            static function () use (&$line, &$usage, $read, $meter, $provider, $model): void {
                 $read(rtrim($line));
                 if ($usage !== []) {
-                    $meter->chargeTokens($openRouter, $model, $usage);
+                    $meter->chargeTokens($provider, $model, $usage);
                 }
             },
         );
@@ -141,21 +163,23 @@ class ClaudeRelay
     }
 
     /**
-     * Every model this key can call, newest first: Anthropic's own list, free of charge.
+     * Every model this key can call, from the own list of Anthropic (newest first) or OpenAI, free of charge.
      *
      * @return non-empty-list<array<string,mixed>>
      * @throws ClientExceptionInterface
      */
-    public function models(): array
+    public function models(string $provider = 'anthropic'): array
     {
-        $req = $this->requests->createRequest('GET', $this->baseUrl . '/v1/models?limit=1000')
-            ->withHeader('x-api-key', trim((string) $this->apiKey))
-            ->withHeader('anthropic-version', self::API_VERSION);
-        $res = $this->client()->withMaxDuration(30.0)->sendRequest($req);
+        $req = $provider === 'openai'
+            ? $this->requests->createRequest('GET', $this->openAiUrl . '/v1/models')->withHeader('Authorization', 'Bearer ' . $this->key($provider))
+            : $this->requests->createRequest('GET', $this->baseUrl . '/v1/models?limit=1000')
+                ->withHeader('x-api-key', $this->key($provider))
+                ->withHeader('anthropic-version', self::API_VERSION);
+        $res = $this->client($provider)->withMaxDuration(30.0)->sendRequest($req);
         $data = $res->getStatusCode() === 200 ? json_decode((string) $res->getBody(), true)['data'] ?? null : null;
         $models = is_array($data) ? array_values(array_filter($data, static fn(mixed $m): bool => is_array($m) && is_string($m['id'] ?? null))) : [];
         if ($models === []) {
-            throw new \RuntimeException('Anthropic did not give its models (HTTP ' . $res->getStatusCode() . ').');
+            throw new \RuntimeException($provider . ' did not give its models (HTTP ' . $res->getStatusCode() . ').');
         }
 
         return $models;
@@ -243,21 +267,31 @@ class ClaudeRelay
         return $clean;
     }
 
-    private function client(bool $openRouter = false): GuardedClientInterface
+    private function client(string $provider = 'anthropic'): GuardedClientInterface
     {
-        $url = $openRouter ? $this->openRouterUrl : $this->baseUrl;
+        $url = match ($provider) {
+            'openrouter' => $this->openRouterUrl,
+            'openai' => $this->openAiUrl,
+            default => $this->baseUrl,
+        };
         $http = str_starts_with($url, 'https://') ? $this->http->withHttpsOnly() : $this->http;
 
         return $http
             ->withMaxBytes(self::MAX_ANSWER_BYTES)
             ->withMaxDuration(self::MAX_SECONDS)
-            ->withIdleTimeout(self::IDLE_SECONDS);
+            ->withIdleTimeout($provider === 'openai' ? self::THINKING_SECONDS : self::IDLE_SECONDS);
     }
 
     /** @param list<string> $betas */
-    private function request(string $body, bool $openRouter = false, array $betas = []): RequestInterface
+    private function request(string $body, string $provider, array $betas): RequestInterface
     {
-        if ($openRouter) {
+        if ($provider === 'openai') {
+            return $this->requests->createRequest('POST', $this->openAiUrl . '/v1/responses')
+                ->withHeader('Authorization', 'Bearer ' . $this->key($provider))
+                ->withHeader('Content-Type', 'application/json')
+                ->withBody($this->streams->createStream(OpenAiMessages::request($body)));
+        }
+        if ($provider === 'openrouter') {
             return $this->requests->createRequest('POST', $this->openRouterUrl . '/v1/messages')
                 ->withHeader('Authorization', 'Bearer ' . trim((string) $this->openRouterKey))
                 ->withHeader('anthropic-version', self::API_VERSION)

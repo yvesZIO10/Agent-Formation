@@ -222,7 +222,7 @@ function Added({ models, plans, reload, onOpenCatalog }) {
                             <div className="min-w-0 flex-1">
                                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                                     {model.label}
-                                    <Badge variant="outline">{model.provider === 'anthropic' ? 'Anthropic' : 'OpenRouter'}</Badge>
+                                    <Badge variant="outline">{{ anthropic: 'Anthropic', openai: 'OpenAI' }[model.provider] || 'OpenRouter'}</Badge>
                                     <Badge>{typeLabel(model.type)}</Badge>
                                     {model.facts?.zdr && <Badge variant="success">{__('Zero retention')}</Badge>}
                                     {model.type === 'llm' && !model.can_converse && <Badge variant="warning">{__('Not for the conversation')}</Badge>}
@@ -368,7 +368,7 @@ export function Models() {
 
     return (
         <>
-            <PageHeader title={__('AI models')} description={__('Claude, reached directly, and the models of OpenRouter you add. The plans then say which ones their companies see.')} />
+            <PageHeader title={__('AI models')} description="Claude et OpenAI, joints directement, et les modèles d’OpenRouter que vous ajoutez. Les formules disent ensuite lesquels leurs entreprises utilisent." />
             <div className="no-scrollbar mb-4 flex max-w-full gap-1 overflow-x-auto rounded-[var(--ds-radius-base)] bg-[var(--ds-fill-secondary)] p-0.5 sm:w-fit" role="tablist">
                 {[
                     ['added', `${__('Added models')} (${models.length})`],

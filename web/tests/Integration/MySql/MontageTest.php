@@ -8,18 +8,19 @@ use Agent\Application\MediaJobs;
 use Agent\Application\VoiceOverTexts;
 use Agent\Domain\Entities\MediaAssetEntity;
 use Agent\Domain\Entities\TrainingRequestEntity;
-use Ai\Application\Voice\Speech;
-use Conversation\Domain\Entities\ConversationEntity;
-use GuzzleHttp\Client;
 use Agent\Infrastructure\ClaudeRelay;
+use Ai\Application\LlmGateway;
+use Ai\Application\Voice\Speech;
 use Conversation\Application\ConversationToolbox;
 use Conversation\Application\ShortTitles;
+use Conversation\Domain\Entities\ConversationEntity;
+use GuzzleHttp\Client;
 use Laminas\Diactoros\RequestFactory;
 use Laminas\Diactoros\Response;
-use ReflectionProperty;
 use Laminas\Diactoros\StreamFactory;
 use Laminas\Diactoros\UploadedFile;
 use Psr\Http\Message\ResponseInterface;
+use ReflectionProperty;
 use RuntimeException;
 use Shared\Domain\ValueObjects\Id;
 use Tests\Support\FakeGuardedClient;
@@ -197,10 +198,13 @@ final class MontageTest extends AgentTestCase
             'etapes' => ['Cliquez sur Nouvelle facture.', 'Saisissez le nom du client.'],
             'conclusion' => 'La facture est prête.',
         ])]]])]);
+        // A gateway of its own: the titles of the same work go through the shared one.
         $texts = $this->service(VoiceOverTexts::class);
-        $relay = new ReflectionProperty(VoiceOverTexts::class, 'relay');
-        $real = $relay->getValue($texts);
-        $relay->setValue($texts, new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test'));
+        $llm = new ReflectionProperty(VoiceOverTexts::class, 'llm');
+        $real = $llm->getValue($texts);
+        $gateway = clone $real;
+        $llm->setValue($texts, $gateway);
+        (new ReflectionProperty(LlmGateway::class, 'relay'))->setValue($gateway, new ClaudeRelay($claude, new RequestFactory(), new StreamFactory(), 'sk-ant-only-for-this-test'));
         try {
             $this->fakeVoices($this->openAi);
             $asset = $this->ready(written: false);
@@ -218,7 +222,7 @@ final class MontageTest extends AgentTestCase
             self::assertContains('Saisissez le nom du client.', $said);
             self::assertNotContains('Pas gardée : le créateur a écrit la sienne.', $said);
         } finally {
-            $relay->setValue($texts, $real);
+            $llm->setValue($texts, $real);
         }
     }
 

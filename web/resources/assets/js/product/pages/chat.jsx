@@ -1933,8 +1933,8 @@ const CREATION_MODES = () => [
     { key: 'course', label: __('Full course'), icon: GraduationCap, placeholder: __('Describe the full course you want to build (audience, goal, modules)…') },
 ];
 
-/** The format and the duration only go to the film workshop: shown with no mode or in Film, never sent elsewhere. */
-export const usesVideoFormat = (mode) => !mode || mode === 'capsule';
+/** The composer shows the options of the module that is on, and nothing else: the format, the duration and the quality are the film's. */
+export const usesVideoFormat = (mode) => mode === 'capsule';
 
 function KnowledgeBasePickerDialog({ open, onOpenChange, workspace, onAttachFiles }) {
     const [items, setItems] = useState([]);
@@ -3327,7 +3327,7 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
         try {
             const sent = await api('POST', `${path}/messages`, videoJobId ? { course_from_video: videoJobId } : {
                 text: value,
-                creation_mode: asked.creationMode || undefined,
+                creation_mode: asked.creationMode || null,
                 execution_target: asked.creationMode === 'tutorial' ? asked.executionTarget : undefined,
                 aspect_ratio: usesVideoFormat(asked.creationMode) ? asked.aspectRatio ?? null : null,
                 target_duration_s: usesVideoFormat(asked.creationMode) ? asked.targetDurationS ?? null : null,

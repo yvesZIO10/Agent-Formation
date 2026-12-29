@@ -65,6 +65,7 @@ final class KnowledgeIndex
         }
         $this->embedMissing();
         $this->push();
+        $this->workspaceKnowledge?->embedMissing();
     }
 
     /**
@@ -161,17 +162,19 @@ final class KnowledgeIndex
     }
 
     /**
-     * The meaning of a text, or null when OpenAI is not configured or fails: the words alone then.
+     * The meaning of a question, or null when its model is not configured or fails, or while the fragments are read
+     * again by another one: the words alone then.
      *
      * @return list<float>|null
      */
     public function meaning(string $text): ?array
     {
-        if (!$this->embeddings->isConfigured()) {
+        $model = $this->embeddings->model();
+        if (!$this->embeddings->isConfigured($model) || $this->db->fetchOne('SELECT 1 FROM knowledge_chunk WHERE embedding_model <> ? LIMIT 1', [$model]) !== false) {
             return null;
         }
         try {
-            return $this->embeddings->embed([$text])[0];
+            return $this->embeddings->embed([$text], true, $model)[0];
         } catch (Throwable $failed) {
             $this->logger?->warning('assistant_question_meaning_failed', ['reason' => $failed->getMessage()]);
 
@@ -190,11 +193,14 @@ final class KnowledgeIndex
     /**
      * Where the index stands, for the super-admin.
      *
-     * @return array{reachable: bool, points: ?int, chunks: int, waiting: int, courses: int, courses_waiting: int, meaning: bool}
+     * @return array<string,mixed>
      */
     public function state(): array
     {
         $points = $this->qdrant->count();
+        $model = $this->embeddings->model();
+        $files = 'FROM kb_chunk c JOIN kb_item i ON i.id = c.item_id WHERE i.active = 1';
+        $other = 'c.embedding_model IS NULL OR c.embedding_model <> ?';
         $courses = (int) $this->db->fetchOne("SELECT COUNT(*) FROM course WHERE status IN ('published', 'archived')");
         $waiting = (int) $this->db->fetchOne(
             "SELECT COUNT(*) FROM course c LEFT JOIN knowledge_course k ON k.course_id = c.id WHERE c.status IN ('published', 'archived') AND (k.course_id IS NULL OR c.updated_at > k.indexed_at)"
@@ -207,7 +213,19 @@ final class KnowledgeIndex
             'waiting' => (int) $this->db->fetchOne('SELECT COUNT(*) FROM knowledge_chunk WHERE indexed = 0'),
             'courses' => $courses,
             'courses_waiting' => $waiting,
-            'meaning' => $this->embeddings->isConfigured(),
+            'meaning' => $this->embeddings->isConfigured($model),
+            'model' => $model,
+            'models' => array_map(
+                fn(string $key, array $m): array => ['value' => $key, 'label' => $m['label'], 'configured' => $this->embeddings->isConfigured($key)],
+                array_keys(Embeddings::MODELS),
+                array_values(Embeddings::MODELS),
+            ),
+            // The fragments of the courses and of the companies' files: all of them, and those still to read.
+            'passages' => (int) $this->db->fetchOne("SELECT (SELECT COUNT(*) FROM knowledge_chunk) + (SELECT COUNT(*) {$files})"),
+            'to_read' => (int) $this->db->fetchOne(
+                "SELECT (SELECT COUNT(*) FROM knowledge_chunk c WHERE {$other}) + (SELECT COUNT(*) {$files} AND ({$other}))",
+                [$model, $model],
+            ),
         ];
     }
 
@@ -238,28 +256,52 @@ final class KnowledgeIndex
         );
     }
 
-    /** The meaning of the fragments that have none yet, when OpenAI is configured; on a failure, the next pass. */
+    /**
+     * The meaning of the fragments that have none yet, or read by another model than the one chosen since; on a
+     * failure, the next pass. The index first: a fragment is of the new model only once its new vector is there.
+     */
     private function embedMissing(): void
     {
-        if (!$this->embeddings->isConfigured()) {
+        $model = $this->embeddings->model();
+        if (!$this->embeddings->isConfigured($model)) {
             return;
         }
         for ($i = 0; $i < self::PUSHES_PER_RUN; $i++) {
-            $rows = $this->db->fetchAllAssociative('SELECT id, label, body FROM knowledge_chunk WHERE embedding IS NULL LIMIT ' . self::POINTS_PER_PUSH);
+            $rows = $this->db->fetchAllAssociative(
+                'SELECT id, workspace_id, course_id, label, body FROM knowledge_chunk WHERE embedding_model IS NULL OR embedding_model <> ? LIMIT ' . self::POINTS_PER_PUSH,
+                [$model],
+            );
             if ($rows === []) {
                 return;
             }
             try {
-                $vectors = $this->embeddings->embed(array_map(static fn(array $r): string => "{$r['label']}\n{$r['body']}", $rows));
+                $vectors = $this->embeddings->embed(array_map(static fn(array $r): string => "{$r['label']}\n{$r['body']}", $rows), model: $model);
             } catch (Throwable $failed) {
                 $this->logger?->error('assistant_embeddings_failed', ['reason' => $failed->getMessage()]);
 
                 return;
             }
+            $this->qdrant->upsert(array_map(self::point(...), $rows, $vectors));
             foreach ($rows as $n => $row) {
-                $this->db->update('knowledge_chunk', ['embedding' => Embeddings::pack($vectors[$n]), 'indexed' => 0], ['id' => $row['id']], ['embedding' => ParameterType::LARGE_OBJECT, 'id' => ParameterType::BINARY]);
+                $this->db->update('knowledge_chunk', ['embedding' => Embeddings::pack($vectors[$n]), 'embedding_model' => $model, 'indexed' => 1], ['id' => $row['id']], ['embedding' => ParameterType::LARGE_OBJECT, 'id' => ParameterType::BINARY]);
             }
         }
+    }
+
+    /**
+     * @param array<string,mixed> $row
+     * @param list<float>|null $vector
+     * @return array{id: string, workspace: string, course: string, meaning: list<float>|null, words: array{indices: list<int>, values: list<float>}}
+     */
+    private static function point(array $row, ?array $vector): array
+    {
+        return [
+            'id' => Uuid::fromBytes($row['id'])->toString(),
+            'workspace' => Uuid::fromBytes($row['workspace_id'])->toString(),
+            'course' => Uuid::fromBytes($row['course_id'])->toString(),
+            'meaning' => $vector,
+            'words' => Words::vector("{$row['label']}\n{$row['body']}"),
+        ];
     }
 
     /**
@@ -279,16 +321,9 @@ final class KnowledgeIndex
             }
             $points = [];
             foreach ($rows as $row) {
-                $vector = $row['embedding'] === null ? null : Embeddings::unpack((string) $row['embedding']);
-                $words = Words::vector("{$row['label']}\n{$row['body']}");
-                if ($vector !== null || $words['indices'] !== []) {
-                    $points[] = [
-                        'id' => Uuid::fromBytes($row['id'])->toString(),
-                        'workspace' => Uuid::fromBytes($row['workspace_id'])->toString(),
-                        'course' => Uuid::fromBytes($row['course_id'])->toString(),
-                        'meaning' => $vector,
-                        'words' => $words,
-                    ];
+                $point = self::point($row, $row['embedding'] === null ? null : Embeddings::unpack((string) $row['embedding']));
+                if ($point['meaning'] !== null || $point['words']['indices'] !== []) {
+                    $points[] = $point;
                 }
             }
             $this->qdrant->upsert($points);

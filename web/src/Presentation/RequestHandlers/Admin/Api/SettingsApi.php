@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin\Api;
 
+use Agent\Infrastructure\ClaudeRelay;
 use Ai\Application\AiModels;
+use Ai\Application\ModuleModels;
 use Ai\Application\VideoVision\VideoVisionEngine;
+use Assistant\Infrastructure\FileTexts;
 use Billing\Infrastructure\Currency\RateProviderCollectionInterface;
 use Billing\Infrastructure\Tax\TaxEngineInterface;
+use Conversation\Infrastructure\LiveSessions;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Learning\Application\Certificates;
 use Learning\Application\Reminders;
+use Learning\Application\WebinarBroadcastService;
 use Option\Application\OptionViewDataSanitizer;
 use Option\Infrastructure\OptionResolver;
 use Presentation\Resources\CurrencyResource;
@@ -85,6 +90,15 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
             'language_default' => $this->localeSettings->default(),
             'language_source' => LocaleSettings::SOURCE,
             'ai_models' => $this->aiModelsList(),
+            // What « le plus récent » is today, by line.
+            'newest_claude' => array_map(fn(string $line): ?string => $this->aiModels?->claude(null, $line)?->getModelKey(), ['haiku' => 'haiku', 'sonnet' => 'sonnet', 'opus' => 'opus']),
+            // Written in the code: shown, so that no model works unseen.
+            'fixed_models' => [
+                'transcription' => FileTexts::TRANSCRIPTION_MODEL,
+                'dictation' => LiveSessions::DEFAULT_TRANSCRIPTION_MODEL,
+                'webinar_voice' => WebinarBroadcastService::VOICE_MODEL,
+                'webinar_rescue' => WebinarBroadcastService::RESCUE_MODEL,
+            ],
             'ai_video_readers' => array_map(static fn($m): array => ['value' => $m->getModelKey(), 'label' => $m->getLabel()], $this->aiModels?->videoReaders() ?? []),
             'video_vision' => $this->videoVision?->config(),
             // The texts provided, shown in the default templates of the companies until the super-admin writes its own.
@@ -125,11 +139,13 @@ class SettingsApi extends AdminApi implements RequestHandlerInterface
             if ($model->isEnabled() && $model->canConverse()) {
                 $out[] = [
                     'value' => $model->getModelKey(),
-                    'label' => $model->getProvider() === 'openrouter'
-                        ? $model->getLabel() . ' (OpenRouter)'
-                        : $model->getLabel(),
+                    'label' => $model->getProvider() === 'anthropic'
+                        ? $model->getLabel()
+                        : $model->getLabel() . ' (' . ClaudeRelay::PROVIDERS[$model->getProvider()] . ')',
                     'provider' => $model->getProvider(),
                     'efforts' => $model->getEfforts(),
+                    // The modules that do not take every model: those that take this one.
+                    'modules' => array_values(array_filter(array_keys(ModuleModels::LINES), static fn(string $module): bool => ModuleModels::fits($module, $model))),
                 ];
             }
         }

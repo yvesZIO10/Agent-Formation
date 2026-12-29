@@ -6,8 +6,8 @@ namespace Learning\Application;
 
 use Agent\Application\MediaPlayback;
 use Agent\Application\Narrations;
-use Agent\Infrastructure\ClaudeRelay;
-use Conversation\Application\ShortTitles;
+use Ai\Application\ChatModels;
+use Ai\Application\LlmGateway;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Learning\Domain\Entities\CourseSectionEntity;
@@ -43,7 +43,8 @@ class QuizWriter
 
     public function __construct(
         private EntityManagerInterface $em,
-        private ClaudeRelay $relay,
+        private LlmGateway $llm,
+        private ChatModels $models,
         private Narrations $narrations,
     ) {
     }
@@ -62,7 +63,7 @@ class QuizWriter
         if ($lessons === []) {
             throw new InvalidArgumentException('Nothing to write the quiz from: put a tutorial or a text lesson before it, in its section.');
         }
-        if (!$this->relay->isConfigured()) {
+        if (!$this->llm->isConfiguredFor(null, LlmGateway::ROLE_FAST, $this->models->of(ChatModels::QUIZ)[0])) {
             throw new RuntimeException('The AI is not set up on this platform.');
         }
 
@@ -123,13 +124,9 @@ class QuizWriter
     private function ask(array $lessons, int $count): array
     {
         try {
-            $answer = $this->relay->send(json_encode([
-                'model' => ShortTitles::MODEL,
-                'max_tokens' => 4000,
-                'thinking' => ['type' => 'disabled'],
-                'system' => self::SYSTEM,
-                'messages' => [['role' => 'user', 'content' => json_encode(['questions_demandees' => $count, 'lecons' => $lessons], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]],
-                'output_config' => ['format' => ['type' => 'json_schema', 'schema' => [
+            $written = $this->llm->completeJson(
+                [['role' => 'user', 'content' => json_encode(['questions_demandees' => $count, 'lecons' => $lessons], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]],
+                [
                     'type' => 'object',
                     'properties' => ['questions' => ['type' => 'array', 'items' => [
                         'type' => 'object',
@@ -147,12 +144,15 @@ class QuizWriter
                     ]]],
                     'required' => ['questions'],
                     'additionalProperties' => false,
-                ]]],
-            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
-            $text = $answer->getStatusCode() === 200
-                ? (string) (json_decode((string) $answer->getBody(), true)['content'][0]['text'] ?? '')
-                : '';
-            $written = json_decode($text, true);
+                ],
+                [
+                    'role' => LlmGateway::ROLE_FAST,
+                    'model' => $this->models->of(ChatModels::QUIZ)[0],
+                    'max_tokens' => 4000,
+                    'thinking' => ['type' => 'disabled'],
+                    'system' => self::SYSTEM,
+                ],
+            );
         } catch (Throwable) {
             $written = null;
         }
