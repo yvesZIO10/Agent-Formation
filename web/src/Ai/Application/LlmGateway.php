@@ -108,7 +108,7 @@ class LlmGateway
         // 1. Prefer exact key match whose provider is actually configured.
         foreach ($candidates as $key) {
             foreach ($pool as $model) {
-                if ($model->getModelKey() === $key && $this->relay->isConfigured($model->getProvider() === 'openrouter')) {
+                if ($model->getModelKey() === $key && $this->relay->isConfigured($model->getProvider())) {
                     return $model;
                 }
             }
@@ -116,7 +116,7 @@ class LlmGateway
 
         // 2. Fallback to any entitled model whose provider is configured.
         foreach ($pool as $model) {
-            if ($this->relay->isConfigured($model->getProvider() === 'openrouter')) {
+            if ($this->relay->isConfigured($model->getProvider())) {
                 return $model;
             }
         }
@@ -142,14 +142,14 @@ class LlmGateway
         try {
             $model = $this->resolveModel($workspace, $role, $overrideKey);
 
-            return $this->relay->isConfigured($model->getProvider() === 'openrouter');
+            return $this->relay->isConfigured($model->getProvider());
         } catch (RuntimeException) {
             return false;
         }
     }
 
     /**
-     * Blocking Messages API call routed automatically to Anthropic direct or OpenRouter.
+     * Blocking Messages API call routed automatically to Anthropic, OpenAI or OpenRouter.
      *
      * @param list<array<string,mixed>> $messages
      * @param array{
@@ -181,16 +181,14 @@ class LlmGateway
             (string) ($options['role'] ?? self::ROLE_PRIMARY),
             isset($options['model']) ? (string) $options['model'] : null,
         );
-        $openRouter = $model->getProvider() === 'openrouter';
-        if (!$this->relay->isConfigured($openRouter)) {
-            throw new RuntimeException($openRouter
-                ? "OpenRouter n'est pas configuré sur cette plateforme."
-                : "Claude n'est pas configuré sur cette plateforme.");
+        $elsewhere = $model->getProvider() !== 'anthropic';
+        if (!$this->relay->isConfigured($model->getProvider())) {
+            throw new RuntimeException(ClaudeRelay::PROVIDERS[$model->getProvider()] . " n'est pas configuré sur cette plateforme.");
         }
 
         $body = $this->buildPayload($model, $messages, $options, false);
-        $betas = $openRouter ? [] : [...(array) ($options['betas'] ?? []), ...(isset($body['thinking']['block_binding']) ? [self::BINDING_BETA] : [])];
-        $response = $this->relay->send(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $betas, $openRouter);
+        $betas = $elsewhere ? [] : [...(array) ($options['betas'] ?? []), ...(isset($body['thinking']['block_binding']) ? [self::BINDING_BETA] : [])];
+        $response = $this->relay->send(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $betas, $model->getProvider());
         if ($response->getStatusCode() !== 200) {
             $decodedErr = json_decode((string) $response->getBody(), true);
             $errMsg = is_array($decodedErr) ? (string) ($decodedErr['error']['message'] ?? '') : '';
@@ -220,14 +218,13 @@ class LlmGateway
     }
 
     /**
-     * Streaming Messages API call through `ClaudeStreamReader` (Anthropic direct or OpenRouter).
+     * Streaming Messages API call through `ClaudeStreamReader` (Anthropic, OpenAI or OpenRouter).
      *
      * @param list<array<string,mixed>> $messages
      * @param array<string,mixed> $options
      * @return array{
      *   reader: ClaudeStreamReader,
-     *   model: AiModelEntity,
-     *   open_router: bool
+     *   model: AiModelEntity
      * }
      */
     public function stream(array $messages, ClaudeStreamReader $reader, array $options = []): array
@@ -237,16 +234,14 @@ class LlmGateway
             (string) ($options['role'] ?? self::ROLE_PRIMARY),
             isset($options['model']) ? (string) $options['model'] : null,
         );
-        $openRouter = $model->getProvider() === 'openrouter';
-        if (!$this->relay->isConfigured($openRouter)) {
-            throw new RuntimeException($openRouter
-                ? "OpenRouter n'est pas configuré sur cette plateforme."
-                : "Claude n'est pas configuré sur cette plateforme.");
+        $elsewhere = $model->getProvider() !== 'anthropic';
+        if (!$this->relay->isConfigured($model->getProvider())) {
+            throw new RuntimeException(ClaudeRelay::PROVIDERS[$model->getProvider()] . " n'est pas configuré sur cette plateforme.");
         }
 
         $body = $this->buildPayload($model, $messages, $options, true);
-        $betas = $openRouter ? [] : [...(array) ($options['betas'] ?? []), ...(isset($body['thinking']['block_binding']) ? [self::BINDING_BETA] : [])];
-        $response = $this->relay->stream(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $openRouter, $betas);
+        $betas = $elsewhere ? [] : [...(array) ($options['betas'] ?? []), ...(isset($body['thinking']['block_binding']) ? [self::BINDING_BETA] : [])];
+        $response = $this->relay->stream(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $model->getProvider(), $betas);
         if ($response->getStatusCode() !== 200) {
             $decodedErr = json_decode($response->body(), true);
             $errMsg = is_array($decodedErr) ? (string) ($decodedErr['error']['message'] ?? '') : '';
@@ -265,13 +260,12 @@ class LlmGateway
         return [
             'reader' => $reader,
             'model' => $model,
-            'open_router' => $openRouter,
         ];
     }
 
     /**
      * Structured JSON completion using Anthropic native `output_config.format.json_schema`
-     * on direct Anthropic calls, and fenced-JSON extraction on OpenRouter.
+     * on direct Anthropic calls, and fenced-JSON extraction elsewhere.
      *
      * @param list<array<string,mixed>> $messages
      * @param array<string,mixed> $jsonSchema
@@ -285,9 +279,9 @@ class LlmGateway
             (string) ($options['role'] ?? self::ROLE_FAST),
             isset($options['model']) ? (string) $options['model'] : null,
         );
-        $openRouter = $model->getProvider() === 'openrouter';
+        $elsewhere = $model->getProvider() !== 'anthropic';
 
-        if (!$openRouter) {
+        if (!$elsewhere) {
             $options['output_config'] = array_merge(
                 (array) ($options['output_config'] ?? []),
                 ['format' => ['type' => 'json_schema', 'schema' => $jsonSchema]],
@@ -320,7 +314,7 @@ class LlmGateway
      */
     private function buildPayload(AiModelEntity $model, array $messages, array $options, bool $stream): array
     {
-        $openRouter = $model->getProvider() === 'openrouter';
+        $elsewhere = $model->getProvider() !== 'anthropic';
         $maxTokens = (int) ($options['max_tokens'] ?? self::defaultMaxTokens($model));
 
         $body = [
@@ -335,12 +329,12 @@ class LlmGateway
         if (isset($options['system'])) {
             $sys = $options['system'];
             if (is_string($sys) && trim($sys) !== '') {
-                $cacheSystem = !$openRouter && (bool) ($options['cache_system'] ?? false);
+                $cacheSystem = !$elsewhere && (bool) ($options['cache_system'] ?? false);
                 $body['system'] = $cacheSystem
                     ? [['type' => 'text', 'text' => $sys, 'cache_control' => ['type' => 'ephemeral']]]
                     : $sys;
             } elseif (is_array($sys) && $sys !== []) {
-                $body['system'] = $openRouter
+                $body['system'] = $elsewhere
                     ? implode("\n\n", array_filter(array_map(static fn($b): string => is_array($b) ? (string) ($b['text'] ?? '') : '', $sys)))
                     : $sys;
             }
@@ -354,7 +348,7 @@ class LlmGateway
             $body['output_config'] = $options['output_config'];
         }
 
-        if (!$openRouter) {
+        if (!$elsewhere) {
             $thinking = is_array($options['thinking'] ?? null) ? $options['thinking'] : null;
             if (in_array($thinking['type'] ?? null, ['disabled', 'between_tools'], true)) {
                 $off = $model->thinkingOff((string) $thinking['type']);
@@ -371,11 +365,19 @@ class LlmGateway
             }
         }
 
-        if (!$openRouter && isset($options['context_management']) && is_array($options['context_management'])) {
+        if (!$elsewhere && isset($options['context_management']) && is_array($options['context_management'])) {
             $body['context_management'] = $options['context_management'];
         }
 
-        if ($openRouter) {
+        if ($elsewhere) {
+            // The level chosen, as its provider takes it; an answer wanted at once thinks as little as its model can.
+            $effort = $body['output_config']['effort'] ?? null;
+            if ($effort === null && in_array($options['thinking']['type'] ?? null, ['disabled', 'between_tools'], true)) {
+                $effort = $model->leastEffort();
+                $body['max_tokens'] += in_array($effort, [null, 'none'], true) ? 0 : self::THINKING_ROOM;
+            }
+            unset($body['output_config']);
+            $body += $effort === null ? [] : $model->asking($effort);
             // Zero data retention / no training on workspace data.
             $body['provider'] = ['data_collection' => 'deny'];
         }

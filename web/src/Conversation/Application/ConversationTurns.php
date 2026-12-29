@@ -1107,7 +1107,7 @@ class ConversationTurns
         $model = $this->model($conversation);
         $asked = array_find_key(array_reverse($rows, true), static fn(ConversationMessageEntity $m): bool => $m->getRole() === MessageRole::USER && !$m->isToolResults());
         // ponytail: a helper is not summed up, its thread begins in another one. Its part is short beside a window of a million.
-        if ($this->runtime === null || $model->getProvider() !== 'openrouter' || $asked === null || $conversation->getDelegatedBy() !== null) {
+        if ($this->runtime === null || $model->getProvider() === 'anthropic' || $asked === null || $conversation->getDelegatedBy() !== null) {
             return $rows;
         }
         [$share, $most, $letters] = self::HEAVY;
@@ -1244,7 +1244,7 @@ class ConversationTurns
             $messages = [...array_filter($this->messages($call->getConversation()), static fn(ConversationMessageEntity $m): bool => $m->getPosition() <= $until), ...$messages];
         }
 
-        return self::order($messages, $this->model($conversation)->getProvider() !== 'openrouter');
+        return self::order($messages, $this->model($conversation)->getProvider() === 'anthropic');
     }
 
     /**
@@ -1554,15 +1554,15 @@ class ConversationTurns
         });
 
         $model = $this->model($conversation);
-        $openRouter = $model->getProvider() === 'openrouter';
-        if (!$this->relay->isConfigured($openRouter)) {
-            throw new RuntimeException($openRouter ? "OpenRouter n'est pas configuré sur cette plateforme." : "Claude n'est pas configuré sur cette plateforme.");
+        $elsewhere = $model->getProvider() !== 'anthropic';
+        if (!$this->relay->isConfigured($model->getProvider())) {
+            throw new RuntimeException(ClaudeRelay::PROVIDERS[$model->getProvider()] . " n'est pas configuré sur cette plateforme.");
         }
         $ask = fn(): StreamedResponse => $this->relay->stream(
             // The thread as it was when this answer began: what comes while it is written is for the next one.
             json_encode($this->body($conversation, $message->getPosition()), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-            $openRouter,
-            $openRouter ? [] : self::ANTHROPIC_BETAS,
+            $model->getProvider(),
+            $elsewhere ? [] : self::ANTHROPIC_BETAS,
         );
         $response = null;
         try {
@@ -1573,7 +1573,7 @@ class ConversationTurns
                     break;
                 }
                 $error = self::errorOf($response);
-                if ($openRouter || $lost === 2 || !$this->isLostThere($conversation, $response->getStatusCode(), $error['message'])) {
+                if ($elsewhere || $lost === 2 || !$this->isLostThere($conversation, $response->getStatusCode(), $error['message'])) {
                     throw self::refused($model->getLabel(), $response, $error);
                 }
             }
@@ -1592,7 +1592,7 @@ class ConversationTurns
         if (in_array($reader->stopReason(), ['schema_enforcement_failed', 'server_timeout'], true)) {
             throw new AnswerInterrupted('The answer ended with ' . $reader->stopReason());
         }
-        if (!$openRouter && $reader->containerId() !== null) {
+        if (!$elsewhere && $reader->containerId() !== null) {
             $conversation->rememberContainer($reader->containerId());
         }
         $this->thinkingDelta($conversation, $id);
@@ -1716,7 +1716,7 @@ class ConversationTurns
 
         return [
             'message' => is_array($error) && is_string($error['message'] ?? null) ? $error['message'] : '',
-            'code' => is_array($error) && is_string($error['details']['error_code'] ?? null) ? $error['details']['error_code'] : '',
+            'code' => is_array($error) && is_string($code = $error['details']['error_code'] ?? $error['code'] ?? null) ? $code : '',
         ];
     }
 
@@ -1732,7 +1732,7 @@ class ConversationTurns
         $why = $model . ' a répondu ' . $status . ($error['message'] !== '' ? " : {$error['message']}" : '.');
         $said = strtolower($response->getHeaderLine('x-should-retry'));
         $again = in_array($said, ['true', 'false'], true) ? $said === 'true' : $status >= 500 || in_array($status, [408, 409, 429], true);
-        if (!$again || $error['code'] === 'enforced_spend_limit_reached') {
+        if (!$again || in_array($error['code'], ['enforced_spend_limit_reached', 'insufficient_quota'], true)) {
             return new RuntimeException($why);
         }
         $after = $response->getHeaderLine('retry-after');
@@ -1787,40 +1787,37 @@ class ConversationTurns
     private function body(ConversationEntity $conversation, int $before): array
     {
         $model = $this->model($conversation);
-        $openRouter = $model->getProvider() === 'openrouter';
-        $adviser = $openRouter ? null : $this->llm->adviserOf($model);
-        $systemText = $this->instructions(!$openRouter, $adviser !== null);
-        $history = $this->history($conversation, $this->timeline($conversation, $before), $openRouter);
+        $elsewhere = $model->getProvider() !== 'anthropic';
+        $adviser = $elsewhere ? null : $this->llm->adviserOf($model);
+        $systemText = $this->instructions(!$elsewhere, $adviser !== null);
+        $history = $this->history($conversation, $this->timeline($conversation, $before), $elsewhere);
 
         $body = [
             'model' => $model->getModelKey(),
             'max_tokens' => self::maxTokensFor($model),
-            'system' => $openRouter
+            'system' => $elsewhere
                 ? $systemText
                 // Covers the tools too, which come first: the same for every thread of every company.
                 : [['type' => 'text', 'text' => $systemText, 'cache_control' => self::KEPT_AN_HOUR]],
-            'messages' => $openRouter ? $history : self::cached($history),
+            'messages' => $elsewhere ? $history : self::cached($history),
             'stream' => true,
         ];
-        if (!$openRouter) {
+        if (!$elsewhere) {
             $sandbox = $conversation->getContainerId();
             $body['container'] = ($sandbox === null ? [] : ['id' => $sandbox]) + ['skills' => self::SKILLS];
         }
         // A request the model refuses by mistake is taken over by another one, in the same answer.
-        if (!$openRouter && preg_match(self::FALLBACK_MODELS, $model->getModelKey()) === 1) {
+        if (!$elsewhere && preg_match(self::FALLBACK_MODELS, $model->getModelKey()) === 1) {
             $body['fallbacks'] = 'default';
         }
-        // The same field at Anthropic and on the Messages API of OpenRouter.
         $effort = $this->effort($model);
-        if ($effort !== null) {
-            $body['output_config'] = ['effort' => $effort];
-        }
+        $body += $effort === null ? [] : $model->asking($effort);
         // Request summarized adaptive thinking on Anthropic direct so thinking streams live
         // into the activity drawer and prevents silent omitted-thinking HTTP idle timeouts.
-        if (!$openRouter && (($effort !== null && $effort !== 'none') || $model->thinkingOff('disabled') === null)) {
+        if (!$elsewhere && (($effort !== null && $effort !== 'none') || $model->thinkingOff('disabled') === null)) {
             $body['thinking'] = LlmGateway::THINKING + ['display' => 'summarized'];
         }
-        if ($openRouter) {
+        if ($elsewhere) {
             // Only the providers that neither keep nor train on what is sent.
             $body['provider'] = ['data_collection' => 'deny'];
             // The whole thread at the same provider, which reads again what it kept at a fraction of the price.
@@ -1846,8 +1843,8 @@ class ConversationTurns
                 ],
             ];
         }
-        $tools = $this->toolbox->definitions(sandbox: !$openRouter);
-        if (!$openRouter) {
+        $tools = $this->toolbox->definitions(sandbox: !$elsewhere);
+        if (!$elsewhere) {
             $tools = array_map(
                 static fn(array $tool): array => in_array((string) ($tool['name'] ?? ''), self::STREAMED_TOOLS, true)
                     ? $tool + ['eager_input_streaming' => true]
@@ -1870,7 +1867,7 @@ class ConversationTurns
      * @param list<ConversationMessageEntity> $rows As timeline() gives them.
      * @return list<array{role:string,content:list<array<string,mixed>>}>
      */
-    private function history(ConversationEntity $conversation, array $rows, bool $openRouter): array
+    private function history(ConversationEntity $conversation, array $rows, bool $elsewhere): array
     {
         $model = $this->model($conversation)->getModelKey();
         $files = $byId = [];
@@ -1882,7 +1879,7 @@ class ConversationTurns
             }
         }
         $entries = [];
-        $summary = $openRouter ? array_find(array_reverse($rows), static fn(ConversationMessageEntity $m): bool => ($m->getContent()[0]['type'] ?? '') === 'summary')?->getContent()[0] : null;
+        $summary = $elsewhere ? array_find(array_reverse($rows), static fn(ConversationMessageEntity $m): bool => ($m->getContent()[0]['type'] ?? '') === 'summary')?->getContent()[0] : null;
         if ($summary !== null) {
             $rows = array_slice($rows, array_find_key($rows, static fn(ConversationMessageEntity $m): bool => $m->getPosition() === $summary['until']) ?? 0);
             $entries[] = ['role' => 'user', 'content' => [['type' => 'text', 'text' => "Résumé du début de cette conversation :\n\n" . self::unmarked((string) $summary['text'])]]];
@@ -1893,7 +1890,7 @@ class ConversationTurns
             // The files first, then the words about them.
             $read = [];
             foreach ($files[(string) $message->getId()] ?? [] as $file) {
-                $read = [...$read, ...$this->attachments->blocks($file, !$openRouter)];
+                $read = [...$read, ...$this->attachments->blocks($file, !$elsewhere)];
             }
             // Never in the mouth of the model: it would believe it said it. The voice, which speaks of « l'agent », is another one.
             $aloud = $message->isSpoken() && !self::hasBlockType($message->getContent(), 'tool_use');
@@ -1914,7 +1911,7 @@ class ConversationTurns
                 $content = array_values(array_diff_key($content, self::withoutResult($content, $given)));
             }
             // A file named in the thread, or in a result, is given as the provider has it today.
-            $today = function (array $block) use ($byId, $openRouter, &$today): array {
+            $today = function (array $block) use ($byId, $elsewhere, &$today): array {
                 if (($block['type'] ?? '') === 'tool_result' && is_array($block['content'] ?? null)) {
                     return ['content' => array_map($today, $block['content'])] + $block;
                 }
@@ -1922,11 +1919,11 @@ class ConversationTurns
                     return $block;
                 }
                 $file = $byId[(string) ($block['attachment_id'] ?? '')] ?? null;
-                $copy = $openRouter || $file === null ? null : $this->attachments->providerCopy($file);
+                $copy = $elsewhere || $file === null ? null : $this->attachments->providerCopy($file);
 
                 return match (true) {
                     // The other providers have no copy of a file: they are given the picture itself.
-                    $openRouter && $file !== null && $block['type'] === 'look' => array_last($this->attachments->blocks($file)),
+                    $elsewhere && $file !== null && $block['type'] === 'look' => array_last($this->attachments->blocks($file)),
                     $copy === null => ['type' => 'text', 'text' => '(Ce fichier n\'est plus dans le bac à sable.)'],
                     $block['type'] === 'container_upload' => ['type' => 'container_upload', 'file_id' => $copy],
                     default => ['type' => $file?->getKind() === 'pdf' ? 'document' : 'image', 'source' => ['type' => 'file', 'file_id' => $copy]],
@@ -1947,7 +1944,7 @@ class ConversationTurns
                     static fn(array $block): bool => !in_array($block['type'] ?? '', ['thinking', 'redacted_thinking'], true),
                 ));
             }
-            if ($openRouter) {
+            if ($elsewhere) {
                 // What only the first provider reads (its own tools, compaction, a change of model) stays behind.
                 $content = array_values(array_map(
                     static fn(array $block): array => array_diff_key($block, ['citations' => 1]),
@@ -2492,7 +2489,7 @@ class ConversationTurns
         $given = array_map(static fn(string $id, array $result): array => ['tool_use_id' => $id] + $result, array_keys($others), $others);
         try {
             $this->inThread($conversation, function () use ($call, $user, $given, $conversation): void {
-                $this->helpers->start($call, $user, $given, $this->model($conversation)->getProvider() !== 'openrouter');
+                $this->helpers->start($call, $user, $given, $this->model($conversation)->getProvider() === 'anthropic');
                 // Written with them: none can be ahead of it on the page.
                 $this->events->append($conversation, 'tool-call', $this->callView($call));
             });

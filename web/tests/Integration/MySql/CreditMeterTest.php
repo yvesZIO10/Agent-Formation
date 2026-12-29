@@ -116,7 +116,7 @@ final class CreditMeterTest extends HttpTestCase
         $this->em()->flush();
         $sse = 'data: {"type":"message_start","message":{"usage":{"input_tokens":0,"output_tokens":0,"cache_read_input_tokens":null}}}' . "\n\n"
             . 'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"input_tokens":2000,"output_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":10000,"cost":0.009}}' . "\n\n";
-        $answer = $this->relay(new FakeGuardedClient([new Response\TextResponse($sse)]))->stream('{"model":"google/gemini-test","stream":true}', openRouter: true)->body();
+        $answer = $this->relay(new FakeGuardedClient([new Response\TextResponse($sse)]))->stream('{"model":"google/gemini-test","stream":true}', 'openrouter')->body();
 
         // At 20 %, for a thousand tokens: 3.75 in, 0.1875 read from the cache, 18.75 out.
         self::assertSame([['kind' => 'text', 'reference' => 'google/gemini-test', 'amount' => -11.25, 'creator' => 1]], $this->entries());

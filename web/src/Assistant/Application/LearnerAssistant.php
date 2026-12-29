@@ -907,7 +907,7 @@ final class LearnerAssistant
             'effort' => $effort,
             'system' => (string) file_get_contents($this->root . '/resources/prompts/assistant.md'),
             // A level chosen in the back office lets the model think, with room for it; without one, it answers at once.
-            'max_tokens' => $effort === null ? 1500 : 6000,
+            'max_tokens' => $effort === null ? 1500 : 16000,
             'thinking' => $effort !== null ? ['type' => 'adaptive'] : ($complex ? ['type' => 'between_tools'] : ['type' => 'disabled']),
             'on_tool_start' => static function () use (&$held, &$hadToolCall): void {
                 $hadToolCall = true;

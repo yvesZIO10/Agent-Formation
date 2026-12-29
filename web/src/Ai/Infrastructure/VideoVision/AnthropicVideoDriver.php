@@ -33,7 +33,7 @@ class AnthropicVideoDriver implements VideoVisionDriverInterface
 
     public function isConfigured(): bool
     {
-        return $this->relay->isConfigured(openRouter: false);
+        return $this->relay->isConfigured();
     }
 
     public function supportsNativeAudio(): bool
@@ -166,7 +166,7 @@ class AnthropicVideoDriver implements VideoVisionDriverInterface
 
         // Note: ClaudeRelay::send meters tokens automatically when called inside a workspace request scope;
         // for background/cron runs without WorkspaceScope, VideoVisionEngine also handles explicit charging.
-        $response = $this->relay->send(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), [], openRouter: false);
+        $response = $this->relay->send(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         $data = json_decode((string) $response->getBody(), true);
         if ($response->getStatusCode() !== 200 || !is_array($data)) {
             $err = is_array($data) ? (string) ($data['error']['message'] ?? '') : '';
