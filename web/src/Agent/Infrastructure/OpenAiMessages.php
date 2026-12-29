@@ -46,6 +46,9 @@ final class OpenAiMessages
         if (isset($asked->output_config->effort)) {
             $sent['reasoning'] = ['effort' => $asked->output_config->effort, 'summary' => 'auto'];
         }
+        if (isset($asked->output_config->format->schema)) {
+            $sent['text'] = ['format' => ['type' => 'json_schema', 'name' => 'reponse', 'schema' => $asked->output_config->format->schema, 'strict' => true]];
+        }
         if (isset($asked->session_id)) {
             $sent['prompt_cache_key'] = $asked->session_id;
         }
@@ -269,7 +272,7 @@ final class OpenAiMessages
         $data = ($source->type ?? '') === 'base64' ? "data:{$source->media_type};base64,{$source->data}" : null;
 
         return match (true) {
-            $type === 'image' => ['type' => 'input_image', 'image_url' => $data ?? $source->url ?? ''],
+            $type === 'image' => ['type' => 'input_image', 'image_url' => $data ?? $source->url ?? ''] + (isset($block->detail) ? ['detail' => $block->detail] : []),
             $data !== null => ['type' => 'input_file', 'filename' => $block->title ?? 'document.pdf', 'file_data' => $data],
             isset($source->url) => ['type' => 'input_file', 'file_url' => $source->url],
             default => ['type' => 'input_text', 'text' => (string) ($source->data ?? '')],

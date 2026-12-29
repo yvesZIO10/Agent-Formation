@@ -20,6 +20,8 @@ use ZipArchive;
  */
 final class FileTexts
 {
+    /** The only one that gives the time of each sentence. */
+    public const TRANSCRIPTION_MODEL = 'whisper-1';
     /** OpenAI takes 25 MB at most: at 32 kb/s in mono, a little more than an hour and a half. */
     public const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
     /** whisper-1: 0.006 USD a minute, 100 micro-dollars a second. */
@@ -121,7 +123,7 @@ final class FileTexts
             }
             $boundary = bin2hex(random_bytes(12));
             $part = static fn(string $name, string $value): string => "--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";
-            $body = $part('model', 'whisper-1') . $part('response_format', 'verbose_json') . $part('timestamp_granularities[]', 'segment')
+            $body = $part('model', self::TRANSCRIPTION_MODEL) . $part('response_format', 'verbose_json') . $part('timestamp_granularities[]', 'segment')
                 . "--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.mp3\"\r\nContent-Type: audio/mpeg\r\n\r\n$bytes\r\n--$boundary--\r\n";
             $request = $this->requests->createRequest('POST', rtrim($this->baseUrl, '/') . '/v1/audio/transcriptions')
                 ->withHeader('Authorization', 'Bearer ' . trim((string) $this->apiKey))

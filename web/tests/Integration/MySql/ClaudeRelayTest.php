@@ -173,6 +173,26 @@ final class ClaudeRelayTest extends AgentTestCase
         self::assertSame(['success'], $this->audited('agent.relay'));
     }
 
+    /** The agent asks for its part; the back office says who plays it, and the run is charged at that price. */
+    public function testTheBackOfficeSaysWhichModelAnswersAWorkstation(): void
+    {
+        $this->connection()->executeStatement('DELETE FROM `option` WHERE `key` = ?', ['ai']);
+        $this->connection()->executeStatement(
+            'INSERT INTO `option` (id, `key`, value, created_at) VALUES (UUID_TO_BIN(UUID()), ?, ?, NOW())',
+            ['ai', json_encode(['capture_model' => 'claude-opus-5-5', 'capture_effort' => 'high'])],
+        );
+        $asked = $this->messages('claude-sonnet-5-5') + ['output_config' => ['effort' => 'medium', 'format' => ['type' => 'json_schema', 'schema' => ['type' => 'object', 'properties' => new \stdClass()]]]];
+
+        self::assertSame(200, $this->relay($asked)->getStatusCode());
+
+        $sent = json_decode($this->received()[0]['body']);
+        self::assertSame('claude-opus-5-5', $sent->model);
+        self::assertEquals(new \stdClass(), $sent->output_config->format->schema->properties, 'the rest goes as it came');
+        self::assertSame(json_encode($asked['messages']), json_encode($sent->messages));
+        // Opus 5.5: 1000 x 4 + 200 x 20 + 100 x 0.20 micro-dollars.
+        self::assertSame(8020, (int) $this->runRow($this->run)['cost_micro_usd']);
+    }
+
     public function testCallsAddUpOnTheRun(): void
     {
         $this->relay();

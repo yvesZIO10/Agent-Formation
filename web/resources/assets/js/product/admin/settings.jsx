@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { IconMessage as MessageSquare, IconArrowLeft as ArrowLeft, IconAward as Award, IconWaveSine as AudioLines, IconBuilding as Building2, IconChevronRight as ChevronRight, IconCode as Code, IconCopy as Copy, IconCreditCard as CreditCard, IconDatabase as Database, IconEye as Eye, IconEyeOff as EyeOff, IconFileText as FileText, IconMovie as Film, IconFingerprint as Fingerprint, IconPhoto as Image, IconLanguage as Languages, IconLoader2 as Loader2, IconMail as Mail, IconDevices as MonitorSmartphone, IconPalette as Palette, IconPlayerPlay as Play, IconPlug as Plug, IconRadio as Radio, IconReceipt as Receipt, IconRefresh as RefreshCw, IconRoute as Route, IconServer as Server, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconDeviceMobile as Smartphone, IconSparkles as Sparkles, IconUsers as Users } from '@tabler/icons-react';
+import { IconKey as Key, IconArrowLeft as ArrowLeft, IconAward as Award, IconWaveSine as AudioLines, IconBuilding as Building2, IconChevronRight as ChevronRight, IconCode as Code, IconCopy as Copy, IconCreditCard as CreditCard, IconDatabase as Database, IconEye as Eye, IconEyeOff as EyeOff, IconFileText as FileText, IconMovie as Film, IconFingerprint as Fingerprint, IconPhoto as Image, IconLanguage as Languages, IconLoader2 as Loader2, IconMail as Mail, IconDevices as MonitorSmartphone, IconPalette as Palette, IconPlayerPlay as Play, IconPlug as Plug, IconRadio as Radio, IconReceipt as Receipt, IconRefresh as RefreshCw, IconRoute as Route, IconServer as Server, IconSettings as Settings, IconShieldCheck as ShieldCheck, IconDeviceMobile as Smartphone, IconSparkles as Sparkles, IconUsers as Users } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { __ } from '../../base/translate';
 import { ConfirmDialog, EmptyState, FormError, LoadError, Loading, PageHeader } from '../common';
@@ -482,29 +482,128 @@ const CLAUDE_MODELS = [
 const aiModelOptions = ({ catalog }) => (catalog?.ai_models?.length ? catalog.ai_models : CLAUDE_MODELS);
 const EFFORTS = [['none', 'Aucun'], ['minimal', 'Minimal'], ['low', 'Faible'], ['medium', 'Moyen'], ['high', 'Élevé'], ['xhigh', 'Très élevé'], ['max', 'Maximum']];
 
-/** The model of one chat, and its level among those this model takes. */
-const chatFields = (modelKey, effortKey, { auto = null, fallback, hint }) => [
-    { key: modelKey, type: 'select', label: 'Modèle', default: auto ? 'auto' : fallback, options: (ctx) => [...(auto ? [{ value: 'auto', label: auto }] : []), ...aiModelOptions(ctx)], hint },
-    {
-        key: effortKey,
-        type: 'select',
-        label: 'Niveau de réflexion',
-        default: 'auto',
-        options: (ctx) => {
-            // « Automatique » may be any of them: only what all of them take.
-            const models = aiModelOptions(ctx);
-            const known = models.filter((m) => m.efforts?.length);
-            const chosen = models.find((m) => m.value === ctx.values[modelKey]);
-            const takes = (key) => (chosen ? chosen.efforts?.includes(key) : known.length > 0 && known.every((m) => m.efforts.includes(key)));
-            const saved = ctx.values[effortKey];
-            return [
-                { value: 'auto', label: 'Automatique' },
-                ...EFFORTS.filter(([key]) => takes(key) || key === saved).map(([key, label]) => ({ value: key, label: takes(key) ? label : `${label} (non pris par ce modèle, donc automatique)` })),
-            ];
+/** What « Automatique » answers with today: the newest of a line, or the main model. */
+const newest = (line) => (ctx) => aiModelOptions(ctx).find((m) => m.value === ctx.catalog?.newest_claude?.[line]);
+const mainModel = (ctx) => aiModelOptions(ctx).find((m) => m.value === ctx.values['ai.model_primary']);
+
+/** The model of one module, and its level among those this model takes. `only`: the module that does not take them all. */
+const modelFields = (modelKey, effortKey, { auto = null, today, fallback, only, effort, hint }) => {
+    const models = (ctx) => aiModelOptions(ctx).filter((m) => !only || m.modules?.includes(only));
+    return [
+        {
+            key: modelKey,
+            type: 'select',
+            label: 'Modèle',
+            default: auto ? 'auto' : fallback,
+            options: (ctx) => {
+                const now = today?.(ctx)?.label;
+                return [...(auto ? [{ value: 'auto', label: now ? `${auto} (${now})` : auto }] : []), ...models(ctx)];
+            },
+            hint,
         },
-        hint: 'Plus il est élevé, plus la réponse est réfléchie, lente et chère. Les niveaux permis à chaque modèle se règlent dans Modèles.',
-    },
+        ...(effortKey ? [{
+            key: effortKey,
+            type: 'select',
+            label: 'Niveau de réflexion',
+            default: 'auto',
+            options: (ctx) => {
+                const chosen = models(ctx).find((m) => m.value === ctx.values[modelKey]) || today?.(ctx);
+                const saved = ctx.values[effortKey];
+                return [
+                    { value: 'auto', label: effort ? `Automatique (${effort})` : 'Automatique' },
+                    ...EFFORTS.filter(([key]) => chosen?.efforts?.includes(key) || key === saved).map(([key, label]) => ({ value: key, label: chosen?.efforts?.includes(key) ? label : `${label} (non pris par ce modèle, donc automatique)` })),
+                ];
+            },
+            hint: 'Plus il est élevé, plus la réponse est réfléchie, lente et chère. Les niveaux permis à chaque modèle se règlent dans Modèles.',
+        }] : []),
+    ];
+};
+
+const FIXED_MODELS = [
+    ['transcription', 'Transcription des fichiers audio et vidéo', 'Le seul à donner l’heure de chaque phrase, qu’il faut aux sous-titres et aux étapes.'],
+    ['dictation', 'Dictée dans le chat', 'La clé OpenAI suffit.'],
+    ['webinar_voice', 'Voix des webinaires enregistrés', 'La voix se choisit dans chaque webinaire.'],
+    ['webinar_rescue', 'Webinaires, en secours', 'Répond seulement si le modèle des petites tâches est en panne.'],
 ];
+
+/** The models written in the code: nothing to choose, but none works unseen. */
+function FixedModels({ catalog }) {
+    return (
+        <ul className="divide-y divide-[var(--ds-border)]" data-testid="fixed-models">
+            {FIXED_MODELS.map(([key, label, why]) => (
+                <li key={key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                        <p className="text-sm font-medium">{label}</p>
+                        <p className="text-xs text-[var(--ds-text-secondary)]">{why}</p>
+                    </div>
+                    <Badge>{catalog?.fixed_models?.[key]}</Badge>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/**
+ * The model that reads the documents, saved on its own: another one reads everything again, so it is asked first,
+ * and how far it is shows here.
+ */
+function SearchModel() {
+    const { data, error, reload } = useResource(() => adminApi('GET', '/knowledge'), 'knowledge-index');
+    const [picked, setPicked] = useState(null);
+    const k = data?.data;
+    const reading = k?.meaning && k.to_read > 0;
+    useEffect(() => {
+        if (!reading) return undefined;
+        const timer = setInterval(reload, 15000);
+        return () => clearInterval(timer);
+    }, [reading, reload]);
+    if (error && !k) return <LoadError error={error} retry={reload} />;
+    if (!k) return <Loading />;
+    const chosen = picked ?? k.model;
+    const minutes = Math.max(1, Math.ceil(k.passages / 640));
+    return (
+        <div className="grid gap-3" data-testid="search-model">
+            <div className="grid gap-1.5 sm:max-w-md">
+                <Label htmlFor="search-model">Modèle</Label>
+                <Select id="search-model" value={chosen} onValueChange={setPicked} options={k.models.filter((m) => m.configured || m.value === k.model)} />
+                <p className="text-xs text-[var(--ds-text-secondary)]">OpenAI et Gemini seulement. Un modèle apparaît quand la clé de son fournisseur est enregistrée.</p>
+            </div>
+            {chosen !== k.model && (
+                <Alert>
+                    <div className="grid justify-items-start gap-3">
+                        <p>Changer de modèle oblige à relire tous les documents et toutes les formations : {k.passages.toLocaleString('fr-FR')} passages, environ {minutes} min. Pendant ce temps, la recherche se fait par les mots seulement et peut manquer des réponses. La relecture est à la charge de la plateforme.</p>
+                        <ConfirmDialog
+                            trigger={<Button type="button" size="sm">Changer et tout relire</Button>}
+                            title="Changer le modèle de recherche ?"
+                            description={`${k.passages.toLocaleString('fr-FR')} passages seront relus par ${k.models.find((m) => m.value === chosen)?.label}. La recherche se fait par les mots seulement jusqu’à la fin.`}
+                            confirm="Changer et tout relire"
+                            destructive={false}
+                            onConfirm={async () => {
+                                await upload('/admin/api/options', formOf([{ key: 'assistant.embedding_model', type: 'text' }], { 'assistant.embedding_model': chosen }));
+                                toast.success('Modèle changé. La relecture commence dans la minute.');
+                                setPicked(null);
+                                await reload();
+                            }}
+                        />
+                    </div>
+                </Alert>
+            )}
+            {reading && (
+                <Alert data-testid="search-model-reading">Relecture en cours : {(k.passages - k.to_read).toLocaleString('fr-FR')} passages lus sur {k.passages.toLocaleString('fr-FR')}. La recherche se fait par les mots seulement jusqu’à la fin.</Alert>
+            )}
+        </div>
+    );
+}
+
+function OtherModelPages() {
+    return (
+        <div className="flex flex-wrap gap-2">
+            <Link to="/admin/settings/openrouter" className={badgeLink}>Images, vidéos et musique</Link>
+            <Link to="/admin/settings/video-vision" className={badgeLink}>Analyse des vidéos</Link>
+            <Link to="/admin/settings/voice" className={badgeLink}>Voix et vocal en direct</Link>
+        </div>
+    );
+}
 const sw = (key, label, hint, extra) => ({ key, type: 'switch', label, hint, ...extra });
 const txt = (key, label, extra) => ({ key, type: 'text', label, ...extra });
 const secret = (key, label, extra) => ({ key, type: 'secret', label, ...extra });
@@ -913,13 +1012,29 @@ const PAGES = () => ({
         }],
     },
     chats: {
-        title: 'Modèles des chats',
-        note: 'Vos clients ne voient ni ces modèles ni ces niveaux. Un changement vaut dès la question suivante. Si un forfait ne propose pas le modèle choisi, un autre modèle de ce forfait répond.',
+        title: 'Modèles de l’IA',
+        note: 'Tous les modèles qui travaillent sur la plateforme sont ici. Vos clients ne voient ni ces modèles ni ces niveaux. Un changement vaut dès la demande suivante, sans rien réinstaller.',
         sections: [
-            { title: 'Chat de création', fields: chatFields('ai.creator_model', 'ai.creator_effort', { auto: 'Le Sonnet le plus récent', hint: 'Répond au créateur, écrit les documents et pilote les logiciels. Les films gardent leur propre réglage, Standard ou Avancé.' }) },
-            { title: 'SOP Studio', fields: chatFields('ai.sop_model', 'ai.sop_effort', { auto: 'Le modèle principal', hint: 'Écrit les procédures avec le créateur. Le modèle principal se règle sur la page Claude.' }) },
-            { title: 'Assistant des apprenants', fields: chatFields('assistant.model', 'assistant.effort', { fallback: 'claude-haiku-5-5', hint: __('Answers the questions, from the extracts of the courses.') }) },
-            { title: 'Assistant des apprenants, questions difficiles', fields: chatFields('assistant.model_complex', 'assistant.effort_complex', { fallback: 'claude-sonnet-5-5', hint: 'Pour une longue question, ou quand la réponse vient de trois formations ou plus.' }) },
+            { title: 'Chat de création', fields: modelFields('ai.creator_model', 'ai.creator_effort', { auto: 'Le Sonnet le plus récent', today: newest('sonnet'), hint: 'Répond au créateur, écrit les documents et lance les tutos et les films. Si un forfait ne propose pas ce modèle, un autre modèle de ce forfait répond.' }) },
+            { title: 'SOP Studio', fields: modelFields('ai.sop_model', 'ai.sop_effort', { auto: 'Le modèle principal', today: mainModel, hint: 'Écrit les procédures avec le créateur.' }) },
+            { title: 'Assistant des apprenants', fields: modelFields('assistant.model', 'assistant.effort', { fallback: 'claude-haiku-5-5', hint: __('Answers the questions, from the extracts of the courses.') }) },
+            { title: 'Assistant des apprenants, questions difficiles', fields: modelFields('assistant.model_complex', 'assistant.effort_complex', { fallback: 'claude-sonnet-5-5', hint: 'Pour une longue question, ou quand la réponse vient de trois formations ou plus.' }) },
+            { title: 'Tutos filmés : découverte du logiciel', fields: modelFields('ai.capture_model', 'ai.capture_effort', { auto: 'Le Sonnet le plus récent', today: newest('sonnet'), only: 'capture', effort: 'moyen', hint: 'Trouve son chemin dans le logiciel du client et écrit le scénario. La liste ne montre que les modèles essayés sur un écran.' }) },
+            { title: 'Tutos filmés : surveillance du tournage', fields: modelFields('ai.capture_guard_model', 'ai.capture_guard_effort', { auto: 'Le Haiku le plus récent', today: newest('haiku'), only: 'capture_guard', effort: 'moyen', hint: 'Vérifie l’écran avant chaque geste : un modèle lent ralentit tout le tournage. La liste ne montre que les modèles essayés sur un écran.' }) },
+            { title: 'Films, qualité Standard', fields: modelFields('ai.film_standard_model', 'ai.film_standard_effort', { auto: 'Le Sonnet le plus récent', today: newest('sonnet'), only: 'film_standard', effort: 'élevé', hint: 'Claude seulement : l’atelier de films est bâti dessus. L’estimation montrée au client suit le prix du modèle choisi.' }) },
+            { title: 'Films, qualité Avancé', fields: modelFields('ai.film_advanced_model', 'ai.film_advanced_effort', { auto: 'L’Opus le plus récent', today: newest('opus'), only: 'film_advanced', effort: 'élevé', hint: 'Le client choisit Standard ou Avancé au moment de demander son film.' }) },
+            { title: 'Quiz', fields: modelFields('ai.quiz_model', null, { auto: 'Le modèle des petites tâches', today: (ctx) => aiModelOptions(ctx).find((m) => m.value === ctx.values['ai.model_fast']), hint: 'Écrit les questions à partir des leçons.' }) },
+            {
+                title: 'Tout le reste',
+                fields: [
+                    { key: 'ai.model_primary', type: 'select', label: 'Modèle principal', default: 'claude-sonnet-5-5', options: aiModelOptions, hint: 'Prend la place d’un modèle éteint, et écrit les articles du site.' },
+                    { key: 'ai.model_fast', type: 'select', label: 'Modèle des petites tâches', default: 'claude-haiku-5-5', options: (ctx) => aiModelOptions(ctx).filter((m) => !String(m.value).startsWith('claude-fable')), hint: 'Titres, textes de voix off, scripts et réponses des webinaires, résumé des longues conversations, retouches d’un passage.' },
+                    { key: 'ai.model_advisor', type: 'select', label: __('Adviser'), default: 'auto', options: (ctx) => [{ value: 'auto', label: __('The newest Opus') }, { value: 'none', label: __('No adviser') }, ...aiModelOptions(ctx).filter((m) => /^claude-(sonnet|opus|fable)-/.test(m.value))], hint: __('Asked for a second opinion by the agent of the chat before a big job, or when it is stuck. It must be stronger than the model of the conversation; otherwise nobody is asked. Its tokens are charged at its own price.') },
+                ],
+            },
+            { title: 'Recherche dans les documents et les formations', fields: [], render: () => <SearchModel /> },
+            { title: 'Réglés sur leur propre page', fields: [], render: () => <OtherModelPages /> },
+            { title: 'Fixes, rien à choisir', fields: [], render: ({ catalog }) => <FixedModels catalog={catalog} /> },
         ],
     },
     claude: {
@@ -927,12 +1042,8 @@ const PAGES = () => ({
         sections: [
             { fields: [secret('anthropic.api_key', __('Anthropic API key'), { hint: __('The desktop agents reach Claude through the platform: this key stays here and never reaches them. The film studio works with it too.') })] },
             {
-                title: __('Agentic engine model roles'),
+                title: 'Travail de l’agent',
                 fields: [
-                    { key: 'ai.model_primary', type: 'select', label: __('Primary model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: 'Sert partout où aucun autre modèle n’est choisi. Le modèle de chaque chat se règle dans Modèles des chats.' },
-                    { key: 'ai.model_fast', type: 'select', label: __('Fast model'), default: 'claude-haiku-5-5', options: (ctx) => aiModelOptions(ctx).filter((m) => !String(m.value).startsWith('claude-fable')), hint: __('Powers short titles, slide scripts, clustering, context compaction and fast helper tasks.') },
-                    { key: 'ai.model_complex', type: 'select', label: __('Complex reasoning model'), default: 'claude-sonnet-5-5', options: aiModelOptions, hint: __('Used when an AI surface escalates multi-source or deep synthesis tasks.') },
-                    { key: 'ai.model_advisor', type: 'select', label: __('Adviser'), default: 'auto', options: (ctx) => [{ value: 'auto', label: __('The newest Opus') }, { value: 'none', label: __('No adviser') }, ...aiModelOptions(ctx).filter((m) => /^claude-(sonnet|opus|fable)-/.test(m.value))], hint: __('Asked for a second opinion by the agent of the chat before a big job, or when it is stuck. It must be stronger than the model of the conversation; otherwise nobody is asked. Its tokens are charged at its own price.') },
                     { key: 'ai.work_budget', type: 'number', min: 20, max: 100000, step: 50, label: 'Limite par travail, en crédits', placeholder: '500', hint: 'Ce que l’agent peut dépenser pour une demande sans signe de son créateur. Arrivé là, il remet ce qui est fait et propose de continuer. Vide : 500. Chaque entreprise peut choisir la sienne dans ses paramètres.' },
                 ],
             },
@@ -1189,8 +1300,8 @@ const GROUPS = () => [
             ['mail', Mail, __('E-mail'), __('Sender of the e-mails')],
             ['smtp', Server, 'SMTP', __('Mail server')],
             ['storage', Database, __('Storage'), __('Where the files are stored')],
-            ['chats', MessageSquare, 'Modèles des chats', 'Le modèle et le niveau de réflexion de chaque chat'],
-            ['claude', Sparkles, 'Claude', __('Key used by the desktop agents & assistant')],
+            ['chats', Sparkles, 'Modèles de l’IA', 'Quel modèle travaille dans chaque module, et à quel niveau'],
+            ['claude', Key, 'Claude', __('Key used by the desktop agents & assistant')],
             ['openrouter', Route, 'OpenRouter', __('Models catalog, images, videos & Lyria 3 music')],
             ['video-vision', Film, 'Analyse des vidéos', 'GPT-6.3 Astra (OpenAI), OpenRouter ou Claude — audio natif, zoom temporel et mode persistant'],
             ['voice', AudioLines, __('Voice, GPT-Live & AI Webinars'), __('OpenAI, GPT-Live, ElevenLabs or Piper')],
@@ -1953,8 +2064,8 @@ function KnowledgeCard() {
                     <Check
                         label={__('Search by meaning')}
                         ok={k.meaning}
-                        text={k.meaning ? 'OpenAI' : __('Words only')}
-                        hint={k.meaning ? null : __('Enter the OpenAI key in Settings, Voice-over: the assistant then also finds by meaning.')}
+                        text={k.meaning ? k.models.find((m) => m.value === k.model)?.label : __('Words only')}
+                        hint={k.meaning ? (k.to_read > 0 ? `${k.to_read} passages encore à lire avec ce modèle` : null) : __('Enter the OpenAI key in Settings, Voice-over: the assistant then also finds by meaning.')}
                     />
                 </ul>
             )}

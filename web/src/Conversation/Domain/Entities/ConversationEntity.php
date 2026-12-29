@@ -214,10 +214,17 @@ class ConversationEntity implements WorkspaceScoped
         return $this->creationMode;
     }
 
+    /** Leaving a module forgets what was chosen for it: no screen shows it any more. */
     public function useCreationMode(?string $mode): void
     {
         $clean = is_string($mode) ? strtolower(trim($mode)) : null;
         $this->creationMode = in_array($clean, ['tutorial', 'capsule', 'webinar', 'course'], true) ? $clean : null;
+        if ($this->creationMode !== 'tutorial') {
+            $this->executionTarget = 'workstation';
+        }
+        if ($this->creationMode !== 'capsule') {
+            [$this->aspectRatio, $this->targetDurationS, $this->filmQuality] = [null, null, 'standard'];
+        }
     }
 
     public function getExecutionTarget(): string

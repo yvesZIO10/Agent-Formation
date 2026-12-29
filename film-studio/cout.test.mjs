@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coutDuPassage, coutReel, modeleDe, plafondPourSdk } from './cout.mjs';
+import { coutDuPassage, coutReel, plafondPourSdk } from './cout.mjs';
 
 test('le scénario, le film puis la retouche ne paient chacun que leur part', () => {
   assert.equal(coutDuPassage(0.86, 's', null), 0.86);
@@ -29,10 +29,10 @@ test('Sonnet 5.6 est compté à son vrai prix, les autres modèles ne bougent pa
   assert.equal(plafondPourSdk(15, 'claude-opus-5-6'), 15);
 });
 
-test('la qualité choisie décide du modèle', () => {
-  const env = { FILM_MODEL: 'claude-opus-5-6' };
-  assert.equal(modeleDe('standard', env), 'claude-sonnet-5-6');
-  assert.equal(modeleDe('advanced', env), 'claude-opus-5-6');
-  assert.equal(modeleDe(null, env), 'claude-opus-5-6', "un film demandé avant ce choix ne change pas de modèle");
-  assert.equal(modeleDe('standard', { ...env, FILM_MODEL_STANDARD: 'autre' }), 'autre');
+test('un modèle que le SDK ne connaît pas est recompté à ses jetons, aux prix de la plateforme', () => {
+  const prix = { input: 2, output: 10, cache_read: 0.1, cache_write: 2.5 };
+  const u = { inputTokens: 44, outputTokens: 42927, cacheReadInputTokens: 1678121, cacheCreationInputTokens: 148118, costUSD: 2.3792842, costBasis: 'unknown' };
+  assert.ok(Math.abs(coutReel(2.3792842, { 'claude-sonnet-9': u }, prix, 'claude-sonnet-9') - 1.1896421) < 1e-6);
+  assert.equal(coutReel(2, { 'claude-sonnet-9': { ...u, costUSD: 2, costBasis: 'list' } }, prix, 'claude-sonnet-9'), 2);
+  assert.equal(coutReel(2, { autre: { ...u, costUSD: 2 } }, prix, 'claude-sonnet-9'), 2, 'les prix ne valent que pour le modèle réglé');
 });

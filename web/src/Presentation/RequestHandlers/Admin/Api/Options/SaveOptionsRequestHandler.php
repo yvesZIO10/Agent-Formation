@@ -8,7 +8,9 @@ use Adbar\Dot;
 use Ai\Application\AgentLimits;
 use Ai\Application\AiModels;
 use Ai\Application\VideoVision\VideoVisionEngine;
+use Ai\Application\ModuleModels;
 use Ai\Domain\Entities\AiModelEntity;
+use Assistant\Infrastructure\Embeddings;
 use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use JsonException;
@@ -41,6 +43,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         private string $uploadDir,
         ?ImageUploadHelper $helper = null,
         private ?AiModels $aiModels = null,
+        private ?Embeddings $embeddings = null,
     ) {
         $this->helper = $helper;
     }
@@ -288,7 +291,7 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         }
         $allowed = $this->allowedLlmKeys();
         $ai = (array) $payload->ai;
-        foreach (['model_primary', 'model_fast', 'model_complex', 'model_advisor', 'creator_model', 'sop_model'] as $key) {
+        foreach (['model_primary', 'model_fast', 'model_complex', 'model_advisor', 'creator_model', 'sop_model', 'quiz_model', ...array_map(static fn(string $m): string => $m . '_model', array_keys(ModuleModels::LINES))] as $key) {
             if (!array_key_exists($key, $ai)) {
                 continue;
             }
@@ -303,13 +306,14 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
             }
             // The fast helpers turn thinking off, which Fable refuses.
             $unfit = ($key === 'model_fast' && str_starts_with($val, 'claude-fable'))
-                || ($key === 'model_advisor' && preg_match('/\\Aclaude-(sonnet|opus|fable)-/', $val) !== 1);
+                || ($key === 'model_advisor' && preg_match('/\\Aclaude-(sonnet|opus|fable)-/', $val) !== 1)
+                || (isset(ModuleModels::LINES[substr($key, 0, -6)]) && !in_array($val, $this->modelsOf(substr($key, 0, -6)), true));
             if (!in_array($val, $allowed, true) || $unfit) {
                 throw new UnprocessableEntityException('Choose an enabled AI model of the list.', "ai.{$key}");
             }
             $ai[$key] = $val;
         }
-        $this->normalizeEfforts($ai, 'ai', ['creator_effort', 'sop_effort']);
+        $this->normalizeEfforts($ai, 'ai', ['creator_effort', 'sop_effort', ...array_map(static fn(string $m): string => $m . '_effort', array_keys(ModuleModels::LINES))]);
         if (array_key_exists('work_budget', $ai)) {
             $budget = trim((string) $ai['work_budget']);
             if ($budget !== '' && (!ctype_digit($budget) || (int) $budget < AgentLimits::LEAST_BUDGET || (int) $budget > AgentLimits::MOST_BUDGET)) {
@@ -410,6 +414,15 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
     }
 
     /** @return list<string> */
+    private function modelsOf(string $module): array
+    {
+        return array_map(
+            static fn(AiModelEntity $m): string => $m->getModelKey(),
+            array_values(array_filter($this->aiModels?->all() ?? [], static fn(AiModelEntity $m): bool => ModuleModels::fits($module, $m))),
+        );
+    }
+
+    /** @return list<string> */
     private function allowedLlmKeys(): array
     {
         $keys = \Assistant\Application\LearnerAssistant::MODELS;
@@ -439,6 +452,9 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
             if (array_key_exists($key, $assistant) && !in_array($assistant[$key], $allowed, true)) {
                 throw new UnprocessableEntityException('Choose an enabled AI model of the list.', "assistant.{$key}");
             }
+        }
+        if (array_key_exists('embedding_model', $assistant) && !(is_string($assistant['embedding_model']) && isset(Embeddings::MODELS[$assistant['embedding_model']]) && $this->embeddings?->isConfigured($assistant['embedding_model']))) {
+            throw new UnprocessableEntityException('Choisissez un modèle de la liste dont la clé est enregistrée.', 'assistant.embedding_model');
         }
         $this->normalizeEfforts($assistant, 'assistant', ['effort', 'effort_complex']);
         if (array_key_exists('daily_limit', $assistant)) {
