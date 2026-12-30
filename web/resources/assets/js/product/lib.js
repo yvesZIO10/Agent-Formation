@@ -465,26 +465,7 @@ export function humanMemoryTitle(name) {
     return stem.charAt(0).toUpperCase() + stem.slice(1);
 }
 
-/** What is being written in a thread, kept on this device until it is sent. */
-const DRAFT_KEY = (id) => `chat-draft:${id}`;
-export const readDraft = (id) => {
-    try {
-        return localStorage.getItem(DRAFT_KEY(id)) || '';
-    } catch {
-        return '';
-    }
-};
-export const saveDraft = (id, value) => {
-    try {
-        if (value) {
-            localStorage.setItem(DRAFT_KEY(id), value);
-        } else {
-            localStorage.removeItem(DRAFT_KEY(id));
-        }
-    } catch {
-        // Storage unavailable.
-    }
-};
+export { readDraft, readDraftChoices, saveDraft } from './draft.js';
 
 /** The request of someone without a plan yet, kept on this device until the plan is paid, then sent (one per thread). */
 const PLAN_REQUEST = 'chat-plan:';

@@ -127,7 +127,7 @@ final class FilmStudioTest extends AgentTestCase
         $em->flush();
         /** @var MakeFilmTool $tool */
         $tool = $this->service(MakeFilmTool::class);
-        $order = ['title' => 'Les trois réflexes', 'brief' => 'Un film de 45 secondes sur la sécurité en entrepôt.', 'style' => 'instruction-manual'];
+        $order = ['title' => 'Les trois réflexes', 'brief' => 'Un film de 45 secondes sur la sécurité en entrepôt.', 'style' => 'instruction-manual', 'duration_sec' => 45];
         // A scenario is only written: no click. Making a film again is on a click.
         self::assertNotContains('make_film', ConversationToolbox::CONFIRMED);
         self::assertFalse($tool->needsConfirmation($conversation, $order));
@@ -220,7 +220,8 @@ final class FilmStudioTest extends AgentTestCase
             [$id, -200, $id],
         );
         $price = fn(): array => $this->json($this->request('GET', "/api/workspaces/{$this->c->id()}/media/$id", $this->c->owner))['data'];
-        self::assertEquals([200, 500], [$price()['film_credits'], $price()['film_estimate']['estimated_credits']]);
+        // The length asked above reaches the price: a short film costs less beside its scenario.
+        self::assertEquals([200, 341.5], [$price()['film_credits'], $price()['film_estimate']['estimated_credits']]);
         self::assertTrue($price()['film_estimate']['sufficient']);
 
         // The creator asks for a change, in the thread: the same conversation of the studio writes it again.

@@ -202,7 +202,10 @@ final class ProfitabilityAndEntitlementsTest extends PaystackTestCase
         $credits->consume($ws, null, 'film', 100.0, $film);
         self::assertSame(170.0, $estimator->forToolCall($ws, 'make_film', ['retouch' => true, 'film' => $film])['estimated_credits']);
         self::assertSame(370.0, $estimator->ofFilm($ws, $film)['making']['estimated_credits']);
-        self::assertSame(250.0, $estimator->ofFilm($ws, $film, 'standard')['making']['estimated_credits']);
+        // The films really made: 220 credits for a scenario of 151.76 (15 s), 1.9 times the scenario for 155 s.
+        self::assertEqualsWithDelta(220, 1.5176 * $estimator->ofFilm($ws, $film, 'standard', 15)['making']['estimated_credits'], 33);
+        self::assertEqualsWithDelta(190, $estimator->ofFilm($ws, $film, 'standard', 155)['making']['estimated_credits'], 29);
+        self::assertSame(176.0, $estimator->ofFilm($ws, $film, 'standard')['making']['estimated_credits']);
         self::assertNull($estimator->ofFilm($ws, 'inconnu')['making']);
         self::assertLessThan($estimate['estimated_credits'] / 3, $estimator->forToolCall($ws, 'make_film', ['duration_sec' => 60, 'quality' => 'standard'])['estimated_credits']);
 

@@ -16,7 +16,7 @@ import { ChromeTabCaptureDialog } from './ChromeTabCaptureDialog';
 import { VideoUrlImportDialog } from './VideoUrlImportDialog';
 import { QuestionCard } from './QuestionCard';
 import { AgentStopped, Forbidden, LoadError, Loading } from '../common';
-import { CREDITS_UPDATED, announceCreditsExhausted, api, canManage, canSeeTeams, cn, creditsText, focusComposer, humanError, humanMemoryTitle, isCreditsExhaustedCode, onPhone, readDraft, readPlanRequest, requestHeaders, saveDraft, savePlanRequest, timezone, upload, useResource } from '../lib';
+import { CREDITS_UPDATED, announceCreditsExhausted, api, canManage, canSeeTeams, cn, creditsText, focusComposer, humanError, humanMemoryTitle, isCreditsExhaustedCode, onPhone, readDraft, readDraftChoices, readPlanRequest, requestHeaders, saveDraft, savePlanRequest, timezone, upload, useResource } from '../lib';
 import { EVENT_TYPES, applyEvent, costOf, foldSteps, fromServer, isBusy, stoppedTurn, turnStart } from './thread-events.js';
 import { HELPER_TOOLS, HelpersCard } from './HelpersCard';
 import { toolLabel, VIDEO_TOOLS } from './tool-labels';
@@ -2913,11 +2913,13 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
     // Asked without a plan: the request stays in the thread and leaves by itself once the plan is there.
     const [awaiting, setAwaiting] = useState(() => readPlanRequest(id));
     const planTried = useRef(false);
-    const [creationMode, setCreationMode] = useState(() => location.state?.creationMode || null);
-    const [executionTarget, setExecutionTarget] = useState(() => location.state?.executionTarget || 'workstation');
-    const [aspectRatio, setAspectRatio] = useState(() => location.state?.aspectRatio || null);
-    const [targetDurationS, setTargetDurationS] = useState(() => location.state?.durationS || null);
-    const [filmQuality, setFilmQuality] = useState('standard');
+    // The choices left with the draft are newer than those of the page before and of the thread.
+    const [drafted] = useState(() => readDraftChoices(id));
+    const [creationMode, setCreationMode] = useState(() => (drafted || location.state)?.creationMode || null);
+    const [executionTarget, setExecutionTarget] = useState(() => (drafted || location.state)?.executionTarget || 'workstation');
+    const [aspectRatio, setAspectRatio] = useState(() => (drafted || location.state)?.aspectRatio || null);
+    const [targetDurationS, setTargetDurationS] = useState(() => (drafted ? drafted.targetDurationS : location.state?.durationS) || null);
+    const [filmQuality, setFilmQuality] = useState(() => drafted?.filmQuality || 'standard');
     const [selectedTemplate, setSelectedTemplate] = useState(() => location.state?.template || null);
     const [targetLesson, setTargetLesson] = useState(() => location.state?.targetLesson || readTargetLesson(id));
     const [placingTarget, setPlacingTarget] = useState(false);
@@ -2956,9 +2958,11 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
 
     const textRef = useRef(text);
     textRef.current = text;
+    const loaded = messages !== null;
     useEffect(() => {
-        saveDraft(id, [outgoing?.text, text].filter(Boolean).join('\n\n'));
-    }, [id, text, outgoing]);
+        // Before the thread has come, its choices are not known yet: nothing is kept over them.
+        saveDraft(id, [outgoing?.text, text].filter(Boolean).join('\n\n'), loaded ? { creationMode, executionTarget, aspectRatio, targetDurationS, filmQuality } : undefined);
+    }, [id, text, outgoing, loaded, creationMode, executionTarget, aspectRatio, targetDurationS, filmQuality]);
     const shown = useMemo(() => {
         // The events may bring the message before the answer to its sending does.
         const sent = outgoing && messages?.some((m) => m.key === outgoing.id);
@@ -3205,6 +3209,9 @@ function Thread({ workspace, user, id, thread, title, canvas, canvasVideoOpen, o
                 return;
             }
             show.current(thread);
+            if (drafted) {
+                return;
+            }
             if (thread.creation_mode) setCreationMode(thread.creation_mode);
             if (thread.execution_target) setExecutionTarget(thread.execution_target);
             if (thread.aspect_ratio) setAspectRatio(thread.aspect_ratio);
