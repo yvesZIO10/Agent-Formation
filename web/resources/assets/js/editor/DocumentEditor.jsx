@@ -11,7 +11,7 @@ import { Keys } from '../product/ui/keys';
 import { IconButton } from '../product/ui/icon-button';
 import { Tooltip } from '../product/ui/tooltip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../product/ui/dropdown-menu';
-import { CommentMarks, commentMarksKey } from './comment-marks.js';
+import { CommentMarks, showCommentMarks } from './comment-marks.js';
 import { markdown, wordExtensions } from './extensions.js';
 import { host } from './host.js';
 import { BLOCKS, BlockHandle, BubbleBar, RoleMention, SlashCommand } from './menus.jsx';
@@ -321,7 +321,7 @@ export function DocumentEditor({
     const quoted = JSON.stringify((comments || []).filter((c) => c.quote).map((c) => ({ id: c.id, quote: c.quote })));
     useEffect(() => {
         if (editor && !editor.isDestroyed) {
-            editor.view.dispatch(editor.state.tr.setMeta(commentMarksKey, JSON.parse(quoted)));
+            showCommentMarks(editor, JSON.parse(quoted));
         }
     }, [editor, quoted]);
     const history = useEditorState({

@@ -7,6 +7,7 @@ import { __ } from '../../base/translate';
 import { api, cn, creditsText, humanError } from '../lib';
 import { VideoProgressCard } from '../media/VideoProgressCard';
 import { Button } from '../ui/button';
+import { SegmentedControl } from '../components/ui/Controls';
 
 // The block editor of the documents of the canvas: a scenario is modified as they are.
 const DocumentEditor = lazy(() => import('./Canvas.jsx').then((m) => ({ default: m.DocumentEditor })));
@@ -119,24 +120,16 @@ export function FilmMaking({ film, progress, workspace, mediaId, onChanged, cred
                         {review && editing && <span className="text-xs text-[var(--ds-text-muted)]">{draft === null ? __('No change yet.') : __('Changes not saved.')}</span>}
                         {review && (
                             // The same switch as on a document of the canvas: read first, « Modify » opens the editor.
-                            <div className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-[var(--ds-fill-ghost-hover)]/80 p-0.5 text-xs font-medium" role="group" aria-label={__('Display')}>
-                                {[[false, BookOpen, __('Reading'), 'film-plan-read'], [true, Pencil, __('Modify'), 'film-plan-edit']].map(([key, ModeIcon, label, testId]) => (
-                                    <button
-                                        key={testId}
-                                        type="button"
-                                        aria-pressed={editing === key}
-                                        disabled={busy !== null}
-                                        onClick={() => (key ? setEditing(true) : read())}
-                                        data-testid={testId}
-                                        className={cn(
-                                            'inline-flex hit h-6 items-center gap-1.5 rounded-md px-2.5 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5',
-                                            editing === key ? 'bg-[var(--ds-surface-1)] text-[var(--ds-text-primary)] ring-1 ring-[var(--ds-border-divider)]/70' : 'text-[var(--ds-text-secondary)] enabled:hover:text-[var(--ds-text-primary)]',
-                                        )}
-                                    >
-                                        <ModeIcon />{label}
-                                    </button>
-                                ))}
-                            </div>
+                            <SegmentedControl
+                                iconOnly
+                                ariaLabel={__('Display')}
+                                value={editing ? 'edit' : 'read'}
+                                onChange={(next) => (next === 'edit' ? setEditing(true) : read())}
+                                items={[
+                                    { id: 'read', label: __('Reading'), Icon: BookOpen, disabled: busy !== null, testId: 'film-plan-read' },
+                                    { id: 'edit', label: __('Modify'), Icon: Pencil, disabled: busy !== null, testId: 'film-plan-edit' },
+                                ]}
+                            />
                         )}
                         {review && editing && (
                             <Button size="sm" busy={busy === 'scenario'} disabled={busy !== null || draft === null || draft.trim() === ''} onClick={saveScenario} data-testid="film-plan-save">
