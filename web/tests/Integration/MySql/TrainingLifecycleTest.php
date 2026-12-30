@@ -156,6 +156,12 @@ final class TrainingLifecycleTest extends AgentTestCase
         $this->correct($steps);
     }
 
+    /** A text typed into a blank document aims at no field: the creator can still correct such a scenario (Word, 28/12). */
+    public function testATextTypedStraightIntoThePageNeedsNoTarget(): void
+    {
+        self::assertGreaterThan(0, $this->correct([['action' => 'type', 'cible' => '', 'valeur' => 'Compte rendu']]));
+    }
+
     /** @param list<array<string,mixed>> $steps */
     private function correct(array $steps): int
     {

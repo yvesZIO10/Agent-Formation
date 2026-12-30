@@ -656,7 +656,7 @@ class MediaPlayback
 
             return $label !== '' ? "Étape {$number} · {$label}" : "Étape {$number}";
         }
-        $target = (string) ($step['cible'] ?? '');
+        $target = trim((string) ($step['cible'] ?? ''));
         $value = (string) ($step['valeur'] ?? '');
         $named = self::named($target);
         $said = match ($step['action'] ?? '') {
