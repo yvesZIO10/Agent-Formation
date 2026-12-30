@@ -104,3 +104,12 @@ test('a target with quotes in it, as the agent writes them, comes back whole', (
     ];
     assert.ok(sameGestures(fromMarkdown(toMarkdown({ etapes: steps })).etapes, steps));
 });
+
+test('text typed straight into the page names no field, and comes back the same', () => {
+    const steps = [{ action: 'type', cible: '', valeur: 'Compte rendu de réunion' }];
+    const md = toMarkdown({ etapes: steps });
+    assert.equal(md, '## Étape 1 · Saisir « Compte rendu de réunion »');
+    assert.ok(sameGestures(fromMarkdown(md).etapes, steps));
+    // A document written before this fix still reads.
+    assert.ok(sameGestures(fromMarkdown('## Étape 1 · Saisir « Compte rendu de réunion » dans «  »').etapes, steps));
+});

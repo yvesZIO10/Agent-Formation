@@ -42,7 +42,8 @@ export function sameGestures(a, b) {
 function say(step) {
     const g = gesture(step);
     if (g.action === 'type') {
-        return `Saisir « ${g.valeur} » dans « ${g.cible} »`;
+        // Typed straight into the page (a blank document): no field to name.
+        return g.cible.trim() === '' ? `Saisir « ${g.valeur} »` : `Saisir « ${g.valeur} » dans « ${g.cible} »`;
     }
     if (g.action === 'key') {
         return g.cible === '' || g.cible === KEYBOARD ? `Touche « ${g.valeur} »` : `Touche « ${g.valeur} » sur « ${g.cible} »`;
@@ -68,6 +69,10 @@ function hear(heading) {
     let m = text.match(/^Saisir\s+«\s?(.*)\s?»\s+dans\s+«\s?(.*?)\s?»$/i);
     if (m) {
         return { action: 'type', valeur: m[1].trim(), cible: m[2].trim(), ...flags };
+    }
+    m = text.match(/^Saisir\s+«\s?(.*)\s?»$/i);
+    if (m) {
+        return { action: 'type', valeur: m[1].trim(), cible: '', ...flags };
     }
     m = text.match(/^Glisser\s+de\s+«\s?(.*?)\s?»\s+vers\s+«\s?(.*?)\s?»$/i);
     if (m) {

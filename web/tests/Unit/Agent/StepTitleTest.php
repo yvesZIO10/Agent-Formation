@@ -25,6 +25,7 @@ final class StepTitleTest extends TestCase
             $title('left_click', "Lien bleu « Côte d'Ivoire » dans la première phrase de l'article, après « de la »"),
         );
         self::assertSame('Étape 1 · Saisir « Diallo » dans zone « Client »', $title('type', 'Zone « Client »', 'Diallo'));
+        self::assertSame('Étape 1 · Saisir « Compte rendu »', $title('type', ' ', 'Compte rendu'), 'typed into the page: no empty quotes');
         self::assertSame('Étape 1 · Clic sur URL « /factures »', $title('left_click', 'URL « /factures » de la barre'), 'an acronym stays');
         self::assertSame('Étape 1 · Clic sur « Enregistrer »', $title('left_click', '« Enregistrer » en bas'));
         self::assertSame(

@@ -76,6 +76,7 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
                 'style' => ['type' => 'string', 'description' => "Le style choisi avec le créateur, par son identifiant : un style de la bibliothèque, ou un style gardé par l'entreprise. Sans lui, l'atelier choisit le style qui sert le mieux le sujet."],
                 'new_style_name' => ['type' => 'string', 'description' => "Pour créer un style propre à l'entreprise : le nom qu'elle lui donne, 60 caractères au plus."],
                 'aspect_ratio' => ['type' => 'string', 'enum' => array_keys(self::FORMATS), 'description' => 'Le format : 16:9 par défaut.'],
+                'duration_sec' => ['type' => 'integer', 'description' => "La durée voulue, en secondes : le prix annoncé au créateur en dépend. Avec `revise_plan`, seulement si elle change."],
                 'quality' => ['type' => 'string', 'enum' => ['standard', 'advanced'], 'description' => "La qualité : `standard` (« Standard », la moins chère) ou `advanced` (« Avancé », des images plus travaillées, plus chère). Sans elle, celle que le créateur a choisie dans la zone de saisie : ne la donne que si ses mots en demandent une autre. Elle vaut pour tout le film : pour en changer, le créateur annule le film et tu en demandes un nouveau."],
                 'brand_colors' => ['type' => 'boolean', 'description' => "Faux seulement si le créateur demande d'autres couleurs que celles de son entreprise. Vrai par défaut : l'atelier reçoit la palette du Brand Kit."],
                 'revise_plan' => ['type' => 'boolean', 'description' => 'Vrai pour corriger le scénario qui attend la validation du créateur.'],
@@ -91,13 +92,14 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
         if ($title === '' || mb_strlen($title) > self::TITLE_MAX || $brief === '' || mb_strlen($brief) > self::BRIEF_MAX) {
             throw new RuntimeException('Un film a un titre de 1 à ' . self::TITLE_MAX . ' caractères et un brief de 1 à ' . self::BRIEF_MAX . ' caractères.');
         }
+        $seconds = is_int($input['duration_sec'] ?? null) ? max(5, min(600, $input['duration_sec'])) : null;
         $previous = $conversation->getTrainingRequest() === null ? null : $this->playback->ofRequest($conversation->getTrainingRequest());
 
         if (($input['revise_plan'] ?? false) === true) {
             if ($previous === null || $previous->getStatus() !== MediaAssetEntity::UPLOADING || FilmJobs::stage($previous) !== FilmJobs::REVIEW) {
                 throw new ToolRefusal("Ce fil n'a pas de scénario de film en attente de validation.", "Si l'atelier l'écrit encore, attends son message. Pour un nouveau film, rappelle make_film sans `revise_plan`.");
             }
-            $this->films->revise($previous, $brief);
+            $this->films->revise($previous, $brief, $seconds);
 
             return [
                 'planning' => true,
@@ -115,7 +117,8 @@ final class MakeFilmTool extends TrainingTool implements ConfirmedWhen
         }
         // A new film starts by its scenario, which the creator validates before anything is made.
         $film = ['stage' => FilmJobs::PLAN, 'mode' => 'first', 'brief' => $brief, 'style' => $style, 'format' => self::FORMATS[$input['aspect_ratio'] ?? ''] ?? self::FORMATS['16:9'],
-            'quality' => in_array($input['quality'] ?? null, ['standard', 'advanced'], true) ? $input['quality'] : $conversation->getFilmQuality()];
+            'quality' => in_array($input['quality'] ?? null, ['standard', 'advanced'], true) ? $input['quality'] : $conversation->getFilmQuality(),
+            'seconds' => $seconds ?? $conversation->getTargetDurationS()];
         if (($input['brand_colors'] ?? true) === false) {
             // No palette of the company: FilmJobs gives it only to a film that has none.
             $film['palette'] = [];

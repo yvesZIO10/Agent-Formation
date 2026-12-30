@@ -470,19 +470,19 @@ class FilmJobs
     }
 
     /** The creator asks for changes to the scenario: the studio writes it again, in the same conversation. */
-    public function revise(MediaAssetEntity $asset, string $changes): void
+    public function revise(MediaAssetEntity $asset, string $changes, ?int $seconds = null): void
     {
-        $this->move($asset, self::PLAN, 'revise', $changes);
+        $this->move($asset, self::PLAN, 'revise', $changes, $seconds);
     }
 
-    private function move(MediaAssetEntity $asset, string $stage, string $mode, ?string $changes = null): void
+    private function move(MediaAssetEntity $asset, string $stage, string $mode, ?string $changes = null, ?int $seconds = null): void
     {
         if ($asset->getStatus() !== MediaAssetEntity::UPLOADING || self::stage($asset) !== self::REVIEW) {
             throw new InvalidArgumentException('This film has no scenario waiting for its creator.');
         }
         $narration = $asset->getNarration() ?? [];
         $narration['film'] = ['stage' => $stage, 'mode' => $mode, 'progress' => null, 'started_at' => null, 'reached' => null]
-            + ($changes === null ? [] : ['changes' => $changes]) + $narration['film'];
+            + ($changes === null ? [] : ['changes' => $changes]) + ($seconds === null ? [] : ['seconds' => $seconds]) + $narration['film'];
         $asset->narrate($narration);
         $asset->resetTries();
         $this->em->flush();

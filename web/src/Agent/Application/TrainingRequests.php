@@ -292,7 +292,8 @@ final class TrainingRequests
                 }
                 $line[$field] = $value;
             }
-            if (trim($line['cible']) === '') {
+            // Typing goes where the cursor already is, as in a blank document: like the agent, it needs no target.
+            if (trim($line['cible']) === '' && $line['action'] !== 'type') {
                 throw new InvalidArgumentException("Step {$n}: say what the gesture aims at (cible).");
             }
             if ($line['action'] === 'left_click_drag' && trim($line['valeur']) === '') {

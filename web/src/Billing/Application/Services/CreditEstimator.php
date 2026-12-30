@@ -28,15 +28,19 @@ final class CreditEstimator
      * ponytail: two films measured; measure again after a few made by Opus.
      */
     private const FILM_USD_BY_SECOND = 0.057;
+    /** A whole film in « Standard » (scenario and making): 1.86 $ for 15 s and 3.45 $ for 155 s measured (27 to 30/12), with a margin. */
+    private const STANDARD_USD = 1.80;
+    private const STANDARD_USD_BY_SECOND = 0.012;
     /**
-     * The « Standard » quality against the « Avancé » one above.
-     * ponytail: one film measured on 27/12 (3.45 $ for 155 s, a quarter), with a margin; measure again after a few.
+     * The making against its own scenario: 3.6 and 3.7 measured.
+     * ponytail: 6.8 on 26/12, but the studio then paid its memory again seven times, corrected since; measure the next « Avancé » film.
      */
-    private const STANDARD_SHARE = 0.3;
-    /** The making against its own scenario: 3.6 and 3.7 measured. It follows the style and the length by itself. */
     private const MAKING_BY_SCENARIO = 3.7;
-    /** The same in « Standard »: 1.9 measured once, with a margin. */
-    private const STANDARD_MAKING_BY_SCENARIO = 2.5;
+    /** The same in « Standard », where a scenario weighs more in a short film: 1.41 and 1.45 for 15 s, 1.9 for 155 s, with a margin. */
+    private const STANDARD_MAKING_BY_SCENARIO = 1.55;
+    private const STANDARD_MAKING_BY_SECOND = 0.0035;
+    /** The length taken for a film that did not say its own. */
+    private const USUAL_SECONDS = 60;
     /** A retouch against the film it corrects: from 1.35 to 2.1 measured. */
     private const RETOUCH_BY_MAKING = 1.7;
 
@@ -93,14 +97,17 @@ final class CreditEstimator
      *
      * @return array{debited:?float,making:array{estimated_credits:float,available_credits:float,share_pct:?float,sufficient:bool}|null}
      */
-    public function ofFilm(WorkspaceEntity $workspace, string $film, ?string $quality = null): array
+    public function ofFilm(WorkspaceEntity $workspace, string $film, ?string $quality = null, ?int $seconds = null): array
     {
         $debits = $this->credits->filmDebits($workspace, $film);
+        $byScenario = $quality === 'standard'
+            ? self::STANDARD_MAKING_BY_SCENARIO + self::STANDARD_MAKING_BY_SECOND * ($seconds ?? self::USUAL_SECONDS)
+            : self::MAKING_BY_SCENARIO;
 
         return $debits === [] ? ['debited' => null, 'making' => null] : [
             'debited' => round(array_sum($debits), 6),
             // The dearest passage is the first writing: its corrections, cheaper, say nothing of the making.
-            'making' => $this->against($workspace, round(max($debits) * ($quality === 'standard' ? self::STANDARD_MAKING_BY_SCENARIO : self::MAKING_BY_SCENARIO), 2)),
+            'making' => $this->against($workspace, round(max($debits) * $byScenario, 2)),
         ];
     }
 
@@ -172,7 +179,9 @@ final class CreditEstimator
 
             $standard = ($input['quality'] ?? null) === 'standard';
 
-            return round(($base + $duration * self::FILM_USD_BY_SECOND) * ($standard ? self::STANDARD_SHARE : 1) * $this->againstMeasured($standard), 3);
+            $usd = $standard ? self::STANDARD_USD + $duration * self::STANDARD_USD_BY_SECOND : $base + $duration * self::FILM_USD_BY_SECOND;
+
+            return round($usd * $this->againstMeasured($standard), 3);
         }
 
         if ($toolName === 'start_chapter_replay') {
