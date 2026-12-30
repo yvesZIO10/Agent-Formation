@@ -287,12 +287,13 @@ export function SegmentedControl({ items = [], value, onChange, iconOnly = false
                         role="tab"
                         aria-selected={active}
                         aria-label={it.label}
+                        disabled={it.disabled}
                         data-testid={it.testId}
                         onClick={() => onChange?.(id)}
                         className={cn(
-                            'inline-flex items-center justify-center gap-1.5 transition-colors duration-[var(--ds-dur-hover)]',
+                            'inline-flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-40 transition-colors duration-[var(--ds-dur-hover)]',
                             iconOnly ? 'hit h-6 w-[26px] px-0' : 'h-[26px] px-2.5 text-[12.5px]',
-                            active ? 'font-medium text-[var(--ds-text-primary)]' : 'font-normal text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-primary)]',
+                            active ? 'font-medium text-[var(--ds-text-primary)]' : 'font-normal text-[var(--ds-text-secondary)] enabled:hover:text-[var(--ds-text-primary)]',
                         )}
                         style={{
                             borderRadius: 'var(--ds-radius-xs)',

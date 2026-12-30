@@ -6,6 +6,7 @@ import { announceCreditsExhausted, api, cn, humanError, isCreditsExhaustedCode, 
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, ImageView } from '../ui/dialog';
 import { IconButton } from '../ui/icon-button';
+import { SegmentedControl } from '../components/ui/Controls';
 import { Tooltip } from '../ui/tooltip';
 import { useUnsavedGuard } from '../ui/unsaved-guard';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
@@ -615,30 +616,32 @@ export function Canvas({ workspace, thread, target, request, live, onSaved, onSw
                         <Play stroke={1.5} />
                     </IconButton>
                 )}
-                {!isVideo && view && !writing && (editing ? (
-                    <>
-                        <IconButton size="sm" label={__('Reading')} onClick={leave} data-testid="canvas-read">
-                            <BookOpen stroke={1.5} />
-                        </IconButton>
-                        <Button size="sm" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
-                            {gesturesChanged ? <><Play />{__('Save and rehearse')}</> : <><Check />{__('Save')}</>}
-                        </Button>
-                    </>
-                ) : (
-                    <IconButton
-                        size="sm"
-                        label={view.editable ? __('Modify') : (view.note || __('An earlier version, read only.'))}
-                        disabled={!view.editable}
-                        onClick={() => {
+                {!isVideo && view && !writing && (
+                    <SegmentedControl
+                        iconOnly
+                        className="shrink-0"
+                        ariaLabel={__('Display')}
+                        value={editing ? 'edit' : 'read'}
+                        onChange={(next) => {
+                            if (next === 'read') {
+                                leave();
+                                return;
+                            }
                             setMode('edit');
                             // The slides and their thumbnails need the room.
                             if (slides) setWide(true);
                         }}
-                        data-testid="canvas-edit"
-                    >
-                        <Pencil stroke={1.5} />
-                    </IconButton>
-                ))}
+                        items={[
+                            { id: 'read', label: __('Reading'), Icon: BookOpen, testId: 'canvas-read' },
+                            { id: 'edit', label: view.editable ? __('Modify') : (view.note || __('An earlier version, read only.')), Icon: Pencil, disabled: !view.editable, testId: 'canvas-edit' },
+                        ]}
+                    />
+                )}
+                {editing && !writing && (
+                    <Button size="sm" busy={saving} disabled={draft === null} onClick={() => save(draft)} data-testid="canvas-save">
+                        {gesturesChanged ? <><Play />{__('Save and rehearse')}</> : <><Check />{__('Save')}</>}
+                    </Button>
+                )}
                 {!isVideo && view && !writing && (
                     <DropdownMenu modal={false}>
                         <Tooltip label={__('More actions')} side="bottom">
