@@ -51,6 +51,14 @@ function decorations(doc, comments) {
     return DecorationSet.create(doc, found);
 }
 
+/**
+ * Underlines the passages of these comments. It is also the first transaction of a page: the empty line Tiptap then adds
+ * after a last list or table is not a change of the reader, so none of it goes into the undo history.
+ */
+export function showCommentMarks(editor, comments) {
+    editor.view.dispatch(editor.state.tr.setMeta(commentMarksKey, comments).setMeta('addToHistory', false));
+}
+
 export const CommentMarks = Extension.create({
     name: 'commentMarks',
     addOptions() {

@@ -7,7 +7,7 @@ import { IconPhotoPlus as ImagePlus, IconLoader2 as Loader2 } from '@tabler/icon
 import { __ } from '../base/translate';
 import { cn } from '../product/lib/ui.js';
 import { useImageUrl } from './host.js';
-import { CommentMarks, commentMarksKey } from './comment-marks.js';
+import { CommentMarks, showCommentMarks } from './comment-marks.js';
 import { BubbleBar } from './menus.jsx';
 import { VisualRenderer } from './visuals/VisualRenderer.jsx';
 import { VISUAL_ICONS } from './visuals/visual-icons.js';
@@ -168,7 +168,7 @@ function CanvasTextBoxEditor({
     const quoted = JSON.stringify((comments || []).filter((c) => c.quote).map((c) => ({ id: c.id, quote: c.quote })));
     useEffect(() => {
         if (editor && !editor.isDestroyed) {
-            editor.view.dispatch(editor.state.tr.setMeta(commentMarksKey, JSON.parse(quoted)));
+            showCommentMarks(editor, JSON.parse(quoted));
         }
     }, [editor, quoted]);
 
