@@ -36,6 +36,7 @@ class PlanResource implements JsonSerializable
             'learner_credits' => $p->getLearnerCredits(),
             'billing_cycle' => $p->getBillingCycle(),
             'member_cap' => $p->getMemberCap(),
+            'creator_cap' => $p->getCreatorCap(),
             'storage_cap_bytes' => $p->getStorageCapBytes(),
             'tier' => $p->getTier(),
             'feature_flags' => $p->getFeatureFlags(),

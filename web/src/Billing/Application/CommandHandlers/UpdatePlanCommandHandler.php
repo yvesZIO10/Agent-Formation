@@ -66,6 +66,10 @@ class UpdatePlanCommandHandler
             $plan->setMemberCap($cmd->memberCap);
         }
 
+        if (array_key_exists('creator_cap', $cmd->caps)) {
+            $plan->setCreatorCap($cmd->caps['creator_cap']);
+        }
+
         if (array_key_exists('storage_cap_bytes', $cmd->caps)) {
             $plan->setStorageCapBytes($cmd->caps['storage_cap_bytes']);
         }

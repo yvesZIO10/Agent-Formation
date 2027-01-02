@@ -74,7 +74,7 @@ class UpdatePlanRequestHandler extends PlanApi implements
                 );
             }
 
-            foreach (['storage_cap_bytes', 'learner_seat_price', 'creator_credits', 'learner_credits'] as $cap) {
+            foreach (['creator_cap', 'storage_cap_bytes', 'learner_seat_price', 'creator_credits', 'learner_credits'] as $cap) {
                 if (property_exists($payload, $cap)) {
                     $cmd->caps[$cap] = $payload->$cap === null || $payload->$cap === ''
                         ? null
@@ -154,6 +154,7 @@ class UpdatePlanRequestHandler extends PlanApi implements
             )),
             'description' => 'string',
             'member_cap' => 'integer|min:0|nullable',
+            'creator_cap' => 'integer|min:1|max:1000|nullable',
             'storage_cap_bytes' => 'integer|min:0|nullable',
             'learner_seat_price' => 'integer|min:0',
             'creator_credits' => 'integer|min:0|max:100000000',

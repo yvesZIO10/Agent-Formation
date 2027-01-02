@@ -34,6 +34,7 @@ class PlanSnapshotResource implements JsonSerializable
             'config' => $plan->getResolvedConfig()->toArray(),
             'resolved_features' => $plan->getResolvedConfig()->allFeatures(),
             'member_cap' => $plan->getMemberCap(),
+            'creator_cap' => $plan->getCreatorCap(),
             'storage_cap_bytes' => $plan->getStorageCapBytes(),
             'created_at' => new DateTimeResource($plan->getCreatedAt()),
             'updated_at' => new DateTimeResource($plan->getUpdatedAt()),

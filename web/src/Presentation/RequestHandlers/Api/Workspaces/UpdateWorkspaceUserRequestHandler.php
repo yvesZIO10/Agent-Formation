@@ -71,7 +71,7 @@ class UpdateWorkspaceUserRequestHandler extends WorkspaceApi implements
                     : 'Every Learner seat is taken: the owner adds seats on the Subscription page.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 previous: $th,
-                errorCode: 'seats_exhausted',
+                errorCode: $th->errorCode(),
             );
         }
 

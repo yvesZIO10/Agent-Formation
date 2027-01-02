@@ -101,6 +101,7 @@ class PublicPricingRequestHandler extends AbstractRequestHandler implements Requ
                 'creator_credits' => $plan->getCreatorCredits(),
                 'learner_credits' => $plan->getLearnerCredits(),
                 'member_cap' => $plan->getMemberCap()->value,
+                'creator_cap' => $plan->getCreatorCap(),
                 'storage_cap_bytes' => $plan->getStorageCapBytes(),
                 'features' => $features,
             ];

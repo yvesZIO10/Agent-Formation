@@ -18,6 +18,7 @@ use Doctrine\DBAL\ParameterType;
 use Psr\Http\Message\ResponseInterface;
 use Shared\Domain\ValueObjects\CurrencyCode;
 use Workspace\Domain\Entities\WorkspaceEntity;
+use User\Domain\ValueObjects\Role;
 
 /**
  * The seats, exactly as Claude Team (décision du 10/11): one seat per person,
@@ -146,6 +147,34 @@ final class SeatsTest extends PaystackTestCase
         $again = $activate();
         self::assertSame(422, $again->getStatusCode(), (string) $again->getBody());
         self::assertSame('free_plan_used', $this->json($again)['code']);
+    }
+
+    /** Décision du 02/01/2027: one person tries the free plan, and a creator more is a seat paid. */
+    public function testThePlanLimitsItsCreators(): void
+    {
+        $plan = $this->plan();
+        $admin = $this->user('plans@seats.test');
+        $admin->setRole(Role::ADMIN);
+        $this->em()->flush();
+        $set = fn(?int $cap): ResponseInterface => $this->request('POST', "/admin/api/plans/{$plan->getId()}", $admin, ['creator_cap' => $cap]);
+        $buy = fn(int $creators): ResponseInterface => $this->asOwner('POST', '/api/billing/seats', ['creator_seats' => $creators, 'learner_seats' => 2]);
+
+        self::assertSame(400, $set(0)->getStatusCode(), 'the owner always has a seat');
+        self::assertSame(3, $this->json($set(3))['creator_cap']);
+        $this->connection()->executeStatement('UPDATE plan_snapshot SET creator_cap = 3');
+        $this->em()->clear();
+
+        self::assertSame('seats_invalid', $this->json($buy(4))['code']);
+        $checkout = $this->asOwner('POST', '/api/billing/checkout', ['id' => (string) $plan->getId(), 'gateway' => 'paystack', 'creator_seats' => 4, 'learner_seats' => 2]);
+        self::assertSame('seats_invalid', $this->json($checkout)['code']);
+
+        $promote = fn(): ResponseInterface => $this->request('PATCH', "/api/workspaces/{$this->c->id()}/users/{$this->c->learner->getId()}", $this->c->owner, ['role' => 'creator']);
+        self::assertSame('creator_cap_reached', $this->json($promote())['code']);
+
+        // A period offered by the back office has no seats bought: the limit of the plan still holds.
+        $this->connection()->executeStatement('UPDATE subscription SET creator_seats = NULL, learner_seats = NULL');
+        $this->em()->clear();
+        self::assertSame('creator_cap_reached', $this->json($promote())['code']);
     }
 
     public function testOnlyTheOwnerBuysSeats(): void

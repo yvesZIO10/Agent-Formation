@@ -93,7 +93,8 @@ class CreateOrderCommandHandler
             throw new InvalidArgumentException('Fewer seats than the people of the company and the invitations pending.');
         }
         $cap = $plan->getMemberCap()->value;
-        if ($cap !== null && $creators + $learners - 1 > $cap) {
+        $creatorCap = $plan->getCreatorCap();
+        if (($cap !== null && $creators + $learners - 1 > $cap) || ($creatorCap !== null && $creators > $creatorCap)) {
             throw new InvalidArgumentException('More seats than the plan allows.');
         }
 

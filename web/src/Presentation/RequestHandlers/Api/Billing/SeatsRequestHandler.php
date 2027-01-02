@@ -79,6 +79,11 @@ class SeatsRequestHandler extends BillingApi implements RequestHandlerInterface
         }
 
         $currentCreators = (int) $subscription->seatsOf(true);
+        // The seats already bought stay when the back office lowers the limit.
+        $creatorCap = $subscription->getPlan()->getCreatorCap();
+        if ($creatorCap !== null && $creators > max($creatorCap, $currentCreators)) {
+            throw $this->invalid('More Creator seats than the plan allows.');
+        }
         $currentLearners = (int) $subscription->seatsOf(false);
         $subscription->scheduleSeats(
             $creators < $currentCreators ? $creators : null,

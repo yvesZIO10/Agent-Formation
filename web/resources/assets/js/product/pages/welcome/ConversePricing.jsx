@@ -157,6 +157,12 @@ export function ConversePricing({ primaryCta, detailed = false }) {
                                             <Check className="mt-1 size-4 text-[var(--ds-brand)]" aria-hidden />
                                             <span>{p.member_cap === null ? __('Unlimited seats') : __('Up to :count seats', { count: p.member_cap + 1 })}</span>
                                         </li>
+                                        {p.creator_cap && (
+                                            <li className="grid grid-cols-[18px_minmax(0,1fr)] gap-2.5">
+                                                <Check className="mt-1 size-4 text-[var(--ds-brand)]" aria-hidden />
+                                                <span>{p.creator_cap === 1 ? __('1 creator only') : __('Up to :count creators', { count: p.creator_cap })}</span>
+                                            </li>
+                                        )}
                                         {p.creator_credits > 0 && (
                                             <li className="grid grid-cols-[18px_minmax(0,1fr)] gap-2.5">
                                                 <Check className="mt-1 size-4 text-[var(--ds-brand)]" aria-hidden />
