@@ -71,6 +71,10 @@ abstract class AbstractPlanSuperclass
     #[ORM\Embedded(class: MemberCap::class, columnPrefix: false)]
     protected MemberCap $memberCap;
 
+    /** The Creator seats one can have at most, the owner included: 1 for a plan tried alone. Null: unlimited. */
+    #[ORM\Column(name: 'creator_cap', type: Types::INTEGER, nullable: true)]
+    protected ?int $creatorCap = null;
+
     /** Bytes per Creator seat, pooled for the workspace. Null: unlimited. */
     #[ORM\Column(name: 'storage_cap_bytes', type: Types::BIGINT, nullable: true)]
     protected ?int $storageCapBytes = null;
@@ -166,6 +170,11 @@ abstract class AbstractPlanSuperclass
     public function getMemberCap(): MemberCap
     {
         return $this->memberCap;
+    }
+
+    public function getCreatorCap(): ?int
+    {
+        return $this->creatorCap;
     }
 
     public function getStorageCapBytes(): ?int

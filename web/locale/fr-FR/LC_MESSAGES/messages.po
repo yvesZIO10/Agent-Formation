@@ -45426,6 +45426,21 @@ msgstr "Payer :amount pour :count crédits"
 msgid "The free plan is for one company per owner, and it is already in use."
 msgstr "Le forfait gratuit vaut pour une seule entreprise par propriétaire, et il est déjà utilisé."
 
+msgid "Maximum number of creators"
+msgstr "Nombre maximum de créateurs"
+
+msgid "The owner and the admins count. 1: the owner alone, who invites learners only. Empty for unlimited."
+msgstr "Le propriétaire et les administrateurs comptent. 1 : le propriétaire seul, qui n'invite que des apprenants. Vide : sans limite."
+
+msgid "Your plan allows no more creators. Change plan to add one, or invite this person as a learner."
+msgstr "Votre forfait ne permet pas plus de créateurs. Changez de forfait pour en ajouter un, ou invitez cette personne comme apprenant."
+
+msgid "1 creator only"
+msgstr "1 seul créateur"
+
+msgid "Up to :count creators"
+msgstr "Jusqu'à :count créateurs"
+
 msgid "Activate for free"
 msgstr "Activer gratuitement"
 

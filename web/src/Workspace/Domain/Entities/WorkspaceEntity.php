@@ -589,7 +589,7 @@ class WorkspaceEntity
         $membership = $this->activeMembership($userId) ?? throw new WorkspaceUserNotFoundException($userId);
         // Another type of seat: one must be free.
         if ($membership->getRole()->takesCreatorSeat() !== $role->takesCreatorSeat() && !$this->hasSeatFor($role, 1)) {
-            throw new SeatsExhaustedException($role->takesCreatorSeat());
+            throw $this->seatsExhausted($role);
         }
         $membership->synchronizeRole($role);
 
@@ -752,7 +752,7 @@ class WorkspaceEntity
             if ($invitation->getEmail()->value === $email->value) {
                 $moves = $invitation->isExpired() || $invitation->getRole()->takesCreatorSeat() !== $role->takesCreatorSeat();
                 if ($moves && !$this->hasSeatFor($role, 1)) {
-                    throw new SeatsExhaustedException($role->takesCreatorSeat());
+                    throw $this->seatsExhausted($role);
                 }
                 $invitation->renew($role);
                 return $invitation;
@@ -768,7 +768,7 @@ class WorkspaceEntity
             throw new MemberCapExceededException();
         }
         if (!$this->hasSeatFor($role, 1)) {
-            throw new SeatsExhaustedException($role->takesCreatorSeat());
+            throw $this->seatsExhausted($role);
         }
 
         $invitation = new WorkspaceInvitationEntity($this, $email, $role);
@@ -844,10 +844,20 @@ class WorkspaceEntity
         return array_values(array_unique($domains));
     }
 
-    /** Room for more people of a role among the seats bought. A plan not bought by the seat has no seat limit. */
+    private function seatsExhausted(WorkspaceMembershipRole $role): SeatsExhaustedException
+    {
+        $creator = $role->takesCreatorSeat();
+        $cap = $creator ? $this->getEntitledSubscription()?->getPlan()->getCreatorCap() : null;
+
+        return new SeatsExhaustedException($creator, $cap !== null && $this->seatsTaken(true) >= $cap);
+    }
+
+    /** Room for more people of a role among the seats bought. A plan not bought by the seat has only its own limit of creators. */
     private function hasSeatFor(WorkspaceMembershipRole $role, int $more): bool
     {
-        $seats = $this->getEntitledSubscription()?->seatsOf($role->takesCreatorSeat());
+        $subscription = $this->getEntitledSubscription();
+        $seats = $subscription?->seatsOf($role->takesCreatorSeat())
+            ?? ($role->takesCreatorSeat() ? $subscription?->getPlan()->getCreatorCap() : null);
 
         return $seats === null || $this->seatsTaken($role->takesCreatorSeat()) + $more <= $seats;
     }
@@ -899,7 +909,7 @@ class WorkspaceEntity
             }
             // The invitation already holds its seat: it moves to the member.
             if (!$this->hasSeatFor($invitation->getRole(), 0)) {
-                throw new SeatsExhaustedException($invitation->getRole()->takesCreatorSeat());
+                throw $this->seatsExhausted($invitation->getRole());
             }
 
             $this->addUser($user, $invitation->getRole());

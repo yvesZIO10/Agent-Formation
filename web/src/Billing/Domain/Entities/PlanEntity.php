@@ -178,6 +178,17 @@ class PlanEntity extends AbstractPlanSuperclass
         }
     }
 
+    public function setCreatorCap(?int $cap): void
+    {
+        if ($cap !== null && $cap < 1) {
+            throw new \InvalidArgumentException('The owner always has a Creator seat.');
+        }
+        if ($cap !== $this->creatorCap) {
+            $this->creatorCap = $cap;
+            $this->pendingSnapshot = new PlanSnapshotEntity($this);
+        }
+    }
+
     public function setStorageCapBytes(?int $bytes): void
     {
         if ($bytes !== $this->storageCapBytes) {

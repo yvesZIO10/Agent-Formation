@@ -70,7 +70,7 @@ class AcceptInvitationRequestHandler extends WorkspaceApi implements
                 message: $th->getMessage(),
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 previous: $th,
-                errorCode: $th instanceof SeatsExhaustedException ? 'seats_exhausted' : 'member_cap_reached',
+                errorCode: $th instanceof SeatsExhaustedException ? $th->errorCode() : 'member_cap_reached',
             );
         }
 

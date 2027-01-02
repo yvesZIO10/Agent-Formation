@@ -148,14 +148,14 @@ function BillingCycleMeter({ balance }) {
 }
 
 /** Two numbers of seats, Creator and Learner: what the owner buys, as in Claude Team. */
-function SeatInputs({ creators, learners, setCreators, setLearners, min, idPrefix = '' }) {
+function SeatInputs({ creators, learners, setCreators, setLearners, min, maxCreators, idPrefix = '' }) {
     const creatorId = idPrefix ? `${idPrefix}-creator-seats` : 'creator_seats';
     const learnerId = idPrefix ? `${idPrefix}-learner-seats` : 'learner_seats';
     return (
         <div className="grid items-start gap-3 sm:grid-cols-2">
             <div className="grid content-start gap-1.5">
                 <Label htmlFor={creatorId}>{__('Creator seats')}</Label>
-                <NumberInput id={creatorId} min={min.creator} max={1000} value={creators} onChange={(event) => setCreators(Number(event.target.value))} />
+                <NumberInput id={creatorId} min={min.creator} max={Math.max(maxCreators ?? 1000, min.creator)} value={creators} onChange={(event) => setCreators(Number(event.target.value))} />
                 <p className="text-xs leading-snug text-[var(--ds-text-secondary)]">{__('The owner, the admins and the creators: they make tutorials.')}</p>
             </div>
             <div className="grid content-start gap-1.5">
@@ -171,7 +171,7 @@ function SeatInputs({ creators, learners, setCreators, setLearners, min, idPrefi
  * The seats of the subscription, as Claude Team: more seats are paid at once at
  * the prorata and usable once paid; fewer seats take effect at the renewal.
  */
-function SeatsSection({ seats, paidUntil, reload }) {
+function SeatsSection({ seats, maxCreators, paidUntil, reload }) {
     const [creators, setCreators] = useState(seats.creator.next ?? seats.creator.bought);
     const [learners, setLearners] = useState(seats.learner.next ?? seats.learner.bought);
     const [editing, setEditing] = useState(false);
@@ -210,7 +210,7 @@ function SeatsSection({ seats, paidUntil, reload }) {
                 <form className="grid gap-3 rounded-lg border border-[var(--ds-border-divider)] bg-[var(--ds-fill-ghost-hover)]/40 p-4" onSubmit={submission.submit}>
                     <p className="text-xs text-[var(--ds-text-muted)]">{__('One seat per person. A seat added is paid now for what is left of the period; fewer seats take effect at the renewal, with no refund.')}</p>
                     <FormError submission={submission} />
-                    <SeatInputs creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={{ creator: seats.creator.taken, learner: seats.learner.taken }} />
+                    <SeatInputs creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={{ creator: seats.creator.taken, learner: seats.learner.taken }} maxCreators={maxCreators} />
                     {changed && (
                         <p className="text-xs text-[var(--ds-text-secondary)]" data-testid="seats-summary">
                             {added > 0 && __('To pay now: :amount.', { amount: formatMoney(added) })}{' '}
@@ -757,7 +757,7 @@ export function Billing() {
                         <div className="grid gap-4 p-6 sm:p-8" data-testid="quotas">
                             <h2 className="text-base font-semibold text-[var(--ds-text-primary)]">{__('Seats & storage')}</h2>
                             {data.seats.by_seat ? (
-                                <SeatsSection key={JSON.stringify(data.seats)} seats={data.seats} paidUntil={subscription.paid_until} reload={reload} />
+                                <SeatsSection key={JSON.stringify(data.seats)} seats={data.seats} maxCreators={subscription.plan?.creator_cap} paidUntil={subscription.paid_until} reload={reload} />
                             ) : (
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                                     <div>
@@ -867,6 +867,7 @@ function Plan({ plan, current, recommended = false, seatUpgrade, ready, reloadin
             <p className="text-sm text-[var(--ds-text-secondary)]">{formatMoney(plan.learner_seat_price)} / apprenant {shortCycle}</p>
             <ul className="mt-4 grid flex-1 content-start gap-1.5 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--ds-brand)]">
                 <li className="flex gap-2"><Check aria-hidden />{plan.member_cap === null ? __('Unlimited seats') : __('Up to :count seats', { count: plan.member_cap + 1 })}</li>
+                {plan.creator_cap && <li className="flex gap-2"><Check aria-hidden />{plan.creator_cap === 1 ? __('1 creator only') : __('Up to :count creators', { count: plan.creator_cap })}</li>}
                 <li className="flex gap-2"><Check aria-hidden />{plan.storage_cap_bytes === null ? __('Unlimited storage') : __(':count GB of storage per Creator seat', { count: gigabytes(plan.storage_cap_bytes) })}</li>
                 {plan.creator_credits > 0 && <li className="flex gap-2"><Check aria-hidden />{credits(plan.creator_credits)} crédits / créateur (pot commun entreprise)</li>}
                 {plan.feature_list.filter((feature) => feature.is_included).map((feature) => (
@@ -874,7 +875,7 @@ function Plan({ plan, current, recommended = false, seatUpgrade, ready, reloadin
                 ))}
             </ul>
             <div className="mt-5 grid gap-3">
-                {!current && <SeatInputs idPrefix={plan.id} creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={taken} />}
+                {!current && <SeatInputs idPrefix={plan.id} creators={creators} learners={learners} setCreators={setCreators} setLearners={setLearners} min={taken} maxCreators={plan.creator_cap} />}
                 {!current && <p className="text-sm font-medium tabular-nums">{__('Total: :amount', { amount: formatMoney(total) })} {cycleLabel(plan.billing_cycle)}</p>}
                 <FormError submission={submission} />
                 {current

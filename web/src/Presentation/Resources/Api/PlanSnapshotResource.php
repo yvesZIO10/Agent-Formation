@@ -32,6 +32,7 @@ class PlanSnapshotResource implements JsonSerializable
             'learner_credits' => $plan->getLearnerCredits(),
             'billing_cycle' => $plan->getBillingCycle(),
             'member_cap' => $plan->getMemberCap(),
+            'creator_cap' => $plan->getCreatorCap(),
             'storage_cap_bytes' => $plan->getStorageCapBytes(),
             'tier' => $plan->getTier(),
             'feature_flags' => $plan->getResolvedConfig()->allFeatures(),

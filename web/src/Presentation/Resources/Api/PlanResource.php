@@ -35,6 +35,7 @@ class PlanResource implements JsonSerializable
 
 
             'member_cap' => $plan->getMemberCap(),
+            'creator_cap' => $plan->getCreatorCap(),
             'storage_cap_bytes' => $plan->getStorageCapBytes(),
             'tier' => $plan->getTier(),
             'feature_flags' => \Billing\Application\Services\PlanEntitlements::resolve(

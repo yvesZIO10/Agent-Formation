@@ -31,6 +31,7 @@ class PlanSnapshotEntity extends AbstractPlanSuperclass
         $this->learnerCredits = $plan->getLearnerCredits();
         $this->billingCycle = $plan->getBillingCycle();
         $this->memberCap = $plan->getMemberCap();
+        $this->creatorCap = $plan->getCreatorCap();
         $this->storageCapBytes = $plan->getStorageCapBytes();
         $this->tier = $plan->getTier();
         $this->featureFlags = $plan->getFeatureFlags();
@@ -51,6 +52,7 @@ class PlanSnapshotEntity extends AbstractPlanSuperclass
         $this->icon = $this->plan->getIcon();
         $this->featureList = $this->plan->getFeatureList();
         $this->memberCap = $this->plan->getMemberCap();
+        $this->creatorCap = $this->plan->getCreatorCap();
         $this->storageCapBytes = $this->plan->getStorageCapBytes();
         $this->creatorCredits = $this->plan->getCreatorCredits();
         $this->learnerCredits = $this->plan->getLearnerCredits();

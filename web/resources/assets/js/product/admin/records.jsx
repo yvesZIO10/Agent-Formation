@@ -594,6 +594,7 @@ function planModel(plan, duplicate) {
         price: plan ? toMajor(plan.price, currencyCode()) : '',
         learner_seat_price: plan ? toMajor(plan.learner_seat_price, currencyCode()) : '0',
         member_cap: shown(plan?.member_cap),
+        creator_cap: shown(plan?.creator_cap),
         storage_cap_gb: plan?.storage_cap_bytes === null || plan?.storage_cap_bytes === undefined ? '' : String(plan.storage_cap_bytes / GIGABYTE),
         creator_credits: String(plan?.creator_credits ?? 0),
         learner_credits: String(plan?.learner_credits ?? 0),
@@ -696,6 +697,7 @@ function PlanForm({ plan, duplicate }) {
             // A pack sells credits only: no seat, no storage.
             learner_seat_price: pack ? 0 : toMinor(model.learner_seat_price || 0, code),
             member_cap: pack ? null : cap(model.member_cap),
+            creator_cap: pack ? null : cap(model.creator_cap),
             storage_cap_bytes: pack || storage === null ? null : Math.round(storage * GIGABYTE),
             creator_credits: Math.max(0, Math.round(Number(model.creator_credits) || 0)),
             learner_credits: 0,
@@ -887,6 +889,7 @@ function PlanForm({ plan, duplicate }) {
                                 <p className="text-xs text-[var(--ds-text-secondary)]">{model.learner_seat_price !== '' && price(toMinor(model.learner_seat_price, code), code)} {__('The employees who follow the tutorials.')}</p>
                             </div>}
                             {!pack && <Field label={__('Member limit')} name="member_cap" type="number" min={0} step={1} value={model.member_cap} onChange={set('member_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('The seats one can buy, the owner aside: 149 for 150 seats. Empty for unlimited.')} />}
+                            {!pack && <Field label={__('Maximum number of creators')} name="creator_cap" type="number" min={1} max={1000} step={1} value={model.creator_cap} onChange={set('creator_cap')} error={submission.error} placeholder={__('Unlimited')} hint={__('The owner and the admins count. 1: the owner alone, who invites learners only. Empty for unlimited.')} />}
                             {!pack && <Field label={__('Storage per Creator seat (GB)')} name="storage_cap_gb" type="number" min={0} step="any" value={model.storage_cap_gb} onChange={set('storage_cap_gb')} error={submission.error} placeholder={__('Unlimited')} hint={__('Pooled for the company. Empty for unlimited.')} />}
                             <Field label={pack ? __('Credits of the pack') : __('Credits per Creator seat, per 30 days')} name="creator_credits" type="number" min={0} step={1} value={model.creator_credits} onChange={set('creator_credits')} error={submission.error} hint={pack ? __('Added once to the company’s credit.') : __('Pooled for the whole company every 30 days (including learners). What is left is not carried over.')}>{gauge(model.price, model.creator_credits)}</Field>
                         </div>
@@ -1032,7 +1035,7 @@ function PlanForm({ plan, duplicate }) {
                     </label>
                 </Section>
             )}
-            <FormError submission={submission} fields={['title', 'icon', 'member_cap', 'storage_cap_gb', 'creator_credits', 'learner_credits']} />
+            <FormError submission={submission} fields={['title', 'icon', 'member_cap', 'creator_cap', 'storage_cap_gb', 'creator_credits', 'learner_credits']} />
             <Actions cancel="/admin/plans" busy={submission.busy} label={editing ? __('Save changes') : __('Create the plan')} />
         </form>
     );
@@ -1098,6 +1101,7 @@ export function SnapshotScreen() {
                                         [__('Price'), price(snapshot.price)],
                                         [__('Credits per Creator seat, per 30 days'), snapshot.creator_credits ?? 0],
                                         [__('Member limit'), unlimited(snapshot.member_cap)],
+                                        [__('Maximum number of creators'), unlimited(snapshot.creator_cap)],
                                         [__('Storage limit'), unlimited(snapshot.storage_cap_bytes, (b) => __(':count GB', { count: b / GIGABYTE }))],
                                     ]}
                                 />

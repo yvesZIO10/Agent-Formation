@@ -232,6 +232,7 @@ export function humanError(error) {
         contact_not_sent: __('The message could not be sent. Try again in a moment.'),
         member_cap_reached: __('Your plan has no room left for another member. Remove a pending invitation or change plan.'),
         member_already_joined: __('This person is already a member of the company.'),
+        creator_cap_reached: __('Your plan allows no more creators. Change plan to add one, or invite this person as a learner.'),
         seats_exhausted: __('Every seat of this type is taken. The owner adds seats on the Subscription page.'),
         free_plan_used: __('The free plan is for one company per owner, and it is already in use.'),
         seats_invalid: __('Choose at least as many seats as the people of the company and the invitations pending, within the plan.'),
