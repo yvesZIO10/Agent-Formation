@@ -45423,6 +45423,12 @@ msgstr "Payer :amount"
 msgid "Pay :amount for :count credits"
 msgstr "Payer :amount pour :count crédits"
 
+msgid "The free plan is for one company per owner, and it is already in use."
+msgstr "Le forfait gratuit vaut pour une seule entreprise par propriétaire, et il est déjà utilisé."
+
+msgid "Activate for free"
+msgstr "Activer gratuitement"
+
 msgid "Pay and activate"
 msgstr "Payer et activer"
 

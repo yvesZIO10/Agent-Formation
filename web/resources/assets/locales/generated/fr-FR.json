@@ -5766,6 +5766,8 @@
   "Pay": "Payer",
   "Pay :amount": "Payer :amount",
   "Pay :amount for :count credits": "Payer :amount pour :count crédits",
+  "The free plan is for one company per owner, and it is already in use.": "Le forfait gratuit vaut pour une seule entreprise par propriétaire, et il est déjà utilisé.",
+  "Activate for free": "Activer gratuitement",
   "Pay and activate": "Payer et activer",
   "Pay and add the seats": "Payer et ajouter les sièges",
   "Pay by the seat,": "Payez au siège,",

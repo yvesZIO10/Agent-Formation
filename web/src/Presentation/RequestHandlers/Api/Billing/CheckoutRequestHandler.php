@@ -15,6 +15,7 @@ use Billing\Infrastructure\Payments\PurchaseToken;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
+use DomainException;
 use InvalidArgumentException;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -72,6 +73,14 @@ class CheckoutRequestHandler extends BillingApi implements
             );
         } catch (InvalidCouponException | CouponNotFoundException $th) {
             throw $this->couponRefused($th);
+        } catch (DomainException $th) {
+            // The rule of the free plan, the only one left once the seats are validated.
+            throw new HttpException(
+                message: $th->getMessage(),
+                statusCode: StatusCode::UNPROCESSABLE_ENTITY,
+                previous: $th,
+                errorCode: 'free_plan_used',
+            );
         }
 
         if ($order->getTotalPrice()->value > 0 && !$order->isPaid()) {
