@@ -40,20 +40,11 @@ class SendWelcomeEmail
     {
         $user = $event->user;
 
-        if (
-            $this->policy == 'strict'
-            && !$user->isEmailVerified()->value
-        ) {
-            // Skip sending welcome email if email verification is required
-            // Welcome email will be sent after email verification
-            return;
-        }
-
-        if (
-            $this->policy == 'relaxed'
-            && $user->isEmailVerified()->value
-        ) {
-            // Welcome email has already been sent
+        // Once per account: at sign-up, or once the address is confirmed when the site asks for it first.
+        $due = $this->policy === 'strict'
+            ? $user->isEmailVerified()->value
+            : $event instanceof UserCreatedEvent;
+        if (!$due) {
             return;
         }
 
