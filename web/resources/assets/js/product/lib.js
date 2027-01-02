@@ -233,6 +233,7 @@ export function humanError(error) {
         member_cap_reached: __('Your plan has no room left for another member. Remove a pending invitation or change plan.'),
         member_already_joined: __('This person is already a member of the company.'),
         seats_exhausted: __('Every seat of this type is taken. The owner adds seats on the Subscription page.'),
+        free_plan_used: __('The free plan is for one company per owner, and it is already in use.'),
         seats_invalid: __('Choose at least as many seats as the people of the company and the invitations pending, within the plan.'),
         seats_not_bought: __('This subscription is not bought by the seat: choose a plan first.'),
         invitation_email_failed: __('The e-mail could not be sent. Nothing was saved: try again in a moment.'),

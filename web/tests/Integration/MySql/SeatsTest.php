@@ -125,6 +125,29 @@ final class SeatsTest extends PaystackTestCase
         self::assertSame([3, 3], [$this->seats()['creator']['bought'], $this->seats()['creator']['next']]);
     }
 
+    /** Nobody to pay: a free plan starts at once, Paystack set up or not. */
+    public function testAFreePlanStartsWithoutAnyPayment(): void
+    {
+        $plan = new PlanEntity(new Title('Gratuit'), new Price(0), BillingCycle::MONTHLY);
+        $this->em()->persist($plan);
+        $this->em()->flush();
+
+        $activate = fn(): ResponseInterface => $this->asOwner('POST', '/api/billing/checkout', ['id' => (string) $plan->getId(), 'creator_seats' => 3, 'learner_seats' => 2]);
+        $response = $activate();
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame('completed', $this->json($response)['status']);
+        $subscription = $this->json($this->asOwner('GET', '/api/billing/overview'))['subscription'];
+        self::assertTrue($subscription['is_entitled']);
+        self::assertSame('Gratuit', $subscription['plan']['title']);
+        self::assertSame([], $this->requestsTo('/transaction/initialize'));
+
+        // Not a second time: it would give its credits again.
+        $again = $activate();
+        self::assertSame(422, $again->getStatusCode(), (string) $again->getBody());
+        self::assertSame('free_plan_used', $this->json($again)['code']);
+    }
+
     public function testOnlyTheOwnerBuysSeats(): void
     {
         $response = $this->request('POST', '/api/billing/seats', $this->c->admin, ['creator_seats' => 5, 'learner_seats' => 2], ['X-Workspace-Id' => $this->c->id()]);

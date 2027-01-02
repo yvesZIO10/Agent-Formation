@@ -883,10 +883,10 @@ function Plan({ plan, current, recommended = false, seatUpgrade, ready, reloadin
                         <Button
                             variant={recommended ? 'default' : 'outline'}
                             busy={submission.busy}
-                            disabled={!ready || reloading || !workspace}
+                            disabled={(!ready && total > 0) || reloading || !workspace}
                             onClick={() => submission.submit()}
                         >
-                            {seatUpgrade ? __('Switch to seat-based billing') : __('Pay and activate')}
+                            {seatUpgrade ? __('Switch to seat-based billing') : total > 0 ? __('Pay and activate') : __('Activate for free')}
                         </Button>
                     )}
             </div>
